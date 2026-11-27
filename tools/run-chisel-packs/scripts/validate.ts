@@ -2109,7 +2109,7 @@ async function assertNeckHeadAlignment(
     bodyLength: 1,
   }
   const bodies = ['body_athletic', 'body_heavy', 'body_slim', 'body_orc', 'body_troll']
-  const heads = ['head_hero', 'head_stern', 'head_cheerful', 'head_orc', 'head_troll']
+  const heads = ['head_hero', 'head_stern', 'head_cheerful', 'head_mustache', 'head_trimmed_beard', 'head_angular', 'head_orc', 'head_troll']
 
   const outerHeadBaseTris = (headMesh: SkinnedMesh) => {
     const pos = headMesh.geometry.getAttribute('position')

@@ -91,9 +91,11 @@ def _morphed_head_shape(shape, jaw=0.0):
         return shape
     out = dict(shape)
     cw, czf, czb = out['chin']
-    out['chin'] = (cw + 0.007 * jaw, czf + 0.004 * jaw, czb)
+    out['chin'] = (cw + 0.011 * jaw, czf + 0.006 * jaw, czb)
     jw, jzf, jzb = out['jaw']
-    out['jaw'] = (jw + 0.007 * jaw, jzf + 0.003 * jaw, jzb)
+    out['jaw'] = (jw + 0.011 * jaw, jzf + 0.005 * jaw, jzb)
+    kw, kzf, kzb = out['cheek']
+    out['cheek'] = (kw + 0.004 * jaw, kzf + 0.002 * jaw, kzb)
     return out
 
 
@@ -183,9 +185,11 @@ def _sculpted_ear(part, x_side, y_mid, z_mid, *, height=0.048, depth=0.028, out=
 def build_head(part, spec, *, jaw=0.0, nose=0.0, brow=0.0, smile=0.0, blink=0.0):
     shape = _morphed_head_shape(spec.shape, jaw)
     part.skin = pk.SKIN_HEAD
-    is_soft = spec.id == 'head_cheerful'
-    sq_face = 0.48 if is_soft else (0.40 if spec.beard else 0.42)
-    orbit_recess = -0.009 if is_soft else (-0.013 if spec.beard else -0.011)
+    is_soft = spec.style == 'soft'
+    is_angular = spec.style == 'angular'
+    is_stern = spec.style == 'stern'
+    sq_face = 0.48 if is_soft else (0.37 if is_angular else (0.40 if is_stern else 0.42))
+    orbit_recess = -0.009 if is_soft else (-0.014 if is_angular else (-0.013 if is_stern else -0.011))
 
     # Compact Synty 0.84 heroic head proportions with a real 3D recessed orbital shelf under the brow ridge
     # and a tucked throat plug strictly narrower than the chin (zero head-to-neck flange on slim necks!).
@@ -201,7 +205,7 @@ def build_head(part, spec, *, jaw=0.0, nose=0.0, brow=0.0, smile=0.0, blink=0.0)
 
     # Compact throat plug strictly inside chin so under-chin slopes smoothly inward onto neck_top.
     throat_shape = dict(shape)
-    throat_shape['plug'] = (0.036, 0.040, 0.042) if is_soft else (0.041, 0.044, 0.046)
+    throat_shape['plug'] = (0.035, 0.039, 0.041) if (is_soft or is_angular) else (0.041, 0.044, 0.046)
 
     # Interpolate an orbital ring between cheek and brow, recessing ONLY the front eye shelf inward
     # so the overhanging brow ridge casts natural 3D shadow without banding the sides/back of the head.
@@ -251,11 +255,11 @@ def build_head(part, spec, *, jaw=0.0, nose=0.0, brow=0.0, smile=0.0, blink=0.0)
                 return pk.HEAD_Z + z0 + (z1 - z0) * t
         return pk.HEAD_Z + face_stations[-1][1]
 
-    # Soft chiseled flat-bridge low-poly nose prism (4 tris: bright bridge facet, soft side planes, crisp shadow base).
+    # Soft chiseled flat-bridge low-poly nose prism (6 tris: bright bridge facet, soft side planes, crisp shadow base).
     length, half_width, height = spec.nose
-    length += 0.005 * nose
-    half_width += 0.003 * nose
-    height += 0.004 * nose
+    length += 0.008 * nose
+    half_width += 0.005 * nose
+    height += 0.007 * nose
     base_y = y_cheek - 0.015
     top_y = base_y + height
     front_top = face_front_z(top_y) - 0.001
@@ -280,13 +284,13 @@ def build_head(part, spec, *, jaw=0.0, nose=0.0, brow=0.0, smile=0.0, blink=0.0)
     eye_h_eff = max(0.0025, eye_h * (1.0 - 0.84 * blink))
     eye_y_eff = eye_y - eye_h * 0.24 * blink
     brow_w, brow_h, brow_d, tilt = spec.brow
-    tilt_eff = tilt + 0.22 * brow
+    tilt_eff = tilt + 0.34 * brow
     mouth_w, mouth_h, smile_base = spec.mouth
     eye_z = face_front_z(eye_y_eff) + 0.0012
     # Seat eyebrows tightly on the overhanging brow shelf directly above the eyes (Synty tight brow-eye read).
-    brow_y = eye_y + eye_h * 0.5 + brow_h * 0.5 + 0.004 + 0.004 * brow
+    brow_y = eye_y + eye_h * 0.5 + brow_h * 0.5 + 0.004 + 0.007 * brow
     brow_z = face_front_z(brow_y) - 0.001
-    eye_tilt = 0.05 if is_soft else (-0.04 if spec.beard else 0.0)
+    eye_tilt = 0.05 if is_soft else (0.03 if is_angular else (-0.04 if is_stern else 0.0))
     with part.mirrored():
         eye_up = V(-math.sin(eye_tilt), math.cos(eye_tilt), 0)
         _flush_quad(part, V(spacing, eye_y_eff, eye_z), Z, eye_up, eye_w, eye_h_eff, 0.0, 'eye', ao=-0.62)
@@ -295,77 +299,14 @@ def build_head(part, spec, *, jaw=0.0, nose=0.0, brow=0.0, smile=0.0, blink=0.0)
                    shrink=0.82, ao=-0.16)
         ear_y = y_cheek + 0.010
         _sculpted_ear(part, pk.head_side_x(shape, ear_y) - 0.003, ear_y, pk.HEAD_Z - 0.006,
-                      height=0.044 if is_soft else 0.048, out=0.013 if is_soft else 0.016)
+                      height=0.044 if (is_soft or is_angular) else 0.048,
+                      out=0.013 if (is_soft or is_angular) else 0.016)
 
-    mouth_y = y_jaw + 0.008
-    mouth_z = face_front_z(mouth_y) - 0.001
-    if spec.beard:
-        # Full lush Synty blacksmith/king beard: wraps OUTSIDE the cheek/jaw skin contour up into
-        # the sideburns (zero skin clipping!), widens boldly across the jaw, and tapers into a blunt
-        # chiseled spade with an integrated cheek-to-cheek handlebar mustache.
-        fz_jaw = face_front_z(y_jaw)
-        fz_chin = face_front_z(y_chin)
-        sx_cheek = shape['cheek'][0] * face_plane + 0.011
-        sx_jaw = shape['jaw'][0] * face_plane + 0.013
-        # 3-row open loft (4 columns -> 12 tris) + 3-tri closed underside = 15 tris total.
-        beard_rings = [
-            # High sideburn wrap sitting cleanly OUTSIDE the cheeks up into the smith goggles/hairline
-            [V(-sx_cheek, y_cheek + 0.024, pk.HEAD_Z + 0.006),
-             V(-0.048, y_jaw + 0.002, fz_jaw + 0.012),
-             V(0.048, y_jaw + 0.002, fz_jaw + 0.012),
-             V(sx_cheek, y_cheek + 0.024, pk.HEAD_Z + 0.006)],
-            # Broad faceted jaw-beard mass framing the lower face cleanly outside the jaw skin
-            [V(-sx_jaw, y_jaw - 0.022, pk.HEAD_Z + 0.024),
-             V(-0.052, y_chin - 0.010, fz_chin + 0.028),
-             V(0.052, y_chin - 0.010, fz_chin + 0.028),
-             V(sx_jaw, y_jaw - 0.022, pk.HEAD_Z + 0.024)],
-            # Blunt chiseled Synty blacksmith beard bottom hanging proudly below the chin
-            [V(-0.048, pk.HEAD_Y['plug'] - 0.020, fz_chin + 0.010),
-             V(-0.020, pk.HEAD_Y['plug'] - 0.040, fz_chin + 0.026),
-             V(0.020, pk.HEAD_Y['plug'] - 0.040, fz_chin + 0.026),
-             V(0.048, pk.HEAD_Y['plug'] - 0.020, fz_chin + 0.010)],
-        ]
-        part.loft(beard_rings, 'hair', closed=False, cap_start=False, cap_end=False, toward=Z,
-                  band_ao=[0.04, -0.04])
-        # Close underside back toward the neck so low/profile views are completely solid
-        back_chin = V(0.0, y_plug - 0.010, pk.HEAD_Z + 0.018)
-        b_bot = beard_rings[2]
-        inside_beard = V(0.0, y_chin + 0.010, fz_chin - 0.005)
-        v_bot = [part.vert(p) for p in b_bot]
-        v_back = part.vert(back_chin)
-        for a, b in zip(v_bot, v_bot[1:]):
-            part.face((b, a, v_back), 'hair', away_from=inside_beard, ao=-0.18)
-
-        # Bold cheek-to-cheek arched Synty handlebar mustache projecting cleanly OUTSIDE the cheeks
-        # with fuller vertical body and tails tucked seamlessly into the cheek beard!
-        my = y_jaw + 0.030 + 0.003 * smile
-        mz = face_front_z(my)
-        mw = sx_jaw * 0.82 + 0.004 * smile
-        m_tail_z = fz_jaw - 0.011
-        m_top = [
-            V(-mw, my - 0.022, m_tail_z - 0.006),
-            V(-mw * 0.36, my + 0.011, mz - 0.001),
-            V(mw * 0.36, my + 0.011, mz - 0.001),
-            V(mw, my - 0.022, m_tail_z - 0.006),
-        ]
-        m_mid = [
-            V(-mw * 0.96, my - 0.029, m_tail_z + 0.008),
-            V(-mw * 0.32, my + 0.001, mz + 0.020),
-            V(mw * 0.32, my + 0.001, mz + 0.020),
-            V(mw * 0.96, my - 0.029, m_tail_z + 0.008),
-        ]
-        m_bot = [
-            V(-mw * 0.90, my - 0.042, m_tail_z - 0.002),
-            V(-mw * 0.28, my - 0.015, mz + 0.007),
-            V(mw * 0.28, my - 0.015, mz + 0.007),
-            V(mw * 0.90, my - 0.042, m_tail_z - 0.002),
-        ]
-        part.loft([m_top, m_mid, m_bot], 'hair', closed=False, cap_start=False, cap_end=False,
-                  toward=Z, band_ao=[0.08, -0.14])
-    else:
-        # Flush minimalist Synty lip plane (2 tris, zero protruding pimple highlight!).
-        half = (mouth_w + 0.007 * smile) * 0.5
-        smile_eff = smile_base + 0.004 * smile
+    def _add_flush_mouth():
+        mouth_y = y_jaw + 0.008
+        mouth_z = face_front_z(mouth_y) - 0.001
+        half = (mouth_w + 0.012 * smile) * 0.5
+        smile_eff = smile_base + 0.007 * smile
         mz_flush = mouth_z + 0.0018
         pts_m = [
             V(-half, mouth_y + smile_eff, mz_flush),
@@ -377,11 +318,148 @@ def build_head(part, spec, *, jaw=0.0, nose=0.0, brow=0.0, smile=0.0, blink=0.0)
         ]
         vm = [part.vert(p) for p in pts_m]
         inside_m = V(0.0, mouth_y, mouth_z - 0.03)
-        lip_ao = -0.10 if is_soft else -0.05
+        lip_ao = -0.10 if (is_soft or is_angular) else -0.05
         part.face((vm[0], vm[1], vm[5]), 'skin', away_from=inside_m, ao=lip_ao)
         part.face((vm[1], vm[2], vm[4]), 'skin', away_from=inside_m, ao=lip_ao)
         part.face((vm[1], vm[4], vm[5]), 'skin', away_from=inside_m, ao=lip_ao)
         part.face((vm[2], vm[3], vm[4]), 'skin', away_from=inside_m, ao=lip_ao)
+
+    if spec.facial_hair == 'full_beard':
+        # Full lush Synty blacksmith/king beard: wraps OUTSIDE the cheek/jaw skin contour up into
+        # the sideburns (zero skin clipping!), widens boldly across the jaw, and tapers into a blunt
+        # chiseled spade with an integrated cheek-to-cheek handlebar mustache.
+        fz_jaw = face_front_z(y_jaw)
+        fz_chin = face_front_z(y_chin)
+        sx_cheek = shape['cheek'][0] * face_plane + 0.011
+        sx_jaw = shape['jaw'][0] * face_plane + 0.013
+        # 3-row open loft (4 columns -> 12 tris) + 3-tri closed underside = 15 tris total.
+        beard_rings = [
+            [V(-sx_cheek, y_cheek + 0.024, pk.HEAD_Z + 0.006),
+             V(-0.048, y_jaw + 0.002, fz_jaw + 0.012),
+             V(0.048, y_jaw + 0.002, fz_jaw + 0.012),
+             V(sx_cheek, y_cheek + 0.024, pk.HEAD_Z + 0.006)],
+            [V(-sx_jaw, y_jaw - 0.022, pk.HEAD_Z + 0.024),
+             V(-0.052, y_chin - 0.010, fz_chin + 0.028),
+             V(0.052, y_chin - 0.010, fz_chin + 0.028),
+             V(sx_jaw, y_jaw - 0.022, pk.HEAD_Z + 0.024)],
+            [V(-0.048, pk.HEAD_Y['plug'] - 0.020, fz_chin + 0.010),
+             V(-0.020, pk.HEAD_Y['plug'] - 0.040, fz_chin + 0.026),
+             V(0.020, pk.HEAD_Y['plug'] - 0.040, fz_chin + 0.026),
+             V(0.048, pk.HEAD_Y['plug'] - 0.020, fz_chin + 0.010)],
+        ]
+        part.loft(beard_rings, 'hair', closed=False, cap_start=False, cap_end=False, toward=Z,
+                  band_ao=[0.04, -0.04])
+        back_chin = V(0.0, y_plug - 0.010, pk.HEAD_Z + 0.018)
+        v_bot = [part.vert(p) for p in beard_rings[2]]
+        v_back = part.vert(back_chin)
+        inside_beard = V(0.0, y_chin + 0.010, fz_chin - 0.005)
+        for a, b in zip(v_bot, v_bot[1:]):
+            part.face((b, a, v_back), 'hair', away_from=inside_beard, ao=-0.18)
+
+        my = y_jaw + 0.030 + 0.004 * smile
+        mz = face_front_z(my)
+        mw = sx_jaw * 0.82 + 0.006 * smile
+        m_tail_z = fz_jaw - 0.011
+        tail_dy = 0.005 * smile
+        m_top = [
+            V(-mw, my - 0.022 + tail_dy, m_tail_z - 0.006),
+            V(-mw * 0.36, my + 0.011, mz - 0.001),
+            V(mw * 0.36, my + 0.011, mz - 0.001),
+            V(mw, my - 0.022 + tail_dy, m_tail_z - 0.006),
+        ]
+        m_mid = [
+            V(-mw * 0.96, my - 0.029 + tail_dy, m_tail_z + 0.008),
+            V(-mw * 0.32, my + 0.001, mz + 0.020),
+            V(mw * 0.32, my + 0.001, mz + 0.020),
+            V(mw * 0.96, my - 0.029 + tail_dy, m_tail_z + 0.008),
+        ]
+        m_bot = [
+            V(-mw * 0.90, my - 0.042 + tail_dy, m_tail_z - 0.002),
+            V(-mw * 0.28, my - 0.015, mz + 0.007),
+            V(mw * 0.28, my - 0.015, mz + 0.007),
+            V(mw * 0.90, my - 0.042 + tail_dy, m_tail_z - 0.002),
+        ]
+        part.loft([m_top, m_mid, m_bot], 'hair', closed=False, cap_start=False, cap_end=False,
+                  toward=Z, band_ao=[0.08, -0.14])
+    elif spec.facial_hair == 'mustache':
+        # Crisp tailored officer/gentleman/chef chevron mustache (12 tris) + visible lower lip (4 tris).
+        my = y_jaw + 0.024 + 0.004 * smile
+        mz = face_front_z(my)
+        mw = 0.046 + 0.007 * smile
+        tail_dy = 0.006 * smile
+        m_top = [
+            V(-mw, my - 0.012 + tail_dy, mz - 0.010),
+            V(-mw * 0.36, my + 0.008, mz + 0.001),
+            V(mw * 0.36, my + 0.008, mz + 0.001),
+            V(mw, my - 0.012 + tail_dy, mz - 0.010),
+        ]
+        m_mid = [
+            V(-mw * 0.96, my - 0.017 + tail_dy, mz + 0.002),
+            V(-mw * 0.32, my - 0.001, mz + 0.015),
+            V(mw * 0.32, my - 0.001, mz + 0.015),
+            V(mw * 0.96, my - 0.017 + tail_dy, mz + 0.002),
+        ]
+        m_bot = [
+            V(-mw * 0.88, my - 0.025 + tail_dy, mz - 0.006),
+            V(-mw * 0.28, my - 0.011, mz + 0.004),
+            V(mw * 0.28, my - 0.011, mz + 0.004),
+            V(mw * 0.88, my - 0.025 + tail_dy, mz - 0.006),
+        ]
+        part.loft([m_top, m_mid, m_bot], 'hair', closed=False, cap_start=False, cap_end=False,
+                  toward=Z, band_ao=[0.08, -0.12])
+        _add_flush_mouth()
+    elif spec.facial_hair == 'trimmed_beard':
+        # Close-cropped contoured jawline beard (9 tris) + neat trim mustache (12 tris) = 187 tris total!
+        # Hugs the chin and jaw cleanly without hanging down like a medieval spade beard.
+        fz_jaw = face_front_z(y_jaw)
+        fz_chin = face_front_z(y_chin)
+        sx_cheek = shape['cheek'][0] * face_plane + 0.008
+        sx_jaw = shape['jaw'][0] * face_plane + 0.009
+        tb_rings = [
+            [V(-sx_cheek, y_cheek + 0.004, pk.HEAD_Z + 0.014),
+             V(-0.045, y_jaw - 0.002, fz_jaw + 0.009),
+             V(0.045, y_jaw - 0.002, fz_jaw + 0.009),
+             V(sx_cheek, y_cheek + 0.004, pk.HEAD_Z + 0.014)],
+            [V(-sx_jaw * 0.86, y_chin - 0.006, pk.HEAD_Z + 0.024),
+             V(-0.040, y_chin - 0.014, fz_chin + 0.015),
+             V(0.040, y_chin - 0.014, fz_chin + 0.015),
+             V(sx_jaw * 0.86, y_chin - 0.006, pk.HEAD_Z + 0.024)],
+        ]
+        part.loft(tb_rings, 'hair', closed=False, cap_start=False, cap_end=False, toward=Z,
+                  band_ao=[0.02])
+        back_chin = V(0.0, y_plug + 0.002, pk.HEAD_Z + 0.020)
+        v_bot = [part.vert(p) for p in tb_rings[1]]
+        v_back = part.vert(back_chin)
+        inside_tb = V(0.0, y_chin + 0.010, fz_chin - 0.005)
+        for a, b in zip(v_bot, v_bot[1:]):
+            part.face((b, a, v_back), 'hair', away_from=inside_tb, ao=-0.16)
+
+        my = y_jaw + 0.024 + 0.004 * smile
+        mz = face_front_z(my)
+        mw = 0.050 + 0.006 * smile
+        tail_dy = 0.005 * smile
+        m_top = [
+            V(-mw, my - 0.014 + tail_dy, mz - 0.012),
+            V(-mw * 0.36, my + 0.007, mz + 0.001),
+            V(mw * 0.36, my + 0.007, mz + 0.001),
+            V(mw, my - 0.014 + tail_dy, mz - 0.012),
+        ]
+        m_mid = [
+            V(-mw * 0.94, my - 0.019 + tail_dy, mz + 0.002),
+            V(-mw * 0.32, my - 0.001, mz + 0.013),
+            V(mw * 0.32, my - 0.001, mz + 0.013),
+            V(mw * 0.94, my - 0.019 + tail_dy, mz + 0.002),
+        ]
+        m_bot = [
+            V(-mw * 0.88, my - 0.026 + tail_dy, mz - 0.005),
+            V(-mw * 0.28, my - 0.010, mz + 0.005),
+            V(mw * 0.28, my - 0.010, mz + 0.005),
+            V(mw * 0.88, my - 0.026 + tail_dy, mz - 0.005),
+        ]
+        part.loft([m_top, m_mid, m_bot], 'hair', closed=False, cap_start=False, cap_end=False,
+                  toward=Z, band_ao=[0.06, -0.12])
+    else:
+        _add_flush_mouth()
 
 
 # --------------------------------------------------------------------------

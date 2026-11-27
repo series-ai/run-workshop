@@ -857,7 +857,7 @@
       "relativePath": "core-rig.glb",
       "nodeName": "head_stern",
       "slot": "head",
-      "label": "Stern",
+      "label": "Bearded",
       "triangles": 193,
       "rigId": "ual1",
       "rules": {
@@ -888,7 +888,7 @@
       "relativePath": "core-rig.glb",
       "nodeName": "head_cheerful",
       "slot": "head",
-      "label": "Cheerful",
+      "label": "Soft",
       "triangles": 170,
       "rigId": "ual1",
       "rules": {
@@ -909,6 +909,99 @@
             0.0052
           ],
           "radius": 0.1085
+        }
+      }
+    },
+    {
+      "id": "head_mustache",
+      "pack": "core",
+      "leaf": "characters",
+      "relativePath": "core-rig.glb",
+      "nodeName": "head_mustache",
+      "slot": "head",
+      "label": "Mustache",
+      "triangles": 182,
+      "rigId": "ual1",
+      "rules": {
+        "hidesHair": false,
+        "hidesLegsUpper": false
+      },
+      "ragdollColliders": {
+        "Head": {
+          "type": "capsule",
+          "a": [
+            0,
+            0.1031,
+            0.0119
+          ],
+          "b": [
+            0,
+            0.1781,
+            0.0094
+          ],
+          "radius": 0.1119
+        }
+      }
+    },
+    {
+      "id": "head_trimmed_beard",
+      "pack": "core",
+      "leaf": "characters",
+      "relativePath": "core-rig.glb",
+      "nodeName": "head_trimmed_beard",
+      "slot": "head",
+      "label": "Trimmed Beard",
+      "triangles": 187,
+      "rigId": "ual1",
+      "rules": {
+        "hidesHair": false,
+        "hidesLegsUpper": false
+      },
+      "ragdollColliders": {
+        "Head": {
+          "type": "capsule",
+          "a": [
+            0,
+            0.1048,
+            0.0106
+          ],
+          "b": [
+            0,
+            0.1763,
+            0.0082
+          ],
+          "radius": 0.1139
+        }
+      }
+    },
+    {
+      "id": "head_angular",
+      "pack": "core",
+      "leaf": "characters",
+      "relativePath": "core-rig.glb",
+      "nodeName": "head_angular",
+      "slot": "head",
+      "label": "Angular",
+      "triangles": 170,
+      "rigId": "ual1",
+      "rules": {
+        "hidesHair": false,
+        "hidesLegsUpper": false
+      },
+      "ragdollColliders": {
+        "Head": {
+          "type": "capsule",
+          "a": [
+            0,
+            0.1059,
+            0.0105
+          ],
+          "b": [
+            0,
+            0.1752,
+            0.0083
+          ],
+          "radius": 0.1151
         }
       }
     },
@@ -1024,15 +1117,15 @@
           "type": "capsule",
           "a": [
             0,
-            0.099,
-            0.0181
+            0.0991,
+            0.0182
           ],
           "b": [
             0,
-            0.2266,
+            0.2265,
             0.014
           ],
-          "radius": 0.1358
+          "radius": 0.1359
         }
       }
     },

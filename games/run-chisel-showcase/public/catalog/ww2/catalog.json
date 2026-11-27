@@ -12844,7 +12844,9 @@
         "waistScale": 1,
         "headScale": 0.95,
         "limbThickness": 1.02,
-        "armLength": 0.96
+        "armLength": 0.96,
+        "faceJaw": 0.25,
+        "faceBrow": -0.2
       },
       "ragdoll": {
         "version": 1,
@@ -13673,7 +13675,7 @@
       "rigId": "ual1",
       "clip": "Pistol_Idle_Loop",
       "body": "body_athletic",
-      "head": "head_stern",
+      "head": "head_mustache",
       "hair": "hair_short_part",
       "torso": "torso_ww2_trenchcoat",
       "legs": "legs_ww2_officer_breeches",
@@ -13691,19 +13693,23 @@
         "eye": "#2e5d8c"
       },
       "proportions": {
-        "height": 0.947988,
+        "height": 0.9572820000000001,
         "legRatio": 0.94,
         "shoulderWidth": 1.12,
         "torsoBulk": 1,
         "waistScale": 1,
         "headScale": 0.95,
         "limbThickness": 1.02,
-        "armLength": 0.96
+        "armLength": 0.96,
+        "neckScale": 1.04,
+        "faceJaw": 0.3,
+        "faceBrow": -0.35,
+        "faceSmile": -0.2
       },
       "ragdoll": {
         "version": 1,
         "rigId": "ual1",
-        "totalMassKg": 74.3832,
+        "totalMassKg": 75.1712,
         "bodies": [
           {
             "bone": "pelvis",
@@ -13713,20 +13719,20 @@
               0,
               0
             ],
-            "massKg": 12.9568,
+            "massKg": 13.0148,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0466,
-                0.0884,
-                0.0197
+                0.0887,
+                0.0196
               ],
               "b": [
                 0.0466,
-                0.0884,
-                0.0197
+                0.0887,
+                0.0196
               ],
-              "radius": 0.1342
+              "radius": 0.1345
             },
             "joint": null,
             "collisionGroup": 1
@@ -13736,23 +13742,23 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0,
-              0.2543,
-              -0.0003
+              0.2553,
+              -0.0005
             ],
-            "massKg": 10.3149,
+            "massKg": 10.5635,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0096,
-                0.0858,
-                0.0169
+                0.0878,
+                0.0167
               ],
               "b": [
                 0.0096,
-                0.0858,
-                0.0169
+                0.0878,
+                0.0167
               ],
-              "radius": 0.0786
+              "radius": 0.0796
             },
             "joint": {
               "type": "cone_twist",
@@ -13784,23 +13790,23 @@
             "parentBody": "spine_01",
             "parentAnchor": [
               0,
-              0.1997,
-              -0.018
+              0.2045,
+              -0.0185
             ],
-            "massKg": 14.5849,
+            "massKg": 14.6703,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0397,
-                0.0099,
+                0.01,
                 0.0254
               ],
               "b": [
                 0.0397,
-                0.0099,
+                0.01,
                 0.0254
               ],
-              "radius": 0.1313
+              "radius": 0.1317
             },
             "joint": {
               "type": "cone_twist",
@@ -13832,8 +13838,8 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0,
-              0.2428,
-              0.008
+              0.2442,
+              0.0082
             ],
             "massKg": 4.5012,
             "collider": {
@@ -13880,21 +13886,21 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0.124,
-              0.058,
+              0.0585,
               0.0255
             ],
-            "massKg": 2.3941,
+            "massKg": 2.4256,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0197,
-                0.0582,
-                -0.0061
+                0.059,
+                -0.006
               ],
               "b": [
                 -0.0198,
-                0.2299,
-                -0.0032
+                0.233,
+                -0.0031
               ],
               "radius": 0.0496
             },
@@ -13928,20 +13934,20 @@
             "parentBody": "upperarm_l",
             "parentAnchor": [
               0,
-              0.281,
+              0.2847,
               -0.0006
             ],
-            "massKg": 1.534,
+            "massKg": 1.5542,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.001,
-                0.0426,
+                0.0432,
                 0.0015
               ],
               "b": [
                 -0.001,
-                0.2112,
+                0.214,
                 -0.0014
               ],
               "radius": 0.0375
@@ -13976,7 +13982,7 @@
             "parentBody": "lowerarm_l",
             "parentAnchor": [
               0,
-              0.241,
+              0.2442,
               0.0005
             ],
             "massKg": 0.6127,
@@ -14024,21 +14030,21 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               -0.124,
-              0.058,
+              0.0585,
               0.0255
             ],
-            "massKg": 2.3941,
+            "massKg": 2.4256,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0197,
-                0.0582,
-                -0.0061
+                0.059,
+                -0.006
               ],
               "b": [
                 0.0198,
-                0.2299,
-                -0.0032
+                0.233,
+                -0.0031
               ],
               "radius": 0.0496
             },
@@ -14072,20 +14078,20 @@
             "parentBody": "upperarm_r",
             "parentAnchor": [
               0,
-              0.281,
+              0.2847,
               -0.0006
             ],
-            "massKg": 1.534,
+            "massKg": 1.5542,
             "collider": {
               "type": "capsule",
               "a": [
                 0.001,
-                0.0426,
+                0.0432,
                 0.0015
               ],
               "b": [
                 0.001,
-                0.2112,
+                0.214,
                 -0.0014
               ],
               "radius": 0.0375
@@ -14120,7 +14126,7 @@
             "parentBody": "lowerarm_r",
             "parentAnchor": [
               0,
-              0.241,
+              0.2442,
               0.0005
             ],
             "massKg": 0.6127,
@@ -14168,20 +14174,20 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0.0943,
-              0.0557,
-              0.0105
+              0.0559,
+              0.0104
             ],
-            "massKg": 7.0987,
+            "massKg": 7.1992,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0115,
-                0.0589,
+                0.0597,
                 -0.0033
               ],
               "b": [
                 -0.0115,
-                0.3327,
+                0.3374,
                 -0.0051
               ],
               "radius": 0.1782
@@ -14216,21 +14222,21 @@
             "parentBody": "thigh_l",
             "parentAnchor": [
               0,
-              0.3977,
-              0.0005
+              0.4034,
+              0.0004
             ],
-            "massKg": 3.2369,
+            "massKg": 3.2827,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0017,
-                0.0697,
+                0.0706,
                 0.0086
               ],
               "b": [
                 -0.0017,
-                0.37,
-                -0.0155
+                0.3752,
+                -0.0159
               ],
               "radius": 0.0599
             },
@@ -14264,8 +14270,8 @@
             "parentBody": "calf_l",
             "parentAnchor": [
               0,
-              0.4083,
-              0.0054
+              0.414,
+              0.005
             ],
             "massKg": 1.1363,
             "collider": {
@@ -14312,20 +14318,20 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               -0.0943,
-              0.0557,
-              0.0105
+              0.0559,
+              0.0104
             ],
-            "massKg": 7.0987,
+            "massKg": 7.1992,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0115,
-                0.0589,
+                0.0597,
                 -0.0033
               ],
               "b": [
                 0.0115,
-                0.3327,
+                0.3374,
                 -0.0051
               ],
               "radius": 0.1782
@@ -14360,21 +14366,21 @@
             "parentBody": "thigh_r",
             "parentAnchor": [
               0,
-              0.3977,
-              0.0005
+              0.4034,
+              0.0004
             ],
-            "massKg": 3.2369,
+            "massKg": 3.2827,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0017,
-                0.0697,
+                0.0706,
                 0.0086
               ],
               "b": [
                 0.0017,
-                0.37,
-                -0.0155
+                0.3752,
+                -0.0159
               ],
               "radius": 0.0599
             },
@@ -14408,8 +14414,8 @@
             "parentBody": "calf_r",
             "parentAnchor": [
               0,
-              0.4083,
-              0.0054
+              0.414,
+              0.005
             ],
             "massKg": 1.1363,
             "collider": {
@@ -14527,7 +14533,7 @@
       "rigId": "ual1",
       "clip": "Walk_Loop",
       "body": "body_heavy",
-      "head": "head_cheerful",
+      "head": "head_trimmed_beard",
       "hair": "hair_short_part",
       "torso": "torso_ww2_field_jacket",
       "legs": "legs_ww2_field_trousers",
@@ -14552,7 +14558,11 @@
         "waistScale": 1,
         "headScale": 0.95,
         "limbThickness": 1.06,
-        "armLength": 1.02
+        "armLength": 1.02,
+        "faceJaw": 0.5,
+        "faceNose": 0.35,
+        "faceBrow": -0.2,
+        "faceSmile": 0.3
       },
       "ragdoll": {
         "version": 1,
@@ -14699,7 +14709,7 @@
               ],
               "b": [
                 0,
-                0.2164,
+                0.2163,
                 -0.0051
               ],
               "radius": 0.1416
@@ -15381,7 +15391,7 @@
       "rigId": "ual1",
       "clip": "Walk_Loop",
       "body": "body_athletic",
-      "head": "head_stern",
+      "head": "head_mustache",
       "hair": "hair_short_part",
       "torso": "torso_ww2_rail_bibs",
       "legs": "legs_ww2_field_trousers",
@@ -15399,19 +15409,24 @@
         "eye": "#1f2634"
       },
       "proportions": {
-        "height": 0.9294,
+        "height": 0.910812,
         "legRatio": 0.88,
-        "shoulderWidth": 0.96,
+        "build": 0.15,
+        "shoulderWidth": 0.98,
         "torsoBulk": 1,
         "waistScale": 1,
         "headScale": 0.95,
         "limbThickness": 1.02,
-        "armLength": 0.96
+        "armLength": 0.96,
+        "faceJaw": 0.4,
+        "faceNose": 0.35,
+        "faceBrow": -0.15,
+        "faceSmile": 0.2
       },
       "ragdoll": {
         "version": 1,
         "rigId": "ual1",
-        "totalMassKg": 73.1176,
+        "totalMassKg": 71.6651,
         "bodies": [
           {
             "bone": "pelvis",
@@ -15421,20 +15436,20 @@
               0,
               0
             ],
-            "massKg": 13.2519,
+            "massKg": 13.1238,
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0466,
-                0.0901,
-                0.0193
+                -0.0465,
+                0.0897,
+                0.0207
               ],
               "b": [
-                0.0466,
-                0.0901,
-                0.0193
+                0.0465,
+                0.0897,
+                0.0207
               ],
-              "radius": 0.1305
+              "radius": 0.1309
             },
             "joint": null,
             "collisionGroup": 1
@@ -15444,23 +15459,23 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0,
-              0.2597,
-              -0.0017
+              0.2573,
+              -0.0011
             ],
-            "massKg": 11.5787,
+            "massKg": 11.0302,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0098,
-                0.0959,
-                0.0157
+                0.0915,
+                0.0166
               ],
               "b": [
                 0.0098,
-                0.0959,
-                0.0157
+                0.0915,
+                0.0166
               ],
-              "radius": 0.0926
+              "radius": 0.0903
             },
             "joint": {
               "type": "cone_twist",
@@ -15492,23 +15507,23 @@
             "parentBody": "spine_01",
             "parentAnchor": [
               0,
-              0.224,
-              -0.021
+              0.2135,
+              -0.0197
             ],
-            "massKg": 13.779,
+            "massKg": 13.7593,
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0422,
-                0.0103,
-                0.0254
+                -0.0427,
+                0.0101,
+                0.0258
               ],
               "b": [
-                0.0422,
-                0.0103,
-                0.0254
+                0.0427,
+                0.0101,
+                0.0258
               ],
-              "radius": 0.1253
+              "radius": 0.1248
             },
             "joint": {
               "type": "cone_twist",
@@ -15540,8 +15555,8 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0,
-              0.2496,
-              0.0082
+              0.2467,
+              0.0081
             ],
             "massKg": 4.5012,
             "collider": {
@@ -15587,22 +15602,22 @@
             "bone": "upperarm_l",
             "parentBody": "spine_03",
             "parentAnchor": [
-              0.105,
-              0.0606,
-              0.0256
+              0.1063,
+              0.0595,
+              0.0255
             ],
-            "massKg": 2.3479,
+            "massKg": 2.2843,
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0197,
-                0.0571,
+                -0.0199,
+                0.056,
                 -0.0061
               ],
               "b": [
-                -0.0198,
-                0.2255,
-                -0.0033
+                -0.02,
+                0.219,
+                -0.0034
               ],
               "radius": 0.0535
             },
@@ -15636,21 +15651,21 @@
             "parentBody": "upperarm_l",
             "parentAnchor": [
               0,
-              0.2756,
-              -0.0007
+              0.2681,
+              -0.0009
             ],
-            "massKg": 1.5044,
+            "massKg": 1.4636,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.001,
-                0.0418,
-                0.0015
+                0.0407,
+                0.0016
               ],
               "b": [
                 -0.001,
-                0.2071,
-                -0.0013
+                0.2014,
+                -0.0012
               ],
               "radius": 0.039
             },
@@ -15684,8 +15699,8 @@
             "parentBody": "lowerarm_l",
             "parentAnchor": [
               0,
-              0.2363,
-              0.0006
+              0.2299,
+              0.0007
             ],
             "massKg": 0.6127,
             "collider": {
@@ -15731,22 +15746,22 @@
             "bone": "upperarm_r",
             "parentBody": "spine_03",
             "parentAnchor": [
-              -0.105,
-              0.0606,
-              0.0256
+              -0.1063,
+              0.0595,
+              0.0255
             ],
-            "massKg": 2.3479,
+            "massKg": 2.2843,
             "collider": {
               "type": "capsule",
               "a": [
-                0.0197,
-                0.0571,
+                0.0199,
+                0.056,
                 -0.0061
               ],
               "b": [
-                0.0198,
-                0.2255,
-                -0.0033
+                0.02,
+                0.219,
+                -0.0034
               ],
               "radius": 0.0535
             },
@@ -15780,21 +15795,21 @@
             "parentBody": "upperarm_r",
             "parentAnchor": [
               0,
-              0.2756,
-              -0.0007
+              0.2681,
+              -0.0009
             ],
-            "massKg": 1.5044,
+            "massKg": 1.4636,
             "collider": {
               "type": "capsule",
               "a": [
                 0.001,
-                0.0418,
-                0.0015
+                0.0407,
+                0.0016
               ],
               "b": [
                 0.001,
-                0.2071,
-                -0.0013
+                0.2014,
+                -0.0012
               ],
               "radius": 0.039
             },
@@ -15828,8 +15843,8 @@
             "parentBody": "lowerarm_r",
             "parentAnchor": [
               0,
-              0.2363,
-              0.0006
+              0.2299,
+              0.0007
             ],
             "massKg": 0.6127,
             "collider": {
@@ -15876,20 +15891,20 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0.0943,
-              0.0568,
-              0.0102
+              0.0564,
+              0.0103
             ],
-            "massKg": 6.4576,
+            "massKg": 6.2696,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0115,
-                0.0536,
-                -0.0033
+                0.0521,
+                -0.0032
               ],
               "b": [
                 -0.0115,
-                0.2879,
+                0.2795,
                 -0.0048
               ],
               "radius": 0.0595
@@ -15924,21 +15939,21 @@
             "parentBody": "thigh_l",
             "parentAnchor": [
               0,
-              0.3618,
-              0.0007
+              0.3513,
+              0.0008
             ],
-            "massKg": 2.9446,
+            "massKg": 2.8588,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0017,
-                0.0635,
-                0.0091
+                0.0617,
+                0.0093
               ],
               "b": [
                 -0.0017,
-                0.3367,
-                -0.0128
+                0.3268,
+                -0.012
               ],
               "radius": 0.0648
             },
@@ -15972,8 +15987,8 @@
             "parentBody": "calf_l",
             "parentAnchor": [
               -0.0001,
-              0.3717,
-              0.0084
+              0.3609,
+              0.0092
             ],
             "massKg": 1.1363,
             "collider": {
@@ -16020,20 +16035,20 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               -0.0943,
-              0.0568,
-              0.0102
+              0.0564,
+              0.0103
             ],
-            "massKg": 6.4576,
+            "massKg": 6.2696,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0115,
-                0.0536,
-                -0.0033
+                0.0521,
+                -0.0032
               ],
               "b": [
                 0.0115,
-                0.2879,
+                0.2795,
                 -0.0048
               ],
               "radius": 0.0595
@@ -16068,21 +16083,21 @@
             "parentBody": "thigh_r",
             "parentAnchor": [
               0,
-              0.3618,
-              0.0007
+              0.3513,
+              0.0008
             ],
-            "massKg": 2.9446,
+            "massKg": 2.8588,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0017,
-                0.0635,
-                0.0091
+                0.0617,
+                0.0093
               ],
               "b": [
                 0.0017,
-                0.3367,
-                -0.0128
+                0.3268,
+                -0.012
               ],
               "radius": 0.0648
             },
@@ -16116,8 +16131,8 @@
             "parentBody": "calf_r",
             "parentAnchor": [
               0.0001,
-              0.3717,
-              0.0084
+              0.3609,
+              0.0092
             ],
             "massKg": 1.1363,
             "collider": {
@@ -16235,7 +16250,7 @@
       "rigId": "ual1",
       "clip": "Idle_Loop",
       "body": "body_slim",
-      "head": "head_cheerful",
+      "head": "head_angular",
       "hair": "hair_short_part",
       "torso": "torso_ww2_orderly_wrap",
       "legs": "legs_ww2_field_trousers",
@@ -16253,19 +16268,22 @@
         "eye": "#1f2634"
       },
       "proportions": {
-        "height": 0.9294,
+        "height": 0.873636,
         "legRatio": 0.88,
         "shoulderWidth": 1.04,
         "torsoBulk": 1,
-        "waistScale": 1,
+        "waistScale": 0.92,
         "headScale": 0.95,
         "limbThickness": 1.02,
-        "armLength": 0.96
+        "armLength": 0.96,
+        "faceJaw": -0.35,
+        "faceBrow": 0.15,
+        "faceSmile": 0.35
       },
       "ragdoll": {
         "version": 1,
         "rigId": "ual1",
-        "totalMassKg": 62.9227,
+        "totalMassKg": 57.2838,
         "bodies": [
           {
             "bone": "pelvis",
@@ -16275,20 +16293,20 @@
               0,
               0
             ],
-            "massKg": 11.3083,
+            "massKg": 10.5851,
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0423,
-                0.0894,
-                0.0165
+                -0.0408,
+                0.0871,
+                0.0171
               ],
               "b": [
-                0.0423,
-                0.0894,
-                0.0165
+                0.0408,
+                0.0871,
+                0.0171
               ],
-              "radius": 0.1268
+              "radius": 0.125
             },
             "joint": null,
             "collisionGroup": 1
@@ -16298,23 +16316,23 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0,
-              0.2597,
-              -0.0017
+              0.2526,
+              0.0002
             ],
-            "massKg": 9.8805,
+            "massKg": 7.3628,
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0058,
-                0.0956,
-                0.0134
+                -0.0054,
+                0.0823,
+                0.0133
               ],
               "b": [
-                0.0058,
-                0.0956,
-                0.0134
+                0.0054,
+                0.0823,
+                0.0133
               ],
-              "radius": 0.0803
+              "radius": 0.0716
             },
             "joint": {
               "type": "cone_twist",
@@ -16346,23 +16364,23 @@
             "parentBody": "spine_01",
             "parentAnchor": [
               0,
-              0.224,
-              -0.021
+              0.1922,
+              -0.0176
             ],
-            "massKg": 12.2871,
+            "massKg": 11.8249,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0438,
-                0.0104,
+                0.0099,
                 0.0231
               ],
               "b": [
                 0.0438,
-                0.0104,
+                0.0099,
                 0.0231
               ],
-              "radius": 0.1232
+              "radius": 0.1209
             },
             "joint": {
               "type": "cone_twist",
@@ -16394,8 +16412,8 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0,
-              0.2496,
-              0.0082
+              0.2408,
+              0.0079
             ],
             "massKg": 3.841,
             "collider": {
@@ -16408,7 +16426,7 @@
               "b": [
                 0,
                 0.2247,
-                -0.0053
+                -0.0052
               ],
               "radius": 0.1227
             },
@@ -16442,21 +16460,21 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0.1128,
-              0.0606,
-              0.0256
+              0.0573,
+              0.0255
             ],
-            "massKg": 2.0035,
+            "massKg": 1.8407,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0177,
-                0.0537,
+                0.0494,
                 -0.006
               ],
               "b": [
                 -0.0177,
-                0.229,
-                -0.0031
+                0.2104,
+                -0.0034
               ],
               "radius": 0.0548
             },
@@ -16489,22 +16507,22 @@
             "bone": "lowerarm_l",
             "parentBody": "upperarm_l",
             "parentAnchor": [
-              0,
-              0.2756,
-              -0.0007
+              0.0001,
+              0.2532,
+              -0.0011
             ],
-            "massKg": 1.2837,
+            "massKg": 1.1794,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0009,
-                0.0394,
-                0.0015
+                0.0362,
+                0.0016
               ],
               "b": [
                 -0.0008,
-                0.2094,
-                -0.0014
+                0.1924,
+                -0.0011
               ],
               "radius": 0.0251
             },
@@ -16538,8 +16556,8 @@
             "parentBody": "lowerarm_l",
             "parentAnchor": [
               0,
-              0.2363,
-              0.0006
+              0.2171,
+              0.0009
             ],
             "massKg": 0.5228,
             "collider": {
@@ -16586,21 +16604,21 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               -0.1128,
-              0.0606,
-              0.0256
+              0.0573,
+              0.0255
             ],
-            "massKg": 2.0035,
+            "massKg": 1.8407,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0177,
-                0.0537,
+                0.0494,
                 -0.006
               ],
               "b": [
                 0.0177,
-                0.229,
-                -0.0031
+                0.2104,
+                -0.0034
               ],
               "radius": 0.0548
             },
@@ -16633,22 +16651,22 @@
             "bone": "lowerarm_r",
             "parentBody": "upperarm_r",
             "parentAnchor": [
-              0,
-              0.2756,
-              -0.0007
+              -0.0001,
+              0.2532,
+              -0.0011
             ],
-            "massKg": 1.2837,
+            "massKg": 1.1794,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0009,
-                0.0394,
-                0.0015
+                0.0362,
+                0.0016
               ],
               "b": [
                 0.0008,
-                0.2094,
-                -0.0014
+                0.1924,
+                -0.0011
               ],
               "radius": 0.0251
             },
@@ -16682,8 +16700,8 @@
             "parentBody": "lowerarm_r",
             "parentAnchor": [
               0,
-              0.2363,
-              0.0006
+              0.2171,
+              0.0009
             ],
             "massKg": 0.5228,
             "collider": {
@@ -16729,22 +16747,22 @@
             "bone": "thigh_l",
             "parentBody": "pelvis",
             "parentAnchor": [
-              0.0943,
-              0.0568,
-              0.0102
+              0.0909,
+              0.0554,
+              0.0106
             ],
-            "massKg": 5.5105,
+            "massKg": 5.0292,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0116,
-                0.0503,
-                -0.0032
+                0.0459,
+                -0.0031
               ],
               "b": [
                 -0.0116,
-                0.2912,
-                -0.0049
+                0.2658,
+                -0.0047
               ],
               "radius": 0.0595
             },
@@ -16778,21 +16796,21 @@
             "parentBody": "thigh_l",
             "parentAnchor": [
               0,
-              0.3618,
-              0.0007
+              0.3302,
+              0.0009
             ],
-            "massKg": 2.5127,
+            "massKg": 2.2932,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0018,
-                0.0606,
-                0.0093
+                0.0554,
+                0.0097
               ],
               "b": [
                 -0.0018,
-                0.3396,
-                -0.0132
+                0.3101,
+                -0.0108
               ],
               "radius": 0.0648
             },
@@ -16826,8 +16844,8 @@
             "parentBody": "calf_l",
             "parentAnchor": [
               -0.0001,
-              0.3717,
-              0.0084
+              0.3395,
+              0.011
             ],
             "massKg": 0.9696,
             "collider": {
@@ -16873,22 +16891,22 @@
             "bone": "thigh_r",
             "parentBody": "pelvis",
             "parentAnchor": [
-              -0.0943,
-              0.0568,
-              0.0102
+              -0.0909,
+              0.0554,
+              0.0106
             ],
-            "massKg": 5.5105,
+            "massKg": 5.0292,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0116,
-                0.0503,
-                -0.0032
+                0.0459,
+                -0.0031
               ],
               "b": [
                 0.0116,
-                0.2912,
-                -0.0049
+                0.2658,
+                -0.0047
               ],
               "radius": 0.0595
             },
@@ -16922,21 +16940,21 @@
             "parentBody": "thigh_r",
             "parentAnchor": [
               0,
-              0.3618,
-              0.0007
+              0.3302,
+              0.0009
             ],
-            "massKg": 2.5127,
+            "massKg": 2.2932,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0018,
-                0.0606,
-                0.0093
+                0.0554,
+                0.0097
               ],
               "b": [
                 0.0018,
-                0.3396,
-                -0.0132
+                0.3101,
+                -0.0108
               ],
               "radius": 0.0648
             },
@@ -16970,8 +16988,8 @@
             "parentBody": "calf_r",
             "parentAnchor": [
               0.0001,
-              0.3717,
-              0.0084
+              0.3395,
+              0.0109
             ],
             "massKg": 0.9696,
             "collider": {
@@ -17107,19 +17125,22 @@
         "eye": "#2a3d52"
       },
       "proportions": {
-        "height": 0.938694,
+        "height": 0.947988,
         "legRatio": 0.94,
         "shoulderWidth": 1.12,
         "torsoBulk": 1.08,
         "waistScale": 1,
         "headScale": 0.95,
         "limbThickness": 1.06,
-        "armLength": 0.96
+        "armLength": 0.96,
+        "faceJaw": 0.45,
+        "faceBrow": -0.25,
+        "faceSmile": 0.15
       },
       "ragdoll": {
         "version": 1,
         "rigId": "ual1",
-        "totalMassKg": 77.5058,
+        "totalMassKg": 78.3366,
         "bodies": [
           {
             "bone": "pelvis",
@@ -17129,20 +17150,20 @@
               0,
               0
             ],
-            "massKg": 13.0495,
+            "massKg": 13.1083,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0466,
-                0.0881,
-                0.0203
+                0.0885,
+                0.0202
               ],
               "b": [
                 0.0466,
-                0.0881,
-                0.0203
+                0.0885,
+                0.0202
               ],
-              "radius": 0.1295
+              "radius": 0.1298
             },
             "joint": null,
             "collisionGroup": 1
@@ -17152,23 +17173,23 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0,
-              0.2534,
-              0.0007
+              0.2545,
+              0.0005
             ],
-            "massKg": 10.3093,
+            "massKg": 10.5639,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0055,
-                0.0839,
-                0.0175
+                0.0859,
+                0.0173
               ],
               "b": [
                 0.0055,
-                0.0839,
-                0.0175
+                0.0859,
+                0.0173
               ],
-              "radius": 0.0854
+              "radius": 0.0864
             },
             "joint": {
               "type": "cone_twist",
@@ -17200,23 +17221,23 @@
             "parentBody": "spine_01",
             "parentAnchor": [
               0,
-              0.1949,
-              -0.0174
+              0.1997,
+              -0.018
             ],
-            "massKg": 15.9534,
+            "massKg": 16.0473,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0586,
-                0.0098,
+                0.0099,
                 0.0274
               ],
               "b": [
                 0.0586,
-                0.0098,
+                0.0099,
                 0.0274
               ],
-              "radius": 0.1405
+              "radius": 0.1409
             },
             "joint": {
               "type": "cone_twist",
@@ -17248,8 +17269,8 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0,
-              0.2415,
-              0.0076
+              0.2428,
+              0.0077
             ],
             "massKg": 4.5012,
             "collider": {
@@ -17296,20 +17317,20 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0.1243,
-              0.0574,
+              0.0579,
               0.0281
             ],
-            "massKg": 2.5609,
+            "massKg": 2.5951,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0205,
-                0.0574,
-                -0.0064
+                0.0582,
+                -0.0063
               ],
               "b": [
                 -0.0206,
-                0.2269,
+                0.2299,
                 -0.0035
               ],
               "radius": 0.0517
@@ -17344,21 +17365,21 @@
             "parentBody": "upperarm_l",
             "parentAnchor": [
               0,
-              0.2773,
+              0.281,
               -0.0009
             ],
-            "massKg": 1.6106,
+            "massKg": 1.6321,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0011,
-                0.042,
+                0.0426,
                 0.0016
               ],
               "b": [
                 -0.0011,
-                0.2084,
-                -0.0012
+                0.2112,
+                -0.0013
               ],
               "radius": 0.0393
             },
@@ -17392,7 +17413,7 @@
             "parentBody": "lowerarm_l",
             "parentAnchor": [
               0,
-              0.2378,
+              0.241,
               0.0007
             ],
             "massKg": 0.6386,
@@ -17440,20 +17461,20 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               -0.1243,
-              0.0574,
+              0.0579,
               0.0281
             ],
-            "massKg": 2.5609,
+            "massKg": 2.5951,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0205,
-                0.0574,
-                -0.0064
+                0.0582,
+                -0.0063
               ],
               "b": [
                 0.0206,
-                0.2269,
+                0.2299,
                 -0.0035
               ],
               "radius": 0.0517
@@ -17488,21 +17509,21 @@
             "parentBody": "upperarm_r",
             "parentAnchor": [
               0,
-              0.2773,
+              0.281,
               -0.0009
             ],
-            "massKg": 1.6106,
+            "massKg": 1.6321,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0011,
-                0.042,
+                0.0426,
                 0.0016
               ],
               "b": [
                 0.0011,
-                0.2084,
-                -0.0012
+                0.2112,
+                -0.0013
               ],
               "radius": 0.0393
             },
@@ -17536,7 +17557,7 @@
             "parentBody": "lowerarm_r",
             "parentAnchor": [
               0,
-              0.2378,
+              0.241,
               0.0007
             ],
             "massKg": 0.6386,
@@ -17584,20 +17605,20 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0.0943,
-              0.0556,
+              0.0558,
               0.0108
             ],
-            "massKg": 7.4817,
+            "massKg": 7.5891,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0118,
-                0.058,
+                0.0589,
                 -0.0034
               ],
               "b": [
                 -0.0118,
-                0.3121,
+                0.3165,
                 -0.0051
               ],
               "radius": 0.0633
@@ -17632,21 +17653,21 @@
             "parentBody": "thigh_l",
             "parentAnchor": [
               0,
-              0.3921,
+              0.3977,
               0.0006
             ],
-            "massKg": 3.3953,
+            "massKg": 3.444,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0018,
-                0.0687,
-                0.0092
+                0.0697,
+                0.0091
               ],
               "b": [
                 -0.0017,
-                0.3648,
-                -0.0146
+                0.37,
+                -0.015
               ],
               "radius": 0.0669
             },
@@ -17680,8 +17701,8 @@
             "parentBody": "calf_l",
             "parentAnchor": [
               0,
-              0.4026,
-              0.0071
+              0.4084,
+              0.0066
             ],
             "massKg": 1.159,
             "collider": {
@@ -17728,20 +17749,20 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               -0.0943,
-              0.0556,
+              0.0558,
               0.0108
             ],
-            "massKg": 7.4817,
+            "massKg": 7.5891,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0118,
-                0.058,
+                0.0589,
                 -0.0034
               ],
               "b": [
                 0.0118,
-                0.3121,
+                0.3165,
                 -0.0051
               ],
               "radius": 0.0633
@@ -17776,21 +17797,21 @@
             "parentBody": "thigh_r",
             "parentAnchor": [
               0,
-              0.3921,
+              0.3977,
               0.0006
             ],
-            "massKg": 3.3953,
+            "massKg": 3.444,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0018,
-                0.0687,
-                0.0092
+                0.0697,
+                0.0091
               ],
               "b": [
                 0.0017,
-                0.3648,
-                -0.0146
+                0.37,
+                -0.015
               ],
               "radius": 0.0669
             },
@@ -17824,8 +17845,8 @@
             "parentBody": "calf_r",
             "parentAnchor": [
               0,
-              0.4026,
-              0.0071
+              0.4084,
+              0.0066
             ],
             "massKg": 1.159,
             "collider": {
@@ -17961,19 +17982,22 @@
         "eye": "#2e5d8c"
       },
       "proportions": {
-        "height": 0.920106,
+        "height": 0.910812,
         "legRatio": 0.95,
         "shoulderWidth": 1.08,
         "torsoBulk": 1.04,
         "waistScale": 1,
         "headScale": 0.95,
         "limbThickness": 1.02,
-        "armLength": 0.96
+        "armLength": 0.96,
+        "faceJaw": -0.1,
+        "faceBrow": 0.2,
+        "faceSmile": 0.55
       },
       "ragdoll": {
         "version": 1,
         "rigId": "ual1",
-        "totalMassKg": 72.279,
+        "totalMassKg": 71.4895,
         "bodies": [
           {
             "bone": "pelvis",
@@ -17983,20 +18007,20 @@
               0,
               0
             ],
-            "massKg": 12.7151,
+            "massKg": 12.658,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0466,
-                0.0869,
-                0.0201
+                0.0866,
+                0.0202
               ],
               "b": [
                 0.0466,
-                0.0869,
-                0.0201
+                0.0866,
+                0.0202
               ],
-              "radius": 0.1278
+              "radius": 0.1275
             },
             "joint": null,
             "collisionGroup": 1
@@ -18006,23 +18030,23 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0,
-              0.2498,
-              0.0009
+              0.2488,
+              0.0012
             ],
-            "massKg": 9.3916,
+            "massKg": 9.1443,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0054,
-                0.0776,
-                0.0181
+                0.0756,
+                0.0184
               ],
               "b": [
                 0.0054,
-                0.0776,
-                0.0181
+                0.0756,
+                0.0184
               ],
-              "radius": 0.0632
+              "radius": 0.0624
             },
             "joint": {
               "type": "cone_twist",
@@ -18054,10 +18078,10 @@
             "parentBody": "spine_01",
             "parentAnchor": [
               0,
-              0.1797,
-              -0.0155
+              0.175,
+              -0.0149
             ],
-            "massKg": 14.6322,
+            "massKg": 14.5459,
             "collider": {
               "type": "capsule",
               "a": [
@@ -18070,7 +18094,7 @@
                 0.0096,
                 0.0264
               ],
-              "radius": 0.1609
+              "radius": 0.1604
             },
             "joint": {
               "type": "cone_twist",
@@ -18102,8 +18126,8 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0,
-              0.2373,
-              0.0077
+              0.2359,
+              0.0076
             ],
             "massKg": 4.5012,
             "collider": {
@@ -18150,21 +18174,21 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0.1185,
-              0.0559,
+              0.0554,
               0.0267
             ],
-            "massKg": 2.2967,
+            "massKg": 2.2652,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0197,
-                0.0558,
+                0.0551,
                 -0.0061
               ],
               "b": [
                 -0.0198,
-                0.2206,
-                -0.0033
+                0.2176,
+                -0.0034
               ],
               "radius": 0.0506
             },
@@ -18198,20 +18222,20 @@
             "parentBody": "upperarm_l",
             "parentAnchor": [
               0,
-              0.2696,
-              -0.0008
+              0.2659,
+              -0.0009
             ],
-            "massKg": 1.4716,
+            "massKg": 1.4514,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.001,
-                0.0409,
-                0.0015
+                0.0403,
+                0.0016
               ],
               "b": [
                 -0.001,
-                0.2026,
+                0.1998,
                 -0.0012
               ],
               "radius": 0.0379
@@ -18246,8 +18270,8 @@
             "parentBody": "lowerarm_l",
             "parentAnchor": [
               0,
-              0.2312,
-              0.0007
+              0.228,
+              0.0008
             ],
             "massKg": 0.6127,
             "collider": {
@@ -18294,21 +18318,21 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               -0.1185,
-              0.0559,
+              0.0554,
               0.0267
             ],
-            "massKg": 2.2967,
+            "massKg": 2.2652,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0197,
-                0.0558,
+                0.0551,
                 -0.0061
               ],
               "b": [
                 0.0198,
-                0.2206,
-                -0.0033
+                0.2176,
+                -0.0034
               ],
               "radius": 0.0506
             },
@@ -18342,20 +18366,20 @@
             "parentBody": "upperarm_r",
             "parentAnchor": [
               0,
-              0.2696,
-              -0.0008
+              0.2659,
+              -0.0009
             ],
-            "massKg": 1.4716,
+            "massKg": 1.4514,
             "collider": {
               "type": "capsule",
               "a": [
                 0.001,
-                0.0409,
-                0.0015
+                0.0403,
+                0.0016
               ],
               "b": [
                 0.001,
-                0.2026,
+                0.1998,
                 -0.0012
               ],
               "radius": 0.0379
@@ -18390,8 +18414,8 @@
             "parentBody": "lowerarm_r",
             "parentAnchor": [
               0,
-              0.2312,
-              0.0007
+              0.228,
+              0.0008
             ],
             "massKg": 0.6127,
             "collider": {
@@ -18438,21 +18462,21 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0.0943,
-              0.0548,
-              0.0107
+              0.0546,
+              0.0108
             ],
-            "massKg": 6.8698,
+            "massKg": 6.7683,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0115,
-                0.057,
+                0.0561,
                 -0.0033
               ],
               "b": [
                 -0.0115,
-                0.3063,
-                -0.005
+                0.3018,
+                -0.0049
               ],
               "radius": 0.0595
             },
@@ -18486,21 +18510,21 @@
             "parentBody": "thigh_l",
             "parentAnchor": [
               0,
-              0.3849,
+              0.3792,
               0.0006
             ],
-            "massKg": 3.1325,
+            "massKg": 3.0862,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0017,
-                0.0675,
-                0.0088
+                0.0665,
+                0.0089
               ],
               "b": [
                 -0.0017,
-                0.3581,
-                -0.0145
+                0.3528,
+                -0.0141
               ],
               "radius": 0.0648
             },
@@ -18534,8 +18558,8 @@
             "parentBody": "calf_l",
             "parentAnchor": [
               0,
-              0.3952,
-              0.0065
+              0.3894,
+              0.0069
             ],
             "massKg": 1.1363,
             "collider": {
@@ -18582,21 +18606,21 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               -0.0943,
-              0.0548,
-              0.0107
+              0.0546,
+              0.0108
             ],
-            "massKg": 6.8698,
+            "massKg": 6.7683,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0115,
-                0.057,
+                0.0561,
                 -0.0033
               ],
               "b": [
                 0.0115,
-                0.3063,
-                -0.005
+                0.3018,
+                -0.0049
               ],
               "radius": 0.0595
             },
@@ -18630,21 +18654,21 @@
             "parentBody": "thigh_r",
             "parentAnchor": [
               0,
-              0.3849,
+              0.3792,
               0.0006
             ],
-            "massKg": 3.1325,
+            "massKg": 3.0862,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0017,
-                0.0675,
-                0.0088
+                0.0665,
+                0.0089
               ],
               "b": [
                 0.0017,
-                0.3581,
-                -0.0145
+                0.3528,
+                -0.0141
               ],
               "radius": 0.0648
             },
@@ -18678,8 +18702,8 @@
             "parentBody": "calf_r",
             "parentAnchor": [
               0,
-              0.3952,
-              0.0065
+              0.3894,
+              0.0069
             ],
             "massKg": 1.1363,
             "collider": {
@@ -18797,7 +18821,7 @@
       "rigId": "ual1",
       "clip": "Pistol_Idle_Loop",
       "body": "body_heavy",
-      "head": "head_stern",
+      "head": "head_trimmed_beard",
       "hair": "hair_short_part",
       "torso": "torso_ww2_paratrooper_smock",
       "legs": "legs_ww2_jump_trousers",
@@ -18815,19 +18839,23 @@
         "eye": "#1f2634"
       },
       "proportions": {
-        "height": 0.947988,
+        "height": 0.966576,
         "legRatio": 0.93,
+        "build": 0.18,
         "shoulderWidth": 1.16,
         "torsoBulk": 1.1,
         "waistScale": 1,
         "headScale": 0.95,
         "limbThickness": 1.08,
-        "armLength": 0.96
+        "armLength": 0.96,
+        "faceJaw": 0.55,
+        "faceBrow": -0.45,
+        "faceSmile": -0.25
       },
       "ragdoll": {
         "version": 1,
         "rigId": "ual1",
-        "totalMassKg": 94.4766,
+        "totalMassKg": 96.4824,
         "bodies": [
           {
             "bone": "pelvis",
@@ -18837,20 +18865,20 @@
               0,
               0
             ],
-            "massKg": 15.5534,
+            "massKg": 15.6944,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0462,
-                0.091,
-                0.0283
+                0.0917,
+                0.0281
               ],
               "b": [
                 0.0462,
-                0.091,
-                0.0283
+                0.0917,
+                0.0281
               ],
-              "radius": 0.1374
+              "radius": 0.1381
             },
             "joint": null,
             "collisionGroup": 1
@@ -18860,23 +18888,23 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0,
-              0.2558,
-              0.0005
+              0.258,
+              -0.0001
             ],
-            "massKg": 12.8337,
+            "massKg": 13.4451,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0428,
-                0.0886,
-                0.0195
+                0.0926,
+                0.019
               ],
               "b": [
                 0.0428,
-                0.0886,
-                0.0195
+                0.0926,
+                0.019
               ],
-              "radius": 0.0878
+              "radius": 0.09
             },
             "joint": {
               "type": "cone_twist",
@@ -18908,23 +18936,23 @@
             "parentBody": "spine_01",
             "parentAnchor": [
               0,
-              0.2055,
-              -0.0187
+              0.2152,
+              -0.0199
             ],
-            "massKg": 19.794,
+            "massKg": 20.028,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.1204,
-                0.0098,
+                0.01,
                 0.0308
               ],
               "b": [
                 0.0648,
-                0.0098,
+                0.01,
                 0.0308
               ],
-              "radius": 0.2014
+              "radius": 0.2025
             },
             "joint": {
               "type": "cone_twist",
@@ -18956,8 +18984,8 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0,
-              0.2445,
-              0.0077
+              0.2472,
+              0.0078
             ],
             "massKg": 5.2814,
             "collider": {
@@ -19004,21 +19032,21 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0.13,
-              0.0585,
+              0.0596,
               0.0288
             ],
-            "massKg": 3.1703,
+            "massKg": 3.2538,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0224,
-                0.0615,
+                0.0631,
                 -0.0065
               ],
               "b": [
                 -0.0226,
-                0.2271,
-                -0.0036
+                0.2331,
+                -0.0035
               ],
               "radius": 0.0527
             },
@@ -19052,21 +19080,21 @@
             "parentBody": "upperarm_l",
             "parentAnchor": [
               0,
-              0.2814,
-              -0.001
+              0.2888,
+              -0.0009
             ],
-            "massKg": 1.9763,
+            "massKg": 2.0284,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0011,
-                0.043,
+                0.0442,
                 0.0016
               ],
               "b": [
                 -0.001,
-                0.211,
-                -0.0013
+                0.2166,
+                -0.0014
               ],
               "radius": 0.0399
             },
@@ -19100,8 +19128,8 @@
             "parentBody": "lowerarm_l",
             "parentAnchor": [
               0,
-              0.2413,
-              0.0007
+              0.2476,
+              0.0006
             ],
             "massKg": 0.7648,
             "collider": {
@@ -19148,21 +19176,21 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               -0.13,
-              0.0585,
+              0.0596,
               0.0288
             ],
-            "massKg": 3.1703,
+            "massKg": 3.2538,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0224,
-                0.0615,
+                0.0631,
                 -0.0065
               ],
               "b": [
                 0.0226,
-                0.2271,
-                -0.0036
+                0.2331,
+                -0.0035
               ],
               "radius": 0.0527
             },
@@ -19196,21 +19224,21 @@
             "parentBody": "upperarm_r",
             "parentAnchor": [
               0,
-              0.2814,
-              -0.001
+              0.2888,
+              -0.0009
             ],
-            "massKg": 1.9763,
+            "massKg": 2.0284,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0011,
-                0.043,
+                0.0442,
                 0.0016
               ],
               "b": [
                 0.001,
-                0.211,
-                -0.0013
+                0.2166,
+                -0.0014
               ],
               "radius": 0.0399
             },
@@ -19244,8 +19272,8 @@
             "parentBody": "lowerarm_r",
             "parentAnchor": [
               0,
-              0.2413,
-              0.0007
+              0.2476,
+              0.0006
             ],
             "massKg": 0.7648,
             "collider": {
@@ -19292,20 +19320,20 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0.0943,
-              0.0561,
-              0.0108
+              0.0565,
+              0.0107
             ],
-            "massKg": 9.1012,
+            "massKg": 9.3587,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0119,
-                0.0589,
+                0.0606,
                 -0.0035
               ],
               "b": [
                 -0.0119,
-                0.3125,
+                0.3213,
                 -0.0052
               ],
               "radius": 0.0644
@@ -19340,21 +19368,21 @@
             "parentBody": "thigh_l",
             "parentAnchor": [
               0,
-              0.3935,
-              0.0007
+              0.4046,
+              0.0006
             ],
-            "massKg": 4.121,
+            "massKg": 4.2376,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0018,
-                0.0697,
-                0.0094
+                0.0716,
+                0.0092
               ],
               "b": [
                 -0.0017,
-                0.3655,
-                -0.0144
+                0.3758,
+                -0.0152
               ],
               "radius": 0.0679
             },
@@ -19388,8 +19416,8 @@
             "parentBody": "calf_l",
             "parentAnchor": [
               0,
-              0.4041,
-              0.0076
+              0.4155,
+              0.0067
             ],
             "massKg": 1.3733,
             "collider": {
@@ -19436,20 +19464,20 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               -0.0943,
-              0.0561,
-              0.0108
+              0.0565,
+              0.0107
             ],
-            "massKg": 9.1012,
+            "massKg": 9.3587,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0119,
-                0.0589,
+                0.0606,
                 -0.0035
               ],
               "b": [
                 0.0119,
-                0.3125,
+                0.3213,
                 -0.0052
               ],
               "radius": 0.0644
@@ -19484,21 +19512,21 @@
             "parentBody": "thigh_r",
             "parentAnchor": [
               0,
-              0.3935,
-              0.0007
+              0.4046,
+              0.0006
             ],
-            "massKg": 4.121,
+            "massKg": 4.2376,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0018,
-                0.0697,
-                0.0094
+                0.0716,
+                0.0092
               ],
               "b": [
                 0.0017,
-                0.3655,
-                -0.0144
+                0.3758,
+                -0.0152
               ],
               "radius": 0.0679
             },
@@ -19532,8 +19560,8 @@
             "parentBody": "calf_r",
             "parentAnchor": [
               0,
-              0.4041,
-              0.0076
+              0.4155,
+              0.0066
             ],
             "massKg": 1.3733,
             "collider": {
@@ -19651,7 +19679,7 @@
       "rigId": "ual1",
       "clip": "Ranged_2H_Aiming",
       "body": "body_athletic",
-      "head": "head_hero",
+      "head": "head_mustache",
       "hair": "hair_short_part",
       "torso": "torso_ww2_field_jacket",
       "legs": "legs_ww2_field_trousers",
@@ -19669,19 +19697,23 @@
         "eye": "#346b4c"
       },
       "proportions": {
-        "height": 0.9294,
+        "height": 0.938694,
         "legRatio": 0.96,
         "shoulderWidth": 1,
         "torsoBulk": 1,
         "waistScale": 1,
         "headScale": 0.95,
         "limbThickness": 1,
-        "armLength": 0.96
+        "armLength": 0.96,
+        "faceJaw": 0.15,
+        "faceNose": 0.2,
+        "faceBrow": 0.1,
+        "faceSmile": 0.25
       },
       "ragdoll": {
         "version": 1,
         "rigId": "ual1",
-        "totalMassKg": 70.3303,
+        "totalMassKg": 71.0916,
         "bodies": [
           {
             "bone": "pelvis",
@@ -19691,20 +19723,20 @@
               0,
               0
             ],
-            "massKg": 12.6294,
+            "massKg": 12.6851,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0466,
-                0.0868,
-                0.0199
+                0.0871,
+                0.0198
               ],
               "b": [
                 0.0466,
-                0.0868,
-                0.0199
+                0.0871,
+                0.0198
               ],
-              "radius": 0.1274
+              "radius": 0.1277
             },
             "joint": null,
             "collisionGroup": 1
@@ -19714,23 +19746,23 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0,
-              0.2495,
-              0.0006
+              0.2506,
+              0.0003
             ],
-            "massKg": 9.2307,
+            "massKg": 9.4708,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0422,
-                0.0771,
-                0.018
+                0.0791,
+                0.0178
               ],
               "b": [
                 0.0422,
-                0.0771,
-                0.018
+                0.0791,
+                0.0178
               ],
-              "radius": 0.0611
+              "radius": 0.0619
             },
             "joint": {
               "type": "cone_twist",
@@ -19762,10 +19794,10 @@
             "parentBody": "spine_01",
             "parentAnchor": [
               0,
-              0.1788,
-              -0.0154
+              0.1834,
+              -0.0159
             ],
-            "massKg": 13.3327,
+            "massKg": 13.4101,
             "collider": {
               "type": "capsule",
               "a": [
@@ -19778,7 +19810,7 @@
                 0.0097,
                 0.0254
               ],
-              "radius": 0.1887
+              "radius": 0.1893
             },
             "joint": {
               "type": "cone_twist",
@@ -19810,8 +19842,8 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0,
-              0.237,
-              0.0078
+              0.2383,
+              0.0079
             ],
             "massKg": 4.5012,
             "collider": {
@@ -19858,20 +19890,20 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0.1072,
-              0.0558,
+              0.0563,
               0.0254
             ],
-            "massKg": 2.2307,
+            "massKg": 2.2609,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0193,
-                0.0565,
+                0.0573,
                 -0.0059
               ],
               "b": [
                 -0.0194,
-                0.2233,
+                0.2264,
                 -0.0031
               ],
               "radius": 0.0477
@@ -19906,20 +19938,20 @@
             "parentBody": "upperarm_l",
             "parentAnchor": [
               0,
-              0.2729,
-              -0.0007
+              0.2766,
+              -0.0006
             ],
-            "massKg": 1.4434,
+            "massKg": 1.4629,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.001,
-                0.0414,
+                0.0419,
                 0.0015
               ],
               "b": [
                 -0.001,
-                0.2051,
+                0.2079,
                 -0.0013
               ],
               "radius": 0.0369
@@ -19954,8 +19986,8 @@
             "parentBody": "lowerarm_l",
             "parentAnchor": [
               0,
-              0.2341,
-              0.0006
+              0.2372,
+              0.0005
             ],
             "massKg": 0.6,
             "collider": {
@@ -20002,20 +20034,20 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               -0.1072,
-              0.0558,
+              0.0563,
               0.0254
             ],
-            "massKg": 2.2307,
+            "massKg": 2.2609,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0193,
-                0.0565,
+                0.0573,
                 -0.0059
               ],
               "b": [
                 0.0194,
-                0.2233,
+                0.2264,
                 -0.0031
               ],
               "radius": 0.0477
@@ -20050,20 +20082,20 @@
             "parentBody": "upperarm_r",
             "parentAnchor": [
               0,
-              0.2729,
-              -0.0007
+              0.2766,
+              -0.0006
             ],
-            "massKg": 1.4434,
+            "massKg": 1.4629,
             "collider": {
               "type": "capsule",
               "a": [
                 0.001,
-                0.0414,
+                0.0419,
                 0.0015
               ],
               "b": [
                 0.001,
-                0.2051,
+                0.2079,
                 -0.0013
               ],
               "radius": 0.0369
@@ -20098,8 +20130,8 @@
             "parentBody": "lowerarm_r",
             "parentAnchor": [
               0,
-              0.2341,
-              0.0006
+              0.2372,
+              0.0005
             ],
             "massKg": 0.6,
             "collider": {
@@ -20146,20 +20178,20 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0.0943,
-              0.0547,
+              0.0549,
               0.0106
             ],
-            "massKg": 6.8072,
+            "massKg": 6.9063,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0113,
-                0.0584,
+                0.0593,
                 -0.0032
               ],
               "b": [
                 -0.0113,
-                0.3141,
+                0.3187,
                 -0.005
               ],
               "radius": 0.0585
@@ -20194,21 +20226,21 @@
             "parentBody": "thigh_l",
             "parentAnchor": [
               0,
-              0.3947,
+              0.4005,
               0.0004
             ],
-            "massKg": 3.1119,
+            "massKg": 3.1572,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0017,
-                0.0691,
-                0.0085
+                0.0701,
+                0.0084
               ],
               "b": [
                 -0.0016,
-                0.3672,
-                -0.0155
+                0.3725,
+                -0.0159
               ],
               "radius": 0.0638
             },
@@ -20242,8 +20274,8 @@
             "parentBody": "calf_l",
             "parentAnchor": [
               0,
-              0.4051,
-              0.0051
+              0.411,
+              0.0046
             ],
             "massKg": 1.125,
             "collider": {
@@ -20290,20 +20322,20 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               -0.0943,
-              0.0547,
+              0.0549,
               0.0106
             ],
-            "massKg": 6.8072,
+            "massKg": 6.9063,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0113,
-                0.0584,
+                0.0593,
                 -0.0032
               ],
               "b": [
                 0.0113,
-                0.3141,
+                0.3187,
                 -0.005
               ],
               "radius": 0.0585
@@ -20338,21 +20370,21 @@
             "parentBody": "thigh_r",
             "parentAnchor": [
               0,
-              0.3947,
+              0.4005,
               0.0004
             ],
-            "massKg": 3.1119,
+            "massKg": 3.1572,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0017,
-                0.0691,
-                0.0085
+                0.0701,
+                0.0084
               ],
               "b": [
                 0.0016,
-                0.3672,
-                -0.0155
+                0.3725,
+                -0.0159
               ],
               "radius": 0.0638
             },
@@ -20386,8 +20418,8 @@
             "parentBody": "calf_r",
             "parentAnchor": [
               0,
-              0.4051,
-              0.0051
+              0.411,
+              0.0046
             ],
             "massKg": 1.125,
             "collider": {
@@ -20505,7 +20537,7 @@
       "rigId": "ual1",
       "clip": "Pistol_Idle_Loop",
       "body": "body_athletic",
-      "head": "head_hero",
+      "head": "head_angular",
       "hair": "hair_swept",
       "torso": "torso_ww2_bomber_jacket",
       "legs": "legs_ww2_officer_breeches",
@@ -20523,19 +20555,23 @@
         "eye": "#4888b0"
       },
       "proportions": {
-        "height": 0.938694,
+        "height": 0.947988,
         "legRatio": 0.94,
         "shoulderWidth": 1.12,
         "torsoBulk": 1.06,
-        "waistScale": 1,
+        "waistScale": 0.94,
         "headScale": 0.95,
         "limbThickness": 1.04,
-        "armLength": 0.96
+        "armLength": 0.96,
+        "faceJaw": 0.35,
+        "faceNose": 0.15,
+        "faceBrow": -0.1,
+        "faceSmile": 0.4
       },
       "ragdoll": {
         "version": 1,
         "rigId": "ual1",
-        "totalMassKg": 75.9619,
+        "totalMassKg": 75.3882,
         "bodies": [
           {
             "bone": "pelvis",
@@ -20545,20 +20581,20 @@
               0,
               0
             ],
-            "massKg": 12.9741,
+            "massKg": 12.6806,
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0466,
-                0.0881,
-                0.0201
+                -0.0453,
+                0.0884,
+                0.02
               ],
               "b": [
-                0.0466,
-                0.0881,
-                0.0201
+                0.0453,
+                0.0884,
+                0.02
               ],
-              "radius": 0.1291
+              "radius": 0.1294
             },
             "joint": null,
             "collisionGroup": 1
@@ -20568,23 +20604,23 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0,
-              0.2533,
-              0.0004
+              0.2544,
+              0.0001
             ],
-            "massKg": 10.2483,
+            "massKg": 9.4666,
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0054,
-                0.0839,
-                0.0174
+                -0.0052,
+                0.0857,
+                0.0158
               ],
               "b": [
-                0.0054,
-                0.0839,
-                0.0174
+                0.0052,
+                0.0857,
+                0.0158
               ],
-              "radius": 0.0755
+              "radius": 0.0746
             },
             "joint": {
               "type": "cone_twist",
@@ -20616,23 +20652,23 @@
             "parentBody": "spine_01",
             "parentAnchor": [
               0,
-              0.1949,
-              -0.0174
+              0.1996,
+              -0.0184
             ],
-            "massKg": 15.5858,
+            "massKg": 15.6776,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0584,
-                0.0098,
+                0.0099,
                 0.0269
               ],
               "b": [
                 0.0584,
-                0.0098,
+                0.0099,
                 0.0269
               ],
-              "radius": 0.1391
+              "radius": 0.1395
             },
             "joint": {
               "type": "cone_twist",
@@ -20664,8 +20700,8 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0,
-              0.2415,
-              0.0077
+              0.2428,
+              0.0078
             ],
             "massKg": 4.5012,
             "collider": {
@@ -20712,21 +20748,21 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0.1242,
-              0.0575,
+              0.058,
               0.0274
             ],
-            "massKg": 2.4607,
+            "massKg": 2.4936,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0201,
-                0.0574,
+                0.0582,
                 -0.0062
               ],
               "b": [
                 -0.0202,
-                0.2269,
-                -0.0034
+                0.2299,
+                -0.0033
               ],
               "radius": 0.0527
             },
@@ -20760,20 +20796,20 @@
             "parentBody": "upperarm_l",
             "parentAnchor": [
               0,
-              0.2773,
+              0.281,
               -0.0008
             ],
-            "massKg": 1.5618,
+            "massKg": 1.5827,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.001,
-                0.042,
+                0.0426,
                 0.0016
               ],
               "b": [
                 -0.001,
-                0.2084,
+                0.2112,
                 -0.0013
               ],
               "radius": 0.0396
@@ -20808,8 +20844,8 @@
             "parentBody": "lowerarm_l",
             "parentAnchor": [
               0,
-              0.2378,
-              0.0007
+              0.241,
+              0.0006
             ],
             "massKg": 0.6256,
             "collider": {
@@ -20856,21 +20892,21 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               -0.1242,
-              0.0575,
+              0.058,
               0.0274
             ],
-            "massKg": 2.4607,
+            "massKg": 2.4936,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0201,
-                0.0574,
+                0.0582,
                 -0.0062
               ],
               "b": [
                 0.0202,
-                0.2269,
-                -0.0034
+                0.2299,
+                -0.0033
               ],
               "radius": 0.0527
             },
@@ -20904,20 +20940,20 @@
             "parentBody": "upperarm_r",
             "parentAnchor": [
               0,
-              0.2773,
+              0.281,
               -0.0008
             ],
-            "massKg": 1.5618,
+            "massKg": 1.5827,
             "collider": {
               "type": "capsule",
               "a": [
                 0.001,
-                0.042,
+                0.0426,
                 0.0016
               ],
               "b": [
                 0.001,
-                0.2084,
+                0.2112,
                 -0.0013
               ],
               "radius": 0.0396
@@ -20952,8 +20988,8 @@
             "parentBody": "lowerarm_r",
             "parentAnchor": [
               0,
-              0.2378,
-              0.0007
+              0.241,
+              0.0006
             ],
             "massKg": 0.6256,
             "collider": {
@@ -20999,22 +21035,22 @@
             "bone": "thigh_l",
             "parentBody": "pelvis",
             "parentAnchor": [
-              0.0943,
-              0.0555,
-              0.0107
+              0.0917,
+              0.0558,
+              0.0106
             ],
-            "massKg": 7.2381,
+            "massKg": 7.342,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0116,
-                0.058,
+                0.0589,
                 -0.0034
               ],
               "b": [
                 -0.0116,
-                0.328,
-                -0.0051
+                0.3327,
+                -0.0052
               ],
               "radius": 0.0654
             },
@@ -21048,21 +21084,21 @@
             "parentBody": "thigh_l",
             "parentAnchor": [
               0,
-              0.3921,
-              0.0006
+              0.3977,
+              0.0005
             ],
-            "massKg": 3.2924,
+            "massKg": 3.3396,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0018,
-                0.0687,
+                0.0697,
                 0.0089
               ],
               "b": [
                 -0.0017,
-                0.3648,
-                -0.0148
+                0.37,
+                -0.0153
               ],
               "radius": 0.0609
             },
@@ -21096,8 +21132,8 @@
             "parentBody": "calf_l",
             "parentAnchor": [
               0,
-              0.4026,
-              0.0065
+              0.4083,
+              0.006
             ],
             "massKg": 1.1476,
             "collider": {
@@ -21143,22 +21179,22 @@
             "bone": "thigh_r",
             "parentBody": "pelvis",
             "parentAnchor": [
-              -0.0943,
-              0.0555,
-              0.0107
+              -0.0917,
+              0.0558,
+              0.0106
             ],
-            "massKg": 7.2381,
+            "massKg": 7.342,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0116,
-                0.058,
+                0.0589,
                 -0.0034
               ],
               "b": [
                 0.0116,
-                0.328,
-                -0.0051
+                0.3327,
+                -0.0052
               ],
               "radius": 0.0654
             },
@@ -21192,21 +21228,21 @@
             "parentBody": "thigh_r",
             "parentAnchor": [
               0,
-              0.3921,
-              0.0006
+              0.3977,
+              0.0005
             ],
-            "massKg": 3.2924,
+            "massKg": 3.3396,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0018,
-                0.0687,
+                0.0697,
                 0.0089
               ],
               "b": [
                 0.0017,
-                0.3648,
-                -0.0148
+                0.37,
+                -0.0153
               ],
               "radius": 0.0609
             },
@@ -21240,8 +21276,8 @@
             "parentBody": "calf_r",
             "parentAnchor": [
               0,
-              0.4026,
-              0.0065
+              0.4083,
+              0.006
             ],
             "massKg": 1.1476,
             "collider": {
@@ -21359,7 +21395,7 @@
       "rigId": "ual1",
       "clip": "Ranged_2H_Aiming",
       "body": "body_slim",
-      "head": "head_stern",
+      "head": "head_angular",
       "hair": "hair_short_part",
       "torso": "torso_ww2_paratrooper_smock",
       "legs": "legs_ww2_jump_trousers",
@@ -21384,7 +21420,11 @@
         "waistScale": 1,
         "headScale": 0.95,
         "limbThickness": 1,
-        "armLength": 0.96
+        "armLength": 0.96,
+        "faceJaw": -0.25,
+        "faceNose": 0.25,
+        "faceBrow": -0.4,
+        "faceSmile": -0.25
       },
       "ragdoll": {
         "version": 1,
@@ -22213,7 +22253,7 @@
       "rigId": "ual1",
       "clip": "Idle_Loop",
       "body": "body_athletic",
-      "head": "head_cheerful",
+      "head": "head_hero",
       "hair": "hair_short_part",
       "torso": "torso_ww2_field_jacket",
       "legs": "legs_ww2_field_trousers",
@@ -22231,19 +22271,23 @@
         "eye": "#2c4b66"
       },
       "proportions": {
-        "height": 0.9294,
+        "height": 0.892224,
         "legRatio": 0.95,
-        "shoulderWidth": 1.1,
-        "torsoBulk": 1.04,
-        "waistScale": 1,
+        "shoulderWidth": 1.08,
+        "torsoBulk": 1.02,
+        "waistScale": 0.95,
         "headScale": 0.95,
-        "limbThickness": 1.04,
-        "armLength": 0.96
+        "limbThickness": 1.02,
+        "armLength": 0.96,
+        "faceJaw": -0.2,
+        "faceNose": 0.2,
+        "faceBrow": 0.15,
+        "faceSmile": 0.45
       },
       "ragdoll": {
         "version": 1,
         "rigId": "ual1",
-        "totalMassKg": 74.3129,
+        "totalMassKg": 68.5202,
         "bodies": [
           {
             "bone": "pelvis",
@@ -22253,20 +22297,20 @@
               0,
               0
             ],
-            "massKg": 12.8468,
+            "massKg": 12.2617,
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0466,
-                0.0873,
-                0.0202
+                -0.0456,
+                0.0859,
+                0.0204
               ],
               "b": [
-                0.0466,
-                0.0873,
-                0.0202
+                0.0456,
+                0.0859,
+                0.0204
               ],
-              "radius": 0.1285
+              "radius": 0.127
             },
             "joint": null,
             "collisionGroup": 1
@@ -22276,23 +22320,23 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0,
-              0.251,
-              0.001
+              0.2467,
+              0.0017
             ],
-            "massKg": 9.6388,
+            "massKg": 7.885,
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0054,
-                0.0795,
-                0.0179
+                -0.0052,
+                0.0715,
+                0.0176
               ],
               "b": [
-                0.0054,
-                0.0795,
-                0.0179
+                0.0052,
+                0.0715,
+                0.0176
               ],
-              "radius": 0.0623
+              "radius": 0.0577
             },
             "joint": {
               "type": "cone_twist",
@@ -22324,23 +22368,23 @@
             "parentBody": "spine_01",
             "parentAnchor": [
               0,
-              0.1844,
-              -0.0161
+              0.1655,
+              -0.0141
             ],
-            "massKg": 14.8721,
+            "massKg": 14.0301,
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0421,
-                0.0097,
-                0.0264
+                -0.0414,
+                0.0095,
+                0.0259
               ],
               "b": [
-                0.0421,
-                0.0097,
-                0.0264
+                0.0414,
+                0.0095,
+                0.0259
               ],
-              "radius": 0.1748
+              "radius": 0.1711
             },
             "joint": {
               "type": "cone_twist",
@@ -22372,8 +22416,8 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0,
-              0.2386,
-              0.0077
+              0.2333,
+              0.0076
             ],
             "massKg": 4.5012,
             "collider": {
@@ -22419,24 +22463,24 @@
             "bone": "upperarm_l",
             "parentBody": "spine_03",
             "parentAnchor": [
-              0.1213,
-              0.0564,
-              0.0267
+              0.1185,
+              0.0544,
+              0.026
             ],
-            "massKg": 2.4249,
+            "massKg": 2.2021,
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0201,
-                0.0566,
-                -0.0062
+                -0.0197,
+                0.0535,
+                -0.0061
               ],
               "b": [
-                -0.0202,
-                0.2236,
-                -0.0034
+                -0.0198,
+                0.2115,
+                -0.0035
               ],
-              "radius": 0.0497
+              "radius": 0.0487
             },
             "joint": {
               "type": "cone_twist",
@@ -22468,23 +22512,23 @@
             "parentBody": "upperarm_l",
             "parentAnchor": [
               0,
-              0.2733,
-              -0.0009
+              0.2585,
+              -0.001
             ],
-            "massKg": 1.5391,
+            "massKg": 1.411,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.001,
-                0.0414,
+                0.0392,
                 0.0016
               ],
               "b": [
                 -0.001,
-                0.2054,
-                -0.0012
+                0.1943,
+                -0.0011
               ],
-              "radius": 0.0381
+              "radius": 0.0375
             },
             "joint": {
               "type": "hinge",
@@ -22516,23 +22560,23 @@
             "parentBody": "lowerarm_l",
             "parentAnchor": [
               0,
-              0.2344,
-              0.0007
+              0.2217,
+              0.0009
             ],
-            "massKg": 0.6256,
+            "massKg": 0.6127,
             "collider": {
               "type": "capsule",
               "a": [
-                0.0154,
+                0.0153,
                 0.0032,
-                0.0352
+                0.0349
               ],
               "b": [
-                0.0154,
-                0.1819,
-                0.0352
+                0.0153,
+                0.1807,
+                0.0349
               ],
-              "radius": 0.0345
+              "radius": 0.0342
             },
             "joint": {
               "type": "cone_twist",
@@ -22563,24 +22607,24 @@
             "bone": "upperarm_r",
             "parentBody": "spine_03",
             "parentAnchor": [
-              -0.1213,
-              0.0564,
-              0.0267
+              -0.1185,
+              0.0544,
+              0.026
             ],
-            "massKg": 2.4249,
+            "massKg": 2.2021,
             "collider": {
               "type": "capsule",
               "a": [
-                0.0201,
-                0.0566,
-                -0.0062
+                0.0197,
+                0.0535,
+                -0.0061
               ],
               "b": [
-                0.0202,
-                0.2236,
-                -0.0034
+                0.0198,
+                0.2115,
+                -0.0035
               ],
-              "radius": 0.0497
+              "radius": 0.0487
             },
             "joint": {
               "type": "cone_twist",
@@ -22612,23 +22656,23 @@
             "parentBody": "upperarm_r",
             "parentAnchor": [
               0,
-              0.2733,
-              -0.0009
+              0.2585,
+              -0.001
             ],
-            "massKg": 1.5391,
+            "massKg": 1.411,
             "collider": {
               "type": "capsule",
               "a": [
                 0.001,
-                0.0414,
+                0.0392,
                 0.0016
               ],
               "b": [
                 0.001,
-                0.2054,
-                -0.0012
+                0.1943,
+                -0.0011
               ],
-              "radius": 0.0381
+              "radius": 0.0375
             },
             "joint": {
               "type": "hinge",
@@ -22660,23 +22704,23 @@
             "parentBody": "lowerarm_r",
             "parentAnchor": [
               0,
-              0.2344,
-              0.0007
+              0.2217,
+              0.0009
             ],
-            "massKg": 0.6256,
+            "massKg": 0.6127,
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0154,
+                -0.0153,
                 0.0032,
-                0.0352
+                0.0349
               ],
               "b": [
-                -0.0154,
-                0.1819,
-                0.0352
+                -0.0153,
+                0.1807,
+                0.0349
               ],
-              "radius": 0.0345
+              "radius": 0.0342
             },
             "joint": {
               "type": "cone_twist",
@@ -22707,24 +22751,24 @@
             "bone": "thigh_l",
             "parentBody": "pelvis",
             "parentAnchor": [
-              0.0943,
-              0.055,
-              0.0108
+              0.0922,
+              0.0541,
+              0.0109
             ],
-            "massKg": 7.2101,
+            "massKg": 6.5653,
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0116,
-                0.0578,
-                -0.0034
+                -0.0115,
+                0.0545,
+                -0.0033
               ],
               "b": [
-                -0.0116,
-                0.3108,
-                -0.005
+                -0.0115,
+                0.2927,
+                -0.0049
               ],
-              "radius": 0.0605
+              "radius": 0.0595
             },
             "joint": {
               "type": "cone_twist",
@@ -22756,23 +22800,23 @@
             "parentBody": "thigh_l",
             "parentAnchor": [
               0,
-              0.3906,
-              0.0006
+              0.3679,
+              0.0007
             ],
-            "massKg": 3.2797,
+            "massKg": 2.9937,
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0018,
-                0.0685,
-                0.009
+                -0.0017,
+                0.0645,
+                0.0091
               ],
               "b": [
                 -0.0017,
-                0.3634,
-                -0.0147
+                0.3423,
+                -0.0133
               ],
-              "radius": 0.0658
+              "radius": 0.0648
             },
             "joint": {
               "type": "hinge",
@@ -22804,23 +22848,23 @@
             "parentBody": "calf_l",
             "parentAnchor": [
               0,
-              0.4011,
-              0.0066
+              0.3778,
+              0.0079
             ],
-            "massKg": 1.1476,
+            "massKg": 1.1363,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0031,
-                0.0345,
-                0.078
+                0.0346,
+                0.0779
               ],
               "b": [
                 0.0008,
-                0.1991,
-                -0.0197
+                0.1984,
+                -0.0193
               ],
-              "radius": 0.0719
+              "radius": 0.0717
             },
             "joint": {
               "type": "cone_twist",
@@ -22851,24 +22895,24 @@
             "bone": "thigh_r",
             "parentBody": "pelvis",
             "parentAnchor": [
-              -0.0943,
-              0.055,
-              0.0108
+              -0.0922,
+              0.0541,
+              0.0109
             ],
-            "massKg": 7.2101,
+            "massKg": 6.5653,
             "collider": {
               "type": "capsule",
               "a": [
-                0.0116,
-                0.0578,
-                -0.0034
+                0.0115,
+                0.0545,
+                -0.0033
               ],
               "b": [
-                0.0116,
-                0.3108,
-                -0.005
+                0.0115,
+                0.2927,
+                -0.0049
               ],
-              "radius": 0.0605
+              "radius": 0.0595
             },
             "joint": {
               "type": "cone_twist",
@@ -22900,23 +22944,23 @@
             "parentBody": "thigh_r",
             "parentAnchor": [
               0,
-              0.3906,
-              0.0006
+              0.3679,
+              0.0007
             ],
-            "massKg": 3.2797,
+            "massKg": 2.9937,
             "collider": {
               "type": "capsule",
               "a": [
-                0.0018,
-                0.0685,
-                0.009
+                0.0017,
+                0.0645,
+                0.0091
               ],
               "b": [
                 0.0017,
-                0.3634,
-                -0.0147
+                0.3423,
+                -0.0133
               ],
-              "radius": 0.0658
+              "radius": 0.0648
             },
             "joint": {
               "type": "hinge",
@@ -22948,23 +22992,23 @@
             "parentBody": "calf_r",
             "parentAnchor": [
               0,
-              0.4011,
-              0.0066
+              0.3778,
+              0.0079
             ],
-            "massKg": 1.1476,
+            "massKg": 1.1363,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0031,
-                0.0345,
-                0.078
+                0.0346,
+                0.0779
               ],
               "b": [
                 -0.0008,
-                0.1991,
-                -0.0197
+                0.1984,
+                -0.0193
               ],
-              "radius": 0.0719
+              "radius": 0.0717
             },
             "joint": {
               "type": "cone_twist",
@@ -23067,7 +23111,7 @@
       "rigId": "ual1",
       "clip": "Ranged_2H_Aiming",
       "body": "body_athletic",
-      "head": "head_stern",
+      "head": "head_trimmed_beard",
       "hair": "hair_short_part",
       "torso": "torso_ww2_winter_greatcoat",
       "legs": "legs_ww2_winter_boots",
@@ -23085,19 +23129,22 @@
         "eye": "#1f2634"
       },
       "proportions": {
-        "height": 0.9572820000000001,
+        "height": 0.97587,
         "legRatio": 0.96,
         "shoulderWidth": 1.02,
         "torsoBulk": 1.02,
         "waistScale": 1,
         "headScale": 0.95,
         "limbThickness": 1,
-        "armLength": 0.96
+        "armLength": 0.96,
+        "faceJaw": 0.6,
+        "faceBrow": -0.5,
+        "faceSmile": -0.3
       },
       "ragdoll": {
         "version": 1,
         "rigId": "ual1",
-        "totalMassKg": 73.1668,
+        "totalMassKg": 74.698,
         "bodies": [
           {
             "bone": "pelvis",
@@ -23107,20 +23154,20 @@
               0,
               0
             ],
-            "massKg": 12.7965,
+            "massKg": 12.908,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0466,
-                0.0878,
-                0.0196
+                0.0885,
+                0.0195
               ],
               "b": [
                 0.0466,
-                0.0878,
-                0.0196
+                0.0885,
+                0.0195
               ],
-              "radius": 0.1282
+              "radius": 0.1288
             },
             "joint": null,
             "collisionGroup": 1
@@ -23130,23 +23177,23 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0,
-              0.2526,
-              -0.0002
+              0.2547,
+              -0.0008
             ],
-            "massKg": 10.0107,
+            "massKg": 10.4937,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0054,
-                0.0829,
-                0.0174
+                0.0868,
+                0.0169
               ],
               "b": [
                 0.0054,
-                0.0829,
-                0.0174
+                0.0868,
+                0.0169
               ],
-              "radius": 0.085
+              "radius": 0.0871
             },
             "joint": {
               "type": "cone_twist",
@@ -23178,23 +23225,23 @@
             "parentBody": "spine_01",
             "parentAnchor": [
               0,
-              0.1927,
-              -0.0171
+              0.2019,
+              -0.0182
             ],
-            "massKg": 14.0574,
+            "massKg": 14.2176,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0395,
-                0.0098,
+                0.01,
                 0.0259
               ],
               "b": [
                 0.0395,
-                0.0098,
+                0.01,
                 0.0259
               ],
-              "radius": 0.134
+              "radius": 0.1348
             },
             "joint": {
               "type": "cone_twist",
@@ -23226,7 +23273,7 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0,
-              0.2409,
+              0.2435,
               0.0079
             ],
             "massKg": 4.5012,
@@ -23274,21 +23321,21 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0.1101,
-              0.0573,
+              0.0582,
               0.0261
             ],
-            "massKg": 2.3212,
+            "massKg": 2.3816,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0193,
-                0.0588,
+                0.0603,
                 -0.0059
               ],
               "b": [
                 -0.0194,
-                0.2324,
-                -0.003
+                0.2384,
+                -0.0029
               ],
               "radius": 0.0506
             },
@@ -23322,21 +23369,21 @@
             "parentBody": "upperarm_l",
             "parentAnchor": [
               0,
-              0.284,
-              -0.0005
+              0.2914,
+              -0.0004
             ],
-            "massKg": 1.502,
+            "massKg": 1.5411,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.001,
-                0.0431,
+                0.0442,
                 0.0015
               ],
               "b": [
                 -0.001,
-                0.2135,
-                -0.0014
+                0.219,
+                -0.0015
               ],
               "radius": 0.04
             },
@@ -23370,8 +23417,8 @@
             "parentBody": "lowerarm_l",
             "parentAnchor": [
               0,
-              0.2436,
-              0.0004
+              0.2499,
+              0.0003
             ],
             "massKg": 0.6,
             "collider": {
@@ -23418,21 +23465,21 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               -0.1101,
-              0.0573,
+              0.0582,
               0.0261
             ],
-            "massKg": 2.3212,
+            "massKg": 2.3816,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0193,
-                0.0588,
+                0.0603,
                 -0.0059
               ],
               "b": [
                 0.0194,
-                0.2324,
-                -0.003
+                0.2384,
+                -0.0029
               ],
               "radius": 0.0506
             },
@@ -23466,21 +23513,21 @@
             "parentBody": "upperarm_r",
             "parentAnchor": [
               0,
-              0.284,
-              -0.0005
+              0.2914,
+              -0.0004
             ],
-            "massKg": 1.502,
+            "massKg": 1.5411,
             "collider": {
               "type": "capsule",
               "a": [
                 0.001,
-                0.0431,
+                0.0442,
                 0.0015
               ],
               "b": [
                 0.001,
-                0.2135,
-                -0.0014
+                0.219,
+                -0.0015
               ],
               "radius": 0.04
             },
@@ -23514,8 +23561,8 @@
             "parentBody": "lowerarm_r",
             "parentAnchor": [
               0,
-              0.2436,
-              0.0004
+              0.2499,
+              0.0003
             ],
             "massKg": 0.6,
             "collider": {
@@ -23562,20 +23609,20 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0.0943,
-              0.0554,
-              0.0104
+              0.0558,
+              0.0103
             ],
-            "massKg": 7.1045,
+            "massKg": 7.3027,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0113,
-                0.061,
+                0.0627,
                 -0.0033
               ],
               "b": [
                 -0.0113,
-                0.3278,
+                0.337,
                 -0.0051
               ],
               "radius": 0.0612
@@ -23610,21 +23657,21 @@
             "parentBody": "thigh_l",
             "parentAnchor": [
               0,
-              0.4119,
-              0.0003
+              0.4234,
+              0.0002
             ],
-            "massKg": 3.2478,
+            "massKg": 3.3384,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0017,
-                0.0721,
-                0.0082
+                0.0741,
+                0.0081
               ],
               "b": [
                 -0.0016,
-                0.3832,
-                -0.0168
+                0.3938,
+                -0.0176
               ],
               "radius": 0.0644
             },
@@ -23658,8 +23705,8 @@
             "parentBody": "calf_l",
             "parentAnchor": [
               0,
-              0.4227,
-              0.0037
+              0.4344,
+              0.0027
             ],
             "massKg": 1.125,
             "collider": {
@@ -23706,20 +23753,20 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               -0.0943,
-              0.0554,
-              0.0104
+              0.0558,
+              0.0103
             ],
-            "massKg": 7.1045,
+            "massKg": 7.3027,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0113,
-                0.061,
+                0.0627,
                 -0.0033
               ],
               "b": [
                 0.0113,
-                0.3278,
+                0.337,
                 -0.0051
               ],
               "radius": 0.0612
@@ -23754,21 +23801,21 @@
             "parentBody": "thigh_r",
             "parentAnchor": [
               0,
-              0.4119,
-              0.0003
+              0.4234,
+              0.0002
             ],
-            "massKg": 3.2478,
+            "massKg": 3.3384,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0017,
-                0.0721,
-                0.0082
+                0.0741,
+                0.0081
               ],
               "b": [
                 0.0016,
-                0.3832,
-                -0.0168
+                0.3938,
+                -0.0176
               ],
               "radius": 0.0644
             },
@@ -23802,8 +23849,8 @@
             "parentBody": "calf_r",
             "parentAnchor": [
               0,
-              0.4227,
-              0.0037
+              0.4344,
+              0.0027
             ],
             "massKg": 1.125,
             "collider": {
@@ -23921,7 +23968,7 @@
       "rigId": "ual1",
       "clip": "Ranged_2H_Aiming",
       "body": "body_athletic",
-      "head": "head_stern",
+      "head": "head_trimmed_beard",
       "hair": "hair_short_part",
       "torso": "torso_ww2_winter_greatcoat",
       "legs": "legs_ww2_winter_boots",
@@ -23939,19 +23986,22 @@
         "eye": "#2e5d8c"
       },
       "proportions": {
-        "height": 0.9572820000000001,
+        "height": 0.966576,
         "legRatio": 0.96,
         "shoulderWidth": 1,
         "torsoBulk": 1,
         "waistScale": 1,
         "headScale": 0.95,
         "limbThickness": 1,
-        "armLength": 0.96
+        "armLength": 0.96,
+        "faceJaw": 0.45,
+        "faceNose": 0.3,
+        "faceBrow": -0.3
       },
       "ragdoll": {
         "version": 1,
         "rigId": "ual1",
-        "totalMassKg": 72.6143,
+        "totalMassKg": 73.3757,
         "bodies": [
           {
             "bone": "pelvis",
@@ -23961,20 +24011,20 @@
               0,
               0
             ],
-            "massKg": 12.7965,
+            "massKg": 12.8523,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0466,
-                0.0878,
-                0.0196
+                0.0881,
+                0.0195
               ],
               "b": [
                 0.0466,
-                0.0878,
-                0.0196
+                0.0881,
+                0.0195
               ],
-              "radius": 0.1282
+              "radius": 0.1285
             },
             "joint": null,
             "collisionGroup": 1
@@ -23984,23 +24034,23 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0,
-              0.2526,
-              -0.0002
+              0.2536,
+              -0.0005
             ],
-            "massKg": 9.9509,
+            "massKg": 10.1909,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0422,
-                0.0829,
-                0.0173
+                0.0848,
+                0.0171
               ],
               "b": [
                 0.0422,
-                0.0829,
-                0.0173
+                0.0848,
+                0.0171
               ],
-              "radius": 0.0849
+              "radius": 0.0859
             },
             "joint": {
               "type": "cone_twist",
@@ -24032,10 +24082,10 @@
             "parentBody": "spine_01",
             "parentAnchor": [
               0,
-              0.1927,
-              -0.0171
+              0.1973,
+              -0.0177
             ],
-            "massKg": 13.5647,
+            "massKg": 13.642,
             "collider": {
               "type": "capsule",
               "a": [
@@ -24048,7 +24098,7 @@
                 0.0099,
                 0.0254
               ],
-              "radius": 0.1904
+              "radius": 0.1909
             },
             "joint": {
               "type": "cone_twist",
@@ -24080,8 +24130,8 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0,
-              0.2409,
-              0.0079
+              0.2422,
+              0.008
             ],
             "massKg": 4.5012,
             "collider": {
@@ -24094,7 +24144,7 @@
               "b": [
                 0,
                 0.2389,
-                -0.0063
+                -0.0064
               ],
               "radius": 0.1234
             },
@@ -24128,21 +24178,21 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0.1072,
-              0.0573,
+              0.0578,
               0.0255
             ],
-            "massKg": 2.3212,
+            "massKg": 2.3514,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0193,
-                0.0588,
+                0.0596,
                 -0.0059
               ],
               "b": [
                 -0.0194,
-                0.2324,
-                -0.003
+                0.2354,
+                -0.0029
               ],
               "radius": 0.0506
             },
@@ -24176,21 +24226,21 @@
             "parentBody": "upperarm_l",
             "parentAnchor": [
               0,
-              0.284,
-              -0.0005
+              0.2877,
+              -0.0004
             ],
-            "massKg": 1.502,
+            "massKg": 1.5215,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.001,
-                0.0431,
+                0.0436,
                 0.0015
               ],
               "b": [
                 -0.001,
-                0.2135,
-                -0.0014
+                0.2162,
+                -0.0015
               ],
               "radius": 0.04
             },
@@ -24224,7 +24274,7 @@
             "parentBody": "lowerarm_l",
             "parentAnchor": [
               0,
-              0.2436,
+              0.2467,
               0.0004
             ],
             "massKg": 0.6,
@@ -24272,21 +24322,21 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               -0.1072,
-              0.0573,
+              0.0578,
               0.0255
             ],
-            "massKg": 2.3212,
+            "massKg": 2.3514,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0193,
-                0.0588,
+                0.0596,
                 -0.0059
               ],
               "b": [
                 0.0194,
-                0.2324,
-                -0.003
+                0.2354,
+                -0.0029
               ],
               "radius": 0.0506
             },
@@ -24320,21 +24370,21 @@
             "parentBody": "upperarm_r",
             "parentAnchor": [
               0,
-              0.284,
-              -0.0005
+              0.2877,
+              -0.0004
             ],
-            "massKg": 1.502,
+            "massKg": 1.5215,
             "collider": {
               "type": "capsule",
               "a": [
                 0.001,
-                0.0431,
+                0.0436,
                 0.0015
               ],
               "b": [
                 0.001,
-                0.2135,
-                -0.0014
+                0.2162,
+                -0.0015
               ],
               "radius": 0.04
             },
@@ -24368,7 +24418,7 @@
             "parentBody": "lowerarm_r",
             "parentAnchor": [
               0,
-              0.2436,
+              0.2467,
               0.0004
             ],
             "massKg": 0.6,
@@ -24416,20 +24466,20 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0.0943,
-              0.0554,
+              0.0556,
               0.0104
             ],
-            "massKg": 7.1045,
+            "massKg": 7.2036,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0113,
-                0.061,
+                0.0618,
                 -0.0033
               ],
               "b": [
                 -0.0113,
-                0.3278,
+                0.3324,
                 -0.0051
               ],
               "radius": 0.0612
@@ -24464,21 +24514,21 @@
             "parentBody": "thigh_l",
             "parentAnchor": [
               0,
-              0.4119,
+              0.4177,
               0.0003
             ],
-            "massKg": 3.2478,
+            "massKg": 3.2931,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0017,
-                0.0721,
-                0.0082
+                0.0731,
+                0.0081
               ],
               "b": [
                 -0.0016,
-                0.3832,
-                -0.0168
+                0.3885,
+                -0.0172
               ],
               "radius": 0.0644
             },
@@ -24512,8 +24562,8 @@
             "parentBody": "calf_l",
             "parentAnchor": [
               0,
-              0.4227,
-              0.0037
+              0.4286,
+              0.0032
             ],
             "massKg": 1.125,
             "collider": {
@@ -24560,20 +24610,20 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               -0.0943,
-              0.0554,
+              0.0556,
               0.0104
             ],
-            "massKg": 7.1045,
+            "massKg": 7.2036,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0113,
-                0.061,
+                0.0618,
                 -0.0033
               ],
               "b": [
                 0.0113,
-                0.3278,
+                0.3324,
                 -0.0051
               ],
               "radius": 0.0612
@@ -24608,21 +24658,21 @@
             "parentBody": "thigh_r",
             "parentAnchor": [
               0,
-              0.4119,
+              0.4177,
               0.0003
             ],
-            "massKg": 3.2478,
+            "massKg": 3.2931,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0017,
-                0.0721,
-                0.0082
+                0.0731,
+                0.0081
               ],
               "b": [
                 0.0016,
-                0.3832,
-                -0.0168
+                0.3885,
+                -0.0172
               ],
               "radius": 0.0644
             },
@@ -24656,8 +24706,8 @@
             "parentBody": "calf_r",
             "parentAnchor": [
               0,
-              0.4227,
-              0.0037
+              0.4286,
+              0.0032
             ],
             "massKg": 1.125,
             "collider": {
@@ -24775,7 +24825,7 @@
       "rigId": "ual1",
       "clip": "Pistol_Idle_Loop",
       "body": "body_athletic",
-      "head": "head_hero",
+      "head": "head_angular",
       "hair": "hair_short_part",
       "torso": "torso_ww2_field_jacket",
       "legs": "legs_ww2_officer_breeches",
@@ -24793,19 +24843,23 @@
         "eye": "#2e5d8c"
       },
       "proportions": {
-        "height": 0.938694,
+        "height": 0.9572820000000001,
         "legRatio": 0.94,
         "shoulderWidth": 1.12,
         "torsoBulk": 1.06,
         "waistScale": 1,
         "headScale": 0.95,
         "limbThickness": 1.04,
-        "armLength": 0.96
+        "armLength": 0.96,
+        "faceJaw": 0.45,
+        "faceNose": 0.25,
+        "faceBrow": -0.55,
+        "faceSmile": -0.35
       },
       "ragdoll": {
         "version": 1,
         "rigId": "ual1",
-        "totalMassKg": 75.9619,
+        "totalMassKg": 77.5877,
         "bodies": [
           {
             "bone": "pelvis",
@@ -24815,20 +24869,20 @@
               0,
               0
             ],
-            "massKg": 12.9741,
+            "massKg": 13.0909,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0466,
-                0.0881,
-                0.0201
+                0.0888,
+                0.0199
               ],
               "b": [
                 0.0466,
-                0.0881,
-                0.0201
+                0.0888,
+                0.0199
               ],
-              "radius": 0.1291
+              "radius": 0.1297
             },
             "joint": null,
             "collisionGroup": 1
@@ -24838,23 +24892,23 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0,
-              0.2533,
-              0.0004
+              0.2554,
+              -0.0002
             ],
-            "massKg": 10.2483,
+            "massKg": 10.7545,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0054,
-                0.0839,
-                0.0174
+                0.0878,
+                0.0169
               ],
               "b": [
                 0.0054,
-                0.0839,
-                0.0174
+                0.0878,
+                0.0169
               ],
-              "radius": 0.0641
+              "radius": 0.0657
             },
             "joint": {
               "type": "cone_twist",
@@ -24886,23 +24940,23 @@
             "parentBody": "spine_01",
             "parentAnchor": [
               0,
-              0.1949,
-              -0.0174
+              0.2045,
+              -0.0186
             ],
-            "massKg": 15.5858,
+            "massKg": 15.7693,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0427,
-                0.0098,
+                0.01,
                 0.0269
               ],
               "b": [
                 0.0427,
-                0.0098,
+                0.01,
                 0.0269
               ],
-              "radius": 0.1337
+              "radius": 0.1344
             },
             "joint": {
               "type": "cone_twist",
@@ -24934,8 +24988,8 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0,
-              0.2415,
-              0.0077
+              0.2442,
+              0.0078
             ],
             "massKg": 4.5012,
             "collider": {
@@ -24948,7 +25002,7 @@
               "b": [
                 0,
                 0.2236,
-                -0.0057
+                -0.0058
               ],
               "radius": 0.1514
             },
@@ -24982,21 +25036,21 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0.1242,
-              0.0575,
-              0.0274
+              0.0585,
+              0.0275
             ],
-            "massKg": 2.4607,
+            "massKg": 2.5265,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0201,
-                0.0574,
+                0.059,
                 -0.0062
               ],
               "b": [
                 -0.0202,
-                0.2269,
-                -0.0034
+                0.233,
+                -0.0033
               ],
               "radius": 0.0497
             },
@@ -25030,21 +25084,21 @@
             "parentBody": "upperarm_l",
             "parentAnchor": [
               0,
-              0.2773,
-              -0.0008
+              0.2847,
+              -0.0007
             ],
-            "massKg": 1.5618,
+            "massKg": 1.6035,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.001,
-                0.042,
-                0.0016
+                0.0432,
+                0.0015
               ],
               "b": [
                 -0.001,
-                0.2084,
-                -0.0013
+                0.214,
+                -0.0014
               ],
               "radius": 0.0381
             },
@@ -25078,8 +25132,8 @@
             "parentBody": "lowerarm_l",
             "parentAnchor": [
               0,
-              0.2378,
-              0.0007
+              0.2442,
+              0.0005
             ],
             "massKg": 0.6256,
             "collider": {
@@ -25126,21 +25180,21 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               -0.1242,
-              0.0575,
-              0.0274
+              0.0585,
+              0.0275
             ],
-            "massKg": 2.4607,
+            "massKg": 2.5265,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0201,
-                0.0574,
+                0.059,
                 -0.0062
               ],
               "b": [
                 0.0202,
-                0.2269,
-                -0.0034
+                0.233,
+                -0.0033
               ],
               "radius": 0.0497
             },
@@ -25174,21 +25228,21 @@
             "parentBody": "upperarm_r",
             "parentAnchor": [
               0,
-              0.2773,
-              -0.0008
+              0.2847,
+              -0.0007
             ],
-            "massKg": 1.5618,
+            "massKg": 1.6035,
             "collider": {
               "type": "capsule",
               "a": [
                 0.001,
-                0.042,
-                0.0016
+                0.0432,
+                0.0015
               ],
               "b": [
                 0.001,
-                0.2084,
-                -0.0013
+                0.214,
+                -0.0014
               ],
               "radius": 0.0381
             },
@@ -25222,8 +25276,8 @@
             "parentBody": "lowerarm_r",
             "parentAnchor": [
               0,
-              0.2378,
-              0.0007
+              0.2442,
+              0.0005
             ],
             "massKg": 0.6256,
             "collider": {
@@ -25270,21 +25324,21 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0.0943,
-              0.0555,
-              0.0107
+              0.056,
+              0.0106
             ],
-            "massKg": 7.2381,
+            "massKg": 7.4458,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0116,
-                0.058,
+                0.0597,
                 -0.0034
               ],
               "b": [
                 -0.0116,
-                0.328,
-                -0.0051
+                0.3374,
+                -0.0052
               ],
               "radius": 0.0654
             },
@@ -25318,21 +25372,21 @@
             "parentBody": "thigh_l",
             "parentAnchor": [
               0,
-              0.3921,
-              0.0006
+              0.4034,
+              0.0005
             ],
-            "massKg": 3.2924,
+            "massKg": 3.3869,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0018,
-                0.0687,
-                0.0089
+                0.0707,
+                0.0088
               ],
               "b": [
                 -0.0017,
-                0.3648,
-                -0.0148
+                0.3752,
+                -0.0157
               ],
               "radius": 0.0609
             },
@@ -25366,8 +25420,8 @@
             "parentBody": "calf_l",
             "parentAnchor": [
               0,
-              0.4026,
-              0.0065
+              0.4141,
+              0.0056
             ],
             "massKg": 1.1476,
             "collider": {
@@ -25414,21 +25468,21 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               -0.0943,
-              0.0555,
-              0.0107
+              0.056,
+              0.0106
             ],
-            "massKg": 7.2381,
+            "massKg": 7.4458,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0116,
-                0.058,
+                0.0597,
                 -0.0034
               ],
               "b": [
                 0.0116,
-                0.328,
-                -0.0051
+                0.3374,
+                -0.0052
               ],
               "radius": 0.0654
             },
@@ -25462,21 +25516,21 @@
             "parentBody": "thigh_r",
             "parentAnchor": [
               0,
-              0.3921,
-              0.0006
+              0.4034,
+              0.0005
             ],
-            "massKg": 3.2924,
+            "massKg": 3.3869,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0018,
-                0.0687,
-                0.0089
+                0.0707,
+                0.0088
               ],
               "b": [
                 0.0017,
-                0.3648,
-                -0.0148
+                0.3752,
+                -0.0157
               ],
               "radius": 0.0609
             },
@@ -25510,8 +25564,8 @@
             "parentBody": "calf_r",
             "parentAnchor": [
               0,
-              0.4026,
-              0.0065
+              0.4141,
+              0.0056
             ],
             "massKg": 1.1476,
             "collider": {
@@ -25647,19 +25701,23 @@
         "eye": "#346b4c"
       },
       "proportions": {
-        "height": 0.88293,
+        "height": 0.864342,
         "legRatio": 0.96,
         "shoulderWidth": 1.04,
         "torsoBulk": 0.96,
         "waistScale": 0.92,
         "headScale": 0.95,
         "limbThickness": 1,
-        "armLength": 0.96
+        "armLength": 0.96,
+        "faceJaw": -0.3,
+        "faceNose": -0.25,
+        "faceBrow": 0.25,
+        "faceSmile": 0.55
       },
       "ragdoll": {
         "version": 1,
         "rigId": "ual1",
-        "totalMassKg": 55.096,
+        "totalMassKg": 53.8622,
         "bodies": [
           {
             "bone": "pelvis",
@@ -25669,20 +25727,20 @@
               0,
               0
             ],
-            "massKg": 10.1599,
+            "massKg": 10.0682,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0398,
-                0.0844,
-                0.0175
+                0.0837,
+                0.0177
               ],
               "b": [
                 0.0398,
-                0.0844,
-                0.0175
+                0.0837,
+                0.0177
               ],
-              "radius": 0.164
+              "radius": 0.1633
             },
             "joint": null,
             "collisionGroup": 1
@@ -25692,23 +25750,23 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0,
-              0.2444,
-              0.0019
+              0.2423,
+              0.0024
             ],
-            "massKg": 5.876,
+            "massKg": 5.5247,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0054,
-                0.067,
-                0.0151
+                0.0632,
+                0.0155
               ],
               "b": [
                 0.0054,
-                0.067,
-                0.0151
+                0.0632,
+                0.0155
               ],
-              "radius": 0.0728
+              "radius": 0.0707
             },
             "joint": {
               "type": "cone_twist",
@@ -25740,23 +25798,23 @@
             "parentBody": "spine_01",
             "parentAnchor": [
               0,
-              0.1556,
-              -0.0131
+              0.1463,
+              -0.0119
             ],
-            "massKg": 10.7328,
+            "massKg": 10.6046,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0359,
-                0.0095,
+                0.0094,
                 0.0222
               ],
               "b": [
                 0.0359,
-                0.0095,
+                0.0094,
                 0.0222
               ],
-              "radius": 0.1214
+              "radius": 0.1207
             },
             "joint": {
               "type": "cone_twist",
@@ -25788,8 +25846,8 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0,
-              0.2305,
-              0.0078
+              0.2279,
+              0.0077
             ],
             "massKg": 3.841,
             "collider": {
@@ -25836,21 +25894,21 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0.1126,
-              0.0535,
+              0.0525,
               0.024
             ],
-            "massKg": 1.7747,
+            "massKg": 1.7232,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0173,
-                0.0496,
+                0.0482,
                 -0.0059
               ],
               "b": [
                 -0.0174,
-                0.2114,
-                -0.0032
+                0.2053,
+                -0.0033
               ],
               "radius": 0.0495
             },
@@ -25883,22 +25941,22 @@
             "bone": "lowerarm_l",
             "parentBody": "upperarm_l",
             "parentAnchor": [
-              0,
-              0.2545,
-              -0.001
+              0.0001,
+              0.2471,
+              -0.0011
             ],
-            "massKg": 1.1483,
+            "massKg": 1.115,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0009,
-                0.0364,
-                0.0015
+                0.0353,
+                0.0016
               ],
               "b": [
                 -0.0008,
-                0.1934,
-                -0.0011
+                0.1878,
+                -0.001
               ],
               "radius": 0.0247
             },
@@ -25932,8 +25990,8 @@
             "parentBody": "lowerarm_l",
             "parentAnchor": [
               0,
-              0.2182,
-              0.0008
+              0.2119,
+              0.001
             ],
             "massKg": 0.512,
             "collider": {
@@ -25980,21 +26038,21 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               -0.1126,
-              0.0535,
+              0.0525,
               0.024
             ],
-            "massKg": 1.7747,
+            "massKg": 1.7232,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0173,
-                0.0496,
+                0.0482,
                 -0.0059
               ],
               "b": [
                 0.0174,
-                0.2114,
-                -0.0032
+                0.2053,
+                -0.0033
               ],
               "radius": 0.0495
             },
@@ -26027,22 +26085,22 @@
             "bone": "lowerarm_r",
             "parentBody": "upperarm_r",
             "parentAnchor": [
-              0,
-              0.2545,
-              -0.001
+              -0.0001,
+              0.2471,
+              -0.0011
             ],
-            "massKg": 1.1483,
+            "massKg": 1.115,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0009,
-                0.0364,
-                0.0015
+                0.0353,
+                0.0016
               ],
               "b": [
                 0.0008,
-                0.1934,
-                -0.0011
+                0.1878,
+                -0.001
               ],
               "radius": 0.0247
             },
@@ -26076,8 +26134,8 @@
             "parentBody": "lowerarm_r",
             "parentAnchor": [
               0,
-              0.2182,
-              0.0008
+              0.2119,
+              0.001
             ],
             "massKg": 0.512,
             "collider": {
@@ -26124,21 +26182,21 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0.0909,
-              0.0536,
-              0.0109
+              0.0532,
+              0.011
             ],
-            "massKg": 5.386,
+            "massKg": 5.2168,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0114,
-                0.0509,
+                0.0493,
                 -0.0031
               ],
               "b": [
                 -0.0114,
-                0.4709,
-                -0.0062
+                0.4561,
+                -0.0061
               ],
               "radius": 0.1608
             },
@@ -26172,21 +26230,21 @@
             "parentBody": "thigh_l",
             "parentAnchor": [
               0,
-              0.366,
-              0.0006
+              0.3545,
+              0.0007
             ],
-            "massKg": 2.4622,
+            "massKg": 2.3848,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0018,
-                0.0613,
-                0.009
+                0.0594,
+                0.0091
               ],
               "b": [
                 -0.0017,
-                0.3435,
-                -0.0137
+                0.3327,
+                -0.0128
               ],
               "radius": 0.0535
             },
@@ -26219,9 +26277,9 @@
             "bone": "foot_l",
             "parentBody": "calf_l",
             "parentAnchor": [
-              0,
-              0.3759,
-              0.0074
+              -0.0001,
+              0.3642,
+              0.0084
             ],
             "massKg": 0.96,
             "collider": {
@@ -26268,21 +26326,21 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               -0.0909,
-              0.0536,
-              0.0109
+              0.0532,
+              0.011
             ],
-            "massKg": 5.386,
+            "massKg": 5.2168,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0114,
-                0.0509,
+                0.0493,
                 -0.0031
               ],
               "b": [
                 0.0114,
-                0.4709,
-                -0.0062
+                0.4561,
+                -0.0061
               ],
               "radius": 0.1608
             },
@@ -26316,21 +26374,21 @@
             "parentBody": "thigh_r",
             "parentAnchor": [
               0,
-              0.366,
-              0.0006
+              0.3545,
+              0.0007
             ],
-            "massKg": 2.4622,
+            "massKg": 2.3848,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0018,
-                0.0613,
-                0.009
+                0.0594,
+                0.0091
               ],
               "b": [
                 0.0017,
-                0.3435,
-                -0.0137
+                0.3327,
+                -0.0128
               ],
               "radius": 0.0535
             },
@@ -26363,9 +26421,9 @@
             "bone": "foot_r",
             "parentBody": "calf_r",
             "parentAnchor": [
-              0,
-              0.3759,
-              0.0074
+              0.0001,
+              0.3642,
+              0.0084
             ],
             "massKg": 0.96,
             "collider": {
@@ -26483,7 +26541,7 @@
       "rigId": "ual1",
       "clip": "Pistol_Idle_Loop",
       "body": "body_slim",
-      "head": "head_cheerful",
+      "head": "head_angular",
       "hair": "hair_ponytail",
       "torso": "torso_ww2_resistance_coat",
       "legs": "legs_ww2_jump_trousers",
@@ -26501,19 +26559,23 @@
         "eye": "#63462c"
       },
       "proportions": {
-        "height": 0.9015179999999999,
+        "height": 0.892224,
         "legRatio": 0.96,
         "shoulderWidth": 1.04,
         "torsoBulk": 0.98,
         "waistScale": 0.94,
         "headScale": 0.95,
         "limbThickness": 1,
-        "armLength": 0.96
+        "armLength": 0.96,
+        "faceJaw": -0.35,
+        "faceNose": -0.15,
+        "faceBrow": -0.35,
+        "faceSmile": -0.15
       },
       "ragdoll": {
         "version": 1,
         "rigId": "ual1",
-        "totalMassKg": 56.9785,
+        "totalMassKg": 56.3518,
         "bodies": [
           {
             "bone": "pelvis",
@@ -26523,20 +26585,20 @@
               0,
               0
             ],
-            "massKg": 10.3473,
+            "massKg": 10.301,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0412,
-                0.0851,
-                0.0173
+                0.0847,
+                0.0174
               ],
               "b": [
                 0.0412,
-                0.0851,
-                0.0173
+                0.0847,
+                0.0174
               ],
-              "radius": 0.123
+              "radius": 0.1227
             },
             "joint": null,
             "collisionGroup": 1
@@ -26546,23 +26608,23 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0,
-              0.2464,
-              0.0014
+              0.2454,
+              0.0016
             ],
-            "massKg": 6.4992,
+            "massKg": 6.3159,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0055,
-                0.0709,
-                0.0151
+                0.069,
+                0.0153
               ],
               "b": [
                 0.0055,
-                0.0709,
-                0.0151
+                0.069,
+                0.0153
               ],
-              "radius": 0.0656
+              "radius": 0.0647
             },
             "joint": {
               "type": "cone_twist",
@@ -26594,23 +26656,23 @@
             "parentBody": "spine_01",
             "parentAnchor": [
               0,
-              0.1648,
-              -0.0141
+              0.1602,
+              -0.0135
             ],
-            "massKg": 11.142,
+            "massKg": 11.0763,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0418,
-                0.0096,
+                0.0095,
                 0.0226
               ],
               "b": [
                 0.0418,
-                0.0096,
+                0.0095,
                 0.0226
               ],
-              "radius": 0.1194
+              "radius": 0.119
             },
             "joint": {
               "type": "cone_twist",
@@ -26642,8 +26704,8 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0,
-              0.2331,
-              0.0078
+              0.2318,
+              0.0077
             ],
             "massKg": 3.841,
             "collider": {
@@ -26690,21 +26752,21 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               0.1127,
-              0.0544,
+              0.0539,
               0.0247
             ],
-            "massKg": 1.8262,
+            "massKg": 1.8005,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0173,
-                0.051,
+                0.0503,
                 -0.0059
               ],
               "b": [
                 -0.0174,
-                0.2176,
-                -0.0031
+                0.2145,
+                -0.0032
               ],
               "radius": 0.0486
             },
@@ -26738,20 +26800,20 @@
             "parentBody": "upperarm_l",
             "parentAnchor": [
               0,
-              0.2619,
+              0.2582,
               -0.0009
             ],
-            "massKg": 1.1817,
+            "massKg": 1.165,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0009,
-                0.0374,
+                0.0369,
                 0.0015
               ],
               "b": [
                 -0.0008,
-                0.199,
+                0.1962,
                 -0.0012
               ],
               "radius": 0.0373
@@ -26786,8 +26848,8 @@
             "parentBody": "lowerarm_l",
             "parentAnchor": [
               0,
-              0.2246,
-              0.0007
+              0.2214,
+              0.0008
             ],
             "massKg": 0.512,
             "collider": {
@@ -26834,21 +26896,21 @@
             "parentBody": "spine_03",
             "parentAnchor": [
               -0.1127,
-              0.0544,
+              0.0539,
               0.0247
             ],
-            "massKg": 1.8262,
+            "massKg": 1.8005,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0173,
-                0.051,
+                0.0503,
                 -0.0059
               ],
               "b": [
                 0.0174,
-                0.2176,
-                -0.0031
+                0.2145,
+                -0.0032
               ],
               "radius": 0.0486
             },
@@ -26882,20 +26944,20 @@
             "parentBody": "upperarm_r",
             "parentAnchor": [
               0,
-              0.2619,
+              0.2582,
               -0.0009
             ],
-            "massKg": 1.1817,
+            "massKg": 1.165,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0009,
-                0.0374,
+                0.0369,
                 0.0015
               ],
               "b": [
                 0.0008,
-                0.199,
+                0.1962,
                 -0.0012
               ],
               "radius": 0.0373
@@ -26930,8 +26992,8 @@
             "parentBody": "lowerarm_r",
             "parentAnchor": [
               0,
-              0.2246,
-              0.0007
+              0.2214,
+              0.0008
             ],
             "massKg": 0.512,
             "collider": {
@@ -26978,21 +27040,21 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               0.0917,
-              0.0541,
+              0.0538,
               0.0108
             ],
-            "massKg": 5.5551,
+            "massKg": 5.4705,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0114,
-                0.0525,
+                0.0517,
                 -0.0031
               ],
               "b": [
                 -0.0114,
-                0.3038,
-                -0.005
+                0.2992,
+                -0.0049
               ],
               "radius": 0.0602
             },
@@ -27026,21 +27088,21 @@
             "parentBody": "thigh_l",
             "parentAnchor": [
               0,
-              0.3775,
-              0.0005
+              0.3717,
+              0.0006
             ],
-            "massKg": 2.5395,
+            "massKg": 2.5008,
             "collider": {
               "type": "capsule",
               "a": [
                 -0.0018,
-                0.0632,
-                0.0088
+                0.0622,
+                0.0089
               ],
               "b": [
                 -0.0017,
-                0.3542,
-                -0.0145
+                0.3489,
+                -0.0141
               ],
               "radius": 0.0638
             },
@@ -27074,8 +27136,8 @@
             "parentBody": "calf_l",
             "parentAnchor": [
               0,
-              0.3876,
-              0.0065
+              0.3817,
+              0.007
             ],
             "massKg": 0.96,
             "collider": {
@@ -27122,21 +27184,21 @@
             "parentBody": "pelvis",
             "parentAnchor": [
               -0.0917,
-              0.0541,
+              0.0538,
               0.0108
             ],
-            "massKg": 5.5551,
+            "massKg": 5.4705,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0114,
-                0.0525,
+                0.0517,
                 -0.0031
               ],
               "b": [
                 0.0114,
-                0.3038,
-                -0.005
+                0.2992,
+                -0.0049
               ],
               "radius": 0.0602
             },
@@ -27170,21 +27232,21 @@
             "parentBody": "thigh_r",
             "parentAnchor": [
               0,
-              0.3775,
+              0.3717,
               0.0006
             ],
-            "massKg": 2.5395,
+            "massKg": 2.5008,
             "collider": {
               "type": "capsule",
               "a": [
                 0.0018,
-                0.0632,
-                0.0088
+                0.0622,
+                0.0089
               ],
               "b": [
                 0.0017,
-                0.3542,
-                -0.0145
+                0.3489,
+                -0.0141
               ],
               "radius": 0.0638
             },
@@ -27218,8 +27280,8 @@
             "parentBody": "calf_r",
             "parentAnchor": [
               0,
-              0.3876,
-              0.0065
+              0.3817,
+              0.0069
             ],
             "massKg": 0.96,
             "collider": {

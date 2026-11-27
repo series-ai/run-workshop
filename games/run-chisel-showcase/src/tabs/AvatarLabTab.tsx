@@ -596,7 +596,7 @@ export function AvatarLabTab({
               ))}
             </div>
             {FACE_SLIDERS.map((sl) => {
-              const isHumanHead = selection.head === 'head_hero' || selection.head === 'head_stern' || selection.head === 'head_cheerful'
+              const isHumanHead = Boolean(selection.head && selection.head !== 'head_orc' && selection.head !== 'head_troll')
               const val = selection.proportions[sl.key] ?? (PROPORTION_DEFAULTS[sl.key] as number)
               return (
                 <div key={sl.key} className="field-row prop-row">
