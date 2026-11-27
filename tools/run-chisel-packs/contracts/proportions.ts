@@ -66,7 +66,7 @@ export function humanStatureFor(proportions: ProportionLike): HumanStature {
   return { legY, torsoY, armReach }
 }
 
-export const ARM_SHIELD_HELD_IDS = new Set(['held_heater_shield', 'held_spiked_buckler'])
+export const ARM_SHIELD_HELD_IDS = new Set(['held_heater_shield', 'held_spiked_buckler', 'held_cyber_riot_shield'])
 
 export function isArmShieldHeldItem(id?: string | null): boolean {
   return Boolean(id && ARM_SHIELD_HELD_IDS.has(id))

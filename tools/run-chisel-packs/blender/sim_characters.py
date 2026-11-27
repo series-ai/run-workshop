@@ -275,23 +275,37 @@ def torso_sim_doctor_coat(part, body):
         (sh_y, 0.044, 0.026),
         (neck - 0.004, 0.028, 0.019),
     ], 'secondary', ao=0.04)
-    # 3D sculpted white lab-coat lapels + lower coat pockets + stethoscope chestpiece.
-    _torso_plate(part, body, 1.445, 1, 0.030, 0.046, 0.052, 0.008, 'accent', shrink=0.84, ao=0.10)
+    # 3D sculpted white lab-coat lapels flanking the scrubs + lower coat pockets + stethoscope chestpiece.
+    _torso_plate(part, body, 1.445, 1, 0.032, 0.044, 0.048, 0.008, 'accent', shrink=0.84, ao=0.10)
     with part.mirrored():
         _torso_plate(part, body, 1.210, 1, 0.028, 0.064, 0.068, 0.009, 'primary', shrink=0.88, ao=0.06)
         with part.skinned(pk.SKIN_TORSO):
+            # Crisp raised white lab-coat lapel collar edge flanking the teal scrubs opening!
+            lp_rings, lp_refs = [], []
+            for y, x0, x1, g in (
+                (1.265, 0.036, 0.056, 0.030),
+                (1.375, 0.040, 0.068, 0.031),
+                (chest_y, 0.042, 0.074, 0.033),
+                (sh_y, 0.038, 0.066, 0.031),
+            ):
+                lim = pk.station_at(body, y).w * 0.80
+                lp_rings.append([pk.torso_point(body, y, min(x0, lim - 0.012), g),
+                                 pk.torso_point(body, y, min(x1, lim), g)])
+                lp_refs.append([pk.torso_point(body, y, min(x0, lim - 0.012)),
+                                pk.torso_point(body, y, min(x1, lim))])
+            part.loft(lp_rings, 'primary', refs=lp_refs, closed=False, toward=Z, ao=0.10)
             st_rows = [
-                (sh_y - 0.004, 0.048, 0.032),
-                (chest_y, 0.046, 0.033),
-                (1.380, 0.042, 0.032),
-                (1.310, 0.038, 0.030),
+                (sh_y - 0.004, 0.048, 0.034),
+                (chest_y, 0.046, 0.036),
+                (1.380, 0.042, 0.034),
+                (1.310, 0.038, 0.032),
             ]
             s_rings, s_refs = [], []
             for y, wx, g in st_rows:
                 lim = pk.station_at(body, y).w * 0.78
                 cx = min(wx, lim)
-                s_rings.append([pk.torso_point(body, y, cx - 0.008, g), pk.torso_point(body, y, cx + 0.008, g)])
-                s_refs.append([pk.torso_point(body, y, cx - 0.008), pk.torso_point(body, y, cx + 0.008)])
+                s_rings.append([pk.torso_point(body, y, cx - 0.007, g), pk.torso_point(body, y, cx + 0.007, g)])
+                s_refs.append([pk.torso_point(body, y, cx - 0.007), pk.torso_point(body, y, cx + 0.007)])
             part.loft(s_rings, 'accent', refs=s_refs, closed=False, toward=Z, ao=-0.06)
     with part.mirrored():
         _arm_stack(part, body, [
@@ -600,29 +614,32 @@ def headwear_sim_fedora(part, shape=ENVELOPE):
 
 
 def headwear_sim_bike_helmet(part, shape=ENVELOPE):
-    """True aerodynamic sloped urban bicycle helmet with swept rear tail & dark EPS liner."""
+    """True aerodynamic sloped urban bicycle helmet with lifted temple cut, swept rear tail & EPS liner."""
     part.skin = pk.SKIN_HEAD
-    low = BROW + 0.002
-    base_in = pk.head_ring(shape, low - 0.002, 0.018)
-    # Sweep rear columns (4,5,6,7) cleanly back into a tapered aero tail!
+    low = BROW + 0.008
+    base_in = pk.head_ring(shape, low - 0.002, 0.015)
+    # Aerodynamic temple arch (higher over ears, dipped slightly at nose visor, swept sharp tail in rear!).
     r0 = []
     for i, p in enumerate(base_in):
         is_back = i in (5, 6)
-        is_side_b = i in (4, 7)
-        dz_tail = -0.048 if is_back else (-0.022 if is_side_b else 0.016)
-        r0.append(V(p.x * (0.92 if is_back else 1.04), low + (0.012 if is_back else 0.0), p.z + dz_tail))
+        is_side = i in (0, 3, 4, 7)
+        is_front = i in (1, 2)
+        dz = -0.054 if is_back else (-0.018 if i in (4, 7) else (0.026 if is_front else 0.004))
+        dy = 0.014 if is_back else (0.012 if is_side else -0.004)
+        sx = 0.86 if is_back else (1.03 if is_front else 1.00)
+        r0.append(V(p.x * sx, low + dy, p.z + dz))
     r1 = []
-    for i, p in enumerate(pk.head_ring(shape, low + 0.044, 0.022)):
+    for i, p in enumerate(pk.head_ring(shape, low + 0.044, 0.019)):
         is_back = i in (5, 6)
-        dz_tail = -0.042 if is_back else (-0.016 if i in (4, 7) else 0.004)
-        r1.append(V(p.x * (0.86 if is_back else 1.00), low + 0.046, p.z + dz_tail))
-    r2 = [V(p.x * 0.62, pk.HEAD_Y['crown'] + 0.018, pk.HEAD_Z + (p.z - pk.HEAD_Z) * 0.80 - 0.016) for p in base_in]
+        dz = -0.044 if is_back else (-0.014 if i in (4, 7) else 0.008)
+        r1.append(V(p.x * (0.82 if is_back else 0.98), low + 0.046, p.z + dz))
+    r2 = [V(p.x * 0.58, pk.HEAD_Y['crown'] + 0.016, pk.HEAD_Z + (p.z - pk.HEAD_Z) * 0.78 - 0.018) for p in base_in]
     part.loft([base_in, r0, r1, r2], 'primary',
               band_regions=['secondary', 'primary', 'primary', 'primary'],
-              tip_end=V(0.0, pk.HEAD_Y['crown'] + 0.032, pk.HEAD_Z - 0.014),
-              band_ao=[-0.08, 0.04, 0.08, 0.10])
-    # Flush racing center vent stripe (sits cleanly on crown, no tall floating brick!).
-    part.box(V(0.0, pk.HEAD_Y['crown'] + 0.024, pk.HEAD_Z - 0.014), (0.026, 0.012, 0.120), 'accent', ao=0.12)
+              tip_end=V(0.0, pk.HEAD_Y['crown'] + 0.028, pk.HEAD_Z - 0.016),
+              band_ao=[-0.10, 0.04, 0.08, 0.10])
+    # Flush racing center vent stripe (sits cleanly on crown).
+    part.box(V(0.0, pk.HEAD_Y['crown'] + 0.021, pk.HEAD_Z - 0.016), (0.024, 0.010, 0.118), 'accent', ao=0.12)
     _hat_hair(part, shape, back=-0.115, grow=0.011)
 
 

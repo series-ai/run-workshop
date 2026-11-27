@@ -501,7 +501,7 @@ function assertCreatureLegSides(glb: ParsedGlb, nodeName: string, rigId: RigId):
 }
 
 function assertHeldPalmClearance(glb: ParsedGlb, held: HeldItemEntry): void {
-  if (held.id === 'held_heater_shield' || held.id === 'held_spiked_buckler') return
+  if (isArmShieldHeldItem(held.id)) return
   const node = glb.doc.nodes?.find((n) => n.name === held.nodeName)
   if (!node || node.mesh === undefined) return
   const posIdx = glb.doc.meshes![node.mesh]!.primitives[0]!.attributes.POSITION!
@@ -571,7 +571,7 @@ async function assertHeldPresetClips(
             throw new Error(`Preset "${preset.id}" holds ${preset.heldRight} in open-hand clip "${preset.clip}" (mid3.z=${tip.z.toFixed(3)})`)
           }
         }
-        if (preset.heldLeft && preset.heldLeft !== 'held_heater_shield' && preset.heldLeft !== 'held_spiked_buckler') {
+        if (preset.heldLeft && !isArmShieldHeldItem(preset.heldLeft)) {
           mid3L.getWorldPosition(tip).applyMatrix4(dummyL.matrixWorld.clone().invert())
           if (tip.z > 0.05) {
             throw new Error(`Preset "${preset.id}" holds ${preset.heldLeft} in open-hand clip "${preset.clip}" (mid3.z=${tip.z.toFixed(3)})`)
@@ -1636,7 +1636,7 @@ async function assertHeldBodyCollisionFree(
 
     const clipsForHeld = (heldId: string): Set<string> => {
       const set = new Set<string>([preset.clip])
-      if (isArmShieldHeldItem(heldId) || /sword|katana|cleaver|club|halberd|staff|hammer|wrench|axe|pan|blade/.test(heldId)) {
+      if (isArmShieldHeldItem(heldId) || /sword|katana|cleaver|club|halberd|staff|hammer|wrench|axe|pan|blade|baton/.test(heldId)) {
         set.add('Sword_Idle')
         set.add('Sword_Attack')
       } else if (heldId === 'held_torch') {
