@@ -2059,18 +2059,21 @@ def _head_shape(**changes):
 
 
 HEADS = {
-    'head_hero': HeadSpec('head_hero', 'Hero', _head_shape(), nose=(0.005, 0.011, 0.046), eye=(0.022, 0.013, 0.036, 1.862),
-                          brow=(0.049, 0.018, 0.016, 0.04), mouth=(0.030, 0.005, 0.001)),
+    'head_hero': HeadSpec('head_hero', 'Hero',
+                          _head_shape(chin=(0.066, 0.097, 0.058), jaw=(0.097, 0.105, 0.088), cheek=(0.104, 0.108, 0.098),
+                                      brow=(0.107, 0.115, 0.104)),
+                          nose=(0.017, 0.015, 0.048), eye=(0.031, 0.012, 0.036, 1.850),
+                          brow=(0.048, 0.014, 0.009, 0.02), mouth=(0.030, 0.006, 0.001)),
     'head_stern': HeadSpec('head_stern', 'Stern',
-                           _head_shape(chin=(0.066, 0.100, 0.060), jaw=(0.096, 0.108, 0.090), cheek=(0.103, 0.108, 0.100),
-                                       brow=(0.108, 0.118, 0.104)),
-                           nose=(0.006, 0.011, 0.048), eye=(0.021, 0.012, 0.035, 1.862), brow=(0.053, 0.020, 0.018, -0.14),
-                           mouth=(0.030, 0.005, 0.0), beard=True),
+                           _head_shape(chin=(0.066, 0.098, 0.060), jaw=(0.098, 0.106, 0.090), cheek=(0.104, 0.108, 0.100),
+                                       brow=(0.108, 0.117, 0.104)),
+                           nose=(0.018, 0.016, 0.048), eye=(0.031, 0.010, 0.036, 1.850),
+                           brow=(0.052, 0.016, 0.011, -0.10), mouth=(0.030, 0.005, 0.0), beard=True),
     'head_cheerful': HeadSpec('head_cheerful', 'Cheerful',
-                              _head_shape(chin=(0.058, 0.094, 0.058), jaw=(0.090, 0.102, 0.088), cheek=(0.099, 0.106, 0.098),
-                                          brow=(0.102, 0.110, 0.102)),
-                              nose=(0.004, 0.010, 0.040), eye=(0.023, 0.014, 0.035, 1.862), brow=(0.044, 0.016, 0.014, 0.14),
-                              mouth=(0.032, 0.005, 0.004)),
+                              _head_shape(chin=(0.052, 0.090, 0.056), jaw=(0.083, 0.098, 0.085), cheek=(0.096, 0.104, 0.095),
+                                          brow=(0.100, 0.109, 0.100)),
+                              nose=(0.013, 0.012, 0.042), eye=(0.032, 0.014, 0.035, 1.850),
+                              brow=(0.042, 0.009, 0.006, 0.10), mouth=(0.028, 0.007, 0.003)),
 }
 HEAD_ENVELOPE = {key: tuple(max(spec.shape[key][axis] for spec in HEADS.values()) for axis in range(3))
                  for key in HEAD_STATION_KEYS}

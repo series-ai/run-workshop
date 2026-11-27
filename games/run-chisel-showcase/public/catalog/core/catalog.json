@@ -162,8 +162,8 @@
           ],
           "b": [
             0,
-            -0.0429,
-            0.0039
+            -0.0129,
+            0.0029
           ],
           "radius": 0.0535
         },
@@ -398,15 +398,15 @@
           "type": "capsule",
           "a": [
             0,
-            -0.0604,
-            0.0118
+            -0.0608,
+            0.0133
           ],
           "b": [
             0,
-            -0.0425,
-            0.0112
+            -0.0121,
+            0.0117
           ],
-          "radius": 0.0533
+          "radius": 0.0526
         },
         "upperarm_l": {
           "type": "capsule",
@@ -639,13 +639,13 @@
           "type": "capsule",
           "a": [
             0,
-            -0.0624,
-            0.0045
+            -0.0492,
+            0.004
           ],
           "b": [
             0,
-            -0.041,
-            0.0038
+            -0.0242,
+            0.0032
           ],
           "radius": 0.0505
         },
@@ -827,7 +827,7 @@
       "nodeName": "head_hero",
       "slot": "head",
       "label": "Hero",
-      "triangles": 187,
+      "triangles": 167,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -838,15 +838,15 @@
           "type": "capsule",
           "a": [
             0,
-            0.073,
-            0.015
+            0.0998,
+            0.0119
           ],
           "b": [
             0,
-            0.1884,
-            0.0112
+            0.1815,
+            0.0093
           ],
-          "radius": 0.1072
+          "radius": 0.1149
         }
       }
     },
@@ -858,7 +858,7 @@
       "nodeName": "head_stern",
       "slot": "head",
       "label": "Stern",
-      "triangles": 198,
+      "triangles": 190,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -869,15 +869,15 @@
           "type": "capsule",
           "a": [
             0,
-            0.0356,
-            0.0185
+            0.0392,
+            0.0159
           ],
           "b": [
             0,
-            0.188,
-            0.0135
+            0.1822,
+            0.0113
           ],
-          "radius": 0.1077
+          "radius": 0.1141
         }
       }
     },
@@ -889,7 +889,7 @@
       "nodeName": "head_cheerful",
       "slot": "head",
       "label": "Cheerful",
-      "triangles": 187,
+      "triangles": 167,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -900,15 +900,15 @@
           "type": "capsule",
           "a": [
             0,
-            0.0713,
-            0.0134
+            0.0923,
+            0.0098
           ],
           "b": [
             0,
-            0.19,
-            0.0095
+            0.1887,
+            0.0066
           ],
-          "radius": 0.1053
+          "radius": 0.1066
         }
       }
     },
@@ -920,99 +920,6 @@
       "nodeName": "hair_short_part",
       "slot": "hair",
       "label": "Short Part",
-      "triangles": 80,
-      "rigId": "ual1",
-      "rules": {
-        "hidesHair": false,
-        "hidesLegsUpper": false
-      },
-      "ragdollColliders": {
-        "Head": {
-          "type": "capsule",
-          "a": [
-            0,
-            0.1417,
-            0.0094
-          ],
-          "b": [
-            0,
-            0.2404,
-            0.0062
-          ],
-          "radius": 0.1276
-        }
-      }
-    },
-    {
-      "id": "hair_swept",
-      "pack": "core",
-      "leaf": "characters",
-      "relativePath": "core-rig.glb",
-      "nodeName": "hair_swept",
-      "slot": "hair",
-      "label": "Swept Quiff",
-      "triangles": 112,
-      "rigId": "ual1",
-      "rules": {
-        "hidesHair": false,
-        "hidesLegsUpper": false
-      },
-      "ragdollColliders": {
-        "Head": {
-          "type": "capsule",
-          "a": [
-            0,
-            0.1245,
-            -0.0081
-          ],
-          "b": [
-            0,
-            0.2411,
-            -0.0119
-          ],
-          "radius": 0.1272
-        }
-      }
-    },
-    {
-      "id": "hair_ponytail",
-      "pack": "core",
-      "leaf": "characters",
-      "relativePath": "core-rig.glb",
-      "nodeName": "hair_ponytail",
-      "slot": "hair",
-      "label": "Ponytail",
-      "triangles": 124,
-      "rigId": "ual1",
-      "rules": {
-        "hidesHair": false,
-        "hidesLegsUpper": false
-      },
-      "ragdollColliders": {
-        "Head": {
-          "type": "capsule",
-          "a": [
-            0,
-            0.1624,
-            -0.0387
-          ],
-          "b": [
-            0,
-            0.2166,
-            -0.0405
-          ],
-          "radius": 0.1506
-        }
-      }
-    },
-    {
-      "id": "hair_bob",
-      "pack": "core",
-      "leaf": "characters",
-      "relativePath": "core-rig.glb",
-      "nodeName": "hair_bob",
-      "slot": "hair",
-      "label": "Bob Cut",
       "triangles": 92,
       "rigId": "ual1",
       "rules": {
@@ -1024,15 +931,108 @@
           "type": "capsule",
           "a": [
             0,
-            0.1352,
-            0.016
+            0.1401,
+            0.0099
           ],
           "b": [
             0,
-            0.1953,
-            0.014
+            0.232,
+            0.0069
           ],
-          "radius": 0.1323
+          "radius": 0.1283
+        }
+      }
+    },
+    {
+      "id": "hair_swept",
+      "pack": "core",
+      "leaf": "characters",
+      "relativePath": "core-rig.glb",
+      "nodeName": "hair_swept",
+      "slot": "hair",
+      "label": "Swept Quiff",
+      "triangles": 108,
+      "rigId": "ual1",
+      "rules": {
+        "hidesHair": false,
+        "hidesLegsUpper": false
+      },
+      "ragdollColliders": {
+        "Head": {
+          "type": "capsule",
+          "a": [
+            0,
+            0.1297,
+            0.0056
+          ],
+          "b": [
+            0,
+            0.2332,
+            0.0022
+          ],
+          "radius": 0.1278
+        }
+      }
+    },
+    {
+      "id": "hair_ponytail",
+      "pack": "core",
+      "leaf": "characters",
+      "relativePath": "core-rig.glb",
+      "nodeName": "hair_ponytail",
+      "slot": "hair",
+      "label": "Ponytail",
+      "triangles": 119,
+      "rigId": "ual1",
+      "rules": {
+        "hidesHair": false,
+        "hidesLegsUpper": false
+      },
+      "ragdollColliders": {
+        "Head": {
+          "type": "capsule",
+          "a": [
+            0,
+            0.1407,
+            -0.0375
+          ],
+          "b": [
+            0,
+            0.2204,
+            -0.0401
+          ],
+          "radius": 0.151
+        }
+      }
+    },
+    {
+      "id": "hair_bob",
+      "pack": "core",
+      "leaf": "characters",
+      "relativePath": "core-rig.glb",
+      "nodeName": "hair_bob",
+      "slot": "hair",
+      "label": "Bob Cut",
+      "triangles": 95,
+      "rigId": "ual1",
+      "rules": {
+        "hidesHair": false,
+        "hidesLegsUpper": false
+      },
+      "ragdollColliders": {
+        "Head": {
+          "type": "capsule",
+          "a": [
+            0,
+            0.1335,
+            0.0174
+          ],
+          "b": [
+            0,
+            0.1962,
+            0.0154
+          ],
+          "radius": 0.1348
         }
       }
     },
@@ -1435,10 +1435,10 @@
               ],
               "b": [
                 0,
-                0.24,
-                -0.0058
+                0.2316,
+                -0.0053
               ],
-              "radius": 0.1276
+              "radius": 0.1283
             },
             "joint": {
               "type": "cone_twist",
@@ -2284,15 +2284,15 @@
               "type": "capsule",
               "a": [
                 0,
-                -0.0815,
-                0.0125
+                -0.0814,
+                0.014
               ],
               "b": [
                 0,
-                0.2416,
-                0.0017
+                0.2332,
+                0.0036
               ],
-              "radius": 0.1272
+              "radius": 0.1278
             },
             "joint": {
               "type": "cone_twist",
@@ -3139,14 +3139,14 @@
               "a": [
                 0,
                 -0.085,
-                0.0053
+                0.0052
               ],
               "b": [
                 0,
-                0.2265,
-                -0.0048
+                0.2304,
+                -0.0049
               ],
-              "radius": 0.1566
+              "radius": 0.157
             },
             "joint": {
               "type": "cone_twist",

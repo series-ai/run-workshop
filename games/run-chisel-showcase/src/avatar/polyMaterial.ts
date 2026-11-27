@@ -11,7 +11,7 @@ import { getSharedArchitecturalDetailTexture } from './proceduralDetail'
  * The material draws front faces only. Open cloth has a modelled inner lining (see polykit.py).
  */
 
-const PROGRAM_KEY = 'run-chisel-atlas-v10'
+const PROGRAM_KEY = 'run-chisel-atlas-v11'
 const LIGHTWEIGHT_LIGHTING = new URLSearchParams(globalThis.location?.search).get('lighting') === 'fast'
 
 export const MAX_INTERIOR_VOLUMES = 8
@@ -369,6 +369,9 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
         float polyLuma = dot(polyBase, vec3(0.2126, 0.7152, 0.0722));
         polyBase += ${LOOK.darkFloor} * (1.0 - smoothstep(0.0, ${glsl(LOOK.darkFloorLuma)}, polyLuma));
         diffuseColor.rgb = polyBase * mix(${glsl(SHADE.dark)}, ${glsl(SHADE.bright)}, polyRamp) * mix(1.0, ${glsl(LOOK.metalBoost)}, polyMetal);
+        // Deepen non-emissive human avatar eye hues (navy/emerald/brown) toward Synty dark-ink while keeping neon cyber eyes vibrant.
+        float polyHumanEye = polyEye * polyAvatarMask * (1.0 - polyEmits) * (1.0 - smoothstep(0.16, 0.24, polyLuma));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.32, polyHumanEye);
         ${PROCEDURAL_GRAIN_SNIPPET}`,
     )
     fragment = inject(
@@ -551,6 +554,9 @@ export function createMergedPolyMaterial(): MeshStandardMaterial {
         float polyLuma = dot(polyBase, vec3(0.2126, 0.7152, 0.0722));
         polyBase += ${LOOK.darkFloor} * (1.0 - smoothstep(0.0, ${glsl(LOOK.darkFloorLuma)}, polyLuma));
         diffuseColor.rgb = polyBase * mix(${glsl(SHADE.dark)}, ${glsl(SHADE.bright)}, polyRamp) * mix(1.0, ${glsl(LOOK.metalBoost)}, polyMetal);
+        // Deepen non-emissive human avatar eye hues (navy/emerald/brown) toward Synty dark-ink while keeping neon cyber eyes vibrant.
+        float polyHumanEye = polyEye * polyAvatarMask * (1.0 - polyEmits) * (1.0 - smoothstep(0.16, 0.24, polyLuma));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.32, polyHumanEye);
         ${PROCEDURAL_GRAIN_SNIPPET}`,
     )
     fragment = inject(
