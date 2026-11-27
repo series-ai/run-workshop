@@ -170,123 +170,143 @@ def _sneaker_boot(part, body, upper_region, sole_region='metal', *, grow=0.010, 
 # 6 New Sim Torsos (each <= 516 tris)
 # --------------------------------------------------------------------------
 
+def _gloved_hand(part, body, region='secondary', grow=0.003):
+    ref_body = pk.BODIES[pk.BASE_BODY]
+
+    def section(target, x, half_y, half_z, lift=0.0, g=0.0):
+        return pk.ring(V(x, pk.WRIST.y + lift, pk.WRIST.z), Z, Y,
+                       half_z * target.hand + g, half_y * target.hand + g, 4, phase=math.pi / 4)
+
+    specs = (
+        (0.660, 0.020, 0.023, 0.000),
+        (0.778, 0.024, 0.045, 0.003),
+        (0.848, 0.018, 0.041, 0.004),
+        (0.896, 0.013, 0.031, 0.002),
+    )
+    with part.tagged('hand'):
+        rings = [section(body, x, hy, hz, lift, grow) for x, hy, hz, lift in specs]
+        refs = [section(ref_body, x, hy, hz, lift, 0.0) for x, hy, hz, lift in specs]
+        part.loft(rings, region, refs=refs, cap_start=True, cap_end=True,
+                  ring_skins=[pk.SKIN_WRIST_HAND_L, pk.SKIN_HAND_ROOT_L, pk.SKIN_MITTEN_L, pk.SKIN_MITTEN_L],
+                  band_ao=[-0.04, 0.02, -0.02])
+        with part.skinned(pk.SKIN_THUMB_L):
+            path = [V(0.706, pk.WRIST.y + 0.002, pk.WRIST.z + 0.034), V(0.804, 1.476, 0.152)]
+            part.tube(path, [0.015 + grow, 0.009 + grow], 4, region, up=Y, cap_end=True, phase=math.pi / 4)
+
+
 def torso_sim_police_uniform(part, body):
-    """Collared civic police / EMS duty shirt with tie, badge, epaulets, and utility belt."""
+    """Collared civic police / EMS duty shirt with crisp collar, tie, badge, structured shoulders & utility belt."""
     part.covers = ['chest', 'upperarm', 'forearm', 'legs_waist']
     neck = body.torso['neck_base'].y
     chest_y = body.torso['chest'].y
     sh_y = body.torso['shoulder'].y
     armhole = _torso_stack(part, body, [
-        ('hips', 0.017, {'y': 1.072, 'hem': 0.011}),
-        ('belt', 0.015),
-        ('waist', 0.013),
-        ('ribs', 0.014),
-        ('chest', 0.016),
-        ('shoulder', 0.015),
-        ('neck_base', 0.008),
-        ('neck_base', 0.013, {'y': neck + 0.032, 'front': 0.004, 'skin': SKIN_NECK}),
+        ('hips', 0.018, {'y': 1.072, 'hem': 0.011}),
+        ('belt', 0.017),
+        ('waist', 0.015),
+        ('ribs', 0.020, {'front': 0.005}),
+        ('chest', 0.024, {'front': 0.008}),
+        ('shoulder', 0.023),
+        ('neck_base', 0.014),
+        ('neck_base', 0.026, {'y': neck + 0.080, 'widen': 0.020, 'front': 0.014, 'back': 0.022, 'skin': SKIN_NECK}),
     ], 'primary', sleeves=True,
         band_regions=['primary'] * 6 + ['secondary'],
-        band_ao=[-0.06, -0.02, 0.0, 0.02, 0.03, 0.02, 0.06])
-    # Crisp duty tie sitting cleanly proud of chest across all morphs.
+        band_ao=[-0.06, -0.02, 0.0, 0.02, 0.04, 0.02, 0.08])
     _front_strip(part, body, [
-        (1.205, 0.014, 0.024),
-        (1.355, 0.016, 0.024),
-        (chest_y, 0.015, 0.026),
-        (sh_y, 0.012, 0.024),
-        (neck - 0.004, 0.013, 0.018),
+        (1.205, 0.014, 0.029),
+        (1.355, 0.016, 0.033),
+        (chest_y, 0.015, 0.039),
+        (sh_y, 0.012, 0.032),
+        (neck - 0.004, 0.013, 0.024),
     ], 'secondary', ao=-0.08)
-    # Gleaming shield badge on left chest + radio clip on right chest.
-    _torso_plate(part, body, 1.448, 1, 0.026, 0.044, 0.052, 0.009, 'accent', shrink=0.80, ao=0.14)
-    _torso_plate(part, body, 1.448, 3, 0.026, 0.046, 0.036, 0.008, 'secondary', shrink=0.86, ao=-0.04)
-    # Duty utility belt with silver buckle & side holsters.
-    _belt(part, body, 1.132, 0.017, 0.048, 'secondary', bulge=0.008, ao=-0.08)
-    _torso_plate(part, body, 1.132, 2, 0.029, 0.050, 0.040, 0.011, 'metal', shrink=0.86, ao=0.10)
+    _torso_plate(part, body, 1.448, 1, 0.040, 0.044, 0.052, 0.009, 'accent', shrink=0.80, ao=0.14)
+    _torso_plate(part, body, 1.448, 3, 0.040, 0.046, 0.036, 0.008, 'secondary', shrink=0.86, ao=-0.04)
+    _belt(part, body, 1.132, 0.019, 0.048, 'secondary', bulge=0.008, ao=-0.08)
+    _torso_plate(part, body, 1.132, 2, 0.032, 0.050, 0.040, 0.011, 'metal', shrink=0.86, ao=0.10)
     with part.mirrored():
         _arm_stack(part, body, [
-            (0, 0.010), (1, 0.012), (2, 0.011), (3, 0.010),
-            (4, 0.010), (5.5, 0.011), (5.7, 0.009), (6.0, 0.009), (6.0, 0.000, 0.654),
+            (0, 0.012), (1, 0.023), (2, 0.019), (3, 0.011),
+            (4, 0.014), (5.5, 0.015), (5.7, 0.011), (6.0, 0.011), (6.0, 0.000, 0.654),
         ], 'primary', armhole=armhole,
             band_regions=['primary'] * 6 + ['accent', 'primary'],
-            band_ao=[0.0, 0.02, 0.0, -0.04, 0.0, -0.10, 0.08, -0.20])
+            band_ao=[0.04, 0.02, 0.0, -0.04, 0.0, -0.10, 0.08, -0.20])
 
 
 def torso_sim_firefighter_coat(part, body):
-    """Heavy turnout bunker jacket with high-vis reflective bands, storm flap & standing collar."""
-    part.covers = ['chest', 'upperarm', 'forearm', 'legs_waist']
+    """Heavy turnout bunker jacket with jaw-high storm collar, high-vis reflective bands & heavy turnout gloves."""
+    part.covers = ['chest', 'upperarm', 'forearm', 'hand', 'legs_waist']
     neck = body.torso['neck_base'].y
     chest_y = body.torso['chest'].y
     sh_y = body.torso['shoulder'].y
     armhole = _torso_stack(part, body, [
         ('hips', 0.022, {'y': 1.044, 'hem': 0.015}),
-        ('belt', 0.021),
-        ('waist', 0.019),
-        ('ribs', 0.019),
-        ('chest', 0.021),
-        ('shoulder', 0.019),
-        ('neck_base', 0.012),
-        ('neck_base', 0.018, {'y': neck + 0.048, 'widen': 0.006, 'back': 0.012, 'skin': SKIN_NECK}),
+        ('belt', 0.024),
+        ('waist', 0.023),
+        ('ribs', 0.026, {'front': 0.006}),
+        ('chest', 0.029, {'front': 0.009}),
+        ('shoulder', 0.027),
+        ('neck_base', 0.018),
+        ('neck_base', 0.034, {'y': neck + 0.086, 'widen': 0.028, 'back': 0.032, 'front': 0.020, 'skin': SKIN_NECK}),
     ], 'primary', sleeves=True,
         band_regions=['accent', 'primary', 'primary', 'accent', 'primary', 'secondary', 'secondary'],
-        band_ao=[-0.08, -0.02, 0.0, 0.14, 0.02, 0.04, -0.04])
-    # Storm placket with horizontal metal clasps.
+        band_ao=[-0.08, -0.02, 0.0, 0.14, 0.04, 0.06, -0.02])
     _front_strip(part, body, [
-        (1.060, 0.024, 0.030),
-        (1.180, 0.024, 0.029),
-        (1.355, 0.024, 0.029),
-        (chest_y, 0.024, 0.031),
-        (sh_y, 0.022, 0.028),
+        (1.060, 0.024, 0.034),
+        (1.180, 0.024, 0.035),
+        (1.355, 0.024, 0.042),
+        (chest_y, 0.024, 0.046),
+        (sh_y, 0.022, 0.039),
     ], 'secondary', ao=-0.06)
     for hy in (1.220, 1.380):
-        _torso_plate(part, body, hy, 2, 0.032, 0.054, 0.022, 0.009, 'metal', shrink=0.86, ao=0.10)
+        _torso_plate(part, body, hy, 2, 0.046, 0.054, 0.022, 0.009, 'metal', shrink=0.86, ao=0.10)
     with part.mirrored():
         _arm_stack(part, body, [
-            (0, 0.013), (1, 0.015), (2, 0.014), (3, 0.013),
-            (4, 0.014), (5.5, 0.016), (5.7, 0.015), (6.0, 0.012), (6.0, 0.000, 0.654),
-        ], 'primary', armhole=armhole,
-            band_regions=['primary', 'primary', 'primary', 'primary', 'accent', 'primary', 'secondary', 'secondary'],
-            band_ao=[0.0, 0.02, 0.0, -0.04, 0.14, 0.0, -0.08, -0.22])
+            (0, 0.015), (2, 0.024), (3, 0.015), (4, 0.021), (5.5, 0.022), (6.0, 0.014),
+        ], 'primary', armhole=armhole, cap_end=True,
+            band_regions=['primary', 'primary', 'primary', 'accent', 'secondary'],
+            band_ao=[0.04, 0.02, -0.04, 0.14, -0.08])
+        _gloved_hand(part, body, 'secondary', grow=0.004)
 
 
 def torso_sim_doctor_coat(part, body):
-    """Crisp clinical lab coat over colored scrub shirt with lapels and draped stethoscope."""
+    """Crisp clinical lab coat over colored scrub shirt with structured shoulders, raised collar, lapels & stethoscope."""
     part.covers = ['chest', 'upperarm', 'forearm', 'legs_waist']
     neck = body.torso['neck_base'].y
     chest_y = body.torso['chest'].y
     sh_y = body.torso['shoulder'].y
     armhole = _torso_stack(part, body, [
-        ('hips', 0.020, {'y': 1.036, 'hem': 0.014}),
-        ('belt', 0.019),
-        ('waist', 0.017),
-        ('ribs', 0.017),
-        ('chest', 0.019),
-        ('shoulder', 0.017),
-        ('neck_base', 0.010),
-        ('neck_base', 0.013, {'y': neck + 0.028, 'skin': SKIN_NECK}),
+        ('hips', 0.021, {'y': 1.036, 'hem': 0.014}),
+        ('belt', 0.020),
+        ('waist', 0.019),
+        ('ribs', 0.022, {'front': 0.004}),
+        ('chest', 0.025, {'front': 0.006}),
+        ('shoulder', 0.024),
+        ('neck_base', 0.015),
+        ('neck_base', 0.026, {'y': neck + 0.078, 'widen': 0.022, 'back': 0.026, 'front': 0.012, 'skin': SKIN_NECK}),
     ], 'primary', sleeves=True,
         band_regions=['primary'] * 6 + ['secondary'],
         band_ao=[-0.06, -0.02, 0.0, 0.02, 0.04, 0.02, 0.06])
     # Colored V-neck scrub shirt peeking cleanly through the open coat front + sculpted coat lapels & pockets.
     _front_strip(part, body, [
-        (1.050, 0.036, 0.027),
-        (1.180, 0.038, 0.026),
-        (1.355, 0.042, 0.026),
-        (chest_y, 0.044, 0.028),
-        (sh_y, 0.044, 0.026),
-        (neck - 0.004, 0.028, 0.019),
+        (1.050, 0.036, 0.029),
+        (1.180, 0.038, 0.029),
+        (1.355, 0.042, 0.033),
+        (chest_y, 0.044, 0.038),
+        (sh_y, 0.044, 0.032),
+        (neck - 0.004, 0.028, 0.022),
     ], 'secondary', ao=0.04)
     # 3D sculpted white lab-coat lapels flanking the scrubs + lower coat pockets + stethoscope chestpiece.
-    _torso_plate(part, body, 1.445, 1, 0.032, 0.044, 0.048, 0.008, 'accent', shrink=0.84, ao=0.10)
+    _torso_plate(part, body, 1.445, 1, 0.041, 0.044, 0.048, 0.008, 'accent', shrink=0.84, ao=0.10)
     with part.mirrored():
-        _torso_plate(part, body, 1.210, 1, 0.028, 0.064, 0.068, 0.009, 'primary', shrink=0.88, ao=0.06)
+        _torso_plate(part, body, 1.210, 1, 0.030, 0.064, 0.068, 0.009, 'primary', shrink=0.88, ao=0.06)
         with part.skinned(pk.SKIN_TORSO):
             # Crisp raised white lab-coat lapel collar edge flanking the teal scrubs opening!
             lp_rings, lp_refs = [], []
             for y, x0, x1, g in (
-                (1.265, 0.036, 0.056, 0.030),
-                (1.375, 0.040, 0.068, 0.031),
-                (chest_y, 0.042, 0.074, 0.033),
-                (sh_y, 0.038, 0.066, 0.031),
+                (1.265, 0.036, 0.056, 0.036),
+                (1.375, 0.040, 0.068, 0.038),
+                (chest_y, 0.042, 0.074, 0.042),
+                (sh_y, 0.038, 0.066, 0.037),
             ):
                 lim = pk.station_at(body, y).w * 0.80
                 lp_rings.append([pk.torso_point(body, y, min(x0, lim - 0.012), g),
@@ -295,10 +315,10 @@ def torso_sim_doctor_coat(part, body):
                                 pk.torso_point(body, y, min(x1, lim))])
             part.loft(lp_rings, 'primary', refs=lp_refs, closed=False, toward=Z, ao=0.10)
             st_rows = [
-                (sh_y - 0.004, 0.048, 0.034),
-                (chest_y, 0.046, 0.036),
-                (1.380, 0.042, 0.034),
-                (1.310, 0.038, 0.032),
+                (sh_y - 0.004, 0.048, 0.040),
+                (chest_y, 0.046, 0.045),
+                (1.380, 0.042, 0.041),
+                (1.310, 0.038, 0.038),
             ]
             s_rings, s_refs = [], []
             for y, wx, g in st_rows:
@@ -309,11 +329,11 @@ def torso_sim_doctor_coat(part, body):
             part.loft(s_rings, 'accent', refs=s_refs, closed=False, toward=Z, ao=-0.06)
     with part.mirrored():
         _arm_stack(part, body, [
-            (0, 0.011), (1, 0.013), (2, 0.012), (3, 0.011),
-            (4, 0.012), (5.5, 0.013), (5.7, 0.010), (6.0, 0.010), (6.0, 0.000, 0.654),
+            (0, 0.012), (1, 0.023), (2, 0.020), (3, 0.013),
+            (4, 0.016), (5.5, 0.017), (5.7, 0.012), (6.0, 0.012), (6.0, 0.000, 0.654),
         ], 'primary', armhole=armhole,
             band_regions=['primary'] * 6 + ['secondary', 'secondary'],
-            band_ao=[0.0, 0.02, 0.0, -0.04, 0.0, -0.10, 0.06, -0.20])
+            band_ao=[0.04, 0.02, 0.0, -0.04, 0.0, -0.10, 0.06, -0.20])
 
 
 def torso_sim_chef_jacket(part, body):
@@ -329,8 +349,8 @@ def torso_sim_chef_jacket(part, body):
         ('ribs', 0.016),
         ('chest', 0.018),
         ('shoulder', 0.016),
-        ('neck_base', 0.010),
-        ('neck_base', 0.015, {'y': neck + 0.036, 'front': 0.006, 'skin': SKIN_NECK}),
+        ('neck_base', 0.013),
+        ('neck_base', 0.022, {'y': neck + 0.060, 'widen': 0.016, 'front': 0.010, 'back': 0.014, 'skin': SKIN_NECK}),
     ], 'primary', sleeves=True,
         band_regions=['primary'] * 6 + ['accent'],
         band_ao=[-0.06, -0.02, 0.0, 0.02, 0.04, 0.02, 0.06])
@@ -792,7 +812,7 @@ SIM_EXTRA_HELD = [
 
 
 def sim_extra_presets(preset_fn):
-    """Build 12 named Synty POLYGON Town/City-benchmarked Sim citizen presets."""
+    """Build 12 named Synty POLYGON Town/City-benchmarked Sim citizen presets w/ heroic proportions."""
     return [
         # ---- Civic & Emergency Services ----
         preset_fn('sim', 'sim_police', 'City Officer', 'Idle_Lantern_Loop',
@@ -801,7 +821,7 @@ def sim_extra_presets(preset_fn):
                   body='body_athletic', head='head_mustache', hair='hair_short_part',
                   torso='torso_sim_police_uniform', legs='legs_sim_cargo_pants',
                   headwear='headwear_sim_police_cap', right='held_sim_flashlight',
-                  height=1.02, legRatio=0.94, shoulderWidth=1.10, torsoBulk=1.05, limbThickness=1.04,
+                  height=1.01, legRatio=0.90, headScale=1.12, shoulderWidth=1.26, torsoBulk=1.18, limbThickness=1.14, footScale=1.16,
                   faceJaw=0.35, faceBrow=-0.30, faceSmile=-0.10),
         preset_fn('sim', 'sim_firefighter', 'Firefighter', 'Idle_Shield_Loop',
                   {'skin': '#bc8358', 'hair': '#262428', 'primary': '#2e3440', 'secondary': '#20242c',
@@ -810,7 +830,7 @@ def sim_extra_presets(preset_fn):
                   torso='torso_sim_firefighter_coat', legs='legs_sim_turnout_pants',
                   headwear='headwear_sim_fire_helmet', back='back_sim_scba_tank',
                   right='held_sim_fire_axe',
-                  height=1.04, legRatio=0.93, shoulderWidth=1.15, torsoBulk=1.12, limbThickness=1.08,
+                  height=1.03, legRatio=0.90, headScale=1.10, shoulderWidth=1.34, torsoBulk=1.26, limbThickness=1.18, footScale=1.18,
                   faceJaw=0.55, faceBrow=-0.25, faceSmile=0.10),
         preset_fn('sim', 'sim_doctor', 'City Doctor', 'Idle_Loop',
                   {'skin': '#ecc8aa', 'hair': '#543c2c', 'primary': '#e8edf2', 'secondary': '#2b8a9c',
@@ -818,7 +838,7 @@ def sim_extra_presets(preset_fn):
                   body='body_athletic', head='head_angular', hair='hair_swept',
                   torso='torso_sim_doctor_coat', legs='legs_sim_jeans',
                   left='held_sim_clipboard',
-                  height=1.01, legRatio=0.95, shoulderWidth=1.06, torsoBulk=1.00, limbThickness=1.02,
+                  height=1.00, legRatio=0.91, headScale=1.12, shoulderWidth=1.22, torsoBulk=1.14, limbThickness=1.12, footScale=1.14,
                   faceJaw=-0.15, faceNose=0.15, faceBrow=0.15, faceSmile=0.45),
         preset_fn('sim', 'sim_paramedic', 'EMS Paramedic', 'Idle_Loop',
                   {'skin': '#945d3b', 'hair': '#222026', 'primary': '#287a8c', 'secondary': '#243044',
@@ -826,7 +846,7 @@ def sim_extra_presets(preset_fn):
                   body='body_slim', head='head_cheerful', hair='hair_ponytail',
                   torso='torso_sim_police_uniform', legs='legs_sim_cargo_pants',
                   back='back_sim_hiking_pack', left='held_sim_clipboard',
-                  height=0.96, legRatio=0.96, shoulderWidth=1.04, torsoBulk=0.98, waistScale=0.94, limbThickness=1.00,
+                  height=0.96, legRatio=0.94, headScale=1.08, shoulderWidth=1.10, torsoBulk=1.04, waistScale=0.90, limbThickness=1.04, footScale=1.10,
                   faceJaw=-0.25, faceBrow=0.20, faceSmile=0.55),
         # ---- Culinary, Trades & Urban Commuters ----
         preset_fn('sim', 'sim_chef', 'Head Chef', 'Idle_Lantern_Loop',
@@ -835,7 +855,7 @@ def sim_extra_presets(preset_fn):
                   body='body_heavy', head='head_mustache', hair='hair_short_part',
                   torso='torso_sim_chef_jacket', legs='legs_sim_jeans',
                   headwear='headwear_sim_chef_toque', right='held_sim_frying_pan',
-                  height=0.98, legRatio=0.92, shoulderWidth=1.12, torsoBulk=1.12, waistScale=1.08, limbThickness=1.08,
+                  height=0.98, legRatio=0.90, headScale=1.08, shoulderWidth=1.22, torsoBulk=1.20, waistScale=1.10, limbThickness=1.12, footScale=1.12,
                   faceJaw=0.45, faceNose=0.35, faceBrow=0.20, faceSmile=0.70),
         preset_fn('sim', 'sim_builder', 'Site Builder', 'Idle_Loop',
                   {'skin': '#d8a67e', 'hair': '#5c3c24', 'primary': '#385884', 'secondary': '#d88432',
@@ -843,7 +863,7 @@ def sim_extra_presets(preset_fn):
                   body='body_heavy', head='head_trimmed_beard', hair='hair_short_part',
                   torso='torso_sim_work_overalls', legs='legs_sim_cargo_pants',
                   headwear='headwear_sim_hard_hat', left='held_sim_toolbox',
-                  height=1.03, legRatio=0.93, shoulderWidth=1.14, torsoBulk=1.10, limbThickness=1.08,
+                  height=1.02, legRatio=0.90, headScale=1.06, shoulderWidth=1.26, torsoBulk=1.20, limbThickness=1.14, footScale=1.14,
                   faceJaw=0.55, faceNose=0.30, faceBrow=-0.20, faceSmile=0.25),
         preset_fn('sim', 'sim_courier', 'Bike Courier', 'Jog_Fwd_Loop',
                   {'skin': '#ecc8aa', 'hair': '#a84f2b', 'primary': '#2ba884', 'secondary': '#2a3242',
@@ -852,7 +872,7 @@ def sim_extra_presets(preset_fn):
                   torso='torso_sim_varsity', legs='legs_sim_shorts',
                   headwear='headwear_sim_bike_helmet', back='back_sim_delivery_bag',
                   left='held_phone',
-                  height=0.97, legRatio=0.96, shoulderWidth=1.04, torsoBulk=0.98, limbThickness=1.00,
+                  height=0.96, legRatio=0.93, headScale=1.08, shoulderWidth=1.10, torsoBulk=1.04, limbThickness=1.04, footScale=1.12,
                   faceJaw=-0.15, faceBrow=0.25, faceSmile=0.60),
         preset_fn('sim', 'sim_detective', 'City Detective', 'Idle_Lantern_Loop',
                   {'skin': '#d8a67e', 'hair': '#3c342e', 'primary': '#7c6b54', 'secondary': '#3b3228',
@@ -860,7 +880,7 @@ def sim_extra_presets(preset_fn):
                   body='body_athletic', head='head_angular', hair='hair_short_part',
                   torso='torso_sim_blazer', legs='legs_sim_jeans',
                   headwear='headwear_sim_fedora', right='held_sim_flashlight',
-                  height=1.03, legRatio=0.95, shoulderWidth=1.08, torsoBulk=1.02, waistScale=0.95, limbThickness=1.02,
+                  height=1.01, legRatio=0.92, headScale=1.08, shoulderWidth=1.16, torsoBulk=1.08, waistScale=0.93, limbThickness=1.06, footScale=1.10,
                   faceJaw=0.25, faceNose=0.25, faceBrow=-0.45, faceSmile=-0.25),
         # ---- Neighborhood & Lifestyle ----
         preset_fn('sim', 'sim_businesswoman', 'City Director', 'Walk_Formal_Loop',
@@ -868,7 +888,7 @@ def sim_extra_presets(preset_fn):
                    'accent': '#d9a441', 'metal': '#c8d2dc', 'eye': '#3a5a78'},
                   body='body_slim', head='head_angular', hair='hair_bob',
                   torso='torso_sim_cardigan_top', legs='legs_sim_casual_skirt',
-                  height=0.96, legRatio=0.96, shoulderWidth=1.03, torsoBulk=0.96, waistScale=0.92, limbThickness=1.00,
+                  height=0.96, legRatio=0.94, headScale=1.08, shoulderWidth=1.08, torsoBulk=1.00, waistScale=0.86, limbThickness=1.02, footScale=1.08,
                   faceJaw=-0.30, faceNose=-0.15, faceBrow=0.10, faceSmile=0.35),
         preset_fn('sim', 'sim_gardener', 'Park Gardener', 'Idle_Loop',
                   {'skin': '#bc8358', 'hair': '#b4b8c0', 'primary': '#4c7648', 'secondary': '#e2d4b0',
@@ -876,7 +896,7 @@ def sim_extra_presets(preset_fn):
                   body='body_athletic', head='head_stern', hair='hair_short_part',
                   torso='torso_sim_work_overalls', legs='legs_sim_cargo_pants',
                   headwear='headwear_sim_fedora', back='back_sim_hiking_pack',
-                  height=0.99, legRatio=0.93, shoulderWidth=1.08, torsoBulk=1.06, limbThickness=1.04,
+                  height=0.98, legRatio=0.91, headScale=1.08, shoulderWidth=1.16, torsoBulk=1.12, limbThickness=1.08, footScale=1.12,
                   faceJaw=0.35, faceNose=0.35, faceBrow=0.25, faceSmile=0.65),
         preset_fn('sim', 'sim_skater', 'Street Skater', 'Idle_Loop',
                   {'skin': '#e4b894', 'hair': '#d49a42', 'primary': '#4d66c8', 'secondary': '#343a4c',
@@ -885,7 +905,7 @@ def sim_extra_presets(preset_fn):
                   torso='torso_sim_hoodie', legs='legs_sim_shorts',
                   headwear='headwear_sim_bike_helmet', back='back_sim_hiking_pack',
                   right='held_coffee_cup',
-                  height=0.95, legRatio=0.96, shoulderWidth=1.04, torsoBulk=0.98, limbThickness=1.00,
+                  height=0.95, legRatio=0.91, headScale=1.14, shoulderWidth=1.22, torsoBulk=1.18, limbThickness=1.12, footScale=1.20,
                   faceJaw=-0.25, faceBrow=0.30, faceSmile=0.65),
         preset_fn('sim', 'sim_barista', 'Cafe Barista', 'Idle_Loop',
                   {'skin': '#d8a67e', 'hair': '#5c3824', 'primary': '#486858', 'secondary': '#e8dcc8',
@@ -893,6 +913,6 @@ def sim_extra_presets(preset_fn):
                   body='body_slim', head='head_trimmed_beard', hair='hair_swept',
                   torso='torso_sim_counter_apron', legs='legs_sim_jeans',
                   right='held_coffee_cup',
-                  height=0.99, legRatio=0.95, shoulderWidth=1.06, torsoBulk=1.00, waistScale=0.95, limbThickness=1.02,
+                  height=0.98, legRatio=0.93, headScale=1.08, shoulderWidth=1.12, torsoBulk=1.06, waistScale=0.92, limbThickness=1.04, footScale=1.10,
                   faceJaw=-0.10, faceNose=0.10, faceBrow=0.20, faceSmile=0.60),
     ]

@@ -383,7 +383,7 @@ export function boneScaleFor<T extends Vec3Out>(
   // Moderate pelvis vertical stretch so hips & crotch stay aligned with femur sockets while upper spine absorbs legRatio.
   const pelvisY = clamp(0.6 + 0.4 * torsoY, 0.78, 1.22)
   const upperTorsoY = clamp((torsoY * UAL1_TORSO_H - UAL1_PELVIS_H * pelvisY) / UAL1_UPPER_TORSO_H, 0.35, 2.25)
-  const neckY = clamp(1 + 0.35 * (upperTorsoY - 1), 0.8, 1.35)
+  const neckY = clamp(1 - 0.42 * Math.abs(upperTorsoY - 1), 0.84, 1.0)
   const upperSpineY = (upperTorsoY * UAL1_UPPER_TORSO_H - neckY * UAL1_NECK_H) / UAL1_UPPER_SPINE_H
   // Keep the upper chest/clavicle socket zone close to 1.0x so short-leg presets don't stretch the neck-to-arm drop.
   const shoulderZoneY = clamp(1 + 0.35 * (upperSpineY - 1), 0.72, 1.28)
@@ -434,7 +434,7 @@ export function boneScaleFor<T extends Vec3Out>(
       ) as T
     }
     case 'neck_01': {
-      const neck = (1 + 0.18 * (torsoBulk - 1)) * neckScale
+      const neck = (1 + 0.28 * (torsoBulk - 1) + 0.16 * (shoulderWidth - 1)) * neckScale
       return setVec(out, neck, neckY, neck) as T
     }
     case 'Head':

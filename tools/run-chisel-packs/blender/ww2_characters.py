@@ -170,34 +170,58 @@ def _split_front_flaps(part, body, *, y_top=1.148, y_mid=1.045, y_bot=0.935, x_i
 # 6 New Modular WW2 Torsos (all <= 516 tris)
 # --------------------------------------------------------------------------
 
+def _gloved_hand(part, body, region='secondary', grow=0.003):
+    ref_body = pk.BODIES[pk.BASE_BODY]
+
+    def section(target, x, half_y, half_z, lift=0.0, g=0.0):
+        return pk.ring(V(x, pk.WRIST.y + lift, pk.WRIST.z), Z, Y,
+                       half_z * target.hand + g, half_y * target.hand + g, 4, phase=math.pi / 4)
+
+    specs = (
+        (0.660, 0.020, 0.023, 0.000),
+        (0.778, 0.024, 0.045, 0.003),
+        (0.848, 0.018, 0.041, 0.004),
+        (0.896, 0.013, 0.031, 0.002),
+    )
+    with part.tagged('hand'):
+        rings = [section(body, x, hy, hz, lift, grow) for x, hy, hz, lift in specs]
+        refs = [section(ref_body, x, hy, hz, lift, 0.0) for x, hy, hz, lift in specs]
+        part.loft(rings, region, refs=refs, cap_start=True, cap_end=True,
+                  ring_skins=[pk.SKIN_WRIST_HAND_L, pk.SKIN_HAND_ROOT_L, pk.SKIN_MITTEN_L, pk.SKIN_MITTEN_L],
+                  band_ao=[-0.04, 0.02, -0.02])
+        with part.skinned(pk.SKIN_THUMB_L):
+            path = [V(0.706, pk.WRIST.y + 0.002, pk.WRIST.z + 0.034), V(0.804, 1.476, 0.152)]
+            part.tube(path, [0.015 + grow, 0.009 + grow], 4, region, up=Y, cap_end=True, phase=math.pi / 4)
+
+
 def torso_ww2_bomber_jacket(part, body):
-    """Fighter Pilot shearling leather bomber jacket with wool fleece collar, zipper, and knit cuffs."""
-    part.covers = ['chest', 'upperarm', 'forearm', 'legs_waist']
+    """Fighter Pilot shearling leather bomber jacket with jaw-high wool fleece collar, zipper & leather flight gloves."""
+    part.covers = ['chest', 'upperarm', 'forearm', 'hand', 'legs_waist']
     neck = body.torso['neck_base'].y
     armhole = _torso_stack(part, body, [
         ('hips', 0.014, {'y': 1.095, 'hem': 0.011}),
         ('belt', 0.017),
         ('waist', 0.016),
-        ('ribs', 0.018, {'front': 0.005}),
-        ('chest', 0.020, {'front': 0.008}),
-        ('shoulder', 0.018),
-        ('neck_base', 0.013),
-        ('neck_base', 0.025, {'y': neck + 0.044, 'front': 0.008, 'back': 0.012, 'skin': SKIN_NECK}),
+        ('ribs', 0.020, {'front': 0.007}),
+        ('chest', 0.024, {'front': 0.010}),
+        ('shoulder', 0.022),
+        ('neck_base', 0.016),
+        ('neck_base', 0.032, {'y': neck + 0.074, 'widen': 0.024, 'front': 0.016, 'back': 0.024, 'skin': SKIN_NECK}),
     ], 'primary', sleeves=True,
         band_regions=['secondary', 'primary', 'primary', 'primary', 'primary', 'accent', 'accent'],
-        band_ao=[-0.08, -0.02, 0.02, 0.04, 0.05, 0.08, 0.12])
-    # Brass central flight-jacket zipper strip + flight wing insignia patch!
-    _front_strip(part, body, [(1.110, 0.012, 0.032), (1.240, 0.012, 0.031), (1.360, 0.012, 0.036),
-                              (body.torso['chest'].y, 0.012, 0.040)], 'metal', ao=0.10)
-    _torso_plate(part, body, 1.430, 1, 0.044, 0.052, 0.024, 0.008, 'accent', shrink=0.78, ao=0.08)
+        band_ao=[-0.08, -0.02, 0.02, 0.04, 0.05, 0.08, 0.14])
+    _front_strip(part, body, [(1.110, 0.012, 0.032), (1.240, 0.012, 0.031), (1.360, 0.012, 0.040),
+                              (body.torso['chest'].y, 0.012, 0.045)], 'metal', ao=0.10)
+    _torso_plate(part, body, 1.430, 1, 0.048, 0.052, 0.024, 0.008, 'accent', shrink=0.78, ao=0.08)
     _belt(part, body, 1.132, 0.017, 0.042, 'secondary', bulge=0.007, ao=-0.06)
     _torso_plate(part, body, 1.132, 2, 0.030, 0.048, 0.038, 0.010, 'metal', ao=0.08)
     with part.mirrored():
-        _arm_stack(part, body, [(0, 0.011), (1, 0.014), (2, 0.013), (3, 0.010), (4, 0.011), (5.55, 0.014),
-                                (6.0, 0.010), (6.0, 0.000, 0.654)], 'primary', armhole=armhole,
-                   band_regions=['primary', 'primary', 'primary', 'primary', 'primary', 'secondary', 'secondary'],
-                   band_ao=[0.04, 0.02, 0.0, -0.02, 0.0, -0.06, -0.22])
-        _torso_plate(part, body, 1.245, 1, 0.032, 0.062, 0.066, 0.010, 'primary', shrink=0.84, ao=0.02)
+        _arm_stack(part, body, [(0, 0.012), (2, 0.016), (3, 0.011), (4, 0.014), (5.55, 0.016), (6.0, 0.011)],
+                   'primary', armhole=armhole, cap_end=True,
+                   band_regions=['primary', 'primary', 'primary', 'primary', 'secondary'],
+                   band_ao=[0.04, 0.0, -0.02, 0.0, -0.06])
+        _torso_plate(part, body, 1.245, 1, 0.034, 0.062, 0.066, 0.010, 'primary', shrink=0.84, ao=0.02)
+        _gloved_hand(part, body, 'secondary', grow=0.003)
 
 
 def torso_ww2_medic_tunic(part, body):
@@ -211,8 +235,8 @@ def torso_ww2_medic_tunic(part, body):
         ('ribs', 0.015, {'front': 0.004}),
         ('chest', 0.017, {'front': 0.006}),
         ('shoulder', 0.015),
-        ('neck_base', 0.010),
-        ('neck_base', 0.015, {'y': neck + 0.038, 'skin': SKIN_NECK}),
+        ('neck_base', 0.012),
+        ('neck_base', 0.020, {'y': neck + 0.060, 'widen': 0.014, 'back': 0.016, 'skin': SKIN_NECK}),
     ], 'primary', sleeves=True,
         band_regions=['primary', 'primary', 'primary', 'primary', 'primary', 'primary', 'secondary'],
         band_ao=[-0.04, 0.0, 0.02, 0.04, 0.04, 0.02, 0.05])
@@ -232,69 +256,70 @@ def torso_ww2_medic_tunic(part, body):
 
 
 def torso_ww2_paratrooper_smock(part, body):
-    """Airborne Paratrooper / Commando heavy jump smock with X-webbing harness & chest ammo pouches."""
+    """Airborne Paratrooper / Commando heavy jump smock with X-webbing harness, structured shoulders & chest ammo pouches."""
     part.covers = ['chest', 'upperarm', 'forearm', 'legs_waist']
     neck = body.torso['neck_base'].y
     armhole = _torso_stack(part, body, [
-        ('hips', 0.017, {'y': 1.072, 'hem': 0.012}),
-        ('belt', 0.018),
-        ('waist', 0.016),
-        ('ribs', 0.016, {'front': 0.005}),
-        ('chest', 0.018, {'front': 0.007}),
-        ('shoulder', 0.016),
-        ('neck_base', 0.011),
-        ('neck_base', 0.017, {'y': neck + 0.042, 'skin': SKIN_NECK}),
+        ('hips', 0.019, {'y': 1.072, 'hem': 0.012}),
+        ('belt', 0.020),
+        ('waist', 0.019),
+        ('ribs', 0.021, {'front': 0.006}),
+        ('chest', 0.025, {'front': 0.009}),
+        ('shoulder', 0.024),
+        ('neck_base', 0.016),
+        ('neck_base', 0.030, {'y': neck + 0.082, 'widen': 0.024, 'back': 0.028, 'front': 0.016, 'skin': SKIN_NECK}),
     ], 'primary', sleeves=True,
         band_regions=['primary', 'primary', 'primary', 'primary', 'primary', 'secondary', 'secondary'],
-        band_ao=[-0.05, 0.0, 0.02, 0.04, 0.04, 0.02, 0.06])
+        band_ao=[-0.05, 0.0, 0.02, 0.04, 0.04, 0.02, 0.08])
     # Heavy canvas parachute harness chest buckle + dual vertical harness webbing!
-    _front_strip(part, body, [(1.140, 0.016, 0.032), (1.240, 0.016, 0.031), (1.360, 0.018, 0.036),
-                              (body.torso['chest'].y, 0.018, 0.039)], 'secondary', ao=0.04)
-    _torso_plate(part, body, 1.355, 2, 0.043, 0.054, 0.048, 0.012, 'metal', shrink=0.78, ao=0.08)
-    _belt(part, body, 1.132, 0.018, 0.054, 'secondary', bulge=0.008, ao=-0.06)
-    _torso_plate(part, body, 1.132, 2, 0.032, 0.052, 0.044, 0.012, 'metal', ao=0.08)
+    _front_strip(part, body, [(1.140, 0.016, 0.036), (1.240, 0.016, 0.036), (1.360, 0.018, 0.042),
+                              (body.torso['chest'].y, 0.018, 0.047)], 'secondary', ao=0.04)
+    _torso_plate(part, body, 1.355, 2, 0.049, 0.054, 0.048, 0.012, 'metal', shrink=0.78, ao=0.08)
+    _belt(part, body, 1.132, 0.020, 0.054, 'secondary', bulge=0.008, ao=-0.06)
+    _torso_plate(part, body, 1.132, 2, 0.035, 0.052, 0.044, 0.012, 'metal', ao=0.08)
     with part.mirrored():
-        _arm_stack(part, body, [(0, 0.010), (1, 0.012), (2, 0.012), (3, 0.009), (4, 0.010), (5.55, 0.013),
-                                (6.0, 0.010), (6.0, 0.000, 0.654)], 'primary', armhole=armhole,
+        _arm_stack(part, body, [(0, 0.012), (1, 0.023), (2, 0.020), (3, 0.012), (4, 0.016), (5.55, 0.017),
+                                (6.0, 0.012), (6.0, 0.000, 0.654)], 'primary', armhole=armhole,
                    band_regions=['primary', 'primary', 'primary', 'primary', 'primary', 'accent', 'secondary'],
-                   band_ao=[0.04, 0.02, 0.0, -0.02, 0.0, 0.06, -0.22])
+                   band_ao=[0.06, 0.02, 0.0, -0.02, 0.0, 0.06, -0.22])
         # Chunky dual airborne chest magazine pouches + lower jump-smock cargo pockets!
-        _torso_plate(part, body, 1.430, 1, 0.036, 0.066, 0.084, 0.014, 'secondary', shrink=0.84, ao=0.04)
-        _torso_plate(part, body, 1.120, 1, 0.028, 0.072, 0.078, 0.014, 'secondary', shrink=0.84, ao=0.0)
-        _epaulette(part, body, 'accent')
+        _torso_plate(part, body, 1.430, 1, 0.045, 0.066, 0.084, 0.014, 'secondary', shrink=0.84, ao=0.04)
+        _torso_plate(part, body, 1.120, 1, 0.031, 0.072, 0.078, 0.014, 'secondary', shrink=0.84, ao=0.0)
+        _epaulette(part, body, 'accent', grow=0.025)
 
 
 def torso_ww2_winter_greatcoat(part, body):
-    """Winter Front / Bastogne heavy double-breasted overcoat with fur collar & split coat flaps."""
-    part.covers = ['chest', 'upperarm', 'forearm', 'legs_waist']
+    """Winter Front / Bastogne heavy double-breasted overcoat with massive fleece collar, winter gloves & split coat flaps."""
+    part.covers = ['chest', 'upperarm', 'forearm', 'hand', 'legs_waist']
     neck = body.torso['neck_base'].y
     armhole = _torso_stack(part, body, [
-        ('belt', 0.018, {'y': 1.142, 'front': 0.006, 'back': 0.006}),
-        ('waist', 0.017, {'front': 0.004}),
-        ('ribs', 0.019, {'front': 0.007}),
-        ('chest', 0.021, {'front': 0.010}),
-        ('shoulder', 0.019, {'front': 0.005}),
-        ('neck_base', 0.014),
-        ('neck_base', 0.026, {'y': neck + 0.046, 'front': 0.008, 'back': 0.014, 'skin': SKIN_NECK}),
+        ('belt', 0.020, {'y': 1.142, 'front': 0.006, 'back': 0.006}),
+        ('waist', 0.020, {'front': 0.004}),
+        ('ribs', 0.023, {'front': 0.008}),
+        ('chest', 0.027, {'front': 0.011}),
+        ('shoulder', 0.026, {'front': 0.006}),
+        ('neck_base', 0.019),
+        ('neck_base', 0.038, {'y': neck + 0.086, 'widen': 0.030, 'front': 0.018, 'back': 0.034, 'skin': SKIN_NECK}),
     ], 'primary', sleeves=True,
         band_regions=['primary', 'primary', 'primary', 'primary', 'secondary', 'secondary'],
-        band_ao=[-0.04, 0.0, 0.03, 0.04, 0.06, 0.10])
+        band_ao=[-0.04, 0.0, 0.03, 0.05, 0.06, 0.12])
     # Double-breasted front placket + twin brass button columns!
-    _front_strip(part, body, [(1.148, 0.042, 0.036), (1.240, 0.040, 0.035), (1.360, 0.044, 0.040),
-                              (body.torso['chest'].y, 0.046, 0.044)], 'primary', ao=0.05)
-    for by in (1.27, 1.37, 1.46):
-        _torso_plate(part, body, by, 2, 0.048, 0.068, 0.014, 0.007, 'metal', shrink=0.78, ao=0.08)
-    _belt(part, body, 1.156, 0.019, 0.050, 'secondary', bulge=0.008, ao=-0.06)
-    _torso_plate(part, body, 1.156, 2, 0.034, 0.056, 0.044, 0.012, 'metal', ao=0.08)
+    _front_strip(part, body, [(1.148, 0.042, 0.040), (1.350, 0.044, 0.046),
+                              (body.torso['chest'].y, 0.046, 0.052)], 'primary', ao=0.05)
+    for by in (1.30, 1.44):
+        _torso_plate(part, body, by, 2, 0.056, 0.068, 0.014, 0.007, 'metal', shrink=0.78, ao=0.08)
+    _belt(part, body, 1.156, 0.021, 0.050, 'secondary', bulge=0.008, ao=-0.06)
+    _torso_plate(part, body, 1.156, 2, 0.037, 0.056, 0.044, 0.012, 'metal', ao=0.08)
     # Split knee-length winter overcoat skirts clearing Sitting_Idle_Loop & Jog_Fwd_Loop!
     _split_front_flaps(part, body, y_top=1.148, y_mid=1.040, y_bot=0.935, x_in=0.015, x_out=0.090,
                        region='primary', hem_region='primary', inner_region='secondary')
     with part.mirrored():
-        _arm_stack(part, body, [(0, 0.011), (1, 0.014), (2, 0.013), (3, 0.011), (4, 0.012), (5.50, 0.016),
-                                (6.0, 0.011), (6.0, 0.000, 0.654)], 'primary', armhole=armhole,
-                   band_regions=['primary', 'primary', 'primary', 'primary', 'secondary', 'secondary', 'secondary'],
-                   band_ao=[0.04, 0.02, 0.0, -0.02, 0.06, 0.06, -0.22])
-        _epaulette(part, body, 'accent')
+        _arm_stack(part, body, [(0, 0.013), (2, 0.023), (3, 0.013), (4, 0.018), (5.50, 0.020), (6.0, 0.013)],
+                   'primary', armhole=armhole, cap_end=True,
+                   band_regions=['primary', 'primary', 'primary', 'secondary', 'secondary'],
+                   band_ao=[0.06, 0.02, -0.02, 0.06, 0.06])
+        _gloved_hand(part, body, 'secondary', grow=0.004)
+        _epaulette(part, body, 'accent', grow=0.027)
 
 
 def torso_ww2_nurse_uniform(part, body):
@@ -338,8 +363,8 @@ def torso_ww2_resistance_coat(part, body):
         ('ribs', 0.015, {'front': 0.004}),
         ('chest', 0.017, {'front': 0.006}),
         ('shoulder', 0.015),
-        ('neck_base', 0.011),
-        ('neck_base', 0.020, {'y': neck + 0.040, 'front': 0.010, 'back': 0.008, 'skin': SKIN_NECK}),
+        ('neck_base', 0.014),
+        ('neck_base', 0.028, {'y': neck + 0.066, 'widen': 0.018, 'front': 0.016, 'back': 0.018, 'skin': SKIN_NECK}),
     ], 'primary', sleeves=True,
         band_regions=['primary', 'primary', 'primary', 'primary', 'primary', 'accent', 'accent'],
         band_ao=[-0.05, 0.0, 0.02, 0.04, 0.04, 0.08, 0.10])
@@ -717,7 +742,7 @@ WW2_EXTRA_HELD = [
 
 
 def ww2_extra_presets(preset_fn):
-    """Build 12 named Synty POLYGON War Pack-benchmarked WW2 presets."""
+    """Build 12 named Synty POLYGON War Pack-benchmarked WW2 presets w/ heroic proportions."""
     return [
         # ---- Allied Frontline & Airborne ----
         preset_fn('ww2', 'ww2_paratrooper', 'Airborne Paratrooper', 'Pistol_Idle_Loop',
@@ -726,8 +751,8 @@ def ww2_extra_presets(preset_fn):
                   body='body_athletic', head='head_hero', hair='hair_short_part',
                   torso='torso_ww2_paratrooper_smock', legs='legs_ww2_jump_trousers',
                   headwear='headwear_m1_helmet', back='back_ww2_parachute_pack',
-                  right='held_smg', height=1.02, legRatio=0.94,
-                  shoulderWidth=1.12, torsoBulk=1.08, limbThickness=1.06,
+                  right='held_smg', height=1.01, legRatio=0.91, headScale=1.10,
+                  shoulderWidth=1.28, torsoBulk=1.20, limbThickness=1.14, footScale=1.16,
                   faceJaw=0.45, faceBrow=-0.25, faceSmile=0.15),
         preset_fn('ww2', 'ww2_medic', 'Combat Medic', 'Idle_Loop',
                   {'skin': '#ecc8aa', 'hair': '#5c3c24', 'primary': '#586246', 'secondary': '#7b6c4e',
@@ -735,8 +760,8 @@ def ww2_extra_presets(preset_fn):
                   body='body_athletic', head='head_cheerful', hair='hair_short_part',
                   torso='torso_ww2_medic_tunic', legs='legs_ww2_field_trousers',
                   headwear='headwear_m1_helmet', back='back_ww2_medic_satchel',
-                  left='held_medkit_case', height=0.98, legRatio=0.95,
-                  shoulderWidth=1.08, torsoBulk=1.04, limbThickness=1.02,
+                  left='held_medkit_case', height=0.98, legRatio=0.92, headScale=1.08,
+                  shoulderWidth=1.16, torsoBulk=1.10, limbThickness=1.06, footScale=1.10,
                   faceJaw=-0.10, faceBrow=0.20, faceSmile=0.55),
         preset_fn('ww2', 'ww2_commando', 'British Commando', 'Pistol_Idle_Loop',
                   {'skin': '#d8a67e', 'hair': '#4a2e1f', 'primary': '#665b44', 'secondary': '#443a2c',
@@ -744,8 +769,8 @@ def ww2_extra_presets(preset_fn):
                   body='body_heavy', head='head_trimmed_beard', hair='hair_short_part',
                   torso='torso_ww2_paratrooper_smock', legs='legs_ww2_jump_trousers',
                   headwear='headwear_commando_beret', back='back_ww2_field_pack',
-                  right='held_smg', height=1.04, legRatio=0.93,
-                  shoulderWidth=1.16, torsoBulk=1.10, limbThickness=1.08, build=0.18,
+                  right='held_smg', height=1.03, legRatio=0.90, headScale=1.04,
+                  shoulderWidth=1.28, torsoBulk=1.20, limbThickness=1.14, build=0.18, footScale=1.14,
                   faceJaw=0.55, faceBrow=-0.45, faceSmile=-0.25),
         preset_fn('ww2', 'ww2_tommy', 'Commonwealth Rifleman', 'Ranged_2H_Aiming',
                   {'skin': '#e4b894', 'hair': '#7d4d2c', 'primary': '#75684b', 'secondary': '#5a4e3a',
@@ -753,8 +778,8 @@ def ww2_extra_presets(preset_fn):
                   body='body_athletic', head='head_mustache', hair='hair_short_part',
                   torso='torso_ww2_field_jacket', legs='legs_ww2_field_trousers',
                   headwear='headwear_brodie_helmet', back='back_ww2_field_pack',
-                  right='held_rifle', height=1.01, legRatio=0.96,
-                  shoulderWidth=1.00, torsoBulk=1.00, limbThickness=1.00,
+                  right='held_rifle', height=1.00, legRatio=0.93, headScale=1.06,
+                  shoulderWidth=1.00, torsoBulk=1.00, limbThickness=1.00, footScale=1.12,
                   faceJaw=0.15, faceNose=0.20, faceBrow=0.10, faceSmile=0.25),
         # ---- Specialists & Heavy Units ----
         preset_fn('ww2', 'ww2_pilot', 'Fighter Pilot', 'Pistol_Idle_Loop',
@@ -763,8 +788,8 @@ def ww2_extra_presets(preset_fn):
                   body='body_athletic', head='head_angular', hair='hair_swept',
                   torso='torso_ww2_bomber_jacket', legs='legs_ww2_officer_breeches',
                   headwear='headwear_pilot_goggles', back='back_ww2_parachute_pack',
-                  right='held_pistol', height=1.02, legRatio=0.94, waistScale=0.94,
-                  shoulderWidth=1.12, torsoBulk=1.06, limbThickness=1.04,
+                  right='held_pistol', height=1.01, legRatio=0.91, waistScale=0.92, headScale=1.06,
+                  shoulderWidth=1.22, torsoBulk=1.14, limbThickness=1.10, footScale=1.12,
                   faceJaw=0.35, faceNose=0.15, faceBrow=-0.10, faceSmile=0.40),
         preset_fn('ww2', 'ww2_sniper', 'Recon Sniper', 'Ranged_2H_Aiming',
                   {'skin': '#bc8358', 'hair': '#25262b', 'primary': '#4d5940', 'secondary': '#3c3b2e',
@@ -772,8 +797,8 @@ def ww2_extra_presets(preset_fn):
                   body='body_slim', head='head_angular', hair='hair_short_part',
                   torso='torso_ww2_paratrooper_smock', legs='legs_ww2_jump_trousers',
                   headwear='headwear_commando_beret', back='back_ww2_field_pack',
-                  right='held_sniper_rifle', height=0.99, legRatio=0.98,
-                  shoulderWidth=1.00, torsoBulk=1.00, limbThickness=1.00,
+                  right='held_sniper_rifle', height=0.99, legRatio=0.94, headScale=1.06,
+                  shoulderWidth=1.00, torsoBulk=1.00, limbThickness=1.00, footScale=1.10,
                   faceJaw=-0.25, faceNose=0.25, faceBrow=-0.40, faceSmile=-0.25),
         preset_fn('ww2', 'ww2_radioman', 'Signal Radioman', 'Idle_Loop',
                   {'skin': '#945d3b', 'hair': '#22242a', 'primary': '#586246', 'secondary': '#827354',
@@ -781,8 +806,8 @@ def ww2_extra_presets(preset_fn):
                   body='body_athletic', head='head_hero', hair='hair_short_part',
                   torso='torso_ww2_field_jacket', legs='legs_ww2_field_trousers',
                   headwear='headwear_m1_helmet', back='back_ww2_radio_pack',
-                  left='held_binoculars', height=0.96, legRatio=0.95, waistScale=0.95,
-                  shoulderWidth=1.08, torsoBulk=1.02, limbThickness=1.02,
+                  left='held_binoculars', height=0.97, legRatio=0.92, waistScale=0.94, headScale=1.08,
+                  shoulderWidth=1.16, torsoBulk=1.08, limbThickness=1.06, footScale=1.10,
                   faceJaw=-0.20, faceNose=0.20, faceBrow=0.15, faceSmile=0.45),
         preset_fn('ww2', 'ww2_antitank', 'Anti-Tank Gunner', 'Ranged_2H_Aiming',
                   {'skin': '#d8a67e', 'hair': '#443226', 'primary': '#545c58', 'secondary': '#3a342e',
@@ -790,8 +815,8 @@ def ww2_extra_presets(preset_fn):
                   body='body_athletic', head='head_trimmed_beard', hair='hair_short_part',
                   torso='torso_ww2_winter_greatcoat', legs='legs_ww2_winter_boots',
                   headwear='headwear_stahlhelm', right='held_bazooka',
-                  height=1.05, legRatio=0.96,
-                  shoulderWidth=1.02, torsoBulk=1.02, limbThickness=1.00,
+                  height=1.04, legRatio=0.92, headScale=1.06,
+                  shoulderWidth=1.02, torsoBulk=1.02, limbThickness=1.00, footScale=1.14,
                   faceJaw=0.60, faceBrow=-0.50, faceSmile=-0.30),
         # ---- Winter Front, Opposing Forces & Home Front ----
         preset_fn('ww2', 'ww2_winter_trooper', 'Winter Front Trooper', 'Ranged_2H_Aiming',
@@ -800,8 +825,8 @@ def ww2_extra_presets(preset_fn):
                   body='body_athletic', head='head_trimmed_beard', hair='hair_short_part',
                   torso='torso_ww2_winter_greatcoat', legs='legs_ww2_winter_boots',
                   headwear='headwear_ushanka_cap', back='back_ww2_field_pack',
-                  right='held_rifle', height=1.04, legRatio=0.96,
-                  shoulderWidth=1.00, torsoBulk=1.00, limbThickness=1.00,
+                  right='held_rifle', height=1.03, legRatio=0.92, headScale=1.08,
+                  shoulderWidth=1.00, torsoBulk=1.00, limbThickness=1.00, footScale=1.12,
                   faceJaw=0.45, faceNose=0.30, faceBrow=-0.30),
         preset_fn('ww2', 'ww2_axis_infantry', 'Storm Infantry', 'Pistol_Idle_Loop',
                   {'skin': '#e4b894', 'hair': '#8c6e46', 'primary': '#565f5a', 'secondary': '#332e2a',
@@ -809,8 +834,8 @@ def ww2_extra_presets(preset_fn):
                   body='body_athletic', head='head_angular', hair='hair_short_part',
                   torso='torso_ww2_field_jacket', legs='legs_ww2_officer_breeches',
                   headwear='headwear_stahlhelm', right='held_smg',
-                  height=1.03, legRatio=0.94,
-                  shoulderWidth=1.12, torsoBulk=1.06, limbThickness=1.04,
+                  height=1.02, legRatio=0.91, headScale=1.06,
+                  shoulderWidth=1.20, torsoBulk=1.14, limbThickness=1.10, footScale=1.12,
                   faceJaw=0.45, faceNose=0.25, faceBrow=-0.55, faceSmile=-0.35),
         preset_fn('ww2', 'ww2_field_nurse', 'Field Nurse', 'Idle_Loop',
                   {'skin': '#f0ceb2', 'hair': '#a8522e', 'primary': '#425874', 'secondary': '#e8e4d8',
@@ -818,8 +843,8 @@ def ww2_extra_presets(preset_fn):
                   body='body_slim', head='head_cheerful', hair='hair_bob',
                   torso='torso_ww2_nurse_uniform', legs='legs_ww2_nurse_skirt',
                   headwear='headwear_nurse_cap',
-                  height=0.93, legRatio=0.96,
-                  shoulderWidth=1.04, torsoBulk=0.96, waistScale=0.92, limbThickness=1.00,
+                  height=0.94, legRatio=0.94, headScale=1.08,
+                  shoulderWidth=1.08, torsoBulk=1.00, waistScale=0.88, limbThickness=1.02, footScale=1.08,
                   faceJaw=-0.30, faceNose=-0.25, faceBrow=0.25, faceSmile=0.55),
         preset_fn('ww2', 'ww2_resistance', 'Resistance Partisan', 'Pistol_Idle_Loop',
                   {'skin': '#d8a67e', 'hair': '#2a221e', 'primary': '#3c404a', 'secondary': '#5a3c28',
@@ -827,7 +852,7 @@ def ww2_extra_presets(preset_fn):
                   body='body_slim', head='head_angular', hair='hair_ponytail',
                   torso='torso_ww2_resistance_coat', legs='legs_ww2_jump_trousers',
                   headwear='headwear_commando_beret', right='held_pistol',
-                  height=0.96, legRatio=0.96,
-                  shoulderWidth=1.04, torsoBulk=0.98, waistScale=0.94, limbThickness=1.00,
+                  height=0.96, legRatio=0.93, headScale=1.08,
+                  shoulderWidth=1.12, torsoBulk=1.04, waistScale=0.90, limbThickness=1.04, footScale=1.10,
                   faceJaw=-0.35, faceNose=-0.15, faceBrow=-0.35, faceSmile=-0.15),
     ]
