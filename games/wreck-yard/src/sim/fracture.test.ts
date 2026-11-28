@@ -209,4 +209,31 @@ describe('fractureBody', () => {
       expect(() => assertCrateBodyFields(body)).not.toThrow();
     }
   });
+
+  it('carves cold without scorch heat and ejects the knocked-out chunk when requested', () => {
+    const source = bar('dynamic');
+    const result = fractureBody(source, pose, {
+      start: [15, 6, 10.8],
+      end: [15, 6, 10.8],
+      through: [15, 6, 10.8],
+      throughEnd: [15, 6, 10.8],
+      radius: 2.8,
+      worldPoint: [0, 1, 0.48],
+      impulseBoost: 2.2,
+      scorch: false,
+      ejectChunk: { normal: [0, 0, 1], speed: 3.2 },
+    }, 3, 20);
+    expect(result.fragments).toHaveLength(2);
+    const parent = result.fragments.find((f) => f.body.id === 'bar')!;
+    const chunk = result.fragments.find((f) => f.body.id === 'bar-p3')!;
+    expect(parent).toBeDefined();
+    expect(chunk).toBeDefined();
+    expect(parent.body.heat).toBeNull();
+    expect(chunk.body.heat).toBeNull();
+    expect([...parent.body.voxels]).not.toContain(SCORCH_MATERIAL);
+    expect([...chunk.body.voxels]).not.toContain(SCORCH_MATERIAL);
+    expect(parent.body.voxels.filter((v) => v !== 0).length).toBeLessThan(30 * 12 * 12);
+    expect(chunk.body.voxels.filter((v) => v !== 0).length).toBeGreaterThanOrEqual(28);
+    expect(chunk.physics.body.linearVelocity!.z).toBeGreaterThan(0);
+  });
 });

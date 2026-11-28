@@ -354,7 +354,8 @@ export function yardProps(): PropSpawn[] {
     ...blockRow('yard-sw-blocks', -15, 21.2, true, 2),
     ...carStack('east-cars-a', 17.6, -10, false, 1, 45),
     ...carStack('east-cars-b', 17.6, -5, false, 2, 46),
-    ...carStack('east-cars-c', 17.6, 0, false, 1, 47),
+    // Keep the stunt ramp's east (driver's-left) run-off clear and sit east of the road worker's lane (x = 19.3).
+    ...carStack('east-cars-c', 21.8, 0, false, 1, 47),
     ...carStack('bay-wreck', -9.5, 7.5, true, 1, 48),
 
     // West loading deck: containers and car stacks between the bay dividers.

@@ -110,7 +110,9 @@ export const ART_STYLE: ArtStyle = {
     ink: '#18212b',
   },
   ramp: {
-    edges: [0.18, 0.60],
+    // Keep clear of resting +Z (N·L ≈ 0.246) and +X (N·L ≈ 0.540) faces so small
+    // tilts when pulling stacked crates never snap a lit face into hard shadow.
+    edges: [0.04, 0.66],
     halfLevel: 140 / 255,
   },
   ink: {

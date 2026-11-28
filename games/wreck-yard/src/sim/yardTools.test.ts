@@ -1,13 +1,14 @@
 import { expect, it } from 'vitest';
-import { FLOOR_Y, IMPACT_COOLDOWN_TICKS, PLAYER_EYE_OFFSET, PLAYER_RADIUS } from './constants';
+import { FLOOR_Y, IMPACT_COOLDOWN_TICKS, PLAYER_EYE_OFFSET, PLAYER_RADIUS, SCORCH_MATERIAL } from './constants';
 import { isBreakableCrate } from './crateBreak';
 import { decodeYardInput, encodeYardInput, NEUTRAL_INPUT, TOOL } from './input';
-import { physicsStateBodyById } from './physics';
+import { physicsStateBodyById, voxelStats } from './physics';
 import { MAX_PAINT_MARKS, type PaintMark } from './state';
 import { replacePhysicsPose, aimFrom, patchState, testSim } from './testSim';
 
-it('bashes a nearby movable box once per press', () => {
+it('bashes a nearby movable box once per press and whacks out a cold voxel chunk', () => {
   const sim = testSim();
+  const initialCount = voxelStats(sim.state.bodies.find((b) => b.id === 'ballast-box')!.voxels).occupiedCount;
   sim.edit((physics) => replacePhysicsPose(physics, 'ballast-box', { x: 0, y: 2, z: 10, vx: 0, vy: 0, vz: 0 }));
   const eye = [0, 2, 11.8] as const;
   const { yaw, pitch } = aimFrom(eye, [0, 0, -1]);
@@ -17,10 +18,45 @@ it('bashes a nearby movable box once per press', () => {
   const hit = sim.state.players[0]!.feedback!;
   expect(hit.result).toBe('bash');
   expect(physicsStateBodyById(sim.state.world, 'ballast-box')!.vz).toBeLessThan(-0.08);
+  const bashed = sim.state.bodies.find((b) => b.id === 'ballast-box')!;
+  expect(voxelStats(bashed.voxels).occupiedCount).toBeLessThan(initialCount);
+  expect(bashed.heat).toBeNull();
+  expect([...bashed.voxels]).not.toContain(SCORCH_MATERIAL);
+  const chunks = sim.state.bodies.filter((b) => b.id.startsWith('ballast-box-p'));
+  expect(chunks).toHaveLength(1);
+  expect(chunks[0]!.heat).toBeNull();
+  expect(physicsStateBodyById(sim.state.world, chunks[0]!.id)!.vz).toBeGreaterThan(0);
   expect(sim.step([held]).players[0]!.feedback).toEqual(hit);
   sim.step([{ ...held, pressed: false }]);
   const far = { ...held, ...aimFrom([0, 2, 16], [0, 0, -1]) };
   expect(sim.step([far]).players[0]!.feedback?.result).toBe('miss');
+});
+
+it('whacks chunks out of fixed voxel bodies and dents fuel drums with the sledgehammer', () => {
+  const sim = testSim();
+  const gantryBefore = sim.state.bodies.find((b) => b.id === 'steel-gantry')!;
+  const gantryPose = physicsStateBodyById(sim.state.world, 'steel-gantry')!;
+  const gantryVoxelsBefore = voxelStats(gantryBefore.voxels).occupiedCount;
+  // Strike the front of the gantry's top beam.
+  const eye = [gantryPose.x, gantryPose.y + 0.36, gantryPose.z + 1.5] as const;
+  sim.placeEye(eye);
+  const afterGantry = sim.step([{ ...NEUTRAL_INPUT, tool: TOOL.hammer, pressed: true, ...aimFrom(eye, [0, 0, -1]) }]);
+  expect(afterGantry.players[0]!.feedback?.result).toBe('bash');
+  const gantryAfter = afterGantry.bodies.find((b) => b.id === 'steel-gantry')!;
+  expect(gantryAfter.motion).toBe('fixed');
+  expect(voxelStats(gantryAfter.voxels).occupiedCount).toBeLessThan(gantryVoxelsBefore);
+  expect(gantryAfter.heat).toBeNull();
+
+  // Release and hit a fuel drum: it dents and takes damage instead of fragmenting.
+  sim.step([NEUTRAL_INPUT]);
+  const drumId = sim.state.contraptions.drums[0]!.bodyId;
+  sim.edit((physics) => replacePhysicsPose(physics, drumId, { x: 0, y: 1, z: 10, vx: 0, vy: 0, vz: 0 }));
+  const drumEye = [0, 1, 11.4] as const;
+  sim.placeEye(drumEye);
+  const afterDrum = sim.step([{ ...NEUTRAL_INPUT, tool: TOOL.hammer, pressed: true, ...aimFrom(drumEye, [0, 0, -1]) }]);
+  expect(afterDrum.players[0]!.feedback?.result).toBe('bash');
+  expect(afterDrum.contraptions.drums.find((d) => d.bodyId === drumId)!.damage).toBeGreaterThan(0);
+  expect(afterDrum.bodies.some((b) => b.id.startsWith(`${drumId}-p`))).toBe(false);
 });
 
 it('caves in a fragile crate on the hammered side and bursts the shell on a second swing', () => {

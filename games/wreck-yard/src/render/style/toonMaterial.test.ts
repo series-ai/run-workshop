@@ -31,6 +31,12 @@ describe('toonMaterial', () => {
     const uAbove = (ART_STYLE.ramp.edges[1] + 0.1) * 0.5 + 0.5;
     const idxAbove = Math.floor(uAbove * 256);
     expect(data[idxAbove]).toBe(255);
+
+    // Band edge transitions smoothly instead of snapping in a single texel.
+    const idxAtEdge0 = Math.floor(uEdge0 * 256);
+    const halfByte = Math.round(ART_STYLE.ramp.halfLevel * 255);
+    expect(data[idxAtEdge0]).toBeGreaterThan(0);
+    expect(data[idxAtEdge0]).toBeLessThan(halfByte);
   });
 
   it('caches materials by color and options', () => {

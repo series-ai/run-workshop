@@ -188,7 +188,11 @@ export function Hud({ snapshot, tool, onTool, quality, onQuality, onStart, onRet
               </div>
             ) : null}
             {/* A match button already captured the mouse: only the status shows until the match settles. */}
-            {snapshot.status === 'connecting' ? <p className="yard-gate__small">Connecting to the room…</p> : (<>
+            {snapshot.status === 'connecting' ? (
+              <p className="yard-gate__small">
+                {snapshot.reconnecting ? 'Reconnecting to the room…' : 'Connecting to the room…'}
+              </p>
+            ) : (<>
             <button type="button" data-controller-default className="yard-button yard-button--primary" onClick={() => onStart({ kind: 'create' })}>New room</button>
             <RoomControls onJoin={(code) => onStart({ kind: 'join', code })} controllerActive={controllerActive} />
             {snapshot.status === 'error' ? (

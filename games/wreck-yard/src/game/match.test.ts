@@ -6,7 +6,7 @@ import { TICK_RATE } from '../sim/constants';
 import { encodeYardInput, NEUTRAL_INPUT, TOOL } from '../sim/input';
 import { yardRoomOptions } from '../sim/session-config';
 import * as yardStep from '../sim/step';
-import { MatchController, type MatchDeps } from './match';
+import { formatMatchError, isRoomExpiredError, MatchController, type MatchDeps } from './match';
 
 function deps(overrides: Partial<MatchDeps> = {}): MatchDeps {
   return {
@@ -210,5 +210,312 @@ describe('MatchController', () => {
       perfRecorder.clear();
       controller.stop();
     }
+  });
+
+  it('smoothly rejoins the same room when a live session ends with transport.room-closed', async () => {
+    const match = createSimulatedSyncplayMatch({
+      roomConfig: {
+        ...yardRoomOptions(4),
+        playerCount: 4,
+        seed: 81,
+        tickRateHz: TICK_RATE,
+        hardToleranceTicks: 2,
+        redundancyWindowTicks: 8,
+        neutralInput: encodeYardInput(NEUTRAL_INPUT),
+      },
+    });
+    let disconnect!: () => void;
+    let clientSeq = 0;
+    const open = (code: string): SyncplayRunnerTransport => {
+      const raw = match.openTransport(`p-${clientSeq += 1}`);
+      return {
+        ...raw,
+        roomCode: code,
+        occupancy: { occupied: 1, maxPlayers: 4, full: false, locked: false },
+        onConnectionEvent: (handler) => {
+          disconnect = () => handler({ kind: 'disconnected', reason: 'lost', detail: 'ended' });
+        },
+      };
+    };
+    const joinedCodes: string[] = [];
+    const created = vi.fn(async () => open('STAY01'));
+    const joined = vi.fn(async (code: string) => {
+      joinedCodes.push(code);
+      return open(code);
+    });
+    const controller = new MatchController(deps({
+      createRoomTransport: created,
+      joinRoomTransport: joined,
+      isDocumentVisible: () => true,
+    }));
+    const statuses: ReturnType<MatchController['snapshot']>['status'][] = [];
+    const unsubscribe = controller.subscribe(() => statuses.push(controller.snapshot().status));
+    let now = 0;
+    const pumpLive = async () => {
+      for (let i = 0; i < 20; i += 1) {
+        match.advance(1);
+        now += 1000 / TICK_RATE;
+        controller.pump(now);
+        await Promise.resolve();
+      }
+    };
+    try {
+      const first = controller.start({ kind: 'create' });
+      await pumpLive();
+      await first;
+      expect(controller.snapshot().status).toBe('live');
+      expect(controller.snapshot().roomCode).toBe('STAY01');
+
+      statuses.length = 0;
+      disconnect();
+      expect(controller.snapshot().status).toBe('connecting');
+      expect(controller.snapshot().reconnecting).toBe(true);
+      expect(controller.snapshot().error).toBeNull();
+
+      await pumpLive();
+      expect(joinedCodes).toEqual(['STAY01']);
+      expect(created).toHaveBeenCalledTimes(1);
+      expect(controller.snapshot().status).toBe('live');
+      expect(controller.snapshot().roomCode).toBe('STAY01');
+      expect(controller.snapshot().reconnecting).toBe(false);
+      expect(statuses).not.toContain('error');
+    } finally {
+      unsubscribe();
+      controller.stop();
+    }
+  });
+
+  it('falls back to a fresh room when a created room expired while idle', async () => {
+    const makeMatch = (seed: number) => createSimulatedSyncplayMatch({
+      roomConfig: {
+        ...yardRoomOptions(4),
+        playerCount: 4,
+        seed,
+        tickRateHz: TICK_RATE,
+        hardToleranceTicks: 2,
+        redundancyWindowTicks: 8,
+        neutralInput: encodeYardInput(NEUTRAL_INPUT),
+      },
+    });
+    const firstMatch = makeMatch(91);
+    const secondMatch = makeMatch(92);
+    let activeMatch = firstMatch;
+    let disconnect!: () => void;
+    let createCalls = 0;
+    const created = vi.fn(async (): Promise<SyncplayRunnerTransport> => {
+      createCalls += 1;
+      const targetMatch = createCalls === 1 ? firstMatch : secondMatch;
+      activeMatch = targetMatch;
+      const code = createCalls === 1 ? 'OLD001' : 'NEW002';
+      const raw = targetMatch.openTransport(`owner-${createCalls}`);
+      return {
+        ...raw,
+        roomCode: code,
+        occupancy: { occupied: 1, maxPlayers: 4, full: false, locked: false },
+        onConnectionEvent: (handler) => {
+          disconnect = () => handler({ kind: 'disconnected', reason: 'lost', detail: 'ended' });
+        },
+      };
+    });
+    const joined = vi.fn(async () => {
+      const cause = Object.assign(new Error('Room not found'), { code: 'ROOM_NOT_FOUND' });
+      const wrapped = Object.assign(new Error('Room not found'), { code: 'transport.room-refused', cause });
+      throw wrapped;
+    });
+    const controller = new MatchController(deps({
+      createRoomTransport: created,
+      joinRoomTransport: joined,
+      isDocumentVisible: () => true,
+    }));
+    const statuses: ReturnType<MatchController['snapshot']>['status'][] = [];
+    const unsubscribe = controller.subscribe(() => statuses.push(controller.snapshot().status));
+    let now = 0;
+    const pumpLive = async () => {
+      for (let i = 0; i < 20; i += 1) {
+        activeMatch.advance(1);
+        now += 1000 / TICK_RATE;
+        controller.pump(now);
+        await Promise.resolve();
+      }
+    };
+    try {
+      const start = controller.start({ kind: 'create' });
+      await pumpLive();
+      await start;
+      expect(controller.snapshot().roomCode).toBe('OLD001');
+
+      statuses.length = 0;
+      disconnect();
+      await pumpLive();
+
+      expect(joined).toHaveBeenCalledWith('OLD001');
+      expect(created).toHaveBeenCalledTimes(2);
+      expect(controller.snapshot().status).toBe('live');
+      expect(controller.snapshot().roomCode).toBe('NEW002');
+      expect(statuses).not.toContain('error');
+    } finally {
+      unsubscribe();
+      controller.stop();
+    }
+  });
+
+  it('shows a calm Session Expired While Idle prompt when an explicitly joined friend room expires', async () => {
+    const match = createSimulatedSyncplayMatch({
+      roomConfig: {
+        ...yardRoomOptions(4),
+        playerCount: 4,
+        seed: 95,
+        tickRateHz: TICK_RATE,
+        hardToleranceTicks: 2,
+        redundancyWindowTicks: 8,
+        neutralInput: encodeYardInput(NEUTRAL_INPUT),
+      },
+    });
+    let disconnect!: () => void;
+    let joinCalls = 0;
+    const created = vi.fn(async (): Promise<SyncplayRunnerTransport> => {
+      throw new Error('should not auto-create when friend room expires');
+    });
+    const joined = vi.fn(async (code: string): Promise<SyncplayRunnerTransport> => {
+      joinCalls += 1;
+      if (joinCalls === 1) {
+        const raw = match.openTransport('guest-1');
+        return {
+          ...raw,
+          roomCode: code,
+          occupancy: { occupied: 1, maxPlayers: 4, full: false, locked: false },
+          onConnectionEvent: (handler) => {
+            disconnect = () => handler({ kind: 'disconnected', reason: 'lost', detail: 'ended' });
+          },
+        };
+      }
+      const cause = Object.assign(new Error('Room has ended'), { code: 'ROOM_ENDED' });
+      throw Object.assign(new Error('Room has ended'), { code: 'transport.room-refused', cause });
+    });
+    const controller = new MatchController(deps({
+      createRoomTransport: created,
+      joinRoomTransport: joined,
+      isDocumentVisible: () => true,
+    }));
+    let now = 0;
+    const pump = async () => {
+      for (let i = 0; i < 20; i += 1) {
+        match.advance(1);
+        now += 1000 / TICK_RATE;
+        controller.pump(now);
+        await Promise.resolve();
+      }
+    };
+    try {
+      const start = controller.start({ kind: 'join', code: 'FRIEND' });
+      await pump();
+      await start;
+      expect(controller.snapshot().status).toBe('live');
+
+      disconnect();
+      await pump();
+
+      expect(created).not.toHaveBeenCalled();
+      expect(joined).toHaveBeenCalledTimes(2);
+      expect(controller.snapshot().status).toBe('error');
+      expect(controller.snapshot().errorDetails?.title).toBe('Session Expired While Idle');
+      expect(controller.snapshot().errorDetails?.message).toContain('Room FRIEND');
+      expect(controller.snapshot().errorDetails?.hideRetry).toBe(true);
+    } finally {
+      controller.stop();
+    }
+  });
+
+  it('defers idle rejoin while the tab is hidden and rejoins when visibility returns', async () => {
+    const match = createSimulatedSyncplayMatch({
+      roomConfig: {
+        ...yardRoomOptions(4),
+        playerCount: 4,
+        seed: 99,
+        tickRateHz: TICK_RATE,
+        hardToleranceTicks: 2,
+        redundancyWindowTicks: 8,
+        neutralInput: encodeYardInput(NEUTRAL_INPUT),
+      },
+    });
+    let visible = true;
+    let disconnect!: () => void;
+    let seq = 0;
+    const open = (code: string): SyncplayRunnerTransport => {
+      const raw = match.openTransport(`vis-${seq += 1}`);
+      return {
+        ...raw,
+        roomCode: code,
+        occupancy: { occupied: 1, maxPlayers: 4, full: false, locked: false },
+        onConnectionEvent: (handler) => {
+          disconnect = () => handler({ kind: 'disconnected', reason: 'lost', detail: 'reconnect-exhausted' });
+        },
+      };
+    };
+    const joined = vi.fn(async (code: string) => open(code));
+    const controller = new MatchController(deps({
+      createRoomTransport: async () => open('HIDDEN'),
+      joinRoomTransport: joined,
+      isDocumentVisible: () => visible,
+    }));
+    let now = 0;
+    const pump = async () => {
+      for (let i = 0; i < 20; i += 1) {
+        match.advance(1);
+        now += 1000 / TICK_RATE;
+        controller.pump(now);
+        await Promise.resolve();
+      }
+    };
+    try {
+      const start = controller.start({ kind: 'create' });
+      await pump();
+      await start;
+      expect(controller.snapshot().status).toBe('live');
+
+      // Tab goes backgrounded and reconnect attempts exhaust.
+      visible = false;
+      disconnect();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(controller.snapshot().status).toBe('connecting');
+      expect(controller.snapshot().reconnecting).toBe(true);
+      expect(joined).not.toHaveBeenCalled();
+
+      // Returning to visible triggers smooth rejoin.
+      visible = true;
+      controller.resumeIfDisconnected();
+      await pump();
+      expect(joined).toHaveBeenCalledWith('HIDDEN');
+      expect(controller.snapshot().status).toBe('live');
+      expect(controller.snapshot().roomCode).toBe('HIDDEN');
+
+      // Stopping while hidden cancels any queued rejoin.
+      visible = false;
+      disconnect();
+      controller.stop();
+      visible = true;
+      controller.resumeIfDisconnected();
+      await Promise.resolve();
+      expect(joined).toHaveBeenCalledTimes(1);
+      expect(controller.snapshot().status).toBe('idle');
+    } finally {
+      controller.stop();
+    }
+  });
+
+  it('formats idle disconnect codes cleanly and recognizes nested room-expired causes', () => {
+    const closed = Object.assign(new Error('SYNCPLAY_TRANSPORT_DISCONNECTED'), { code: 'transport.room-closed' });
+    expect(formatMatchError(closed, { roomCode: 'ABC123' }).details.title).toBe('Session Expired While Idle');
+
+    const exhausted = Object.assign(new Error('SYNCPLAY_TRANSPORT_DISCONNECTED'), { code: 'transport.reconnect-exhausted' });
+    expect(formatMatchError(exhausted, { roomCode: 'ABC123' }).details.title).toBe('Session Expired While Idle');
+
+    const nestedNotFound = Object.assign(new Error('Room not found'), {
+      code: 'transport.room-refused',
+      cause: Object.assign(new Error('Room not found'), { code: 'ROOM_NOT_FOUND' }),
+    });
+    expect(isRoomExpiredError(nestedNotFound)).toBe(true);
+    expect(isRoomExpiredError(new Error('network offline'))).toBe(false);
   });
 });

@@ -41,6 +41,13 @@ export interface FractureContact {
   readonly worldPoint: Vec3;
   /** Meters per second added along the launch direction. Zero for a torch cut. */
   readonly impulseBoost: number;
+  /** Whether the carve leaves glowing scorch heat (default true; false for cold mechanical hits like the hammer). */
+  readonly scorch?: boolean;
+  /** When set, the largest connected carved-out voxel chunk pops free as a physical fragment. */
+  readonly ejectChunk?: {
+    readonly normal: Vec3;
+    readonly speed: number;
+  };
 }
 
 export interface Fragment {
@@ -134,35 +141,38 @@ export function fractureBody(source: YardBody, pose: BodyPose, contact: Fracture
   const cutsThrough = contact.through[0] !== contact.start[0]
     || contact.through[1] !== contact.start[1]
     || contact.through[2] !== contact.start[2];
+  const scorch = contact.scorch !== false;
   const hollowed = isWholeShippingCrate(source);
   const sourceVoxels = hollowed ? hollowCrateVoxels(source.voxels, source.dims) : source.voxels;
 
   const carveStart = beginPhase('fracture.carve');
-  const heated = cutsThrough
-    ? scorchParallelogramShell(
-      sourceVoxels,
-      source.dims,
-      point(contact.start),
-      point(contact.end),
-      point(contact.through),
-      point(contact.throughEnd),
-      Math.max(0.5, contact.radius * 0.7),
-      contact.radius + 1.15,
-      SCORCH_MATERIAL,
-    )
-    : scorchCapsuleShell(
-      sourceVoxels,
-      source.dims,
-      point(contact.start),
-      point(contact.end),
-      Math.max(0.5, contact.radius * 0.7),
-      contact.radius + 1.15,
-      SCORCH_MATERIAL,
-    );
+  const prepared = !scorch
+    ? sourceVoxels
+    : cutsThrough
+      ? scorchParallelogramShell(
+        sourceVoxels,
+        source.dims,
+        point(contact.start),
+        point(contact.end),
+        point(contact.through),
+        point(contact.throughEnd),
+        Math.max(0.5, contact.radius * 0.7),
+        contact.radius + 1.15,
+        SCORCH_MATERIAL,
+      )
+      : scorchCapsuleShell(
+        sourceVoxels,
+        source.dims,
+        point(contact.start),
+        point(contact.end),
+        Math.max(0.5, contact.radius * 0.7),
+        contact.radius + 1.15,
+        SCORCH_MATERIAL,
+      );
 
   const carved = cutsThrough
     ? carveParallelogram(
-      heated,
+      prepared,
       source.dims,
       point(contact.start),
       point(contact.end),
@@ -170,9 +180,97 @@ export function fractureBody(source: YardBody, pose: BodyPose, contact: Fracture
       point(contact.throughEnd),
       contact.radius,
     )
-    : carveContactCapsule(heated, source.dims, contact);
+    : carveContactCapsule(prepared, source.dims, contact);
   endPhase('fracture.carve', carveStart);
-  return fragmentVoxelBody(source, pose, carved, contact, serial, frame, hollowed);
+  const result = fragmentVoxelBody(source, pose, carved, contact, serial, frame, hollowed);
+  if (!contact.ejectChunk || result.fragments.length === 0 || result.fragments.length >= MAX_TORCH_FRAGMENTS) {
+    return result;
+  }
+
+  const removed = new Uint8Array(sourceVoxels.length);
+  let removedCount = 0;
+  for (let i = 0; i < sourceVoxels.length; i += 1) {
+    const value = sourceVoxels[i]!;
+    if (value !== 0 && carved[i] === 0) {
+      removed[i] = value;
+      removedCount += 1;
+    }
+  }
+  if (removedCount < MIN_FRAGMENT_VOXELS) return result;
+
+  const chunkParts = [...splitVoxelComponents(toChunk(removed, source.dims)).subChunks]
+    .filter((part) => part.occupiedCount >= MIN_FRAGMENT_VOXELS)
+    .sort(orderSubChunks);
+  const chunk = chunkParts[0];
+  if (!chunk) return result;
+
+  const chunkFragment = buildEjectedChunk(source, pose, chunk, result.nextSerial, contact.ejectChunk, hollowed);
+  return {
+    fragments: [...result.fragments, chunkFragment],
+    nextSerial: result.nextSerial + 1,
+  };
+}
+
+function buildEjectedChunk(
+  source: YardBody,
+  pose: BodyPose,
+  entry: VoxelSubChunk,
+  serial: number,
+  eject: NonNullable<FractureContact['ejectChunk']>,
+  hollowed: boolean,
+): Fragment {
+  const dims = { x: entry.dimX, y: entry.dimY, z: entry.dimZ };
+  const voxels = entry.occupancy instanceof Uint8Array ? entry.occupancy : Uint8Array.from(entry.occupancy);
+  const localOffset: Vec3 = [
+    (entry.offsetCells.x + dims.x * 0.5 - source.dims.x * 0.5) * VOXEL_SIZE,
+    (entry.offsetCells.y + dims.y * 0.5 - source.dims.y * 0.5) * VOXEL_SIZE,
+    (entry.offsetCells.z + dims.z * 0.5 - source.dims.z * 0.5) * VOXEL_SIZE,
+  ];
+  const worldOffset = rotate(localOffset, pose.rotation);
+  const normal = normalize(eject.normal);
+  const horiz = Math.hypot(normal[0], normal[2]);
+  const tangent: Vec3 = horiz > 0.1 ? [-normal[2] / horiz, 0, normal[0] / horiz] : [1, 0, 0];
+  const side = (serial % 2 === 0 ? 1 : -1) * 0.45;
+  const outDir = normalize(add(add(normal, [0, 0.5, 0]), scale(tangent, side)));
+  const position = add(add(pose.position, worldOffset), scale(normal, BLAST_SEPARATION_BIAS + 0.04));
+  const linearVelocity = scale(outDir, eject.speed * DT);
+  const angularVelocity = scale([outDir[2] * 3.5, 2.2, -outDir[0] * 3.5], DT);
+  const shared = {
+    id: `${source.id}-p${serial}`,
+    label: source.label,
+    material: source.material,
+    dims,
+    voxels,
+    motion: 'dynamic' as const,
+    buoyancy: source.buoyancy,
+    anchorFaces: [] as const,
+    impactCooldownUntil: source.impactCooldownUntil,
+    heat: null,
+  };
+  const crateOriginBase = source.crateOrigin ?? (isWholeShippingCrate(source) ? ([0, 0, 0] as const) : undefined);
+  const crateOrigin = crateOriginBase
+    ? ([
+      crateOriginBase[0] + entry.offsetCells.x,
+      crateOriginBase[1] + entry.offsetCells.y,
+      crateOriginBase[2] + entry.offsetCells.z,
+    ] as const)
+    : undefined;
+  const crateShell = crateOrigin && (source.crateShell || hollowed) && dims.x > 1 && dims.y > 1 && dims.z > 1
+    ? (true as const)
+    : undefined;
+  const body: YardBody = source.crateFaces
+    ? {
+      ...shared,
+      storageBay: source.storageBay,
+      crateFaces: source.crateFaces,
+      ...(crateOrigin ? { crateOrigin } : {}),
+      ...(crateShell ? { crateShell } : {}),
+    }
+    : shared;
+  const cookStart = beginPhase('fracture.cook');
+  const physics = makePhysicsBody(body, { position, rotation: pose.rotation, linearVelocity, angularVelocity });
+  endPhase('fracture.cook', cookStart);
+  return { body, physics };
 }
 
 /** Rebuild the connected parts after a voxel edit. */
@@ -180,7 +278,7 @@ export function fragmentVoxelBody(
   source: YardBody,
   pose: BodyPose,
   voxels: Uint8Array,
-  contact: Pick<FractureContact, 'start' | 'end' | 'worldPoint' | 'impulseBoost'>,
+  contact: Pick<FractureContact, 'start' | 'end' | 'worldPoint' | 'impulseBoost' | 'scorch'>,
   serial: number,
   frame: number,
   hollowed = false,
@@ -249,7 +347,9 @@ export function fragmentVoxelBody(
       buoyancy: source.buoyancy,
       anchorFaces: anchored ? source.anchorFaces : [],
       impactCooldownUntil: source.impactCooldownUntil,
-      heat: { frame, at: sub(heatAt, [entry.offsetCells.x, entry.offsetCells.y, entry.offsetCells.z]) },
+      heat: contact.scorch === false
+        ? (source.heat ? { frame: source.heat.frame, at: sub(source.heat.at, [entry.offsetCells.x, entry.offsetCells.y, entry.offsetCells.z]) } : null)
+        : { frame, at: sub(heatAt, [entry.offsetCells.x, entry.offsetCells.y, entry.offsetCells.z]) },
     };
     // A crate fragment keeps its bay, faces, and position in the crate so it keeps its art.
     // A multi-wall fragment from a hollowed crate or shell stays breakable as a shell.

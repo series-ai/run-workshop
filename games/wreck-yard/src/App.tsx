@@ -100,6 +100,14 @@ export default function App({ capture, onFirstPaint }: {
   }, [controller, initialRequest]);
 
   useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') controller.resumeIfDisconnected();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [controller]);
+
+  useEffect(() => {
     if (snapshot.status !== 'live') return;
     const timer = window.setInterval(() => setSnapshot(controller.snapshot()), 250);
     return () => window.clearInterval(timer);

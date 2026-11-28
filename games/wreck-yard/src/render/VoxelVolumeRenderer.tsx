@@ -1045,6 +1045,8 @@ export interface InstancedVoxelVolumeRendererProps {
   ) => number;
 }
 
+const noRaycast = () => null;
+
 /**
  * Renders multiple identical intact voxel bodies sharing the same 3D voxel texture & palette in a
  * single instanced draw call (including any portal exit copies for straddling bodies).
@@ -1234,6 +1236,7 @@ export function InstancedVoxelVolumeRenderer({
         args={[geometry, material, maxInstances]}
         count={0}
         frustumCulled={false}
+        raycast={noRaycast}
       />
     </>
   );

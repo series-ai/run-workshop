@@ -40,6 +40,7 @@ export interface MatchErrorDetails {
   readonly code?: string;
   readonly isServerError: boolean;
   readonly roomCode?: string | null;
+  readonly hideRetry?: boolean;
 }
 
 export interface MatchSnapshot {
@@ -50,6 +51,7 @@ export interface MatchSnapshot {
   readonly localSlot: number;
   readonly roomCode: string | null;
   readonly crew: CrewPresence;
+  readonly reconnecting?: boolean;
 }
 
 export interface CrewPresence {
@@ -92,18 +94,87 @@ export interface MatchDeps {
   readonly createRoomTransport: () => Promise<SyncplayRunnerTransport>;
   readonly quickMatchTransport: () => Promise<SyncplayRunnerTransport>;
   readonly joinRoomTransport: (code: string) => Promise<SyncplayRunnerTransport>;
+  /** Override visibility check for tests; defaults to document.visibilityState !== "hidden". */
+  readonly isDocumentVisible?: () => boolean;
+}
+
+const IDLE_DISCONNECT_CODES = new Set([
+  "transport.room-closed",
+  "transport.reconnect-exhausted",
+]);
+
+const ROOM_EXPIRED_CODES = new Set([
+  "ROOM_NOT_FOUND",
+  "ROOM_ENDED",
+  "ROOM_CLOSING",
+]);
+
+function errorCodeOf(cause: unknown): string | undefined {
+  return cause && typeof cause === "object" && "code" in cause && typeof cause.code === "string"
+    ? cause.code
+    : undefined;
+}
+
+export function isIdleDisconnectError(cause: unknown): boolean {
+  const code = errorCodeOf(cause);
+  return code !== undefined && IDLE_DISCONNECT_CODES.has(code);
+}
+
+export function isRoomExpiredError(cause: unknown): boolean {
+  let current: unknown = cause;
+  for (let depth = 0; depth < 4 && current; depth += 1) {
+    const code = errorCodeOf(current);
+    if (code !== undefined && ROOM_EXPIRED_CODES.has(code)) return true;
+    const message = current instanceof Error ? current.message : typeof current === "string" ? current : undefined;
+    if (message && /\b(?:ROOM_NOT_FOUND|ROOM_ENDED|ROOM_CLOSING)\b/i.test(message)) return true;
+    current = typeof current === "object" && "cause" in current ? current.cause : undefined;
+  }
+  return false;
 }
 
 export function formatMatchError(
   cause: unknown,
-  context?: { roomCode?: string | null; openingRoom?: boolean },
+  context?: { roomCode?: string | null; openingRoom?: boolean; rejoiningAfterIdle?: boolean },
 ): { error: string; details: MatchErrorDetails } {
   const technical = cause instanceof Error ? cause.message : String(cause);
-  const code = cause && typeof cause === "object" && "code" in cause
-    && typeof cause.code === "string" ? cause.code : undefined;
+  const code = errorCodeOf(cause);
+
+  if (context?.rejoiningAfterIdle && isRoomExpiredError(cause)) {
+    const roomLabel = context.roomCode ? `Room ${context.roomCode}` : "Your room";
+    return {
+      error: technical,
+      details: {
+        title: "Session Expired While Idle",
+        message: `${roomLabel} closed while you were away. Start a new room, or dismiss to join another code.`,
+        technical,
+        code,
+        isServerError: true,
+        roomCode: context.roomCode,
+        hideRetry: true,
+      },
+    };
+  }
+
+  if (isIdleDisconnectError(cause)) {
+    return {
+      error: technical,
+      details: {
+        title: "Session Expired While Idle",
+        message: "Your connection to the room closed while idle. Retry to rejoin or start a new room.",
+        technical,
+        code,
+        isServerError: true,
+        roomCode: context?.roomCode,
+      },
+    };
+  }
 
   const isAbort = code === "runner.start-aborted";
-  const isNetwork = context?.openingRoom || code === "client.left";
+  const isNetwork = context?.openingRoom
+    || context?.rejoiningAfterIdle
+    || code === "client.left"
+    || code === "transport.socket-failed"
+    || code === "transport.room-refused";
 
   if (isAbort) {
     return {
@@ -192,6 +263,12 @@ export class MatchController {
   private paused = false;
   private request: MatchRequest | null = null;
   private sessionRevision = 0;
+  private pendingIdleRejoin: {
+    readonly roomCode: string | null;
+    readonly fallbackToCreate: boolean;
+    readonly revision: number;
+  } | null = null;
+  private rejoiningAfterIdle = false;
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly deps: MatchDeps) {
@@ -243,21 +320,65 @@ export class MatchController {
       const render = selected ? crewRender(selected, snapshot) : null;
       const roomCode = snapshot.roomCode ?? null;
       const crew = crewPresence(snapshot);
+
+      // A live networked room that drops while idle/backgrounded (transport.room-closed or
+      // transport.reconnect-exhausted) smoothly rejoins on return instead of showing a Game Error.
+      if (
+        snapshot.lifecycle.state === "failed"
+        && previous.status === "live"
+        && this.request?.kind !== "solo"
+        && isIdleDisconnectError(snapshot.lifecycle.error)
+      ) {
+        const target = {
+          roomCode: roomCode ?? previous.roomCode ?? (this.request?.kind === "join" ? this.request.code : null),
+          fallbackToCreate: this.request?.kind !== "join",
+          revision: this.sessionRevision,
+        };
+        this.pendingIdleRejoin = target;
+        this.view = {
+          status: "connecting",
+          render: previous.render,
+          roomCode: target.roomCode,
+          crew: { occupied: null, capacity: crew.capacity },
+          localSlot: snapshot.localSlot,
+          error: null,
+          errorDetails: null,
+          reconnecting: true,
+        };
+        this.publish();
+        if (this.isVisible()) {
+          queueMicrotask(() => { void this.resumePendingRejoin(target.revision); });
+        }
+        return;
+      }
+
+      if (status === "live") this.rejoiningAfterIdle = false;
+      const wasRejoining = snapshot.lifecycle.state === "failed" ? this.rejoiningAfterIdle : false;
+      if (snapshot.lifecycle.state === "failed") this.rejoiningAfterIdle = false;
+
       const failure = snapshot.lifecycle.state === "failed"
         ? formatMatchError(snapshot.lifecycle.error, {
             roomCode: roomCode ?? previous.roomCode ?? (this.request?.kind === "join" ? this.request.code : null),
             openingRoom: previous.status === "connecting" && this.request?.kind !== "solo",
+            rejoiningAfterIdle: wasRejoining,
           })
         : null;
 
+      const reconnecting = status === "connecting" && (this.rejoiningAfterIdle || this.pendingIdleRejoin !== null);
       this.view = {
-        status, render, roomCode, crew, localSlot: snapshot.localSlot,
+        status,
+        render: reconnecting ? (render ?? previous.render) : render,
+        roomCode: reconnecting ? (roomCode ?? previous.roomCode) : roomCode,
+        crew,
+        localSlot: snapshot.localSlot,
         error: failure?.error ?? null,
         errorDetails: failure?.details ?? null,
+        reconnecting,
       };
-      if (status !== previous.status || roomCode !== previous.roomCode || this.view.error !== previous.error
+      if (status !== previous.status || this.view.roomCode !== previous.roomCode || this.view.error !== previous.error
+        || this.view.reconnecting !== previous.reconnecting
         || crew.occupied !== previous.crew.occupied || crew.capacity !== previous.crew.capacity
-        || rosterChanged(previous.render, render)) this.publish();
+        || rosterChanged(previous.render, this.view.render)) this.publish();
     });
   }
 
@@ -285,10 +406,48 @@ export class MatchController {
   }
 
   async start(request: MatchRequest): Promise<void> {
+    this.pendingIdleRejoin = null;
+    this.rejoiningAfterIdle = false;
     this.resetControls();
     this.request = request;
     // restart() replaces any active or in-flight run without emitting intermediate 'idle'/'stopped' states.
     await this.runner.restart(this.startOptions(request)).catch(() => {
+      // The runner publishes failures and closes cancelled transports.
+    });
+  }
+
+  /** Called when the document returns to visible so a hidden-tab idle disconnect rejoins smoothly. */
+  resumeIfDisconnected(): void {
+    const target = this.pendingIdleRejoin;
+    if (!target || !this.isVisible()) return;
+    void this.resumePendingRejoin(target.revision);
+  }
+
+  private isVisible(): boolean {
+    if (this.deps.isDocumentVisible) return this.deps.isDocumentVisible();
+    return typeof document === "undefined" || document.visibilityState !== "hidden";
+  }
+
+  private async resumePendingRejoin(expectedRevision: number): Promise<void> {
+    const target = this.pendingIdleRejoin;
+    if (!target || target.revision !== expectedRevision) return;
+    this.pendingIdleRejoin = null;
+    this.resetControls();
+    const attemptRevision = this.sessionRevision;
+    this.rejoiningAfterIdle = true;
+    const connect = async (): Promise<SyncplayRunnerTransport> => {
+      if (target.roomCode) {
+        try {
+          return await this.deps.joinRoomTransport(target.roomCode);
+        } catch (error) {
+          if (this.sessionRevision !== attemptRevision || !target.fallbackToCreate || !isRoomExpiredError(error)) {
+            throw error;
+          }
+        }
+      }
+      return this.deps.createRoomTransport();
+    };
+    await this.runner.restart({ mode: "networked", connect, checksumMode: "events-only" }).catch(() => {
       // The runner publishes failures and closes cancelled transports.
     });
   }
@@ -355,6 +514,8 @@ export class MatchController {
   }
 
   stop(): void {
+    this.pendingIdleRejoin = null;
+    this.rejoiningAfterIdle = false;
     this.resetControls();
     this.request = null;
     this.runner.stop();

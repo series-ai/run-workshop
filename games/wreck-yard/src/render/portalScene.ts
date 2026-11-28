@@ -320,8 +320,10 @@ export function createReturnsPortalHooks({
     if (!object.visible) return;
     const children = object.children;
     if (children.length === 0) {
-      // These bounds are current for rigid leaf meshes. Keep deforming and instanced meshes.
-      if (!(object instanceof THREE.Mesh) || (object instanceof THREE.InstancedMesh && object.boundingSphere === null)
+      // These bounds are current for rigid leaf meshes. Keep meshes that opt out of frustum culling
+      // (dynamic instanced batches, portal copies), deforming meshes, and unindexed instanced meshes.
+      if (!(object instanceof THREE.Mesh) || !object.frustumCulled
+        || (object instanceof THREE.InstancedMesh && object.boundingSphere === null)
         || object instanceof THREE.SkinnedMesh) return;
       // Water and effects can move vertices outside their geometry bounds.
       if (hasCustomShaderMaterial(object.material)) return;

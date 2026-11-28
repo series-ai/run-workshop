@@ -3,6 +3,13 @@ import * as THREE from 'three';
 import { ART_STYLE } from './artStyle';
 
 let sharedGradientMap: THREE.DataTexture | null = null;
+/** Matches yardBand's smoothstep half-width in toonGlsl.ts so mesh and voxel shading agree. */
+const TOON_EDGE_WIDTH = 0.025;
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
 
 export function getToonGradientMap(): THREE.DataTexture {
   if (!sharedGradientMap) {
@@ -10,18 +17,15 @@ export function getToonGradientMap(): THREE.DataTexture {
     const data = new Uint8Array(size);
     const edge0 = ART_STYLE.ramp.edges[0];
     const edge1 = ART_STYLE.ramp.edges[1];
-    const halfByte = Math.round(ART_STYLE.ramp.halfLevel * 255);
+    const halfLevel = ART_STYLE.ramp.halfLevel;
 
     for (let i = 0; i < size; i++) {
       const u = (i + 0.5) / size;
       const dotNL = (u - 0.5) * 2.0;
-      if (dotNL < edge0) {
-        data[i] = 0;
-      } else if (dotNL < edge1) {
-        data[i] = halfByte;
-      } else {
-        data[i] = 255;
-      }
+      const level =
+        smoothstep(edge0 - TOON_EDGE_WIDTH, edge0 + TOON_EDGE_WIDTH, dotNL) * halfLevel
+        + smoothstep(edge1 - TOON_EDGE_WIDTH, edge1 + TOON_EDGE_WIDTH, dotNL) * (1 - halfLevel);
+      data[i] = Math.round(level * 255);
     }
 
     sharedGradientMap = new THREE.DataTexture(

@@ -18,6 +18,17 @@ describe('ART_STYLE definitions & invariants', () => {
     expect(ramp.halfLevel).toBeLessThan(1);
   });
 
+  it('keeps stacked south-facing crates out of the shadow band under small forward tilts', () => {
+    const [sx, sy, sz] = WORLD_SUN_DIRECTION;
+    const len = Math.hypot(sx, sy, sz);
+    const ly = sy / len;
+    const lz = sz / len;
+    // Pitching a +Z face forward by 10 degrees as support slides out below it must stay lit.
+    const tilt = (10 * Math.PI) / 180;
+    const tiltedDotNL = -Math.sin(tilt) * ly + Math.cos(tilt) * lz;
+    expect(tiltedDotNL).toBeGreaterThan(ART_STYLE.ramp.edges[0] + 0.025);
+  });
+
   it('enforces silhouetteFade[1] is less than the nearest skyline distance', () => {
     const { ink } = ART_STYLE;
     const NEAREST_SKYLINE_DISTANCE = Math.min(...SKYLINE_LAYERS.map((layer) => layer.distance));

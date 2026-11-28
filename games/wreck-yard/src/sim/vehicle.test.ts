@@ -117,4 +117,38 @@ describe("vehicle driving", () => {
     }
     expect(failures).toEqual([]);
   }, 120_000);
+
+  it('never wedges beside the stunt ramp when veering left or right up the approach', () => {
+    for (const [start, dur, steer] of [
+      [30, 35, -1],
+      [35, 35, -1],
+      [38, 15, -1],
+      [40, 35, -1],
+      [35, 35, 1],
+    ] as const) {
+      const sim = testSim(1);
+      const car = physicsStateBodyById(sim.state.world, 'vehicle-chassis')!;
+      patchPlayer(sim, { x: car.x + 1.2, y: car.y + 0.5, z: car.z });
+      sim.step([{ ...NEUTRAL_INPUT, use: true }]);
+      for (let tick = 0; tick < 110; tick++) {
+        const moveX = tick >= start && tick < start + dur ? steer : 0;
+        sim.step([{ ...NEUTRAL_INPUT, moveZ: 1, moveX }]);
+      }
+      const settled = physicsStateBodyById(sim.state.world, 'vehicle-chassis')!;
+      const saved = sim.save();
+      try {
+        for (let tick = 0; tick < 45; tick++) sim.step([{ ...NEUTRAL_INPUT, moveZ: 1 }]);
+        const fwd = physicsStateBodyById(sim.state.world, 'vehicle-chassis');
+        const dFwd = fwd ? Math.hypot(fwd.x - settled.x, fwd.z - settled.z) : Infinity;
+        sim.restore(saved);
+        for (let tick = 0; tick < 45; tick++) sim.step([{ ...NEUTRAL_INPUT, moveZ: -1 }]);
+        const rev = physicsStateBodyById(sim.state.world, 'vehicle-chassis');
+        const dRev = rev ? Math.hypot(rev.x - settled.x, rev.z - settled.z) : Infinity;
+        expect(Math.max(dFwd, dRev), `steer=${steer} start=${start} dur=${dur}`).toBeGreaterThan(1.5);
+      } finally {
+        sim.release(saved);
+      }
+      sim.dispose();
+    }
+  });
 });

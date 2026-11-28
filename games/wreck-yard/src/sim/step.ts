@@ -126,6 +126,11 @@ interface Hit {
 
 const HAMMER_REACH = 2.6;
 const HAMMER_SPEED = 7;
+/** Voxel carve radius and surface inset for a sledgehammer chunk whack. */
+const HAMMER_RADIUS = 2.8;
+const HAMMER_INSET = 0.7;
+const HAMMER_IMPULSE_BOOST = 2.2;
+const HAMMER_CHUNK_SPEED = 3.2;
 const SPRAY_REACH = 8;
 const SPRAY_PULSE_TICKS = 1;
 const PAINT_SPACING = 0.085;
@@ -628,13 +633,41 @@ function stepHammer(w: Working, input: YardInput, player: PlayerState, ray: Retu
   const next = clearToolActions(player, input);
   if (!input.pressed || player.wasPressed) return next;
   const aim = aimRay(w, ray.origin, ray.direction, HAMMER_REACH);
-  if (aim.kind !== 'body' || aim.body.motion !== 'dynamic') return { ...next, feedback: refusal(w, aim) };
+  if (aim.kind !== 'body') return { ...next, feedback: refusal(w, aim) };
   const world = w.physics.world;
   const handle = physicsBodyHandle(w.physics, aim.body.id);
   const { mass } = world.readMotion(handle);
-  world.applyImpulse(handle, vec3(newtonSeconds, ray.direction, mass * HAMMER_SPEED), vec3(meters, aim.hit.point));
+  if (aim.body.motion === 'dynamic') {
+    world.applyImpulse(handle, vec3(newtonSeconds, ray.direction, mass * HAMMER_SPEED), vec3(meters, aim.hit.point));
+  }
+  const physics = physicsBodyById(w.physics, aim.body.id);
   if (isBreakableCrate(aim.body, w.frame) && !w.fractures.some((pending) => pending.bodyId === aim.body.id)) {
     smashCrates(w, [{ body: aim.body, at: aim.hit.point }], w.frame);
+  } else if (drumOf(w, aim.body.id)) {
+    const surface = physics ? worldToVoxel(aim.body, physics, aim.hit.point) : null;
+    hurtDrum(w, aim.body.id, hitDamage(HAMMER_SPEED), surface);
+  } else if (physics && !aim.body.crateShell && !w.fractures.some((pending) => pending.bodyId === aim.body.id)) {
+    const pose = poseOf(physics);
+    const localNormal = rotateInverse(aim.hit.normal, pose.rotation);
+    const surface = worldToVoxel(aim.body, physics, aim.hit.point);
+    const point = sub(surface, scale(localNormal, HAMMER_INSET));
+    w.fractures.push({
+      bodyId: aim.body.id,
+      countsAsCut: false,
+      contact: {
+        start: point,
+        end: point,
+        through: point,
+        throughEnd: point,
+        radius: HAMMER_RADIUS,
+        worldPoint: aim.hit.point,
+        impulseBoost: HAMMER_IMPULSE_BOOST,
+        scorch: false,
+        ejectChunk: w.physics.bodyIds.size < CRATE_BREAK.bodyBudget
+          ? { normal: normalize(aim.hit.normal), speed: HAMMER_CHUNK_SPEED }
+          : undefined,
+      },
+    });
   }
   return { ...next, feedback: toolFeedback(w, 'bash', aim.hit.point) };
 }
@@ -1030,10 +1063,12 @@ function applyFractures(w: Working, frame: number): void {
     const result = fractureBody(source, poseOf(physics), pending.contact, w.nextSerial, frame);
     const remaining = result.fragments.reduce((sum, fragment) => sum + voxelStats(fragment.body.voxels).occupiedCount, 0);
     const sourceCount = voxelStats(source.voxels).occupiedCount;
-    if (remaining >= sourceCount) {
+    if (result.fragments.length <= 1 && remaining >= sourceCount) {
       // Nothing left to carve here, but a held torch keeps the spot hot.
-      const at = scale(add(pending.contact.start, pending.contact.end), 0.5);
-      w.bodies = w.bodies.map((entry) => (entry.id === pending.bodyId ? { ...entry, heat: { frame, at } } : entry));
+      if (pending.contact.scorch !== false) {
+        const at = scale(add(pending.contact.start, pending.contact.end), 0.5);
+        w.bodies = w.bodies.map((entry) => (entry.id === pending.bodyId ? { ...entry, heat: { frame, at } } : entry));
+      }
       continue;
     }
     perfCount('fracture.removedVoxels', sourceCount - remaining);

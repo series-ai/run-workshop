@@ -1,0 +1,118 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { createReturnsPortalHooks, createReturnsPortalSurfaces } from './portalScene';
+
+function makeMockRenderer(onRender: () => void): THREE.WebGLRenderer {
+  const noop = () => {};
+  const gl = { EQUAL: 514, INCR: 7682, DECR: 7683, KEEP: 7680 };
+  return {
+    getContext: () => gl,
+    state: {
+      buffers: {
+        color: { setLocked: noop, setMask: noop },
+        depth: { setLocked: noop, setMask: noop },
+        stencil: { setLocked: noop, setMask: noop, setTest: noop, setFunc: noop, setOp: noop },
+      },
+    },
+    shadowMap: { autoUpdate: true, needsUpdate: false },
+    clippingPlanes: [],
+    localClippingEnabled: false,
+    render: () => onRender(),
+    getScissor: () => new THREE.Vector4(),
+    getScissorTest: () => false,
+    setScissor: noop,
+    setScissorTest: noop,
+    getDrawingBufferSize: (target: THREE.Vector2) => target.set(1280, 720),
+    getPixelRatio: () => 1,
+  } as unknown as THREE.WebGLRenderer;
+}
+
+describe('createReturnsPortalHooks portal culling', () => {
+  it('never culls dynamic instanced meshes with frustumCulled=false even if boundingSphere is stale', () => {
+    const scene = new THREE.Scene();
+
+    // Dynamic instanced voxel batch (e.g. bowling pins) whose stale boundingSphere sits behind the portal camera.
+    const instanced = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 1.28, 0.5), new THREE.MeshBasicMaterial(), 4);
+    instanced.frustumCulled = false;
+    instanced.count = 2;
+    instanced.setMatrixAt(0, new THREE.Matrix4().makeTranslation(-6, 0, 14));
+    instanced.computeBoundingSphere(); // Stale sphere at (-6, 0, 14) outside the portal view frustum
+    // Instance 1 has moved through the portal directly in front of the portal camera at (7, 0, -17)
+    instanced.setMatrixAt(1, new THREE.Matrix4().makeTranslation(7, 0, -17));
+    scene.add(instanced);
+
+    // Rigid mesh outside the portal frustum (should be culled during portal pass and restored after).
+    const farOutside = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+    farOutside.position.set(-50, 0, -50);
+    farOutside.updateMatrixWorld(true);
+    scene.add(farOutside);
+
+    // Rigid mesh inside the portal frustum (should remain visible during portal pass).
+    const inside = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+    inside.position.set(7, 0, -17);
+    inside.updateMatrixWorld(true);
+    scene.add(inside);
+
+    scene.updateMatrixWorld(true);
+
+    // Portal camera sitting at (7, 1, -24) looking along +Z toward (7, 0, -17).
+    const virtualCam = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 100);
+    virtualCam.position.set(7, 1, -24);
+    virtualCam.lookAt(7, 0, -17);
+    virtualCam.updateMatrixWorld(true);
+    virtualCam.updateProjectionMatrix();
+
+    const visibilityDuringRender: { instanced: boolean; farOutside: boolean; inside: boolean }[] = [];
+    const renderer = makeMockRenderer(() => {
+      visibilityDuringRender.push({
+        instanced: instanced.visible,
+        farOutside: farOutside.visible,
+        inside: inside.visible,
+      });
+    });
+
+    const surfaces = createReturnsPortalSurfaces();
+    const portalCamera = new THREE.PerspectiveCamera();
+    const eyeCamera = new THREE.PerspectiveCamera();
+    const hooks = createReturnsPortalHooks({
+      renderer,
+      scene,
+      camera: portalCamera,
+      eyeCamera,
+      surfaces,
+      afterView: () => {},
+    });
+
+    try {
+      hooks.drawScene({
+        cameraWorldMatrix: virtualCam.matrixWorld.elements,
+        projection: virtualCam.projectionMatrix.elements,
+        stencil: { colorWrite: true, depthWrite: true, depthTest: 'less-equal', ref: 1, pass: 'keep' },
+        view: {
+          depth: 1,
+          path: [{ pairId: 1, entered: 'A' }],
+          cameraWorldMatrix: virtualCam.matrixWorld.elements,
+          clipPlane: [0, 0, 1, 21],
+          stencilRef: 1,
+          usePreviousFrame: false,
+          screenRect: { minX: -0.5, maxX: 0.5, minY: -0.5, maxY: 0.5 },
+        },
+      });
+    } finally {
+      surfaces.dispose();
+      instanced.geometry.dispose();
+      (instanced.material as THREE.Material).dispose();
+      farOutside.geometry.dispose();
+      (farOutside.material as THREE.Material).dispose();
+      inside.geometry.dispose();
+      (inside.material as THREE.Material).dispose();
+    }
+
+    expect(visibilityDuringRender).toEqual([
+      { instanced: true, farOutside: false, inside: true },
+    ]);
+    // Restored after the portal view draw finishes.
+    expect(farOutside.visible).toBe(true);
+    expect(instanced.visible).toBe(true);
+  });
+});
