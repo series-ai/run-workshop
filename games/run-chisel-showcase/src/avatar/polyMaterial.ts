@@ -11,7 +11,7 @@ import { getSharedArchitecturalDetailTexture } from './proceduralDetail'
  * The material draws front faces only. Open cloth has a modelled inner lining (see polykit.py).
  */
 
-const PROGRAM_KEY = 'run-chisel-atlas-v14'
+const PROGRAM_KEY = 'run-chisel-atlas-v15'
 const LIGHTWEIGHT_LIGHTING = new URLSearchParams(globalThis.location?.search).get('lighting') === 'fast'
 
 export const MAX_INTERIOR_VOLUMES = 8
@@ -203,18 +203,19 @@ const PROCEDURAL_GRAIN_SNIPPET = /* glsl */ `
       vec2 polyWinUv = polyPanelCoord * vec2(0.76, 0.72);
       vec2 polyWinCell = fract(polyWinUv);
       vec2 polyWinId = floor(polyWinUv);
-      float polyWinSeed = polyHash3(vec3(polyWinId, 5.13));
-      float polyWinHue = polyHash3(vec3(polyWinId, 11.7));
-      float polyWinBox = smoothstep(0.16, 0.20, polyWinCell.x) * (1.0 - smoothstep(0.80, 0.84, polyWinCell.x))
-        * smoothstep(0.22, 0.26, polyWinCell.y) * (1.0 - smoothstep(0.74, 0.78, polyWinCell.y));
-      float polyMullion = 1.0 - smoothstep(0.46, 0.50, abs(polyWinCell.x - 0.5)) * 0.0
-        - (1.0 - smoothstep(0.025, 0.045, abs(polyWinCell.x - 0.5))) * 0.75;
-      float polyWinLit = step(0.74, polyWinSeed) * polyWinBox * clamp(polyMullion, 0.2, 1.0) * polyUpperMask;
-      vec3 polyWinCol = polyWinHue < 0.46
-        ? vec3(1.15, 0.74, 0.28)
-        : (polyWinHue < 0.78 ? vec3(0.24, 0.92, 1.12) : vec3(1.08, 0.28, 0.82));
-      float polyWinGrad = mix(0.65, 1.15, polyWinCell.y);
-      polyCyberEmit += polyWinCol * polyWinLit * polyWinGrad * 0.72 * polyDarkWall;
+      float polyFloorActive = step(0.24, polyHash3(vec3(0.0, polyWinId.y, 17.3)));
+      float polySuiteSeed = polyHash3(vec3(floor(polyWinId.x * 0.5), polyWinId.y, 5.13));
+      float polyWinSeed = mix(polySuiteSeed, polyHash3(vec3(polyWinId, 5.13)), 0.45);
+      float polyWinHue = polyHash3(vec3(floor(polyWinId.x * 0.5), polyWinId.y, 11.7));
+      float polyWinBox = smoothstep(0.14, 0.18, polyWinCell.x) * (1.0 - smoothstep(0.82, 0.86, polyWinCell.x))
+        * smoothstep(0.20, 0.25, polyWinCell.y) * (1.0 - smoothstep(0.75, 0.80, polyWinCell.y));
+      float polyMullion = 1.0 - (1.0 - smoothstep(0.025, 0.045, abs(polyWinCell.x - 0.5))) * 0.72;
+      float polyWinLit = polyFloorActive * step(0.68, polyWinSeed) * polyWinBox * clamp(polyMullion, 0.25, 1.0) * polyUpperMask;
+      vec3 polyWinCol = polyWinHue < 0.48
+        ? vec3(1.18, 0.76, 0.26)
+        : (polyWinHue < 0.80 ? vec3(0.22, 0.94, 1.15) : vec3(1.10, 0.26, 0.84));
+      float polyWinGrad = mix(0.62, 1.18, polyWinCell.y);
+      polyCyberEmit += polyWinCol * polyWinLit * polyWinGrad * 0.76 * polyDarkWall;
 
       // Subtle street-level tech panel micro-LED indicators along composite rib seams.
       float polyStreetBand = smoothstep(0.5, 1.0, vPolyWorldPos.y) * (1.0 - smoothstep(3.4, 4.2, vPolyWorldPos.y));
@@ -257,6 +258,7 @@ const PROCEDURAL_GRAIN_SNIPPET = /* glsl */ `
   float polyWetStreet = uPolyWetness * smoothstep(0.84, 0.97, vPolyWorldNormal.y) * (1.0 - smoothstep(3.1, 3.6, vPolyWorldPos.y)) * (1.0 - polyEmits);
   float polyWetNoise = polyNoise3(vPolyWorldPos * 0.42) * 0.62 + polyNoise3(vPolyWorldPos * 1.15 + 4.1) * 0.38;
   float polyWetPuddle = polyWetStreet * smoothstep(0.44, 0.66, polyWetNoise);
+  diffuseColor.rgb *= mix(1.0, 0.78, polyWetPuddle);
 `
 
 const BUMP_NORMAL_SNIPPET = /* glsl */ `
@@ -505,14 +507,17 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
         vec3 polyCyberEdgeTint = mix(vec3(0.28, 0.06, 0.26), vec3(0.06, 0.28, 0.34), smoothstep(-0.4, 0.4, vPolyWorldNormal.x + vPolyWorldNormal.z * 0.5));
         vec3 polyEdgeTint = mix(vec3(0.06, 0.07, 0.085), polyCyberEdgeTint, uPolyWetness);
         outgoingLight += (diffuseColor.rgb * mix(0.35, 0.58, polyMetal) + polyEdgeTint) * polyBevel;
-        // Rain-slicked wet cyberpunk street specular neon bounce (Synty wet asphalt + glowing puddles).
+        // Rain-slicked wet cyberpunk street specular neon bounce (Synty wet asphalt + anisotropic puddle streaks).
         if (polyWetStreet > 0.001) {
-          float polyWetFresnel = pow(1.0 - clamp(dot(polyNormal, polyView), 0.0, 1.0), 2.4);
-          float polyNeonBand = polyNoise3(vPolyWorldPos * 0.24 + vec3(1.7, 0.0, 3.3));
-          vec3 polyNeonRefl = mix(vec3(0.08, 0.65, 0.92), vec3(0.92, 0.14, 0.68), smoothstep(0.32, 0.68, polyNeonBand));
-          float polyAmberBand = smoothstep(0.62, 0.85, polyNoise3(vPolyWorldPos * 0.35 + vec3(9.2, 0.0, 2.1)));
-          polyNeonRefl = mix(polyNeonRefl, vec3(0.98, 0.52, 0.14), polyAmberBand * 0.55);
-          outgoingLight += polyNeonRefl * polyWetFresnel * mix(0.14, 0.38, polyWetPuddle) * polyWetStreet * uPolySpecular;
+          float polyWetFresnel = pow(1.0 - clamp(dot(polyNormal, polyView), 0.0, 1.0), 2.3);
+          vec2 polyCamXZ = normalize(vPolyWorldPos.xz - cameraPosition.xz + vec2(1e-4));
+          vec3 polyStreakPos = vec3(vPolyWorldPos.x - polyCamXZ.x * 1.35, 0.0, vPolyWorldPos.z - polyCamXZ.y * 1.35);
+          float polyNeonBand = polyNoise3(polyStreakPos * 0.26 + vec3(1.7, 0.0, 3.3));
+          vec3 polyNeonRefl = mix(vec3(0.06, 0.68, 0.96), vec3(0.95, 0.14, 0.70), smoothstep(0.30, 0.70, polyNeonBand));
+          float polyAmberBand = smoothstep(0.60, 0.84, polyNoise3(polyStreakPos * 0.36 + vec3(9.2, 0.0, 2.1)));
+          polyNeonRefl = mix(polyNeonRefl, vec3(1.0, 0.56, 0.14), polyAmberBand * 0.58);
+          float polyStreakGlint = 0.78 + 0.42 * smoothstep(0.55, 0.82, polyNoise3(vec3(vPolyWorldPos.xz * 0.9 - polyCamXZ * 2.4, 2.3)));
+          outgoingLight += polyNeonRefl * polyWetFresnel * mix(0.15, 0.46, polyWetPuddle) * polyStreakGlint * polyWetStreet * uPolySpecular;
         }
         // Fresnel sky reflection + crisp sun glint on glazed windows & vehicle windshields.
         float polyGlassEdge = 1.0 - clamp(dot(polyNormal, polyView), 0.0, 1.0);
@@ -711,14 +716,17 @@ export function createMergedPolyMaterial(): MeshStandardMaterial {
         vec3 polyCyberEdgeTint = mix(vec3(0.28, 0.06, 0.26), vec3(0.06, 0.28, 0.34), smoothstep(-0.4, 0.4, vPolyWorldNormal.x + vPolyWorldNormal.z * 0.5));
         vec3 polyEdgeTint = mix(vec3(0.06, 0.07, 0.085), polyCyberEdgeTint, uPolyWetness);
         outgoingLight += (diffuseColor.rgb * mix(0.35, 0.58, polyMetal) + polyEdgeTint) * polyBevel;
-        // Rain-slicked wet cyberpunk street specular neon bounce (Synty wet asphalt + glowing puddles).
+        // Rain-slicked wet cyberpunk street specular neon bounce (Synty wet asphalt + anisotropic puddle streaks).
         if (polyWetStreet > 0.001) {
-          float polyWetFresnel = pow(1.0 - clamp(dot(polyNormal, polyView), 0.0, 1.0), 2.4);
-          float polyNeonBand = polyNoise3(vPolyWorldPos * 0.24 + vec3(1.7, 0.0, 3.3));
-          vec3 polyNeonRefl = mix(vec3(0.08, 0.65, 0.92), vec3(0.92, 0.14, 0.68), smoothstep(0.32, 0.68, polyNeonBand));
-          float polyAmberBand = smoothstep(0.62, 0.85, polyNoise3(vPolyWorldPos * 0.35 + vec3(9.2, 0.0, 2.1)));
-          polyNeonRefl = mix(polyNeonRefl, vec3(0.98, 0.52, 0.14), polyAmberBand * 0.55);
-          outgoingLight += polyNeonRefl * polyWetFresnel * mix(0.14, 0.38, polyWetPuddle) * polyWetStreet * uPolySpecular;
+          float polyWetFresnel = pow(1.0 - clamp(dot(polyNormal, polyView), 0.0, 1.0), 2.3);
+          vec2 polyCamXZ = normalize(vPolyWorldPos.xz - cameraPosition.xz + vec2(1e-4));
+          vec3 polyStreakPos = vec3(vPolyWorldPos.x - polyCamXZ.x * 1.35, 0.0, vPolyWorldPos.z - polyCamXZ.y * 1.35);
+          float polyNeonBand = polyNoise3(polyStreakPos * 0.26 + vec3(1.7, 0.0, 3.3));
+          vec3 polyNeonRefl = mix(vec3(0.06, 0.68, 0.96), vec3(0.95, 0.14, 0.70), smoothstep(0.30, 0.70, polyNeonBand));
+          float polyAmberBand = smoothstep(0.60, 0.84, polyNoise3(polyStreakPos * 0.36 + vec3(9.2, 0.0, 2.1)));
+          polyNeonRefl = mix(polyNeonRefl, vec3(1.0, 0.56, 0.14), polyAmberBand * 0.58);
+          float polyStreakGlint = 0.78 + 0.42 * smoothstep(0.55, 0.82, polyNoise3(vec3(vPolyWorldPos.xz * 0.9 - polyCamXZ * 2.4, 2.3)));
+          outgoingLight += polyNeonRefl * polyWetFresnel * mix(0.15, 0.46, polyWetPuddle) * polyStreakGlint * polyWetStreet * uPolySpecular;
         }
         // Fresnel sky reflection + crisp sun glint on glazed windows & vehicle windshields.
         float polyGlassEdge = 1.0 - clamp(dot(polyNormal, polyView), 0.0, 1.0);

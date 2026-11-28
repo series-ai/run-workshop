@@ -7689,22 +7689,22 @@
       "relativePath": "props/prop_cyberpunk_env_holo_landmark.glb",
       "nodeName": "prop_cyberpunk_env_holo_landmark",
       "label": "Koi Hologram Landmark",
-      "triangles": 2020,
+      "triangles": 2112,
       "bounds": {
         "min": [
-          -2.09004,
+          -2.43922,
           0,
-          -2.29665
+          -2.29413
         ],
         "max": [
-          2.09004,
-          8.87963,
-          2.29665
+          2.43922,
+          9.27843,
+          2.29413
         ],
         "size": [
-          4.18007,
-          8.87963,
-          4.5933
+          4.87844,
+          9.27843,
+          4.58827
         ]
       }
     },
@@ -39634,6 +39634,15 @@
               4.2
             ],
             "rotationY": 0.6
+          },
+          {
+            "id": "prop_cyberpunk_env_holo_tree",
+            "position": [
+              -9.8,
+              2.8,
+              3.6
+            ],
+            "rotationY": -0.5
           }
         ],
         "route": [
@@ -42361,6 +42370,24 @@
               6.4
             ],
             "rotationY": 0.18
+          },
+          {
+            "id": "prop_cyberpunk_env_sky_coupe",
+            "position": [
+              0.45,
+              5.45,
+              3.8
+            ],
+            "rotationY": -0.22
+          },
+          {
+            "id": "prop_cyberpunk_env_sky_coupe",
+            "position": [
+              -0.65,
+              5.85,
+              0.8
+            ],
+            "rotationY": 0.28
           }
         ],
         "route": [

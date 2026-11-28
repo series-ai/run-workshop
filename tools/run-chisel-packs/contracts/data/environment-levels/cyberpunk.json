@@ -9232,6 +9232,15 @@
           4.2
         ],
         "rotationY": 0.6
+      },
+      {
+        "id": "prop_cyberpunk_env_holo_tree",
+        "position": [
+          -9.8,
+          2.8,
+          3.6
+        ],
+        "rotationY": -0.5
       }
     ],
     "view": [
@@ -11959,6 +11968,24 @@
           6.4
         ],
         "rotationY": 0.18
+      },
+      {
+        "id": "prop_cyberpunk_env_sky_coupe",
+        "position": [
+          0.45,
+          5.45,
+          3.8
+        ],
+        "rotationY": -0.22
+      },
+      {
+        "id": "prop_cyberpunk_env_sky_coupe",
+        "position": [
+          -0.65,
+          5.85,
+          0.8
+        ],
+        "rotationY": 0.28
       }
     ],
     "view": [

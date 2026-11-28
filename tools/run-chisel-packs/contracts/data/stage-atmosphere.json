@@ -104,19 +104,19 @@
       },
       "volumetrics": {
         "center": [
-          -8.2,
-          1.15,
+          -7.8,
+          0.35,
           8
         ],
         "spread": [
-          4.2,
-          1.8,
-          2.4
+          3.4,
+          1.9,
+          2.2
         ],
-        "count": 38,
-        "color": "#ff7ac8",
-        "baseSize": 96,
-        "opacity": 0.085
+        "count": 42,
+        "color": "#ff9ee0",
+        "baseSize": 92,
+        "opacity": 0.095
       },
       "sunbeams": {
         "center": [
@@ -159,14 +159,14 @@
         {
           "id": "holo-map-left",
           "position": [
-            -9.55,
-            2.48,
-            6.72
+            -9.78,
+            2.12,
+            6.88
           ],
-          "rotationY": 0.35,
+          "rotationY": 0.45,
           "size": [
-            0.58,
-            0.8
+            0.46,
+            0.64
           ],
           "bg": "#081c2c",
           "border": "#ff4ad8",
@@ -531,6 +531,26 @@
           "style": "ad-ramen"
         },
         {
+          "id": "noodle-pink-kanji",
+          "position": [
+            -4.82,
+            1.54,
+            17.55
+          ],
+          "rotationY": 1.5708,
+          "size": [
+            1.35,
+            0.44
+          ],
+          "bg": "#220624",
+          "border": "#ff44e0",
+          "text": "電脳麺",
+          "subtext": "OPEN 24H",
+          "fg": "#ff9ef6",
+          "emissive": true,
+          "style": "neon-kanji"
+        },
+        {
           "id": "noodle",
           "position": [
             -4.95,
@@ -613,11 +633,11 @@
         {
           "id": "fresh-air",
           "position": [
-            3.65,
-            4.95,
-            7.2
+            3.4,
+            4.35,
+            8.8
           ],
-          "rotationY": -0.22,
+          "rotationY": -0.35,
           "size": [
             2.45,
             0.88
@@ -709,6 +729,25 @@
           "fg": "#8efcff",
           "emissive": true,
           "style": "ad-blaster"
+        },
+        {
+          "id": "end-holo-gate",
+          "position": [
+            -4.1,
+            2.55,
+            -10.6
+          ],
+          "rotationY": 0.32,
+          "size": [
+            0.78,
+            1.05
+          ],
+          "bg": "#081c2c",
+          "border": "#ff4ad8",
+          "text": "GATE 04",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-map"
         }
       ]
     },
@@ -741,8 +780,8 @@
             4
           ],
           "color": "#ff9c38",
-          "intensity": 12,
-          "distance": 15
+          "intensity": 8.5,
+          "distance": 13
         }
       ],
       "particles": {

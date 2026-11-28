@@ -730,10 +730,10 @@ def holo(p):
                    (1.65 - .30 * (i / 18)) * sin(phase + i * .36)) for i in range(19)]
         p.tube(r_pts, [.045 - .022 * (i / 18) for i in range(19)], 4, role, up=Y, cap_start=True, cap_end=True)
 
-    # Detailed twin koi chasing in a rising double-helix spiral: 16 segments, 8-sided sculpted bodies,
-    # barbels, gill ridges, eyes, pleated dorsal/pectoral/pelvic fins, and dramatic forked ribbon tail fans.
+    # Detailed twin koi/dragon spirits chasing in a rising double-helix spiral: 16 segments, 8-sided sculpted bodies,
+    # sweeping luminous horns & whiskers, gill ridges, eyes, pleated dorsal/pectoral/pelvic fins, and forked ribbon tails.
     profile = (.12, .26, .38, .46, .48, .46, .42, .37, .31, .25, .20, .15, .11, .08, .06)
-    for start, y0, body_role, band_role in ((0.0, 2.55, 'skin', 'accent'), (pi, 4.15, 'accent', 'skin')):
+    for start, y0, body_role, band_role in ((0.0, 2.95, 'skin', 'accent'), (pi, 4.55, 'accent', 'skin')):
         n_seg = len(profile)
         path, radii = [], []
         for i in range(n_seg):
@@ -744,23 +744,29 @@ def holo(p):
             radii.append((w * .74, w * 1.06))
         bands = [band_role if i in (2, 3, 7, 8, 11) else ('eye' if i in (5, 13) else body_role) for i in range(n_seg - 1)]
         p.tube(path, radii, 8, body_role, up=Y, band_regions=bands,
-               tip_start=path[0] - (path[1] - path[0]).normalized() * .38, cap_end=True)
+               tip_start=path[0] - (path[1] - path[0]).normalized() * .42, cap_end=True)
 
         head = path[0]
         fwd = (path[0] - path[1]).normalized()
         side = Y.cross(fwd).normalized()
         up_h = fwd.cross(side).normalized()
-        # Eyes, gill plates, and flowing twin koi barbels (whiskers).
+        # Eyes, gill plates, sweeping Synty 03.png dragon horns, and elongated flowing glowing whiskers.
         for s in (-1, 1):
             box(p, head + fwd * .04 + side * (s * .17) + up_h * .09, (.09, .09, .09), 'eye')
             box(p, path[2] + side * (s * .30), (.05, .34, .22), 'eye', right=side, up=up_h)
-            barb = [
-                head + fwd * .26 + side * (s * .10) - up_h * .05,
-                head + fwd * .38 + side * (s * .34) - up_h * .12,
-                head + fwd * .24 + side * (s * .56) - up_h * .24,
-                head + fwd * .04 + side * (s * .68) - up_h * .36,
+            horn = [
+                head - fwd * .04 + side * (s * .14) + up_h * .16,
+                head - fwd * .26 + side * (s * .26) + up_h * .46,
+                head - fwd * .58 + side * (s * .34) + up_h * .84,
             ]
-            p.tube(barb, [.024, .018, .013, .007], 4, 'eye', up=up_h, cap_end=True)
+            p.tube(horn, [.036, .022, .009], 5, 'eye', up=up_h, cap_end=True)
+            barb = [
+                head + fwd * .30 + side * (s * .12) - up_h * .05,
+                head + fwd * .48 + side * (s * .46) - up_h * .14,
+                head + fwd * .28 + side * (s * .84) - up_h * .30,
+                head - fwd * .06 + side * (s * 1.06) - up_h * .44,
+            ]
+            p.tube(barb, [.026, .020, .014, .007], 4, 'eye', up=up_h, cap_end=True)
 
             # Flared multi-strip pectoral fin.
             p_root = path[4] + side * (s * .34) - up_h * .12
