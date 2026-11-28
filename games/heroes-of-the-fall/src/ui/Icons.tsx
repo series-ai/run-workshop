@@ -138,6 +138,7 @@ export type HudIconName =
   | 'skull'
   | 'timer'
   | 'drop'
+  | 'menu'
 
 const HUD_PATHS: Record<HudIconName, ReactNode> = {
   'monolith-eye': (
@@ -237,6 +238,15 @@ const HUD_PATHS: Record<HudIconName, ReactNode> = {
     <>
       <path d="M8 1.5v9M4.5 7.5 8 11l3.5-3.5" {...S} strokeWidth={1.6} />
       <path d="M2 14.5h12" {...S} strokeWidth={1.4} />
+    </>
+  ),
+  // Mission menu: three slider rails with offset knobs
+  menu: (
+    <>
+      <path d="M1.5 3.5h13M1.5 8h13M1.5 12.5h13" {...S} strokeWidth={1.3} />
+      <rect x="9" y="1.8" width="3" height="3.4" rx="0.8" fill="currentColor" stroke="none" />
+      <rect x="3.5" y="6.3" width="3" height="3.4" rx="0.8" fill="currentColor" stroke="none" />
+      <rect x="7.5" y="10.8" width="3" height="3.4" rx="0.8" fill="currentColor" stroke="none" />
     </>
   ),
 }

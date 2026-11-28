@@ -62,6 +62,37 @@ const BUILDING_FALLBACK: Readonly<Record<string, string>> = {
   'eldritch-conduit': 'kraxen-cyst',
 }
 
+/** Short uppercase tag for a lethal beacon, e.g. "500kg Nova" -> "NOVA", "Tesla Coil" -> "TESLA". */
+function beaconTag(shortName: string): string {
+  const word = shortName.split(/\s+/).find((w) => !/\d/.test(w)) ?? shortName
+  return word.toUpperCase()
+}
+
+/** Tiny dark pill with the calldown timer, centered above a beacon. Lethal beacons add a red tag. */
+function drawBeaconPill(ctx: CanvasRenderingContext2D, cx: number, by: number, ticksLeft: number, tag: string | null): void {
+  const text = tag ? `${tag} ${(ticksLeft / 30).toFixed(1)}s` : `${(ticksLeft / 30).toFixed(1)}s`
+  ctx.font = 'bold 6px monospace'
+  const w = Math.ceil(ctx.measureText(text).width) + 6
+  const h = 9
+  const x = Math.round(cx - w / 2)
+  const y = Math.round(by - h)
+  ctx.fillStyle = tag ? 'rgba(48, 6, 12, 0.88)' : 'rgba(6, 8, 14, 0.78)'
+  ctx.beginPath()
+  ctx.roundRect(x, y, w, h, 3)
+  ctx.fill()
+  if (tag) {
+    ctx.strokeStyle = 'rgba(255, 77, 90, 0.9)'
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 3)
+    ctx.stroke()
+  }
+  ctx.fillStyle = tag ? '#ff9aa2' : '#d8f8ff'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(text, x + 3, y + h / 2 + 0.5)
+  ctx.textBaseline = 'alphabetic'
+}
+
 function ringTierFor(u: RosterUnitEntry): 'sel-sm' | 'sel-md' | 'sel-lg' {
   const m = Math.max(u.cellW, u.cellH)
   if (m >= 20) return 'sel-lg'
@@ -671,13 +702,8 @@ export function BattleCanvas({
         ctx.fillStyle = '#ffffff'
         ctx.fillRect(b.x, b.y - 240, 1, 240)
 
-        // Countdown label
-        const sec = (b.ticksLeft / 30).toFixed(1)
-        ctx.font = 'bold 7px monospace'
-        ctx.fillStyle = '#090c14'
-        ctx.fillText(`${def.shortName} ${sec}s`, b.x + 5, b.y - 5)
-        ctx.fillStyle = isDanger ? '#ff858f' : '#d8f8ff'
-        ctx.fillText(`${def.shortName} ${sec}s`, b.x + 4, b.y - 6)
+        // Compact countdown pill: timer only, plus a short name on lethal friendly-fire drops.
+        drawBeaconPill(ctx, b.x, b.y - 6, b.ticksLeft, isDanger ? beaconTag(def.shortName) : null)
       }
 
       // Active Recon Flare glow rings

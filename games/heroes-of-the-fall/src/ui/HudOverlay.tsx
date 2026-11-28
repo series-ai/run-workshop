@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { PlanetThemeId } from '../catalog'
 import { FOG_EXPLORED, FOG_VISIBLE } from '../sim/fogOfWar'
 import { MAP_TILES_H, MAP_TILES_W, WORLD_H, WORLD_W, type GeneratedSector } from '../sim/sectorGen'
@@ -98,6 +98,29 @@ export function HudOverlay({
   onTutorialSkip,
 }: HudOverlayProps) {
   const minimapRef = useRef<HTMLCanvasElement | null>(null)
+  const menuRef = useRef<HTMLDivElement | null>(null)
+  const menuBtnRef = useRef<HTMLButtonElement | null>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [hoverSlot, setHoverSlot] = useState<number | null>(null)
+
+  // Close the Mission Menu on an outside press or Escape.
+  useEffect(() => {
+    if (!menuOpen) return
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node
+      if (menuRef.current?.contains(t) || menuBtnRef.current?.contains(t)) return
+      setMenuOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false)
+    }
+    window.addEventListener('pointerdown', onDown, true)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [menuOpen])
   const seat0 = state.seats[0]!
   const chargeUnits = seat0.charge / 100
   const chargeWhole = Math.floor(chargeUnits)
@@ -185,10 +208,9 @@ export function HudOverlay({
   const objective = (() => {
     if (state.phase === 'extracting') {
       return (
-        <div className="objective extracting" title="Hold the golden Extraction Pad">
-          <HudIcon name="extract" size={14} className="obj-icon" />
-          <span className="obj-label">EXTRACT</span>
-          <span className="obj-value tnum">{formatSeconds(state.extractTicksLeft)}s</span>
+        <div className="pill objective extracting" title="Hold the golden Extraction Pad">
+          <HudIcon name="extract" size={13} className="obj-icon" />
+          <span className="pill-value tnum">{formatSeconds(state.extractTicksLeft)}s</span>
           <span className="obj-progress">
             <span style={{ width: `${extractPct}%` }} />
           </span>
@@ -197,98 +219,57 @@ export function HudOverlay({
     }
     if (ended) {
       return (
-        <div className={`objective ${state.phase}`}>
-          <HudIcon name={state.phase === 'victory' ? 'check' : 'skull'} size={14} className="obj-icon" />
+        <div className={`pill objective ${state.phase}`}>
+          <HudIcon name={state.phase === 'victory' ? 'check' : 'skull'} size={13} className="obj-icon" />
           <span className="obj-label">{state.phase === 'victory' ? 'EXTRACTED' : 'SQUAD LOST'}</span>
         </div>
       )
     }
     return (
-      <div className="objective" title="Purge 3 Rift Monoliths">
-        <HudIcon name="monolith-eye" size={14} className="obj-icon" />
-        <span className="obj-label hide-xs">MONOLITHS</span>
+      <div className="pill objective" title="Purge 3 Rift Monoliths">
+        <HudIcon name="monolith-eye" size={13} className="obj-icon" />
         <span className="obj-pips" aria-hidden="true">
           {[0, 1, 2].map((i) => (
             <span key={i} className={`obj-pip ${i < purged ? 'on' : ''}`} />
           ))}
         </span>
-        <span className="obj-value tnum">{purged}/3</span>
+        <span className="pill-value tnum">{purged}/3</span>
       </div>
     )
   })()
 
+  // Details strip: shows the full Stratagem data only while a card is hovered or armed.
+  const focusSlot = dragPreview?.slotIndex ?? armedSlot ?? hoverSlot
+  const focusId = focusSlot !== null && focusSlot !== undefined ? seat0.hand[focusSlot] : undefined
+  const focusDef = focusId ? STRATAGEM_BY_ID[focusId] : null
+
   return (
     <div className="hud-root">
-      {/* ---------------- Top Tactical Strip ---------------- */}
+      {/* ---------------- Floating Minimal Top HUD ---------------- */}
       <header className="hud-top">
         <div className="hud-left">
-          <div className="brand" title="Heroes of the Fall">
-            <span className="brand-mark">
-              <BrandMark size={18} />
-            </span>
-            <span className="brand-text">
-              <span className="brand-name">HEROES OF THE FALL</span>
-              <span className="brand-sub">RIFT SECTOR #{state.seed}</span>
-            </span>
-          </div>
           {objective}
-          <div className={`stat threat t${state.threatLevel}`} title={`Threat level ${state.threatLevel}`}>
-            <HudIcon name="threat" size={12} />
-            <span className="stat-label hide-sm">THREAT</span>
-            <span className="stat-value tnum">{state.threatLevel}</span>
+          <div className="pill reinforce" title="Reinforce charges">
+            <HudIcon name="reinforce" size={13} />
+            <span className="pill-value tnum">{state.reinforceCharges}</span>
           </div>
-          <div className="stat reinforce" title="Reinforce charges">
-            <HudIcon name="reinforce" size={12} />
-            <span className="stat-label hide-sm">REINF</span>
-            <span className="stat-value tnum">{state.reinforceCharges}</span>
-          </div>
-          <div className="stat kills" title="Eldritch purged">
-            <HudIcon name="kills" size={12} />
-            <span className="stat-label hide-sm">KILLS</span>
-            <span className="stat-value tnum">{state.totalEldritchSlain}</span>
-          </div>
+          {state.threatLevel >= 2 && !ended && (
+            <div className={`pill threat t${state.threatLevel}`} title={`Threat level ${state.threatLevel}`}>
+              <HudIcon name="threat" size={12} />
+              <span className="pill-value tnum">{state.threatLevel}</span>
+            </div>
+          )}
         </div>
 
-        <div className="hud-controls">
-          <div className="seg" role="group" aria-label="Biome">
-            {BIOME_BUTTONS.map((b) => (
-              <button
-                key={b.id}
-                type="button"
-                className={`seg-btn ${theme === b.id ? 'active' : ''}`}
-                onClick={() => onSelectTheme(b.id)}
-                title={`Biome: ${b.label}`}
-                aria-pressed={theme === b.id}
-              >
-                <BiomeIcon theme={b.id} size={14} />
-                {theme === b.id && <span className="seg-label">{b.label}</span>}
-              </button>
-            ))}
-          </div>
-          <div className="seg" role="group" aria-label="Hero chassis">
-            {HERO_CHASSIS.map((ch) => (
-              <button
-                key={ch.id}
-                type="button"
-                className={`seg-btn ${chassis === ch.id ? 'active' : ''}`}
-                style={{ '--chassis-accent': ch.accent } as React.CSSProperties}
-                onClick={() => onSelectChassis(ch.id)}
-                title={`${ch.name}: ${ch.perk}`}
-                aria-pressed={chassis === ch.id}
-              >
-                <ChassisIcon id={ch.id} size={14} />
-                {chassis === ch.id && <span className="seg-label">{ch.name.split(' ')[1]}</span>}
-              </button>
-            ))}
-          </div>
-          <div className="ctl-group">
-            <button type="button" className="ctl-btn" onClick={onCycleZoom} title="Cycle zoom">
-              <HudIcon name="zoom" size={14} />
-              <span className="tnum ctl-zoom">{zoom}x</span>
+        <div className="hud-right">
+          <div className="icon-row">
+            <button type="button" className="icon-btn" onClick={onCycleZoom} title={`Zoom ${zoom}x (tap to cycle)`} aria-label={`Zoom ${zoom}x`}>
+              <HudIcon name="zoom" size={15} />
+              <span className="icon-btn-badge tnum">{zoom}x</span>
             </button>
             <button
               type="button"
-              className={`ctl-btn ${paused ? 'active' : ''}`}
+              className={`icon-btn ${paused ? 'active' : ''}`}
               onClick={onTogglePause}
               title={paused ? 'Resume (Space)' : 'Pause (Space)'}
               aria-label={paused ? 'Resume' : 'Pause'}
@@ -296,56 +277,122 @@ export function HudOverlay({
               <HudIcon name={paused ? 'play' : 'pause'} size={14} />
             </button>
             <button
+              ref={menuBtnRef}
               type="button"
-              className={`ctl-btn ${tutorialStep !== null ? 'active' : ''}`}
-              onClick={onOpenTutorial}
-              title="Replay tactical guide"
+              className={`icon-btn ${menuOpen ? 'active' : ''}`}
+              onClick={() => setMenuOpen((o) => !o)}
+              title="Mission menu"
+              aria-label="Mission menu"
+              aria-expanded={menuOpen}
             >
-              <HudIcon name="guide" size={14} />
-              <span className="ctl-text">Guide</span>
-            </button>
-            <button type="button" className="ctl-btn redeploy" onClick={onRestart} title="Redeploy to a new sector">
-              <HudIcon name="redeploy" size={14} />
-              <span className="ctl-text">Redeploy</span>
+              <HudIcon name="menu" size={15} />
             </button>
           </div>
+
+          <div className="radar" title="Tap radar to peek through explored sector">
+            <canvas
+              ref={minimapRef}
+              width={MAP_TILES_W}
+              height={MAP_TILES_H}
+              className="minimap-canvas"
+              onPointerDown={handleMinimapClick}
+            />
+            <span className="radar-clock tnum">{formatClock(state.frame)}</span>
+          </div>
+
+          {menuOpen && (
+            <div ref={menuRef} className="mission-drawer" role="dialog" aria-label="Mission menu">
+              <div className="md-head">
+                <span className="md-mark">
+                  <BrandMark size={14} />
+                </span>
+                <span className="md-title">HEROES OF THE FALL</span>
+                <span className="md-seed tnum">#{state.seed}</span>
+              </div>
+
+              <div className="md-stats">
+                <div className="md-stat" title="Eldritch purged">
+                  <HudIcon name="kills" size={12} />
+                  <span className="tnum">{state.totalEldritchSlain}</span>
+                  <span className="md-stat-label">Kills</span>
+                </div>
+                <div className={`md-stat threat t${state.threatLevel}`} title="Threat level">
+                  <HudIcon name="threat" size={12} />
+                  <span className="tnum">{state.threatLevel}</span>
+                  <span className="md-stat-label">Threat</span>
+                </div>
+                <div className="md-stat" title="Mission time">
+                  <HudIcon name="timer" size={12} />
+                  <span className="tnum">{formatClock(state.frame)}</span>
+                  <span className="md-stat-label">Time</span>
+                </div>
+              </div>
+
+              <span className="md-label">Biome</span>
+              <div className="md-grid">
+                {BIOME_BUTTONS.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    className={`md-opt ${theme === b.id ? 'active' : ''}`}
+                    onClick={() => onSelectTheme(b.id)}
+                    aria-pressed={theme === b.id}
+                  >
+                    <BiomeIcon theme={b.id} size={13} />
+                    {b.label}
+                  </button>
+                ))}
+              </div>
+
+              <span className="md-label">Hero chassis</span>
+              <div className="md-grid three">
+                {HERO_CHASSIS.map((ch) => (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    className={`md-opt ${chassis === ch.id ? 'active' : ''}`}
+                    style={{ '--chassis-accent': ch.accent } as React.CSSProperties}
+                    onClick={() => onSelectChassis(ch.id)}
+                    title={`${ch.name}: ${ch.perk}`}
+                    aria-pressed={chassis === ch.id}
+                  >
+                    <ChassisIcon id={ch.id} size={13} />
+                    {ch.name.split(' ')[1]}
+                  </button>
+                ))}
+              </div>
+
+              <div className="md-actions">
+                <button
+                  type="button"
+                  className="md-btn"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    onOpenTutorial()
+                  }}
+                >
+                  <HudIcon name="guide" size={13} />
+                  Replay Tutorial
+                </button>
+                <button
+                  type="button"
+                  className="md-btn redeploy"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    onRestart()
+                  }}
+                >
+                  <HudIcon name="redeploy" size={13} />
+                  Redeploy New Sector
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </header>
 
       {/* ---------------- Middle Layer: Minimap + Briefing ---------------- */}
       <div className="hud-mid">
-        <div className="minimap-wrap" title="Tap minimap to peek through explored sector">
-          <span className="bracket tl" />
-          <span className="bracket tr" />
-          <span className="bracket bl" />
-          <span className="bracket br" />
-          <div className="minimap-head">
-            <span>SECTOR RADAR</span>
-            <span className="tnum">{formatClock(state.frame)}</span>
-          </div>
-          <canvas
-            ref={minimapRef}
-            width={MAP_TILES_W}
-            height={MAP_TILES_H}
-            className="minimap-canvas"
-            onPointerDown={handleMinimapClick}
-          />
-          <div className="minimap-legend">
-            <span className="legend-item">
-              <i className="pip hero" />
-              Hero
-            </span>
-            <span className="legend-item">
-              <i className="pip monolith" />
-              Monolith
-            </span>
-            <span className="legend-item">
-              <i className="pip extract" />
-              Extract
-            </span>
-          </div>
-        </div>
-
         {paused && !ended && (
           <div className="paused-flag">
             <HudIcon name="pause" size={12} />
@@ -417,15 +464,27 @@ export function HudOverlay({
 
       {/* ---------------- Bottom Stratagem Card Dock ---------------- */}
       <footer className="clash-dock">
-        <span className="bracket tl" />
-        <span className="bracket tr" />
-        <div className="dock-hint">
-          <span>Tap map to march</span>
-          <span className="dock-sep" />
-          <span>Drag a card onto the field</span>
-          <span className="dock-sep hide-xs" />
-          <span className="hide-xs">Keys 1-4</span>
-        </div>
+        {focusDef && tutorialStep === null && (
+          <div
+            className={`card-tip ${focusDef.friendlyFire === 'lethal' ? 'danger' : ''}`}
+            style={{ '--card-accent': focusDef.accentColor } as React.CSSProperties}
+            role="status"
+          >
+            <StratagemIcon id={focusDef.id} size={13} className="card-tip-icon" />
+            <span className="card-tip-name">{focusDef.name}</span>
+            <span className="card-tip-meta tnum">
+              <HudIcon name="timer" size={9} />
+              {(focusDef.calldownTicks / SIM_TICK_RATE).toFixed(1)}s
+            </span>
+            <span className="card-tip-meta">{cleanBadge(focusDef.badge) || ROLE_LABEL[focusDef.category]}</span>
+            {focusDef.friendlyFire === 'lethal' && (
+              <span className="card-tip-ff">
+                <HudIcon name="hazard" size={9} />
+                Hits allies
+              </span>
+            )}
+          </div>
+        )}
 
         <div className="card-row">
           <div
@@ -470,6 +529,10 @@ export function HudOverlay({
                   if (!ready) return
                   onArmSlot(armedSlot === idx ? null : idx)
                 }}
+                onPointerEnter={(e) => {
+                  if (e.pointerType === 'mouse') setHoverSlot(idx)
+                }}
+                onPointerLeave={() => setHoverSlot((h) => (h === idx ? null : h))}
                 title={`${def.name}: ${def.summary}`}
                 aria-label={`${def.name}, cost ${def.chargeCost}${lethal ? ', friendly fire hazard' : ''}`}
               >
@@ -478,20 +541,13 @@ export function HudOverlay({
                 <span className="card-cost tnum">{def.chargeCost}</span>
                 {lethal && (
                   <span className="card-ff" title="Friendly fire: lethal to allies">
-                    <HudIcon name="hazard" size={11} />
+                    <HudIcon name="hazard" size={10} />
                   </span>
                 )}
                 <span className="card-emblem">
                   <StratagemIcon id={def.id} size={24} />
                 </span>
                 <span className="card-title">{def.shortName}</span>
-                <span className="card-meta">
-                  <span className="card-badge">{cleanBadge(def.badge) || ROLE_LABEL[def.category]}</span>
-                </span>
-                <span className="card-delay tnum">
-                  <HudIcon name="timer" size={9} />
-                  {(def.calldownTicks / SIM_TICK_RATE).toFixed(1)}s
-                </span>
                 {onCooldown && (
                   <span className="card-cd-curtain" style={{ height: `${cdPct}%` }}>
                     <span className="card-cd-text tnum">{formatSeconds(cdTicks)}s</span>
@@ -517,9 +573,6 @@ export function HudOverlay({
               )
             })}
           </div>
-          <span className="charge-label hide-xs">
-            <span className="tnum">{chargeWhole}/10</span> CHARGE
-          </span>
         </div>
       </footer>
     </div>
