@@ -1110,19 +1110,25 @@ function computeBotInput(
       if (def.category === 'orbital' && bestEnemy) {
         const ex = bestEnemy.xFx >> 8
         const ey = bestEnemy.yFx >> 8
-        // Bot respects friendly fire — don't drop lethal ordnance onto any ally Hero or squad!
+        const throwInfo = resolveHeroThrowInfo(state, seat.seatIndex, sector, sid)
+        const clamped = clampStratagemTarget(throwInfo.originX, throwInfo.originY, ex, ey, throwInfo.rangePx, WORLD_W, WORLD_H)
+        const cx = clamped.x
+        const cy = clamped.y
+        const hitsTarget = (ex - cx) * (ex - cx) + (ey - cy) * (ey - cy) <= def.radiusPx * def.radiusPx
+        // Bot respects friendly fire at the ACTUAL clamped drop point — never drop lethal ordnance onto allies!
         const unsafe =
+          state.friendlyFireEnabled &&
           def.friendlyFire === 'lethal' &&
           state.units.some(
             (u) =>
               u.team === 'ally' &&
-              ((u.xFx >> 8) - ex) * ((u.xFx >> 8) - ex) + ((u.yFx >> 8) - ey) * ((u.yFx >> 8) - ey) <
+              ((u.xFx >> 8) - cx) * ((u.xFx >> 8) - cx) + ((u.yFx >> 8) - cy) * ((u.yFx >> 8) - cy) <
                 (def.radiusPx + 14) * (def.radiusPx + 14),
           )
-        if (!unsafe) {
+        if (hitsTarget && !unsafe) {
           playCardSlot = (slot + 1) as 1 | 2 | 3 | 4 | 5
-          targetX = ex
-          targetY = ey
+          targetX = cx
+          targetY = cy
           break
         }
       }
@@ -1290,9 +1296,22 @@ export function stepHeroesFall(
         reinforceCharges--
         const ch = CHASSIS_BY_ID[seat.chassis]
         const heroMaxHp = ch.maxHp + PASSIVE_BY_ID[seat.passive].bonusHp + overdriveHpBonus
-        const anchor = units.find((u) => u.team === 'ally' && u.kind === 'hero')
-        const rx = anchor ? (anchor.xFx >> 8) - 16 : sector.dropzone.x
-        const ry = anchor ? (anchor.yFx >> 8) : sector.dropzone.y
+        const anchor = ch.isAir
+          ? units.find((u) => u.team === 'ally' && u.kind === 'hero' && u.hp > 0)
+          : units.find((u) => u.team === 'ally' && u.kind === 'hero' && u.hp > 0 && !u.isAir)
+        let rx = anchor ? (anchor.xFx >> 8) - 16 : sector.dropzone.x
+        let ry = anchor ? (anchor.yFx >> 8) : sector.dropzone.y
+        if (!ch.isAir && !isSectorWalkable(sector, rx, ry)) {
+          const ax = anchor ? (anchor.xFx >> 8) : sector.dropzone.x
+          const ay = anchor ? (anchor.yFx >> 8) : sector.dropzone.y
+          if (isSectorWalkable(sector, ax, ay)) {
+            rx = ax
+            ry = ay
+          } else {
+            rx = sector.dropzone.x
+            ry = sector.dropzone.y
+          }
+        }
         const hid = nextId++
         seat.heroUnitId = hid
         units.push({
@@ -1345,8 +1364,13 @@ export function stepHeroesFall(
       if (inp.redeemAction === 'activate-seaf' && prox.nearSeaf) {
         grantSeafToSquad()
       } else if (inp.redeemAction === 'rebuild-harvester' && prox.nearDownedNode && salvage >= HARVESTER_REBUILD_COST) {
+        const hero0 = units.find((u) => u.id === seat.heroUnitId && u.hp > 0)
+        const h0x = hero0 ? hero0.xFx >> 8 : sector.dropzone.x
+        const h0y = hero0 ? hero0.yFx >> 8 : sector.dropzone.y
         const missingIdx = sector.resourceNodes.findIndex(
-          (_, idx) => !units.some((u) => u.kind === 'harvester' && u.hp > 0 && u.homeNodeIndex === idx),
+          (node, idx) =>
+            !units.some((u) => u.kind === 'harvester' && u.hp > 0 && u.homeNodeIndex === idx) &&
+            (h0x - node.x) * (h0x - node.x) + (h0y - node.y) * (h0y - node.y) <= 48 * 48,
         )
         if (missingIdx >= 0) {
           salvage -= HARVESTER_REBUILD_COST
@@ -1443,17 +1467,18 @@ export function stepHeroesFall(
 
     if (castSid) {
       const def = STRATAGEM_BY_ID[castSid]
+      if (!def) continue
       const cd = seat.cardCooldowns[castSid] ?? 0
       const uses = def.maxUses !== null ? (seat.usesLeft[castSid] ?? 0) : 1
       const wingLeft = def.strikeWing ? (seat.wingCharges[castSid] ?? 0) : 1
       const wingBusy = Boolean(def.strikeWing && seat.wingRearmTicks > 0)
 
-      // Validate mission/location eligibility for non-loadout Special Stratagems!
-      let specialAllowed = true
+      // Strict allowlist for non-loadout Special Stratagems (prevents arbitrary playSpecialId casts!)
+      let specialAllowed = !specialSid
       let locationZone: { readonly x: number; readonly y: number; readonly radiusPx: number } | null = null
-      if (castSid === 'seaf-barrage') {
+      if (specialSid === 'seaf-barrage') {
         specialAllowed = seafUnlocked
-      } else if (castSid === 'hellbomb-nuke') {
+      } else if (specialSid === 'hellbomb-nuke') {
         const prox = sIdx === 0 ? getHeroProximityInfo({ seats, units, structures, seafUnlocked }, sector) : null
         locationZone = prox?.nearMonolith ?? null
         specialAllowed = locationZone !== null
@@ -2306,7 +2331,10 @@ export function stepHeroesFall(
                   : u.kind === 'tank'
                     ? '#ff9d3b'
                     : '#ffe17a'
-            const heroPassive = u.kind === 'hero' && u.seatIndex >= 0 ? PASSIVE_BY_ID[seats[u.seatIndex]!.passive] : null
+            const heroPassive =
+              u.kind === 'hero' && u.seatIndex >= 0 && !isPassiveSlotOccupied({ units, beacons }, u.seatIndex)
+                ? PASSIVE_BY_ID[seats[u.seatIndex]!.passive]
+                : null
             const isInstantBeam = projKind === 'void-lance' || projKind === 'tesla-arc'
             projectiles.push({
               id: nextId++,
@@ -2369,7 +2397,7 @@ export function stepHeroesFall(
     const px = (p.kind === 'void-lance' || p.kind === 'tesla-arc' ? p.txFx : p.xFx) >> 8
     const py = (p.kind === 'void-lance' || p.kind === 'tesla-arc' ? p.tyFx : p.yFx) >> 8
 
-    let hit = false
+    let hitEnemy = false
     for (const u of units) {
       if (u.hp <= 0) continue
       const isFriendlyShellSplash =
@@ -2391,12 +2419,13 @@ export function stepHeroesFall(
         if (isFriendlyShellSplash) {
           if (p.sourceSeat !== undefined && p.sourceSeat >= 0) seats[p.sourceSeat]!.friendlyFireHits++
           events.push({ kind: 'ff-warn', x: u.xFx >> 8, y: (u.yFx >> 8) - 10, text: 'FRIENDLY FIRE!' })
+        } else {
+          hitEnemy = true
         }
-        hit = true
         if (p.kind !== 'shell') break
       }
     }
-    if (!hit && p.team === 'ally') {
+    if ((!hitEnemy || p.kind === 'shell') && p.team === 'ally') {
       for (const st of structures) {
         if (st.destroyed || st.team !== 'eldritch') continue
         const dx = st.x - px
@@ -2510,7 +2539,10 @@ export function stepHeroesFall(
         ty: (u.yFx >> 8) >> 3,
         radiusTiles:
         u.kind === 'hero'
-          ? CHASSIS_BY_ID[seats[u.seatIndex]!.chassis].sightTiles + PASSIVE_BY_ID[seats[u.seatIndex]!.passive].sightBonusTiles
+          ? CHASSIS_BY_ID[seats[u.seatIndex]!.chassis].sightTiles +
+            (isPassiveSlotOccupied({ units: aliveUnits, beacons: remainingBeacons }, u.seatIndex)
+              ? 0
+              : PASSIVE_BY_ID[seats[u.seatIndex]!.passive].sightBonusTiles)
           : 7,
       })
     }

@@ -65,14 +65,10 @@ export function EnvironmentTab({ catalog }: { catalog: MicroRtsCatalog }) {
     ctx.drawImage(atlasImg, 0, 0, atlasImg.width, atlasImg.height, 0, 0, atlasImg.width * 3, atlasImg.height * 3)
   }, [atlasImg])
 
-  useEffect(() => {
-    const c = dioramaCanvasRef.current
+  const bakedDiorama = useMemo(() => {
     const atlas = batch.get(biome.atlas)
-    if (!c || !atlas) return
-    const ctx = c.getContext('2d')
-    if (!ctx) return
-    ctx.imageSmoothingEnabled = false
-    const baked = bakeTerrainToCanvas(
+    if (!atlas) return null
+    return bakeTerrainToCanvas(
       previewMap,
       atlas,
       {
@@ -84,7 +80,20 @@ export function EnvironmentTab({ catalog }: { catalog: MicroRtsCatalog }) {
       batch.get(biome.bridgeH) ?? null,
       batch.get(biome.bridgeV) ?? null,
     )
-    ctx.drawImage(baked, 0, 0)
+  }, [batch, biome, previewMap])
+
+  const sortedPreviewProps = useMemo(
+    () => [...previewMap.props].sort((a, b) => a.y - b.y),
+    [previewMap.props],
+  )
+
+  useEffect(() => {
+    const c = dioramaCanvasRef.current
+    if (!c || !bakedDiorama) return
+    const ctx = c.getContext('2d')
+    if (!ctx) return
+    ctx.imageSmoothingEnabled = false
+    ctx.drawImage(bakedDiorama, 0, 0)
     const haz = batch.get(biome.hazardAnim)
     if (haz) {
       const f = tick % 3
@@ -92,15 +101,14 @@ export function EnvironmentTab({ catalog }: { catalog: MicroRtsCatalog }) {
         ctx.drawImage(haz, ht.variant * TILE_PX, ((f + ((ht.tx + ht.ty) & 1)) % 3) * TILE_PX, TILE_PX, TILE_PX, ht.tx * TILE_PX, ht.ty * TILE_PX, TILE_PX, TILE_PX)
       }
     }
-    const sortedProps = [...previewMap.props].sort((a, b) => a.y - b.y)
-    for (const p of sortedProps) {
+    for (const p of sortedPreviewProps) {
       const img = batch.get(p.sheet)
       if (!img) continue
       const isAnim = p.stateMode === 'animated'
       const col = isAnim && p.frames > 1 ? (tick + p.phaseOffset) % p.frames : 0
       ctx.drawImage(img, col * p.cellW, 0, p.cellW, p.cellH, Math.round(p.x - p.cellW / 2), Math.round(p.y - p.cellH + 3), p.cellW, p.cellH)
     }
-  }, [batch, biome, previewMap, tick])
+  }, [bakedDiorama, batch, biome, previewMap, sortedPreviewProps, tick])
 
   const filteredObjects = useMemo(
     () => catalog.environment.objects.filter((o) => cat === 'all' || o.category === cat),

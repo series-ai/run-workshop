@@ -77,11 +77,15 @@ export function SpriteCellCanvas({
       ctx.drawImage(turretImg, safeTCol * cellW, turretRow * cellH, cellW, cellH, 0, 0, outW, outH)
     }
     if (overlayImg) {
-      const ovW = overlayImg.width >= cellW * 4 ? cellW : overlayImg.width
-      const ovH = overlayImg.height >= cellH ? cellH : overlayImg.height
+      const ovCols = overlayImg.width >= cellW * 2 ? Math.max(1, Math.floor(overlayImg.width / cellW)) : 1
+      const ovRows = overlayImg.height >= cellH * 2 ? Math.max(1, Math.floor(overlayImg.height / cellH)) : 1
+      const ovW = ovCols > 1 ? cellW : overlayImg.width
+      const ovH = ovRows > 1 ? cellH : overlayImg.height
+      const safeOvCol = ((overlayCol % ovCols) + ovCols) % ovCols
+      const safeOvRow = ((overlayRow % ovRows) + ovRows) % ovRows
       const dx = Math.floor(((cellW - ovW) / 2) * scale)
       const dy = Math.floor(((cellH - ovH) / 2) * scale)
-      ctx.drawImage(overlayImg, overlayCol * ovW, overlayRow * ovH, ovW, ovH, dx, dy, ovW * scale, ovH * scale)
+      ctx.drawImage(overlayImg, safeOvCol * ovW, safeOvRow * ovH, ovW, ovH, dx, dy, ovW * scale, ovH * scale)
     }
     if (muzzlePoint) {
       const [mx, my] = muzzlePoint

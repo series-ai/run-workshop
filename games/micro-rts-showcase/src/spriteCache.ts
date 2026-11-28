@@ -17,22 +17,26 @@ export function loadSpriteImage(ref: AssetRef): Promise<HTMLImageElement> {
   const existing = imagePromises.get(key)
   if (existing) return existing
 
-  const promise = resolveAssetUrl(ref).then(
-    (url) =>
-      new Promise<HTMLImageElement>((resolve, reject) => {
-        const img = new Image()
-        img.crossOrigin = 'anonymous'
-        img.onload = () => {
-          loadedImages.set(key, img)
-          resolve(img)
-        }
-        img.onerror = () => {
-          imagePromises.delete(key)
-          reject(new Error(`Failed to decode sprite image ${ref.leafId}/${ref.path}`))
-        }
-        img.src = url
-      }),
-  )
+  const promise = resolveAssetUrl(ref)
+    .then(
+      (url) =>
+        new Promise<HTMLImageElement>((resolve, reject) => {
+          const img = new Image()
+          img.crossOrigin = 'anonymous'
+          img.onload = () => {
+            loadedImages.set(key, img)
+            resolve(img)
+          }
+          img.onerror = () => {
+            reject(new Error(`Failed to decode sprite image ${ref.leafId}/${ref.path}`))
+          }
+          img.src = url
+        }),
+    )
+    .catch((err) => {
+      imagePromises.delete(key)
+      throw err
+    })
   imagePromises.set(key, promise)
   return promise
 }

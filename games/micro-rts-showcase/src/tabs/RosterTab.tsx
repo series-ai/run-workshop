@@ -14,10 +14,10 @@ import { LEAF_2D } from '../pins'
 type AnimClip = 'idle' | 'move' | 'attack' | 'death'
 
 const CLIP_RANGES: Record<AnimClip, readonly [number, number]> = {
-  idle: [0, 2],
-  move: [2, 4],
-  attack: [6, 4],
-  death: [10, 2],
+  idle: [0, 1],
+  move: [1, 4],
+  attack: [5, 4],
+  death: [9, 3],
 }
 
 const COMPASS = [7, 0, 1, 6, -1, 2, 5, 4, 3] as const
@@ -290,6 +290,7 @@ export function RosterTab({ catalog }: { catalog: MicroRtsCatalog }) {
               turretCol={clip === 'attack' ? tick % 4 : 0}
               turretRow={turretDir}
               overlayCol={tick % 4}
+              overlayRow={hullDir}
               scale={Math.max(5, Math.min(8, Math.floor(170 / Math.max(selected.cellW, selected.cellH))))}
               muzzlePoint={muzzlePt}
             />

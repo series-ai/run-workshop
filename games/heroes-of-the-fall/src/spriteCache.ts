@@ -8,19 +8,24 @@ export function loadSpriteImage(ref: AssetRef): Promise<HTMLImageElement> {
   const key = `${ref.leafId}::${ref.path}`
   let promise = imageCache.get(key)
   if (!promise) {
-    promise = resolveAssetUrl(ref).then(
-      (url) =>
-        new Promise<HTMLImageElement>((resolve, reject) => {
-          const img = new Image()
-          img.crossOrigin = 'anonymous'
-          img.onload = () => {
-            resolvedImages.set(key, img)
-            resolve(img)
-          }
-          img.onerror = () => reject(new Error(`Failed to load sprite ${key} (${url})`))
-          img.src = url
-        }),
-    )
+    promise = resolveAssetUrl(ref)
+      .then(
+        (url) =>
+          new Promise<HTMLImageElement>((resolve, reject) => {
+            const img = new Image()
+            img.crossOrigin = 'anonymous'
+            img.onload = () => {
+              resolvedImages.set(key, img)
+              resolve(img)
+            }
+            img.onerror = () => reject(new Error(`Failed to load sprite ${key} (${url})`))
+            img.src = url
+          }),
+      )
+      .catch((err) => {
+        imageCache.delete(key)
+        throw err
+      })
     imageCache.set(key, promise)
   }
   return promise

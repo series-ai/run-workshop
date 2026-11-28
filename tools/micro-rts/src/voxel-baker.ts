@@ -367,6 +367,9 @@ function renderPartListToRaw(
   let muzzleSumX = 0;
   let muzzleSumY = 0;
   let muzzleCount = 0;
+  let allMuzzleSumX = 0;
+  let allMuzzleSumY = 0;
+  let allMuzzleCount = 0;
   let currentPartIdx = 0;
   let currentDetail: DetailPattern = 'none';
 
@@ -408,6 +411,12 @@ function renderPartListToRaw(
     const sx = Math.round(cx + wx);
     const sy = Math.round(cy + wy * 0.68 - wz * 0.88);
     if (sx < 0 || sy < 0 || sx >= coreW || sy >= coreH) return;
+
+    if (isMuzzle) {
+      allMuzzleSumX += sx;
+      allMuzzleSumY += sy;
+      allMuzzleCount++;
+    }
 
     const depth = wy * 0.72 + wz * 0.68 + (isMuzzle ? 4.0 : 0);
     const idx = sy * coreW + sx;
@@ -698,7 +707,11 @@ function renderPartListToRaw(
   }
 
   const muzzlePt: readonly [number, number] | null =
-    muzzleCount > 0 ? [Math.round(muzzleSumX / muzzleCount), Math.round(muzzleSumY / muzzleCount)] : null;
+    muzzleCount > 0
+      ? [Math.round(muzzleSumX / muzzleCount), Math.round(muzzleSumY / muzzleCount)]
+      : allMuzzleCount > 0
+        ? [Math.round(allMuzzleSumX / allMuzzleCount), Math.round(allMuzzleSumY / allMuzzleCount)]
+        : null;
   return { raw, muzzlePt };
 }
 

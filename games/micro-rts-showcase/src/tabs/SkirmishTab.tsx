@@ -605,20 +605,22 @@ export function SkirmishTab({ catalog }: { catalog: MicroRtsCatalog }) {
                 break
               }
             }
+            const fxPath =
+              p.kind === 'acid'
+                ? 'vfx/fx-acid-splash.png'
+                : p.kind === 'plasma'
+                  ? 'vfx/fx-psi-burst.png'
+                  : p.kind === 'missile'
+                    ? 'vfx/fx-explosion-sm.png'
+                    : 'vfx/fx-hitscan-spark.png'
+            const fxEntry = catalog.vfx.find((ef) => ef.sheet === fxPath)
             sim.fx.push({
               x: p.x,
               y: p.y,
-              sheet:
-                p.kind === 'acid'
-                  ? 'vfx/fx-acid-splash.png'
-                  : p.kind === 'plasma'
-                    ? 'vfx/fx-psi-burst.png'
-                    : p.kind === 'missile'
-                      ? 'vfx/fx-explosion-sm.png'
-                      : 'vfx/fx-hitscan-spark.png',
-              cellW: p.kind === 'missile' ? 14 : p.kind === 'shell' ? 8 : 12,
-              cellH: p.kind === 'missile' ? 14 : p.kind === 'shell' ? 8 : 12,
-              frames: 4,
+              sheet: fxPath,
+              cellW: fxEntry?.cellW ?? 7,
+              cellH: fxEntry?.cellH ?? 3,
+              frames: fxEntry?.frames ?? 4,
               age: 0,
               duration: 0.28,
             })
@@ -629,13 +631,15 @@ export function SkirmishTab({ catalog }: { catalog: MicroRtsCatalog }) {
         const alive: SimUnit[] = []
         for (const u of sim.units) {
           if (u.hp <= 0) {
+            const deathSheet = u.def.twoLayer ? 'vfx/fx-explosion-lg.png' : 'vfx/fx-explosion-sm.png'
+            const deathFx = catalog.vfx.find((ef) => ef.sheet === deathSheet)
             sim.fx.push({
               x: u.x,
               y: u.y - 4,
-              sheet: u.def.twoLayer ? 'vfx/fx-explosion-lg.png' : 'vfx/fx-explosion-sm.png',
-              cellW: u.def.twoLayer ? 20 : 14,
-              cellH: u.def.twoLayer ? 20 : 14,
-              frames: u.def.twoLayer ? 5 : 4,
+              sheet: deathSheet,
+              cellW: deathFx?.cellW ?? (u.def.twoLayer ? 9 : 7),
+              cellH: deathFx?.cellH ?? (u.def.twoLayer ? 5 : 3),
+              frames: deathFx?.frames ?? (u.def.twoLayer ? 5 : 4),
               age: 0,
               duration: 0.42,
             })
@@ -803,12 +807,13 @@ export function SkirmishTab({ catalog }: { catalog: MicroRtsCatalog }) {
             }
 
             const moving = Math.hypot(u.vx, u.vy) > 4
+            // All 12-col sheets are baked as idle[1] (0), move[4] (1..4), attack[4] (5..8), death[3] (9..11)
             const col =
               u.atkTimer > 0
-                ? 6 + Math.min(3, Math.floor((1 - u.atkTimer / 0.36) * 4))
+                ? 5 + Math.min(3, Math.floor((1 - u.atkTimer / 0.36) * 4))
                 : moving
-                  ? 2 + (Math.floor(u.animClock * 9) % 4)
-                  : Math.floor(u.animClock * 2.5) % 2
+                  ? 1 + (Math.floor(u.animClock * 9) % 4)
+                  : 0
             const dx = Math.round(u.x - u.def.cellW / 2)
             const dy = Math.round(u.y - u.def.cellH * 0.72)
 
@@ -951,20 +956,29 @@ export function SkirmishTab({ catalog }: { catalog: MicroRtsCatalog }) {
       return
     }
     if (cmdMode === 'build') {
-      const gx = Math.floor(pt.x / TILE_PX) * TILE_PX + 4
-      const gy = Math.floor(pt.y / TILE_PX) * TILE_PX + 4
-      if (isWalkableGround(mapRef.current, gx, gy)) {
+      const gx = Math.floor(pt.x / TILE_PX) * TILE_PX
+      const gy = Math.floor(pt.y / TILE_PX) * TILE_PX
+      let allFootprintOk = true
+      for (let dy = -1; dy <= 1 && allFootprintOk; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!isWalkableGround(mapRef.current, gx + dx * TILE_PX + 4, gy + dy * TILE_PX + 4)) {
+            allFootprintOk = false
+            break
+          }
+        }
+      }
+      if (allFootprintOk) {
         const b = catalog.buildings.buildings.find((e) => e.id === 'vanguard-turret')
         sim.buildings.push({
           id: `vanguard-turret-${sim.nextUid++}`,
-          x: gx,
-          y: gy,
+          x: gx + 4,
+          y: gy + 4,
           faction: 'vanguard',
           sheet: b?.stateSheet ?? 'buildings/building-vanguard-turret-states.png',
-          cellW: b?.stateCellW ?? 22,
-          cellH: b?.stateCellH ?? 20,
-          anchorX: b?.stateAnchorX ?? 10,
-          anchorY: b?.stateAnchorY ?? 17,
+          cellW: b?.stateCellW ?? 27,
+          cellH: b?.stateCellH ?? 21,
+          anchorX: b?.stateAnchorX ?? 11,
+          anchorY: b?.stateAnchorY ?? 18,
           stateCol: 3,
         })
         setCmdMode('select')

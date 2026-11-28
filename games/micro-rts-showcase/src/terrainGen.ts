@@ -465,6 +465,14 @@ function solveMacroWfc(
 
     // Strategic anchors (Vanguard West, Solaris NE, Kraxen SE + Preset landform spines)
     let ok = true
+    // Exclude ramps and bridges from map borders so they always have valid land/plateau/water neighbors on both sides
+    const borderAllowed: readonly WfcSectorKind[] = ['GRASS', 'ROAD', 'WATER', 'PLATEAU', 'CREEP']
+    for (let sx = 0; sx < sectorW && ok; sx++) {
+      ok = ok && force(sx, 0, borderAllowed) && force(sx, sectorH - 1, borderAllowed)
+    }
+    for (let sy = 1; sy < sectorH - 1 && ok; sy++) {
+      ok = ok && force(0, sy, borderAllowed) && force(sectorW - 1, sy, borderAllowed)
+    }
     // Vanguard home pad & west road spur
     ok =
       ok &&
@@ -1031,12 +1039,14 @@ export function generateWfcBattleMap(
    */
   const canPlaceProp = (
     o: EnvObjectEntry,
-    px: number,
-    py: number,
+    rawPx: number,
+    rawPy: number,
     zone: PropZone,
     minDistFromBases = 36,
     minPropSpacing = 17,
   ): boolean => {
+    const px = Math.round(rawPx)
+    const py = Math.round(rawPy)
     const halfW = Math.max(4, Math.floor(o.cellW / 2))
     const footH = Math.max(5, Math.min(10, Math.floor(o.cellH * 0.55)))
     const tx0 = Math.floor((px - halfW) / TILE_PX)
@@ -1103,9 +1113,11 @@ export function generateWfcBattleMap(
     return true
   }
 
-  const addProp = (id: string, px: number, py: number, zone: PropZone): boolean => {
+  const addProp = (id: string, rawPx: number, rawPy: number, zone: PropZone): boolean => {
     const o = objById.get(id)
     if (!o) return false
+    const px = Math.round(rawPx)
+    const py = Math.round(rawPy)
     const cx = Math.floor(px / TILE_PX)
     const cy = Math.floor(py / TILE_PX)
     props.push({
@@ -1115,8 +1127,8 @@ export function generateWfcBattleMap(
       cellW: o.cellW,
       cellH: o.cellH,
       frames: o.frames,
-      x: Math.round(px),
-      y: Math.round(py),
+      x: px,
+      y: py,
       phaseOffset: Math.floor(rng() * 10),
       sector: sectorAt(Math.floor(cx / 4), Math.floor(cy / 4)),
       zone,

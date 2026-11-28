@@ -1005,6 +1005,12 @@ svg {
   background: rgba(95, 231, 255, 0.1);
 }
 
+.md-opt.md-hero-row.active,
+.md-opt.md-passive.active {
+  border-color: color-mix(in srgb, var(--chassis-accent, var(--cyan)) 55%, transparent);
+  background: color-mix(in srgb, var(--chassis-accent, var(--cyan)) 14%, transparent);
+}
+
 .md-opt.active svg {
   color: var(--chassis-accent, var(--cyan));
 }
@@ -1220,6 +1226,7 @@ svg {
 .debrief-backdrop {
   position: absolute;
   inset: 0;
+  z-index: 25;
   display: grid;
   place-items: center;
   pointer-events: none;

@@ -95,6 +95,7 @@ export function App() {
   // Initialize deterministic SyncPlay session whenever sector/chassis/passive changes
   useEffect(() => {
     if (!sector) return
+    pendingInputRef.current = EMPTY_INPUT
     const sess = createHotfSyncplaySession(sector, chassis, 3, passive, friendlyFirePrefRef.current)
     sessionRef.current = sess
     const init = sess.getState()
@@ -107,6 +108,15 @@ export function App() {
     cameraRef.current.y = sector.dropzone.y
     cameraRef.current.manualUntil = 0
   }, [sector, chassis, passive])
+
+  // Auto-disarm any armed Special Stratagem if it disappears or becomes unavailable (e.g. leaving Monolith zone)
+  useEffect(() => {
+    if (armedSpecialId === null || !hudState || !sector) return
+    const stillReady = getSpecialStratagems(hudState, sector).some(
+      (sp) => sp.kind === 'targeted' && sp.stratagemId === armedSpecialId && sp.ready,
+    )
+    if (!stillReady) setArmedSpecialId(null)
+  }, [armedSpecialId, hudState, sector])
 
   // Fixed 30 Hz SyncPlay simulation tick loop
   useEffect(() => {
@@ -171,8 +181,11 @@ export function App() {
   }, [])
 
   const handleToggleFriendlyFire = useCallback(() => {
-    friendlyFirePrefRef.current = !(stateRef.current?.friendlyFireEnabled ?? friendlyFirePrefRef.current)
-    pendingInputRef.current = { ...pendingInputRef.current, toggleFriendlyFire: true }
+    friendlyFirePrefRef.current = !friendlyFirePrefRef.current
+    pendingInputRef.current = {
+      ...pendingInputRef.current,
+      toggleFriendlyFire: !pendingInputRef.current.toggleFriendlyFire,
+    }
   }, [])
 
   const issueCardPlay = useCallback((slotIdx: number, wx: number, wy: number) => {
@@ -245,10 +258,19 @@ export function App() {
         }
       }
 
-      const onUp = (e: PointerEvent) => {
+      const cleanup = () => {
         window.removeEventListener('pointermove', onMove)
         window.removeEventListener('pointerup', onUp)
-        window.removeEventListener('pointercancel', onUp)
+        window.removeEventListener('pointercancel', onCancel)
+      }
+
+      const onCancel = () => {
+        cleanup()
+        setDragPreview(null)
+      }
+
+      const onUp = (e: PointerEvent) => {
+        cleanup()
         if (dragged) {
           const pt = screenToWorldRef.current(e.clientX, e.clientY)
           if (pt) {
@@ -261,7 +283,7 @@ export function App() {
 
       window.addEventListener('pointermove', onMove)
       window.addEventListener('pointerup', onUp)
-      window.addEventListener('pointercancel', onUp)
+      window.addEventListener('pointercancel', onCancel)
     },
     [issueCardPlay],
   )
@@ -293,10 +315,19 @@ export function App() {
         }
       }
 
-      const onUp = (e: PointerEvent) => {
+      const cleanup = () => {
         window.removeEventListener('pointermove', onMove)
         window.removeEventListener('pointerup', onUp)
-        window.removeEventListener('pointercancel', onUp)
+        window.removeEventListener('pointercancel', onCancel)
+      }
+
+      const onCancel = () => {
+        cleanup()
+        setDragPreview(null)
+      }
+
+      const onUp = (e: PointerEvent) => {
+        cleanup()
         if (dragged) {
           const pt = screenToWorldRef.current(e.clientX, e.clientY)
           if (pt) {
@@ -309,7 +340,7 @@ export function App() {
 
       window.addEventListener('pointermove', onMove)
       window.addEventListener('pointerup', onUp)
-      window.addEventListener('pointercancel', onUp)
+      window.addEventListener('pointercancel', onCancel)
     },
     [issueSpecialPlay],
   )

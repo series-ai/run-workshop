@@ -206,10 +206,18 @@ export function HudOverlay({
   const rigOccupied = isPassiveSlotOccupied(state, 0)
   const affordableUpgrades = FIELD_UPGRADES.filter((u) => !state.upgrades[u.id] && state.salvage >= u.cost).length
   const purged = 3 - state.monolithsRemaining
+  const ended = state.phase === 'victory' || state.phase === 'defeat'
 
   useEffect(() => {
     if (!prox.nearRefinery && refineryOpen) setRefineryOpen(false)
   }, [prox.nearRefinery, refineryOpen])
+
+  useEffect(() => {
+    if (hoverSpecialId === null) return
+    if (ended || !specials.some((sp) => sp.kind === 'targeted' && sp.stratagemId === hoverSpecialId)) {
+      setHoverSpecialId(null)
+    }
+  }, [hoverSpecialId, ended, specials])
 
   useEffect(() => {
     if (!refineryOpen) return
@@ -230,7 +238,6 @@ export function HudOverlay({
   const harvestPct = Math.max(0, Math.min(100, (state.totalHarvested / Math.max(1, state.resourceQuota)) * 100))
   const extractTotal = 35 * SIM_TICK_RATE
   const extractPct = Math.max(0, Math.min(100, ((extractTotal - state.extractTicksLeft) / extractTotal) * 100))
-  const ended = state.phase === 'victory' || state.phase === 'defeat'
 
   // Render crisp Fog-of-War Minimap (Warcraft II / Dune II inspired)
   useEffect(() => {
@@ -944,7 +951,11 @@ export function HudOverlay({
                   {(activeTimerTicks > 0 || (isWing && wingRem === 0)) && !depleted && (
                     <span className="card-cd-curtain" style={{ height: `${wingRearming || activeTimerTicks > 0 ? cdPct : 100}%` }}>
                       <span className="card-cd-text tnum">
-                        {wingRearming ? `R ${formatSeconds(seat0.wingRearmTicks)}s` : `${formatSeconds(activeTimerTicks)}s`}
+                        {wingRearming
+                          ? `R ${formatSeconds(seat0.wingRearmTicks)}s`
+                          : activeTimerTicks > 0
+                            ? `${formatSeconds(activeTimerTicks)}s`
+                            : 'REARM'}
                       </span>
                     </span>
                   )}

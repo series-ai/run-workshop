@@ -104,8 +104,11 @@ function renderPropFrame(pattern: readonly string[], style: EnvObjectSpec['shado
     for (let x = 0; x < raw.width; x++) {
       if (!raw.pixels[y * raw.width + x]) continue;
       const sx = pad + x + 2 + dx;
-      out.pixels[(foot + 3 + dy) * out.width + sx] =
-        height === 0 && style !== 'flat' ? SHADOW_GROUND : SHADOW_SOFT;
+      const sy = foot + 3 + dy;
+      if (sx >= 0 && sx < out.width && sy >= 0 && sy < out.height) {
+        out.pixels[sy * out.width + sx] =
+          height === 0 && style !== 'flat' ? SHADOW_GROUND : SHADOW_SOFT;
+      }
     }
   }
   blitScaled(out, outlined, pad, 0, 1);
