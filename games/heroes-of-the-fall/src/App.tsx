@@ -181,8 +181,9 @@ export function App() {
       let dragged = false
 
       const onMove = (e: PointerEvent) => {
-        if (!dragged && Math.hypot(e.clientX - startX, e.clientY - startY) > 10) {
+        if (!dragged && Math.hypot(e.clientX - startX, e.clientY - startY) > 6) {
           dragged = true
+          setArmedSlot(null)
         }
         if (!dragged) return
         const pt = screenToWorldRef.current(e.clientX, e.clientY)
@@ -247,7 +248,6 @@ export function App() {
         stateRef={stateRef as React.MutableRefObject<HeroesFallState>}
         cameraRef={cameraRef}
         dragPreview={dragPreview}
-        armedSlot={armedSlot}
         onTapWorld={handleTapWorld}
         canvasRefOut={canvasRef}
         screenToWorldRef={screenToWorldRef}

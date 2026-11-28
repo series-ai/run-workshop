@@ -11,7 +11,16 @@ import { FOG_EXPLORED, FOG_UNEXPLORED, FOG_VISIBLE } from '../sim/fogOfWar'
 import { MAP_TILES_H, MAP_TILES_W, TILE_PX, WORLD_H, WORLD_W, type GeneratedSector } from '../sim/sectorGen'
 import { resolveHeroThrowInfo, type HeroesFallState, type SimUnit } from '../sim/step'
 import { CHASSIS_BY_ID, clampStratagemTarget, HERO_CHASSIS, STRATAGEM_BY_ID, type StratagemId } from '../sim/stratagems'
-import { drawPixelLine, useSpriteBatch } from '../spriteCache'
+import {
+  drawPixelCircle,
+  drawPixelDashedLine,
+  drawPixelDitherDisc,
+  drawPixelEllipse,
+  drawPixelLine,
+  drawPixelParabola,
+  drawPixelReticle,
+  useSpriteBatch,
+} from '../spriteCache'
 import { bakeSectorTerrain } from './terrainBaker'
 
 export interface DragTargetPreview {
@@ -28,7 +37,6 @@ interface BattleCanvasProps {
   readonly stateRef: React.MutableRefObject<HeroesFallState>
   readonly cameraRef: React.MutableRefObject<{ x: number; y: number; zoom: number; shake: number; manualUntil: number }>
   readonly dragPreview: DragTargetPreview | null
-  readonly armedSlot: number | null
   readonly onTapWorld: (wx: number, wy: number) => void
   readonly canvasRefOut: React.MutableRefObject<HTMLCanvasElement | null>
   readonly screenToWorldRef: React.MutableRefObject<(clientX: number, clientY: number) => { x: number; y: number } | null>
@@ -68,29 +76,47 @@ function beaconTag(shortName: string): string {
   return word.toUpperCase()
 }
 
-/** Tiny dark pill with the calldown timer, centered above a beacon. Lethal beacons add a red tag. */
-function drawBeaconPill(ctx: CanvasRenderingContext2D, cx: number, by: number, ticksLeft: number, tag: string | null): void {
-  const text = tag ? `${tag} ${(ticksLeft / 30).toFixed(1)}s` : `${(ticksLeft / 30).toFixed(1)}s`
+/** Crisp pixel-art badge with 1px outline, centered above a beacon or range rim. */
+function drawPixelTag(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  by: number,
+  text: string,
+  textColor: string,
+  borderColor: string,
+  bgColor = 'rgba(6, 8, 14, 0.9)',
+): void {
   ctx.font = 'bold 6px monospace'
   const w = Math.ceil(ctx.measureText(text).width) + 6
   const h = 9
   const x = Math.round(cx - w / 2)
   const y = Math.round(by - h)
-  ctx.fillStyle = tag ? 'rgba(48, 6, 12, 0.88)' : 'rgba(6, 8, 14, 0.78)'
-  ctx.beginPath()
-  ctx.roundRect(x, y, w, h, 3)
-  ctx.fill()
-  if (tag) {
-    ctx.strokeStyle = 'rgba(255, 77, 90, 0.9)'
-    ctx.lineWidth = 1
-    ctx.beginPath()
-    ctx.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 3)
-    ctx.stroke()
-  }
-  ctx.fillStyle = tag ? '#ff9aa2' : '#d8f8ff'
+  ctx.fillStyle = bgColor
+  ctx.fillRect(x, y, w, h)
+  // 1px crisp pixel frame (corner-clipped for retro chamfer)
+  ctx.fillStyle = borderColor
+  ctx.fillRect(x + 1, y, w - 2, 1)
+  ctx.fillRect(x + 1, y + h - 1, w - 2, 1)
+  ctx.fillRect(x, y + 1, 1, h - 2)
+  ctx.fillRect(x + w - 1, y + 1, 1, h - 2)
+  ctx.fillStyle = textColor
   ctx.textBaseline = 'middle'
   ctx.fillText(text, x + 3, y + h / 2 + 0.5)
   ctx.textBaseline = 'alphabetic'
+}
+
+/** Tiny pixel-art tag with the calldown timer, centered above a beacon. Lethal beacons add a red tag. */
+function drawBeaconPill(ctx: CanvasRenderingContext2D, cx: number, by: number, ticksLeft: number, tag: string | null): void {
+  const text = tag ? `${tag} ${(ticksLeft / 30).toFixed(1)}s` : `${(ticksLeft / 30).toFixed(1)}s`
+  drawPixelTag(
+    ctx,
+    cx,
+    by,
+    text,
+    tag ? '#ff9aa2' : '#d8f8ff',
+    tag ? 'rgba(255, 77, 90, 0.92)' : 'rgba(95, 231, 255, 0.55)',
+    tag ? 'rgba(48, 6, 12, 0.92)' : 'rgba(6, 8, 14, 0.85)',
+  )
 }
 
 function ringTierFor(u: RosterUnitEntry): 'sel-sm' | 'sel-md' | 'sel-lg' {
@@ -107,7 +133,6 @@ export function BattleCanvas({
   stateRef,
   cameraRef,
   dragPreview,
-  armedSlot,
   onTapWorld,
   canvasRefOut,
   screenToWorldRef,
@@ -117,11 +142,8 @@ export function BattleCanvas({
   const fxRef = useRef<RenderFx[]>([])
   const pingsRef = useRef<Array<{ x: number; y: number; age: number }>>([])
   const lastEventFrameRef = useRef<number>(-1)
-  const hoverWorldRef = useRef<{ x: number; y: number } | null>(null)
   const dragPreviewRef = useRef(dragPreview)
   dragPreviewRef.current = dragPreview
-  const armedSlotRef = useRef(armedSlot)
-  armedSlotRef.current = armedSlot
 
   // Offscreen Bayer-dither pattern for crisp 16-bit Explored Fog of War (Bos Wars / Warcraft II style!)
   const ditherPatternRef = useRef<CanvasPattern | null>(null)
@@ -390,14 +412,18 @@ export function BattleCanvas({
         }
       }
 
-      // Extraction Beacon active pulse ring!
+      // Extraction Beacon active pulse ring (crisp pixel-art dashed circle)
       if (st.phase === 'extracting') {
         const pulse = 0.5 + 0.5 * Math.sin(now * 0.008)
-        ctx.strokeStyle = `rgba(255, 210, 76, ${0.5 + pulse * 0.45})`
-        ctx.lineWidth = 1.5
-        ctx.beginPath()
-        ctx.arc(sector.extractionPad.x, sector.extractionPad.y, 44, 0, Math.PI * 2)
-        ctx.stroke()
+        const phase = Math.floor(now / 120)
+        drawPixelCircle(
+          ctx,
+          sector.extractionPad.x,
+          sector.extractionPad.y,
+          44,
+          `rgba(255, 210, 76, ${(0.55 + pulse * 0.4).toFixed(2)})`,
+          { dashOn: 4, dashOff: 3, phase, shadowColor: 'rgba(6, 8, 14, 0.65)', cardinalTicks: true },
+        )
       }
 
       // Ground march pings
@@ -473,18 +499,14 @@ export function BattleCanvas({
               ctx.fillStyle = '#2df0b8'
               ctx.fillRect(h.x - 3, h.y - 2, 6, 4)
             }
-            // Pulsing necrotic reanimation ring
+            // Pulsing necrotic reanimation pixel arc
             const pct = 1 - h.ticksLeft / 240
-            ctx.strokeStyle = '#c85cff'
-            ctx.lineWidth = 1
-            ctx.beginPath()
-            ctx.arc(h.x, h.y, 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct)
-            ctx.stroke()
+            drawPixelCircle(ctx, h.x, h.y, 6, '#c85cff', { progress: pct })
           },
         })
       }
 
-      // Structures (Monoliths, Gaze Obelisks, Watchtowers, Medpads)
+      // Structures (Monoliths, Gaze Obelisks, Watchtowers, Medpads, Resource Nodes, Refinery, SEAF)
       for (const s of st.structures) {
         if (s.team === 'eldritch' && !s.destroyed && !isVisiblePx(s.x, s.y)) continue
         if (s.team !== 'eldritch' && !isExploredPx(s.x, s.y)) continue
@@ -494,15 +516,6 @@ export function BattleCanvas({
             if (s.kind === 'watchtower' || s.kind === 'medpad' || s.kind === 'resource') {
               const obj = catalog.objectsById.get(s.spriteId)
               const img = obj ? m2.get(obj.sheet) : undefined
-              if (s.kind === 'resource') {
-                ctx.strokeStyle = 'rgba(255, 212, 76, 0.42)'
-                ctx.lineWidth = 1
-                ctx.setLineDash([3, 3])
-                ctx.beginPath()
-                ctx.arc(s.x, s.y, 13, 0, Math.PI * 2)
-                ctx.stroke()
-                ctx.setLineDash([])
-              }
               if (img && obj) {
                 const col = Math.floor(now / 320) % obj.frames
                 ctx.drawImage(
@@ -518,11 +531,14 @@ export function BattleCanvas({
                 )
               }
               if (s.kind === 'watchtower') {
-                ctx.strokeStyle = s.team === 'ally' ? '#5ee88d' : 'rgba(255,255,255,0.45)'
-                ctx.lineWidth = 1
-                ctx.beginPath()
-                ctx.arc(s.x, s.y, 12, 0, Math.PI * 2 * (s.team === 'ally' ? 1 : Math.max(0.15, s.captureProgress / 60)))
-                ctx.stroke()
+                drawPixelCircle(
+                  ctx,
+                  s.x,
+                  s.y,
+                  12,
+                  s.team === 'ally' ? '#5ee88d' : 'rgba(255,255,255,0.48)',
+                  { progress: s.team === 'ally' ? 1 : Math.max(0.15, s.captureProgress / 60) },
+                )
               }
               return
             }
@@ -550,11 +566,14 @@ export function BattleCanvas({
               ctx.drawImage(bImg, col * cw, 0, cw, ch, Math.round(s.x - ax), Math.round(s.y - ay), cw, ch)
             }
             if (s.kind === 'seaf') {
-              ctx.strokeStyle = st.seafUnlocked ? 'rgba(94, 232, 141, 0.7)' : 'rgba(255, 210, 76, 0.7)'
-              ctx.lineWidth = 1.2
-              ctx.beginPath()
-              ctx.arc(s.x, s.y, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (st.seafUnlocked ? 1 : Math.max(0.12, st.seafProgress / 60)))
-              ctx.stroke()
+              drawPixelCircle(
+                ctx,
+                s.x,
+                s.y,
+                16,
+                st.seafUnlocked ? 'rgba(94, 232, 141, 0.78)' : 'rgba(255, 210, 76, 0.78)',
+                { progress: st.seafUnlocked ? 1 : Math.max(0.12, st.seafProgress / 60), shadowColor: 'rgba(6, 8, 14, 0.6)' },
+              )
               ctx.font = 'bold 6px monospace'
               ctx.fillStyle = st.seafUnlocked ? '#5ee88d' : '#ffd24c'
               ctx.fillText(st.seafUnlocked ? 'SEAF READY' : 'SEAF SITE', s.x - 18, s.y - 18)
@@ -600,15 +619,11 @@ export function BattleCanvas({
           catalog.unitsById.get(ELDRITCH_FALLBACK[u.spriteId] ?? 'V04')
         if (!def) return
 
-        // Hero Commander Silhouette Primacy (Herzog Zwei inspired!)
+        // Hero Commander Silhouette Primacy (Herzog Zwei inspired, crisp pixel ellipse)
         if (u.kind === 'hero') {
           const ch = CHASSIS_BY_ID[st.seats[u.seatIndex]!.chassis]
           const isLocal = u.seatIndex === 0
-          ctx.strokeStyle = isLocal ? '#62f2ff' : ch.accent
-          ctx.lineWidth = isLocal ? 1.5 : 1
-          ctx.beginPath()
-          ctx.ellipse(ux, uy + 1, 10, 6, 0, 0, Math.PI * 2)
-          ctx.stroke()
+          drawPixelEllipse(ctx, ux, uy + 1, 10, 6, isLocal ? '#62f2ff' : ch.accent)
           // Small Hero Crown/Chevron Pip above head so you never lose your Hero on 390px phone!
           ctx.fillStyle = isLocal ? '#ffe866' : ch.accent
           ctx.fillRect(Math.round(ux - 2), Math.round(uy - def.cellH - 3), 4, 2)
@@ -621,17 +636,6 @@ export function BattleCanvas({
             const rh = tier === 'sel-lg' ? 15 : tier === 'sel-md' ? 12 : 9
             ctx.drawImage(ringImg, 3 * rw, 0, rw, rh, Math.round(ux - rw / 2), Math.round(uy - rh / 2 + 1), rw, rh)
           }
-        }
-
-        // Tesla Arc Spire yellow friendly-fire hazard ring!
-        if (u.kind === 'tesla') {
-          ctx.strokeStyle = 'rgba(255, 224, 72, 0.34)'
-          ctx.lineWidth = 1
-          ctx.setLineDash([3, 3])
-          ctx.beginPath()
-          ctx.arc(ux, uy, 38, 0, Math.PI * 2)
-          ctx.stroke()
-          ctx.setLineDash([])
         }
 
         const scale = u.kind === 'hero' ? 1.15 : 1
@@ -731,27 +735,33 @@ export function BattleCanvas({
       }
 
       // 6. Active Orbital Stratagem Beacons & Sky-to-Ground Calldown Lasers!
+      const marchPhase = Math.floor(now / 120)
       for (const b of st.beacons) {
         const def = STRATAGEM_BY_ID[b.stratagemId]
         const pct = 1 - b.ticksLeft / Math.max(1, b.totalTicks)
         const isDanger = def.friendlyFire === 'lethal'
         const ringCol = isDanger ? '#ff4d5a' : def.accentColor
+        const showBlastRadius = isDanger || b.stratagemId === 'emp-dome'
+        const displayRadius = showBlastRadius ? b.radiusPx : Math.min(b.radiusPx, 12)
 
-        // Ground blast / drop ring
-        ctx.strokeStyle = ringCol
-        ctx.lineWidth = isDanger ? 1.5 : 1
-        ctx.setLineDash([4, 3])
-        ctx.beginPath()
-        ctx.arc(b.x, b.y, b.radiusPx, 0, Math.PI * 2)
-        ctx.stroke()
-        ctx.setLineDash([])
+        // Crisp pixel-art drop/blast ring (compact drop zone for utility pods, full blast radius for ordnance)
+        drawPixelCircle(ctx, b.x, b.y, displayRadius, ringCol, {
+          dashOn: isDanger ? 4 : 3,
+          dashOff: 3,
+          phase: marchPhase,
+          shadowColor: 'rgba(6, 8, 14, 0.72)',
+        })
 
-        // Shrinking orbital impact shadow (classic depth cue!)
-        const dropShadowR = Math.max(2, Math.round((1 - pct) * 18))
-        ctx.fillStyle = isDanger ? 'rgba(255, 65, 80, 0.25)' : 'rgba(90, 230, 255, 0.22)'
-        ctx.beginPath()
-        ctx.arc(b.x, b.y, dropShadowR, 0, Math.PI * 2)
-        ctx.fill()
+        // Shrinking pixel-dithered orbital impact shadow
+        const dropShadowR = Math.max(2, Math.round((1 - pct) * 14))
+        drawPixelDitherDisc(
+          ctx,
+          b.x,
+          b.y,
+          dropShadowR,
+          isDanger ? 'rgba(255, 65, 80, 0.42)' : 'rgba(90, 230, 255, 0.35)',
+          2,
+        )
 
         // Vertical orbital laser beam piercing into sky
         ctx.fillStyle = ringCol
@@ -759,17 +769,14 @@ export function BattleCanvas({
         ctx.fillStyle = '#ffffff'
         ctx.fillRect(b.x, b.y - 240, 1, 240)
 
-        // Compact countdown pill: timer only, plus a short name on lethal friendly-fire drops.
+        // Compact pixel countdown tag
         drawBeaconPill(ctx, b.x, b.y - 6, b.ticksLeft, isDanger ? beaconTag(def.shortName) : null)
       }
 
-      // Active Recon Flare glow rings
+      // Active Recon Flare subtle pixel pulse
       for (const fl of st.flares) {
-        ctx.strokeStyle = 'rgba(168, 255, 96, 0.45)'
-        ctx.lineWidth = 1
-        ctx.beginPath()
-        ctx.arc(fl.x, fl.y, 10 + (Math.sin(now * 0.01) * 3), 0, Math.PI * 2)
-        ctx.stroke()
+        const pulseR = 7 + (Math.floor(now / 180) % 4)
+        drawPixelCircle(ctx, fl.x, fl.y, pulseR, 'rgba(168, 255, 96, 0.45)', { dashOn: 2, dashOff: 2 })
       }
 
       // 7. Chunky Bayer-Dithered 3-State Fog of War Shroud (Bos Wars / Warcraft II!)
@@ -792,15 +799,18 @@ export function BattleCanvas({
         }
       }
 
-      // Faint Eldritch seismograph pulse in unexplored Fog of War around active Rift Monoliths!
+      // Faint Eldritch pixel seismograph pulse in unexplored Fog of War around active Rift Monoliths!
       const seisPulse = (now % 2400) / 2400
       for (const s of st.structures) {
         if (s.kind !== 'monolith' || s.destroyed || isVisiblePx(s.x, s.y)) continue
-        ctx.strokeStyle = `rgba(196, 92, 255, ${(1 - seisPulse) * 0.48})`
-        ctx.lineWidth = 1
-        ctx.beginPath()
-        ctx.arc(s.x, s.y, 8 + seisPulse * 28, 0, Math.PI * 2)
-        ctx.stroke()
+        drawPixelCircle(
+          ctx,
+          s.x,
+          s.y,
+          Math.round(8 + seisPulse * 28),
+          `rgba(196, 92, 255, ${((1 - seisPulse) * 0.5).toFixed(2)})`,
+          { dashOn: 2, dashOff: 2 },
+        )
       }
 
       // 8. Explosive VFX & Floating Callouts (always crisp on top of Fog edge)
@@ -808,25 +818,17 @@ export function BattleCanvas({
         const t = f.age / f.duration
         if (f.kind === 'nova') {
           const r = f.radius * (0.25 + 0.85 * Math.min(1, t * 2))
-          ctx.fillStyle = `rgba(255, 110, 40, ${(1 - t) * 0.55})`
-          ctx.beginPath()
-          ctx.arc(f.x, f.y, r, 0, Math.PI * 2)
-          ctx.fill()
-          ctx.fillStyle = `rgba(255, 248, 200, ${(1 - t) * 0.85})`
-          ctx.beginPath()
-          ctx.arc(f.x, f.y, r * 0.55, 0, Math.PI * 2)
-          ctx.fill()
+          drawPixelDitherDisc(ctx, f.x, f.y, r, `rgba(255, 110, 40, ${((1 - t) * 0.72).toFixed(2)})`, 2, 2)
+          drawPixelDitherDisc(ctx, f.x, f.y, r * 0.55, `rgba(255, 248, 200, ${((1 - t) * 0.92).toFixed(2)})`, 2, 1)
         } else if (f.kind === 'rail') {
           ctx.fillStyle = `rgba(255, 196, 68, ${1 - t})`
           ctx.fillRect(f.x - 4, f.y - 260, 8, 260)
           ctx.fillStyle = `rgba(255, 255, 255, ${1 - t})`
           ctx.fillRect(f.x - 1, f.y - 260, 2, 260)
         } else if (f.kind === 'emp') {
-          ctx.strokeStyle = `rgba(75, 228, 255, ${1 - t})`
-          ctx.lineWidth = 2
-          ctx.beginPath()
-          ctx.arc(f.x, f.y, f.radius * (0.3 + t * 0.75), 0, Math.PI * 2)
-          ctx.stroke()
+          drawPixelCircle(ctx, f.x, f.y, Math.round(f.radius * (0.3 + t * 0.75)), `rgba(75, 228, 255, ${(1 - t).toFixed(2)})`, {
+            pixelSize: 2,
+          })
         } else if (f.kind === 'explosion-lg' || f.kind === 'explosion-sm') {
           const sheet = f.kind === 'explosion-lg' ? 'vfx/fx-explosion-lg.png' : 'vfx/fx-explosion-sm.png'
           const img = m2.get(sheet)
@@ -845,54 +847,36 @@ export function BattleCanvas({
         }
       }
 
-      // 9. Hero Commander Summon/Throw Range Ring + Clamped Stratagem Drag-Arc Preview!
-      const activeSlot = dragPreviewRef.current?.slotIndex ?? armedSlotRef.current
-      const activeStratId: StratagemId | null =
-        dragPreviewRef.current?.stratagemId ??
-        (activeSlot !== null && p0Seat ? p0Seat.loadout[activeSlot] ?? null : null)
-
-      const preview =
-        dragPreviewRef.current ??
-        (armedSlotRef.current !== null && hoverWorldRef.current && p0Seat && activeStratId
-          ? {
-              slotIndex: armedSlotRef.current,
-              stratagemId: activeStratId,
-              worldX: hoverWorldRef.current.x,
-              worldY: hoverWorldRef.current.y,
-            }
-          : null)
-
-      if (activeStratId && p0Seat) {
-        const throwInfo = resolveHeroThrowInfo(st, 0, sector, activeStratId)
+      // 9. Pixel-Art Stratagem Range Markers — ONLY visible while actively dragging out a Stratagem!
+      const drag = dragPreviewRef.current
+      if (drag && p0Seat) {
+        const throwInfo = resolveHeroThrowInfo(st, 0, sector, drag.stratagemId)
         const ch = CHASSIS_BY_ID[p0Seat.chassis]
         const ringColor = throwInfo.isOrbitalLoft
           ? '#a8ff60'
           : throwInfo.onHighGround
             ? '#ffd24c'
             : ch.accent
-
-        // Subtle filled throw-range aura around the Hero Commander
-        ctx.fillStyle = throwInfo.isOrbitalLoft
-          ? 'rgba(168, 255, 96, 0.045)'
+        const auraColor = throwInfo.isOrbitalLoft
+          ? 'rgba(168, 255, 96, 0.24)'
           : throwInfo.onHighGround
-            ? 'rgba(255, 210, 76, 0.055)'
-            : 'rgba(95, 231, 255, 0.045)'
-        ctx.beginPath()
-        ctx.arc(throwInfo.originX, throwInfo.originY, throwInfo.rangePx, 0, Math.PI * 2)
-        ctx.fill()
+            ? 'rgba(255, 210, 76, 0.24)'
+            : 'rgba(95, 231, 255, 0.22)'
+        const arcPhase = (now / 420) % 1
 
-        // Crisp dashed Hero throw/summon perimeter ring
-        ctx.strokeStyle = ringColor
-        ctx.globalAlpha = 0.72
-        ctx.lineWidth = 1.25
-        ctx.setLineDash([5, 4])
-        ctx.beginPath()
-        ctx.arc(throwInfo.originX, throwInfo.originY, throwInfo.rangePx, 0, Math.PI * 2)
-        ctx.stroke()
-        ctx.setLineDash([])
-        ctx.globalAlpha = 1
+        // Subtle 4x4 pixel-stipple throw-range field around the Hero Commander
+        drawPixelDitherDisc(ctx, throwInfo.originX, throwInfo.originY, throwInfo.rangePx, auraColor, 4, 2)
 
-        // Compact range modifier tag along top rim of Hero's summon ring
+        // Crisp Bresenham pixel-art dashed Hero throw/summon perimeter with cardinal ticks
+        drawPixelCircle(ctx, throwInfo.originX, throwInfo.originY, throwInfo.rangePx, ringColor, {
+          dashOn: 4,
+          dashOff: 4,
+          phase: marchPhase,
+          shadowColor: 'rgba(6, 8, 14, 0.78)',
+          cardinalTicks: true,
+        })
+
+        // Compact pixel-boxed modifier badge on the top rim of the Hero's summon ring
         const rimTag = throwInfo.isOrbitalLoft
           ? throwInfo.onHighGround
             ? 'ORBITAL LOFT + HIGH GROUND'
@@ -901,92 +885,69 @@ export function BattleCanvas({
             ? 'HIGH GROUND +32'
             : null
         if (rimTag) {
-          ctx.font = 'bold 6px monospace'
-          const tw = Math.ceil(ctx.measureText(rimTag).width) + 6
-          const tx = Math.round(throwInfo.originX - tw / 2)
-          const ty = Math.round(throwInfo.originY - throwInfo.rangePx - 11)
-          ctx.fillStyle = 'rgba(6, 8, 14, 0.84)'
-          ctx.beginPath()
-          ctx.roundRect(tx, ty, tw, 9, 3)
-          ctx.fill()
-          ctx.fillStyle = ringColor
-          ctx.textBaseline = 'middle'
-          ctx.fillText(rimTag, tx + 3, ty + 5)
-          ctx.textBaseline = 'alphabetic'
+          drawPixelTag(ctx, throwInfo.originX, throwInfo.originY - throwInfo.rangePx - 4, rimTag, ringColor, ringColor)
         }
 
-        if (preview) {
-          const def = STRATAGEM_BY_ID[preview.stratagemId]
-          const isLethal = def.friendlyFire === 'lethal'
-          const clamped = clampStratagemTarget(
-            throwInfo.originX,
-            throwInfo.originY,
-            preview.worldX,
-            preview.worldY,
-            throwInfo.rangePx,
-            WORLD_W,
-            WORLD_H,
+        const def = STRATAGEM_BY_ID[drag.stratagemId]
+        const isLethal = def.friendlyFire === 'lethal'
+        const clamped = clampStratagemTarget(
+          throwInfo.originX,
+          throwInfo.originY,
+          drag.worldX,
+          drag.worldY,
+          throwInfo.rangePx,
+          WORLD_W,
+          WORLD_H,
+        )
+        const targetX = clamped.x
+        const targetY = clamped.y
+
+        // Stepped pixel-art parabolic beacon-throw arc from Hero Commander -> clamped drop point
+        const midX = (throwInfo.originX + targetX) / 2
+        const arcLift = Math.min(34, 10 + Math.hypot(targetX - throwInfo.originX, targetY - throwInfo.originY) * 0.16)
+        const midY = (throwInfo.originY + targetY) / 2 - arcLift
+        drawPixelParabola(
+          ctx,
+          throwInfo.originX,
+          throwInfo.originY - 4,
+          midX,
+          midY,
+          targetX,
+          targetY,
+          isLethal ? '#ff606e' : ringColor,
+          'rgba(6, 8, 14, 0.78)',
+          arcPhase,
+        )
+
+        // Pixel-dashed overflow tether when dragging past the Hero's throw ring
+        if (clamped.clamped) {
+          drawPixelDashedLine(ctx, targetX, targetY, drag.worldX, drag.worldY, 'rgba(255, 210, 76, 0.65)', 2, 3, marchPhase)
+        }
+
+        const allyInBlast =
+          isLethal &&
+          st.units.some(
+            (u) =>
+              u.team === 'ally' &&
+              Math.hypot(u.xFx / 256 - targetX, u.yFx / 256 - targetY) <= def.radiusPx + 4,
           )
-          const targetX = clamped.x
-          const targetY = clamped.y
+        const blastColor = isLethal ? '#ff5464' : def.accentColor
+        const blastFill = isLethal ? 'rgba(255, 70, 85, 0.34)' : 'rgba(86, 224, 255, 0.28)'
 
-          // Parabolic beacon-throw arc from Hero Commander -> Clamped drop point
-          const midX = (throwInfo.originX + targetX) / 2
-          const arcLift = Math.min(34, 10 + Math.hypot(targetX - throwInfo.originX, targetY - throwInfo.originY) * 0.16)
-          const midY = (throwInfo.originY + targetY) / 2 - arcLift
-          ctx.strokeStyle = isLethal ? 'rgba(255, 96, 110, 0.82)' : ringColor
-          ctx.lineWidth = 1.25
-          ctx.setLineDash([3, 3])
-          ctx.beginPath()
-          ctx.moveTo(throwInfo.originX, throwInfo.originY - 4)
-          ctx.quadraticCurveTo(midX, midY, targetX, targetY)
-          ctx.stroke()
-          ctx.setLineDash([])
+        // 2x2 pixel-dithered blast/drop zone + Bresenham dashed perimeter + pixel reticle
+        drawPixelDitherDisc(ctx, targetX, targetY, def.radiusPx, blastFill, 2, 1)
+        drawPixelCircle(ctx, targetX, targetY, def.radiusPx, blastColor, {
+          dashOn: 3,
+          dashOff: 3,
+          phase: -marchPhase,
+          shadowColor: 'rgba(6, 8, 14, 0.85)',
+        })
+        drawPixelReticle(ctx, targetX, targetY, blastColor, Math.min(6, Math.max(4, Math.round(def.radiusPx * 0.22))))
 
-          // Faint overflow tether when dragging past the Hero's throw ring
-          if (clamped.clamped) {
-            ctx.strokeStyle = 'rgba(255, 196, 86, 0.45)'
-            ctx.lineWidth = 1
-            ctx.setLineDash([2, 3])
-            ctx.beginPath()
-            ctx.moveTo(targetX, targetY)
-            ctx.lineTo(preview.worldX, preview.worldY)
-            ctx.stroke()
-            ctx.setLineDash([])
-          }
-
-          const allyInBlast =
-            isLethal &&
-            st.units.some(
-              (u) =>
-                u.team === 'ally' &&
-                Math.hypot(u.xFx / 256 - targetX, u.yFx / 256 - targetY) <= def.radiusPx + 4,
-            )
-          ctx.fillStyle = isLethal ? 'rgba(255, 70, 85, 0.22)' : 'rgba(86, 224, 255, 0.18)'
-          ctx.beginPath()
-          ctx.arc(targetX, targetY, def.radiusPx, 0, Math.PI * 2)
-          ctx.fill()
-          ctx.strokeStyle = isLethal ? '#ff5464' : def.accentColor
-          ctx.lineWidth = 1.5
-          ctx.setLineDash([4, 3])
-          ctx.beginPath()
-          ctx.arc(targetX, targetY, def.radiusPx, 0, Math.PI * 2)
-          ctx.stroke()
-          ctx.setLineDash([])
-          // Center reticle
-          ctx.fillStyle = '#ffffff'
-          ctx.fillRect(targetX - 3, targetY, 7, 1)
-          ctx.fillRect(targetX, targetY - 3, 1, 7)
-
-          if (allyInBlast) {
-            ctx.font = 'bold 7px monospace'
-            ctx.fillStyle = '#ff606e'
-            ctx.fillText('! ALLY IN BLAST !', targetX - 32, targetY - def.radiusPx - 4)
-          } else if (clamped.clamped) {
-            ctx.font = 'bold 6px monospace'
-            ctx.fillStyle = '#ffd24c'
-            ctx.fillText('MAX RANGE', targetX - 18, targetY - def.radiusPx - 4)
-          }
+        if (allyInBlast) {
+          drawPixelTag(ctx, targetX, targetY - def.radiusPx - 4, '! ALLY IN BLAST !', '#ff8a94', '#ff4d5a', 'rgba(48, 6, 12, 0.92)')
+        } else if (clamped.clamped) {
+          drawPixelTag(ctx, targetX, targetY - def.radiusPx - 4, 'MAX RANGE', '#ffd24c', '#ffd24c')
         }
       }
 
@@ -997,11 +958,6 @@ export function BattleCanvas({
     raf = requestAnimationFrame(render)
     return () => cancelAnimationFrame(raf)
   }, [biome, catalog, sector, stateRef, cameraRef, canvasRefOut])
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const pt = screenToWorldRef.current(e.clientX, e.clientY)
-    hoverWorldRef.current = pt
-  }
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const pt = screenToWorldRef.current(e.clientX, e.clientY)
@@ -1014,7 +970,6 @@ export function BattleCanvas({
     <canvas
       ref={localCanvasRef}
       className="battle-canvas"
-      onPointerMove={handlePointerMove}
       onPointerDown={handlePointerDown}
     />
   )
