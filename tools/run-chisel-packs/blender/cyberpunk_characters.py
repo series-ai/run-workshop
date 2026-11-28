@@ -473,14 +473,14 @@ def torso_cyber_heavy_exo(part, body):
     _torso_plate(part, body, chest_y - 0.006, 2, 0.064, 0.034, 0.058, 0.010, 'accent', shrink=0.86, ao=0.28)
     _torso_plate(part, body, 1.135, 2, 0.038, 0.072, 0.052, 0.016, 'primary', shrink=0.82, ao=0.12)
     with part.mirrored():
-        # Dark recessed articulated elbow -> bold overhanging armored forearm vambrace -> dark tactical combat gloves!
+        # Dark recessed articulated elbow -> bold brushed-metal forearm vambrace -> dark tactical combat gloves!
         _arm_stack(part, body, [
             (0, 0.014), (2, 0.018), (3, 0.006), (4, 0.029), (5.50, 0.031), (6.0, 0.012),
         ], 'secondary', armhole=armhole, cap_end=True,
-            band_regions=['secondary', 'secondary', 'secondary', 'primary', 'metal'],
-            band_ao=[-0.04, -0.18, -0.20, 0.12, 0.16])
+            band_regions=['secondary', 'secondary', 'secondary', 'metal', 'metal'],
+            band_ao=[-0.04, -0.18, -0.20, 0.14, 0.16])
         # Chunky squared Synty armored pauldrons bridging cleanly from the shoulder yoke (start_idx=0.78)!
-        _asym_pauldron(part, body, 'primary', 'secondary', outer=0.050, under=0.012, front=0.048, back=0.048, start_idx=0.78, end_idx=1.74)
+        _asym_pauldron(part, body, 'primary', 'metal', outer=0.050, under=0.012, front=0.048, back=0.048, start_idx=0.78, end_idx=1.74)
         _gloved_hand(part, body, 'secondary', grow=0.004)
 
 
@@ -577,23 +577,23 @@ def torso_cyber_android_chassis(part, body):
         ('shoulder', 0.024, {'front': 0.008}),
         ('neck_base', 0.014),
         ('neck_base', 0.024, {'y': neck + 0.068, 'widen': 0.016, 'back': 0.020, 'front': 0.012, 'skin': SKIN_NECK}),
-    ], 'primary', sleeves=True,
-        band_regions=['primary', 'secondary', 'primary', 'primary', 'primary', 'secondary', 'secondary'],
-        band_ao=[0.04, -0.20, 0.04, 0.08, 0.10, -0.16, -0.06])
+    ], 'secondary', sleeves=True,
+        band_regions=['secondary', 'secondary', 'secondary', 'metal', 'metal', 'secondary', 'primary'],
+        band_ao=[-0.06, -0.20, -0.14, 0.10, 0.12, -0.16, 0.06])
     with part.mirrored():
         _front_bevel_panel(part, body, [
             (1.335, 0.094, 0.018, 0.042, 0.056),
             (chest_y, 0.108, 0.020, 0.052, 0.066),
             (sh_y, 0.084, 0.018, 0.042, 0.054),
-        ], 'primary', inset=0.006, ao=0.10)
+        ], 'metal', inset=0.006, ao=0.14)
     _torso_plate(part, body, chest_y - 0.006, 2, 0.058, 0.038, 0.048, 0.008, 'accent', shrink=0.86, ao=0.28)
     with part.mirrored():
         _arm_stack(part, body, [
             (0, 0.009), (2, 0.018), (3, 0.007), (4, 0.022), (5.50, 0.021), (6.0, 0.011),
-        ], 'primary', armhole=armhole, cap_end=True,
-            band_regions=['secondary', 'primary', 'secondary', 'primary', 'secondary'],
-            band_ao=[-0.16, 0.10, -0.18, 0.10, -0.12])
-        _asym_pauldron(part, body, 'primary', 'metal', outer=0.038, under=0.010, front=0.038, back=0.038, start_idx=0.82, end_idx=1.58)
+        ], 'secondary', armhole=armhole, cap_end=True,
+            band_regions=['secondary', 'metal', 'secondary', 'metal', 'secondary'],
+            band_ao=[-0.16, 0.12, -0.18, 0.12, -0.12])
+        _asym_pauldron(part, body, 'primary', 'secondary', outer=0.038, under=0.010, front=0.038, back=0.038, start_idx=0.82, end_idx=1.58)
         _gloved_hand(part, body, 'secondary', grow=0.003)
 
 
@@ -620,17 +620,17 @@ def legs_cyber_exo_greaves(part, body):
         skins = [_default_leg_skin(idx) for idx in (0, 2, 3, 4, 5, 6, 7)]
         with part.skinned(pk.SKIN_LEG_L):
             part.loft(rings, 'secondary', refs=refs, ring_skins=skins,
-                      band_regions=['primary', 'secondary', 'primary', 'primary', 'secondary', 'secondary'],
-                      band_ao=[0.06, -0.22, 0.08, 0.14, -0.24, -0.10])
+                      band_regions=['secondary', 'secondary', 'metal', 'metal', 'secondary', 'secondary'],
+                      band_ao=[-0.04, -0.22, 0.12, 0.16, -0.20, -0.10])
         # Bold projecting 3D beveled knee shield jutting clearly past the shin in side profile!
         center, normal, _ = pk.facet(pk.leg_ring(body, 2.5, 0.020), 1)
         with part.skinned(pk.SKIN_LEG_L), part.anchored(pk.facet(pk.leg_ring(body, 2.5), 1)[0]):
-            part.plate(center + normal * 0.010, normal, Y, 0.098, 0.132, 0.044, 'metal', shrink=0.64, ao=0.16)
+            part.plate(center + normal * 0.010, normal, Y, 0.098, 0.132, 0.044, 'primary', shrink=0.64, ao=0.14)
         # Outer armored thigh holster plate!
         c_side, n_side, _ = pk.facet(pk.leg_ring(body, 1.3, 0.016), 0)
         with part.skinned(pk.SKIN_LEG_L), part.anchored(pk.facet(pk.leg_ring(body, 1.3), 0)[0]):
-            part.plate(c_side, n_side, Y, 0.072, 0.110, 0.014, 'secondary', shrink=0.78, ao=-0.02)
-        pk.build_foot(part, body, 'primary', grow=0.012, sole=0.022, sole_region='secondary')
+            part.plate(c_side, n_side, Y, 0.072, 0.110, 0.014, 'primary', shrink=0.78, ao=0.06)
+        pk.build_foot(part, body, 'secondary', grow=0.012, sole=0.022, sole_region='metal')
 
 
 def legs_cyber_shorts_prosthetics(part, body):
@@ -753,8 +753,8 @@ def headwear_cyber_quad_helm(part, shape=ENVELOPE):
     r_top = _wide_head_ring(shape, pk.HEAD_Y['crown'] + 0.004, grow, sx=0.96, sz=0.92)
     part.loft([r_chin, r_jaw, r_brow, r_top], 'secondary',
               cap_end=True,
-              band_regions=['primary', 'secondary', 'primary'],
-              band_ao=[0.02, -0.24, 0.10])
+              band_regions=['secondary', 'secondary', 'metal'],
+              band_ao=[-0.10, -0.24, 0.12])
     # DEEP forward-projecting armored optic hood (+0.044m projection!) framing a recessed dark optic bay!
     eye_y = pk.HEAD_Y['cheek'] + 0.020
     front_v = pk.head_front_z(shape, eye_y, grow + 0.008)
@@ -782,10 +782,10 @@ def headwear_cyber_soldier_helm(part, shape=ENVELOPE):
     r_brow = _wide_head_ring(shape, BROW + 0.008, grow + 0.006, sx=1.12, sz=1.16, dz=0.018)
     r_upper = _wide_head_ring(shape, pk.HEAD_Y['upper'] + 0.006, grow + 0.002, sx=0.98, sz=1.02, dz=-0.004)
     r_top = _wide_head_ring(shape, pk.HEAD_Y['crown'] + 0.014, grow, sx=0.72, sz=0.78, dz=-0.016)
-    part.loft([r_chin, r_jaw, r_brow, r_upper, r_top], 'primary',
+    part.loft([r_chin, r_jaw, r_brow, r_upper, r_top], 'secondary',
               cap_end=True,
-              band_regions=['secondary', 'secondary', 'primary', 'primary'],
-              band_ao=[-0.16, -0.24, 0.10, 0.14])
+              band_regions=['secondary', 'secondary', 'metal', 'primary'],
+              band_ao=[-0.16, -0.24, 0.12, 0.14])
     # Sculpted V-angled glowing tactical visor tucked cleanly under the forward-swept brow hood!
     eye_y = pk.HEAD_Y['cheek'] + 0.020
     front_v = pk.head_front_z(shape, eye_y, grow + 0.024)
@@ -794,11 +794,11 @@ def headwear_cyber_soldier_helm(part, shape=ENVELOPE):
                    0.076, 0.028, 0.014, 'accent', shrink=0.84, ao=0.28)
         # Cut-back angular armored cheek wings framing the forward-projecting respirator muzzle!
         part.plate(V(0.062, pk.HEAD_Y['jaw'] + 0.004, front_v - 0.012), V(0.58, 0.0, 0.81), Y,
-                   0.056, 0.050, 0.018, 'primary', shrink=0.78, ao=0.10)
+                   0.056, 0.050, 0.018, 'metal', shrink=0.78, ao=0.12)
     # BOLD projecting faceted chin respirator snout (+0.046m forward!) + aggressive dorsal fin crest!
     front_c = pk.head_front_z(shape, pk.HEAD_Y['jaw'] - 0.006, grow + 0.022)
     part.plate(V(0.0, pk.HEAD_Y['jaw'] - 0.006, front_c + 0.006), V(0.0, -0.18, 0.98), Y,
-               0.066, 0.052, 0.034, 'primary', shrink=0.64, ao=0.06)
+               0.066, 0.052, 0.034, 'metal', shrink=0.64, ao=0.10)
     part.plate(V(0.0, pk.HEAD_Y['jaw'] - 0.012, front_c + 0.038), V(0.0, -0.18, 0.98), Y,
                0.036, 0.026, 0.008, 'secondary', shrink=0.80, ao=-0.22)
     part.box(V(0.0, pk.HEAD_Y['crown'] + 0.020, pk.HEAD_Z - 0.014), (0.034, 0.026, 0.148), 'primary', taper=(0.70, 0.84), ao=0.16)
@@ -1073,7 +1073,7 @@ def cyberpunk_extra_presets(preset_fn):
     return [
         # ---- Row 1: Trenchcoat Detective, Quad-Optic Riot Trooper, Lime Heavy Soldier, Crimson Cyber-Knight ----
         preset_fn('cyberpunk', 'cyber_corp_exec', 'Cyber Detective', 'Walk_Formal_Loop',
-                  {'skin': '#ecc4a8', 'hair': '#26242c', 'primary': '#282f3e', 'secondary': '#3b4456',
+                  {'skin': '#ecc4a8', 'hair': '#26242c', 'primary': '#2d3d62', 'secondary': '#222836',
                    'accent': '#38f5e8', 'metal': '#eef4fa', 'eye': '#38f5e8'},
                   body='body_athletic', head='head_angular', hair='hair_swept',
                   torso='torso_cyber_trenchcoat', legs='legs_cyber_street_cargos',
@@ -1081,16 +1081,16 @@ def cyberpunk_extra_presets(preset_fn):
                   height=1.00, legRatio=0.92, headScale=1.12, shoulderWidth=1.18, torsoBulk=1.12, waistScale=0.96, limbThickness=1.14, handScale=1.16, footScale=1.18,
                   faceJaw=0.25, faceNose=0.20, faceBrow=-0.35, faceSmile=-0.15),
         preset_fn('cyberpunk', 'cyber_heavy_trooper', 'Riot Quad-Trooper', 'Idle_Shield_Loop',
-                  {'skin': '#bc8358', 'hair': '#262830', 'primary': '#ec7424', 'secondary': '#2b3242',
-                   'accent': '#ff3634', 'metal': '#8d9cb4', 'eye': '#ff3634'},
+                  {'skin': '#bc8358', 'hair': '#262830', 'primary': '#ec7424', 'secondary': '#222836',
+                   'accent': '#ff3634', 'metal': '#b8c8de', 'eye': '#ff3634'},
                   body='body_heavy', head='head_trimmed_beard', hair='hair_short_part',
                   torso='torso_cyber_heavy_exo', legs='legs_cyber_exo_greaves',
                   headwear='headwear_cyber_quad_helm', right='held_cyber_stun_baton', left='held_cyber_riot_shield',
                   height=1.04, legRatio=0.90, headScale=0.98, shoulderWidth=1.40, torsoBulk=1.34, waistScale=0.96, limbThickness=1.22, handScale=1.16, footScale=1.20,
                   faceJaw=0.55, faceBrow=-0.45),
         preset_fn('cyberpunk', 'cyber_corp_sec', 'Heavy Lime Soldier', 'Ranged_2H_Aiming',
-                  {'skin': '#d8a67e', 'hair': '#2e2a26', 'primary': '#435842', 'secondary': '#2a313e',
-                   'accent': '#68f538', 'metal': '#8596aa', 'eye': '#68f538'},
+                  {'skin': '#d8a67e', 'hair': '#2e2a26', 'primary': '#466648', 'secondary': '#212734',
+                   'accent': '#72ff3c', 'metal': '#a8bad0', 'eye': '#72ff3c'},
                   body='body_heavy', head='head_hero', hair='hair_short_part',
                   torso='torso_cyber_heavy_exo', legs='legs_cyber_exo_greaves',
                   headwear='headwear_cyber_soldier_helm', back='back_cyber_jet_thruster',
@@ -1098,8 +1098,8 @@ def cyberpunk_extra_presets(preset_fn):
                   height=1.03, legRatio=0.90, headScale=0.98, shoulderWidth=1.18, torsoBulk=1.12, waistScale=0.94, limbThickness=1.04, handScale=1.00, footScale=1.18,
                   faceJaw=0.40, faceBrow=-0.35),
         preset_fn('cyberpunk', 'cyber_street_samurai', 'Crimson Cyber-Knight', 'Idle_Shield_Loop',
-                  {'skin': '#e4b894', 'hair': '#22242e', 'primary': '#c8303a', 'secondary': '#2b3142',
-                   'accent': '#38f4ff', 'metal': '#e6eef6', 'eye': '#38f4ff'},
+                  {'skin': '#e4b894', 'hair': '#22242e', 'primary': '#cc2c3a', 'secondary': '#1f2534',
+                   'accent': '#38f4ff', 'metal': '#dce6f4', 'eye': '#38f4ff'},
                   body='body_heavy', head='head_angular', hair='hair_swept',
                   torso='torso_cyber_heavy_exo', legs='legs_cyber_exo_greaves',
                   headwear='headwear_cyber_soldier_helm', right='held_cyber_energy_sword',
@@ -1107,15 +1107,15 @@ def cyberpunk_extra_presets(preset_fn):
                   faceJaw=0.35, faceBrow=-0.50, faceSmile=-0.30),
         # ---- Row 2: Cyber Cowboy Merc, Teal Techwear Merc, Breather Street Punk, Street Hoodie Runner ----
         preset_fn('cyberpunk', 'cyber_bounty_hunter', 'Cyber Cowboy Merc', 'Pistol_Idle_Loop',
-                  {'skin': '#945d3b', 'hair': '#25242a', 'primary': '#424c60', 'secondary': '#262d3b',
-                   'accent': '#ff3640', 'metal': '#b4c4da', 'eye': '#ff3640'},
+                  {'skin': '#945d3b', 'hair': '#25242a', 'primary': '#425676', 'secondary': '#222836',
+                   'accent': '#ff3640', 'metal': '#c2d2e6', 'eye': '#ff3640'},
                   body='body_heavy', head='head_trimmed_beard', hair='hair_short_part',
                   torso='torso_cyber_street_vest', legs='legs_cyber_exo_greaves',
                   headwear='headwear_cyber_cowboy_mask', right='held_cyber_energy_pistol',
                   height=1.02, legRatio=0.90, headScale=1.06, shoulderWidth=1.28, torsoBulk=1.20, waistScale=0.94, limbThickness=1.12, handScale=1.12, footScale=1.18,
                   faceJaw=0.60, faceBrow=-0.45, faceSmile=-0.25),
         preset_fn('cyberpunk', 'cyber_bio_mechanic', 'Techwear Mercenary', 'Pistol_Idle_Loop',
-                  {'skin': '#f0cab0', 'hair': '#22242e', 'primary': '#309888', 'secondary': '#282f3d',
+                  {'skin': '#f0cab0', 'hair': '#22242e', 'primary': '#2ea08e', 'secondary': '#222836',
                    'accent': '#3ef5e8', 'metal': '#eef4fa', 'eye': '#3ef5e8'},
                   body='body_slim', head='head_cheerful', hair='hair_ponytail',
                   torso='torso_cyber_cropped_tech', legs='legs_cyber_shorts_prosthetics',
@@ -1123,25 +1123,25 @@ def cyberpunk_extra_presets(preset_fn):
                   height=0.95, legRatio=0.95, headScale=1.10, shoulderWidth=1.12, torsoBulk=1.04, waistScale=0.84, limbThickness=1.02, handScale=1.10, footScale=1.14,
                   faceJaw=-0.25, faceBrow=-0.20, faceSmile=0.15),
         preset_fn('cyberpunk', 'cyber_ripperdoc', 'Breather Street Punk', 'Idle_FoldArms_Loop',
-                  {'skin': '#e4b898', 'hair': '#eef4fc', 'primary': '#2e3545', 'secondary': '#242a38',
-                   'accent': '#3cf4ff', 'metal': '#e6eef8', 'eye': '#3cf4ff'},
+                  {'skin': '#e4b898', 'hair': '#eef4fc', 'primary': '#38508a', 'secondary': '#212734',
+                   'accent': '#3cf4ff', 'metal': '#dce6f4', 'eye': '#3cf4ff'},
                   body='body_athletic', head='head_angular', hair='hair_short_part',
                   torso='torso_cyber_street_vest', legs='legs_cyber_street_cargos',
                   headwear='headwear_cyber_breather_hair', back='back_cyber_katana_sheath',
                   height=0.99, legRatio=0.92, headScale=1.14, shoulderWidth=1.16, torsoBulk=1.12, limbThickness=1.14, handScale=1.16, footScale=1.18,
                   faceJaw=-0.10, faceBrow=-0.35, faceSmile=0.10),
         preset_fn('cyberpunk', 'cyber_drone_rigger', 'Hoodie Tech Runner', 'Walk_Loop',
-                  {'skin': '#8e5a3b', 'hair': '#242028', 'primary': '#d8d0c4', 'secondary': '#2b3242',
-                   'accent': '#ff9620', 'metal': '#9caac0', 'eye': '#ff9620'},
+                  {'skin': '#8e5a3b', 'hair': '#242028', 'primary': '#dfd6c8', 'secondary': '#242b3a',
+                   'accent': '#ff9420', 'metal': '#a8b8ce', 'eye': '#ff9420'},
                   body='body_slim', head='head_hero', hair='hair_short_part',
                   torso='torso_cyber_street_hoodie', legs='legs_cyber_shorts_prosthetics',
                   headwear='headwear_cyber_bucket_visor',
                   height=0.95, legRatio=0.91, headScale=1.08, shoulderWidth=1.22, torsoBulk=1.22, waistScale=1.12, limbThickness=0.98, handScale=1.12, footScale=1.22,
                   faceJaw=-0.15, faceBrow=0.15, faceSmile=0.35),
-        # ---- Row 3: Wasteland Heavy Merc, Cyber-Cat Screen Idol, Golden Synth Android, Mint Helper Bot ----
+        # ---- Row 3: Wasteland Heavy Merc, Cyber-Cat Screen Idol, Violet Street Runner, Ceramic Helper Bot ----
         preset_fn('cyberpunk', 'cyber_nomad', 'Wasteland Heavy Merc', 'Ranged_2H_Aiming',
-                  {'skin': '#d8a67e', 'hair': '#4a3222', 'primary': '#54664a', 'secondary': '#2b313e',
-                   'accent': '#ffbc2e', 'metal': '#a8b6c8', 'eye': '#ffbc2e'},
+                  {'skin': '#d8a67e', 'hair': '#4a3222', 'primary': '#68764c', 'secondary': '#242934',
+                   'accent': '#ffbc2e', 'metal': '#b8c6d8', 'eye': '#ffbc2e'},
                   body='body_athletic', head='head_trimmed_beard', hair='hair_short_part',
                   torso='torso_cyber_street_vest', legs='legs_cyber_street_cargos',
                   headwear='headwear_cyber_visor', back='back_cyber_deck',
@@ -1149,24 +1149,24 @@ def cyberpunk_extra_presets(preset_fn):
                   height=1.00, legRatio=0.93, headScale=1.12, shoulderWidth=1.00, torsoBulk=1.00, limbThickness=1.00, footScale=1.18,
                   faceJaw=0.45, faceNose=0.30, faceBrow=-0.30),
         preset_fn('cyberpunk', 'cyber_synth_idol', 'Cyber-Cat Android', 'Dance_Loop',
-                  {'skin': '#f2d0ba', 'hair': '#dce4f0', 'primary': '#eaf0f8', 'secondary': '#232836',
+                  {'skin': '#f2d0ba', 'hair': '#dce4f0', 'primary': '#edf2fa', 'secondary': '#1f2432',
                    'accent': '#38f6ff', 'metal': '#ec3692', 'eye': '#38f6ff'},
                   body='body_slim', head='head_cheerful', hair='hair_bob',
                   torso='torso_cyber_cropped_tech', legs='legs_cyber_street_cargos',
                   headwear='headwear_cyber_cat_screen', back='back_cyber_cat_tail',
                   height=0.95, legRatio=0.93, headScale=1.14, shoulderWidth=1.14, torsoBulk=1.10, waistScale=0.92, limbThickness=1.10, handScale=1.14, footScale=1.16,
                   faceJaw=-0.35, faceNose=-0.25, faceBrow=0.30, faceSmile=0.75),
-        preset_fn('cyberpunk', 'cyber_neon_hacker', 'Synth Android Unit', 'Idle_Loop',
-                  {'skin': '#e4b894', 'hair': '#262830', 'primary': '#f0ac22', 'secondary': '#2b3242',
-                   'accent': '#38f6ff', 'metal': '#c8d4e4', 'eye': '#38f6ff'},
-                  body='body_slim', head='head_angular', hair='hair_short_part',
-                  torso='torso_cyber_android_chassis', legs='legs_cyber_exo_greaves',
-                  headwear='headwear_cyber_soldier_helm', left='held_holo_deck',
-                  height=0.98, legRatio=0.92, headScale=1.14, shoulderWidth=1.16, torsoBulk=1.12, waistScale=0.94, limbThickness=1.12, handScale=1.16, footScale=1.18,
-                  faceJaw=-0.20, faceBrow=0.0, faceSmile=0.0),
-        preset_fn('cyberpunk', 'cyber_street_vendor', 'Weathered Helper Bot', 'Idle_Talking_Loop',
-                  {'skin': '#bc8358', 'hair': '#262830', 'primary': '#6eaa96', 'secondary': '#2b343e',
-                   'accent': '#48f6e8', 'metal': '#9fb6b2', 'eye': '#48f6e8'},
+        preset_fn('cyberpunk', 'cyber_neon_hacker', 'Neon Street Runner', 'Idle_Loop',
+                  {'skin': '#eabca0', 'hair': '#242030', 'primary': '#7c32ea', 'secondary': '#212734',
+                   'accent': '#38f6ff', 'metal': '#e8f0fa', 'eye': '#38f6ff'},
+                  body='body_slim', head='head_cheerful', hair='hair_ponytail',
+                  torso='torso_cyber_cropped_tech', legs='legs_cyber_street_cargos',
+                  headwear='headwear_cyber_merc_hair', left='held_holo_deck',
+                  height=0.97, legRatio=0.93, headScale=1.12, shoulderWidth=1.12, torsoBulk=1.06, waistScale=0.88, limbThickness=1.06, handScale=1.12, footScale=1.16,
+                  faceJaw=-0.20, faceBrow=-0.10, faceSmile=0.20),
+        preset_fn('cyberpunk', 'cyber_street_vendor', 'Ceramic Helper Bot', 'Idle_Talking_Loop',
+                  {'skin': '#343e50', 'hair': '#262830', 'primary': '#e89624', 'secondary': '#222a38',
+                   'accent': '#3cf4e8', 'metal': '#e6eef6', 'eye': '#3cf4e8'},
                   body='body_athletic', head='head_stern', hair='hair_short_part',
                   torso='torso_cyber_android_chassis', legs='legs_cyber_exo_greaves',
                   headwear='headwear_cyber_quad_helm', back='back_cyber_deck',
