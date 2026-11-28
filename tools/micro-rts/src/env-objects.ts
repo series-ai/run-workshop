@@ -1,19 +1,4 @@
-/**
- * Comprehensive RTS Environment Objects & Map Props Pack (31 Objects + Multi-State Strips).
- *
- * Categories:
- *  1. Resources (4)          : Blue Minerals (4 depletion stages), Rich Gold Minerals (4 stages),
- *                              Vespene Gas Geyser (3f anim), Geothermal Magma Vent (3f anim).
- *  2. Destructible Chokes (4): Boulder Wall, Steel Barricade, Fallen Temple Pillar, Bone Rib-Gate
- *                              (each exports 3 damage states: intact, cracked, rubble).
- *  3. Neutral Objectives (3) : Horizon Watchtower (3f sweep), Relic Beacon Shrine (3f pulse),
- *                              Field Repair Pad (2f pulse).
- *  4. Biome Flora & Cover(16): Temperate (Pine, Oak, Sight-Blocker Reeds, Mossy Rock, Fallen Log),
- *                              Tundra (Frost Pine, Glacial Ice Spire, Frozen Boulder),
- *                              Volcanic (Charred Tree, Obsidian Spire, Basalt Arch, Scorch Vent),
- *                              Desert (Date Palm, Broken Obelisk, Sunken Arch, Desert Cactus).
- *  5. Battlefield Doodads (4): Wrecked Siege Tank, Crashed Drop-Pod, Supply Crates, Leviathan Fossil.
- */
+/** Terrain objects, resource states, and map objectives for the four planet biomes. */
 
 import { INK_OUTLINE, SHADOW_GROUND, SHADOW_SOFT } from './palette.ts';
 import {
@@ -43,6 +28,7 @@ export interface EnvObjectSpec {
   readonly stateLabels: readonly string[];
   readonly frames: readonly (readonly string[])[];
   readonly blocksMovement: boolean;
+  readonly shadowStyle?: 'tall' | 'low' | 'flat' | 'arch';
   readonly blocksVision?: boolean;
 }
 
@@ -98,28 +84,29 @@ export const ENV_PAL: Readonly<Record<string, RGBA32>> = {
   Z: hexToU32('#ffd359'),
 };
 
-function renderPropFrame(pattern: readonly string[], tall: boolean, arch: boolean): PixelSurface {
+function renderPropFrame(pattern: readonly string[], style: EnvObjectSpec['shadowStyle'] = 'low'): PixelSurface {
   const raw = compilePattern(pattern, ENV_PAL);
   const outlined = addPixelOutline(raw, INK_OUTLINE);
-  const out = createSurface(outlined.width, outlined.height + 2, 0);
   const foot = raw.height - 1;
+  const tall = style === 'tall';
+  const pad = tall ? Math.ceil(foot * 0.4) : 1;
+  const depth = tall ? 4 : 2;
+  const out = createSurface(outlined.width + 2 * pad, outlined.height + depth, 0);
+
+  // Project the opaque pixels toward the lower right. Keep each pillar foot separate.
   for (let y = 0; y <= foot; y++) {
     const height = foot - y;
-    if (arch && height > 1) continue;
-    const dx = tall ? Math.round(height * 0.48) : Math.min(2, height);
-    const dy = tall ? Math.min(2, Math.round(height * 0.25)) : 1;
+    if ((style === 'arch' || style === 'flat') && height > 0) continue;
+    const dx = tall ? Math.round(height * 0.4) : style === 'low' ? Math.min(2, height) : 0;
+    const dy = tall ? Math.round(height / Math.max(foot, 1) * 3) : 0;
     for (let x = 0; x < raw.width; x++) {
       if (!raw.pixels[y * raw.width + x]) continue;
-      const sx = x + 1 + dx;
-      if (sx < out.width) out.pixels[(foot + 2 + dy) * out.width + sx] = SHADOW_SOFT;
+      const sx = pad + x + 2 + dx;
+      out.pixels[(foot + 3 + dy) * out.width + sx] =
+        height === 0 && style !== 'flat' ? SHADOW_GROUND : SHADOW_SOFT;
     }
   }
-  for (let x = 0; x < raw.width; x++) {
-    if (raw.pixels[foot * raw.width + x]) {
-      out.pixels[(foot + 3) * out.width + x + 2] = SHADOW_GROUND;
-    }
-  }
-  blitScaled(out, outlined, 0, 0, 1);
+  blitScaled(out, outlined, pad, 0, 1);
   return out;
 }
 
@@ -129,6 +116,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   // =========================================================================
   {
     id: 'mineral-blue',
+    shadowStyle: 'low',
     name: 'Mineral Cluster',
     category: 'resource',
     biome: 'any',
@@ -145,7 +133,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
         '.aCc.aCc.CCc..',
         '.CCc.Ccc.Ccc..',
         'aCCcRCccRCcc..',
-        'SccRScCRRcSR..',
+        'HccRScCRRcSr..',
         'rSRRrrSRRrRr..',
         '.rrrrrrrrrr...',
       ],
@@ -192,6 +180,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'mineral-gold',
+    shadowStyle: 'low',
     name: 'Rich Gold Crystals',
     category: 'resource',
     biome: 'any',
@@ -251,6 +240,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'gas-geyser',
+    shadowStyle: 'low',
     name: 'Plasma Gas Geyser',
     category: 'resource',
     biome: 'any',
@@ -298,6 +288,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'magma-vent',
+    shadowStyle: 'low',
     name: 'Geothermal Vent',
     category: 'resource',
     biome: 'volcanic',
@@ -346,6 +337,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   // =========================================================================
   {
     id: 'obstacle-rocks',
+    shadowStyle: 'low',
     name: 'Destructible Rocks',
     category: 'obstacle',
     biome: 'temperate',
@@ -390,6 +382,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'obstacle-barricade',
+    shadowStyle: 'low',
     name: 'Steel Barricade',
     category: 'obstacle',
     biome: 'any',
@@ -431,6 +424,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'obstacle-pillar',
+    shadowStyle: 'low',
     name: 'Collapsed Pillar',
     category: 'obstacle',
     biome: 'desert',
@@ -472,6 +466,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'obstacle-ribwall',
+    shadowStyle: 'low',
     name: 'Calcified Rib-Gate',
     category: 'obstacle',
     biome: 'any',
@@ -517,6 +512,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   // =========================================================================
   {
     id: 'neutral-watchtower',
+    shadowStyle: 'tall',
     name: 'Horizon Watchtower',
     category: 'objective',
     biome: 'any',
@@ -529,8 +525,8 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
         '...aCC........',
         '....mCM.......',
         '....mMMm......',
-        '....mQMm......',
-        '....mQMm......',
+        '....MQmq......',
+        '....MQmq......',
         '...MmQmMM.....',
         '..MMmQqmMm....',
         '.mQQQccQQQm...',
@@ -542,8 +538,8 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
         '......CC......',
         '.....MCMC.....',
         '....mMMm......',
-        '....mQMm......',
-        '....mQMm......',
+        '....MQmq......',
+        '....MQmq......',
         '...MmQmMM.....',
         '..MMmQqmMm....',
         '.mQQQaaQQQm...',
@@ -555,8 +551,8 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
         '........CCa...',
         '.......MCm....',
         '......mMMm....',
-        '....mQMm......',
-        '....mQMm......',
+        '....MQmq......',
+        '....MQmq......',
         '...MmQmMM.....',
         '..MMmQqmMm....',
         '.mQQQccQQQm...',
@@ -567,6 +563,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'neutral-shrine',
+    shadowStyle: 'tall',
     name: 'Relic Relay Shrine',
     category: 'objective',
     biome: 'any',
@@ -582,8 +579,8 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
         '...OoaoO....',
         '...OoooO....',
         '..HSoOyRS...',
-        '.SRROyORrS..',
-        'rRRRRRRRRRr.',
+        '.SRROyORrr..',
+        'rRSRRrrRRrr.',
         '.rrrrrrrrr..',
       ],
       [
@@ -594,8 +591,8 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
         '...OoCoO....',
         '...OoooO....',
         '..HSoOyRS...',
-        '.SRROyORrS..',
-        'rRRRRRRRRRr.',
+        '.SRROyORrr..',
+        'rRSRRrrRRrr.',
         '.rrrrrrrrr..',
       ],
       [
@@ -606,14 +603,15 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
         '...OoaoO....',
         '...OoooO....',
         '..HSoOyRS...',
-        '.SRROyORrS..',
-        'rRRRRRRRRRr.',
+        '.SRROyORrr..',
+        'rRSRRrrRRrr.',
         '.rrrrrrrrr..',
       ],
     ],
   },
   {
     id: 'neutral-medpad',
+    shadowStyle: 'flat',
     name: 'Field Repair Pad',
     category: 'objective',
     biome: 'any',
@@ -645,10 +643,11 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
 
   // =========================================================================
-  // 4. BIOME FLORA & TACTICAL COVER (16)
+  // 4. BIOME FLORA & TACTICAL COVER
   // =========================================================================
   {
     id: 'tree-pine',
+    shadowStyle: 'tall',
     name: 'Frontier Pine',
     category: 'flora',
     biome: 'temperate',
@@ -658,7 +657,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
     frames: [[
       '.....h.....',
       '....hlh....',
-      '...hllg....',
+      '...hllgd...',
       '....lgg....',
       '..hhllgg...',
       '.lhhlgggd..',
@@ -672,6 +671,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'tree-oak',
+    shadowStyle: 'tall',
     name: 'Meadow Oak',
     category: 'flora',
     biome: 'temperate',
@@ -680,7 +680,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
     blocksMovement: true,
     frames: [[
       '...hhl.hh...',
-      '..hhllhh....',
+      '..hhllhlg...',
       '.hhlllllh...',
       'lhlllghllg..',
       'hllggggggd..',
@@ -693,6 +693,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'brush-reeds',
+    shadowStyle: 'flat',
     name: 'Sight-Blocker Reeds',
     category: 'flora',
     biome: 'temperate',
@@ -712,6 +713,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'rock-mossy',
+    shadowStyle: 'low',
     name: 'Mossy Boulder',
     category: 'flora',
     biome: 'temperate',
@@ -722,7 +724,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
       '...hhl......',
       '..hllSSR....',
       '.gllHSRRR...',
-      '.SSSRRRRRr..',
+      '.HSSRRRrrr..',
       'SRRRRRrRRRr.',
       'rRRSSrrrRRr.',
       '.rrrrrrrrr..',
@@ -730,6 +732,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'fallen-log',
+    shadowStyle: 'low',
     name: 'Fallen Timber',
     category: 'flora',
     biome: 'temperate',
@@ -746,6 +749,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'tree-frost-pine',
+    shadowStyle: 'tall',
     name: 'Frost Pine',
     category: 'flora',
     biome: 'tundra',
@@ -769,6 +773,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'ice-spire',
+    shadowStyle: 'tall',
     name: 'Glacial Spire',
     category: 'flora',
     biome: 'tundra',
@@ -790,6 +795,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'rock-frozen',
+    shadowStyle: 'low',
     name: 'Permafrost Crag',
     category: 'flora',
     biome: 'tundra',
@@ -800,7 +806,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
       '...Fff......',
       '..FfISSR....',
       '.fIfSSRRR...',
-      '.SSSRRRRRr..',
+      '.HSSRRRrrr..',
       'SRRRRRrRRRr.',
       'rRRSSrrrRRr.',
       '.rrrrrrrrr..',
@@ -808,6 +814,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'tree-charred',
+    shadowStyle: 'tall',
     name: 'Charred Deadwood',
     category: 'flora',
     biome: 'volcanic',
@@ -829,6 +836,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'obsidian-spire',
+    shadowStyle: 'tall',
     name: 'Obsidian Spire',
     category: 'flora',
     biome: 'volcanic',
@@ -850,6 +858,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'basalt-arch',
+    shadowStyle: 'arch',
     name: 'Basalt Rib-Arch',
     category: 'flora',
     biome: 'volcanic',
@@ -868,6 +877,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'ash-crater',
+    shadowStyle: 'flat',
     name: 'Ember Fissure',
     category: 'flora',
     biome: 'volcanic',
@@ -885,6 +895,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'tree-palm',
+    shadowStyle: 'tall',
     name: 'Oasis Palm',
     category: 'flora',
     biome: 'desert',
@@ -906,6 +917,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'ruin-obelisk',
+    shadowStyle: 'tall',
     name: 'Broken Obelisk',
     category: 'flora',
     biome: 'desert',
@@ -927,6 +939,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'ruin-arch',
+    shadowStyle: 'arch',
     name: 'Sunken Sun-Arch',
     category: 'flora',
     biome: 'desert',
@@ -945,6 +958,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'desert-cactus',
+    shadowStyle: 'tall',
     name: 'Dune Cactus',
     category: 'flora',
     biome: 'desert',
@@ -968,6 +982,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   // =========================================================================
   {
     id: 'wreck-tank',
+    shadowStyle: 'low',
     name: 'Wrecked Siege Hull',
     category: 'wreckage',
     biome: 'any',
@@ -977,7 +992,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
     frames: [[
       '...........MMm..',
       '.........MMm....',
-      '.....MMMmq..z...',
+      '.....HMmmq..z...',
       '...MMmmQqm.UzZ..',
       '..MmQQQQQmqUuQ..',
       '.MMmQQquQQmmQQm.',
@@ -988,6 +1003,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'wreck-droppod',
+    shadowStyle: 'low',
     name: 'Crashed Drop-Pod',
     category: 'wreckage',
     biome: 'any',
@@ -996,7 +1012,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
     blocksMovement: true,
     frames: [[
       '.....MM.....',
-      '....MZZM....',
+      '....HZZm....',
       '...MmQumM...',
       '..MmQqqQmM..',
       '.MQmmquQmQm.',
@@ -1007,6 +1023,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'prop-crates',
+    shadowStyle: 'low',
     name: 'Supply Crate Stack',
     category: 'wreckage',
     biome: 'any',
@@ -1026,6 +1043,7 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
   },
   {
     id: 'fossil-leviathan',
+    shadowStyle: 'low',
     name: 'Leviathan Fossil',
     category: 'wreckage',
     biome: 'desert',
@@ -1037,10 +1055,429 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
       '...Ee..Ee..Ee...Eee...',
       '..EeN.EeN.EeN..EEeeE..',
       '..eNn.eNn.eNn.EeeqqeE.',
-      '.eNnn.eNnn.eNnEeNnnNe.',
+      '.eNnn.Nnnn.NnnEeNnnNe.',
       '.nNnnneeNennnNnNenneN.',
       '..nnnnnnnnnnnnnnnnnn..',
     ]],
+  },
+  {
+    id: 'stump-mossy',
+    name: 'Mossy Stump',
+    category: 'flora',
+    biome: 'temperate',
+    shadowStyle: 'low',
+    stateMode: 'static',
+    stateLabels: ['idle'],
+    blocksMovement: true,
+    frames: [
+      [
+        '..hlttt...',
+        '.hltNNtb..',
+        '.gltBtBb..',
+        '..BtbBBb..',
+        '..tBbbgb..',
+        '.tBbBglgb.',
+        'BBb..bBbdd',
+      ],
+    ],
+  },
+  {
+    id: 'fern-cluster',
+    name: 'Forest Fern Patch',
+    category: 'flora',
+    biome: 'temperate',
+    shadowStyle: 'flat',
+    stateMode: 'static',
+    stateLabels: ['idle'],
+    blocksMovement: false,
+    blocksVision: true,
+    frames: [
+      [
+        '..h....h...',
+        '.hl..hg..h.',
+        '..lg.ll.glh',
+        'hg.lglg.lg.',
+        '.hllglglg..',
+        '..gllgdlg..',
+        '.gllgggddlg',
+      ],
+    ],
+  },
+  {
+    id: 'river-boulders',
+    name: 'Riverbank Cobbles',
+    category: 'flora',
+    biome: 'temperate',
+    shadowStyle: 'low',
+    stateMode: 'static',
+    stateLabels: ['idle'],
+    blocksMovement: true,
+    frames: [
+      [
+        '...HSR...........',
+        '..SRRrr...SR.....',
+        '.SRRRrr..SRRr....',
+        '.iRrrri.IRRrr....',
+        '..iiiii..iii...SR',
+        '...III..fII..SRRr',
+      ],
+    ],
+  },
+  {
+    id: 'ruin-wall-moss',
+    name: 'Mossy Ruin Wall',
+    category: 'flora',
+    biome: 'temperate',
+    shadowStyle: 'low',
+    stateMode: 'static',
+    stateLabels: ['idle'],
+    blocksMovement: true,
+    frames: [
+      [
+        '..hhlS....SR',
+        '..lgRR...SRr',
+        '.SSRRr..SRRr',
+        '.RrrSSSSSrrr',
+        'SSRRRrRRRRrg',
+        'RRrrrRrrrghl',
+        'rRRRRrrRglgd',
+      ],
+    ],
+  },
+  {
+    id: 'snow-drift',
+    name: 'Sculpted Snowbank',
+    category: 'flora',
+    biome: 'tundra',
+    shadowStyle: 'flat',
+    stateMode: 'static',
+    stateLabels: ['idle'],
+    blocksMovement: false,
+    frames: [
+      [
+        '.......FFF....',
+        '.....FFFff....',
+        '...FFFffffI...',
+        '..fffffIIIIf..',
+        '.fffIIIIiiIfff',
+        'IIIiiiiiIIIIII',
+      ],
+    ],
+  },
+  {
+    id: 'ice-crystal-cluster',
+    name: 'Frost Crystal Cluster',
+    category: 'flora',
+    biome: 'tundra',
+    shadowStyle: 'low',
+    stateMode: 'static',
+    stateLabels: ['idle'],
+    blocksMovement: true,
+    frames: [
+      [
+        '......F.....',
+        '......Ff....',
+        '..f..fFI....',
+        '..FI.fFI...f',
+        '.fFI.fIi..fI',
+        '.fFIfIIi.fFI',
+        '..IIiIIi.FIi',
+        '.fIIIiiIfIii',
+        '..IIiiiIiii.',
+      ],
+    ],
+  },
+  {
+    id: 'frozen-stump',
+    name: 'Rimed Stump',
+    category: 'flora',
+    biome: 'tundra',
+    shadowStyle: 'low',
+    stateMode: 'static',
+    stateLabels: ['idle'],
+    blocksMovement: true,
+    frames: [
+      [
+        '...Ff....F',
+        '...fIt..fI',
+        '.FfftttffI',
+        '..FtNNeFI.',
+        '...ItBtbi.',
+        '...IBBtb..',
+        '..fBtbbBb.',
+        '.fIbB..bBb',
+      ],
+    ],
+  },
+  {
+    id: 'tundra-cairn',
+    name: 'Waymarker Cairn',
+    category: 'flora',
+    biome: 'tundra',
+    shadowStyle: 'tall',
+    stateMode: 'static',
+    stateLabels: ['idle'],
+    blocksMovement: true,
+    frames: [
+      [
+        '....SSR...',
+        '...SRRrr..',
+        '....rrr...',
+        '...SRRRS..',
+        '..SRaRRrr.',
+        '...RcRrr..',
+        '..HSSRRrr.',
+        '.SRRRRrrrr',
+        '..RRrrrrr.',
+      ],
+    ],
+  },
+  {
+    id: 'basalt-columns',
+    name: 'Hex Basalt Columns',
+    category: 'flora',
+    biome: 'volcanic',
+    shadowStyle: 'tall',
+    stateMode: 'static',
+    stateLabels: ['idle'],
+    blocksMovement: true,
+    frames: [
+      [
+        '.....mmm.....',
+        '....mMMmQ....',
+        '....mQQqq....',
+        '..mmMQMqq....',
+        '..MmQmMqq.mm.',
+        '.mQQqmMqqmMmQ',
+        '.mQQqmQqqmQqq',
+        'mmQQqmQqqmQqq',
+        'MQmqqmQqqmQqq',
+        'mQmqquQquQQqu',
+        'QQuuuUuuuUuu.',
+      ],
+    ],
+  },
+  {
+    id: 'sulfur-chimney',
+    name: 'Sulfur Fumarole',
+    category: 'flora',
+    biome: 'volcanic',
+    shadowStyle: 'tall',
+    stateMode: 'animated',
+    stateLabels: ['plume_0', 'plume_1', 'plume_2'],
+    blocksMovement: true,
+    frames: [
+      [
+        '...ee.....',
+        '....ee....',
+        '.....e....',
+        '...OOyy...',
+        '..yOqqOo..',
+        '...OQQo...',
+        '...OQQq...',
+        '..OmQqqo..',
+        '.OmQQQqqo.',
+        'oOQQqqqqqo',
+      ],
+      [
+        '.....ee...',
+        '....ee....',
+        '....e.....',
+        '...OOyy...',
+        '..yOqqOo..',
+        '...OQQo...',
+        '...OQQq...',
+        '..OmQqqo..',
+        '.OmQQQqqo.',
+        'oOQQqqqqqo',
+      ],
+      [
+        '...ee..e..',
+        '...eee....',
+        '.....e....',
+        '...OOyy...',
+        '..yOqqOo..',
+        '...OQQo...',
+        '...OQQq...',
+        '..OmQqqo..',
+        '.OmQQQqqo.',
+        'oOQQqqqqqo',
+      ],
+    ],
+  },
+  {
+    id: 'lava-pool-crack',
+    name: 'Magma Fissure',
+    category: 'flora',
+    biome: 'volcanic',
+    shadowStyle: 'flat',
+    stateMode: 'animated',
+    stateLabels: ['glow_0', 'glow_1', 'glow_2'],
+    blocksMovement: false,
+    frames: [
+      [
+        '..........Qqu.',
+        '..Qq.....QuUq.',
+        '...uUQ..QzUq..',
+        '....UzUzZUq...',
+        '...qUuqqquUuq.',
+        'qquUq.....quUq',
+      ],
+      [
+        '..........Qqu.',
+        '..Qq.....Quzq.',
+        '...uUQ..QZUq..',
+        '....UzzUzUq...',
+        '...qzuqqquUuq.',
+        'qquUq.....quUq',
+      ],
+      [
+        '..........Qqu.',
+        '..Qq.....QuUq.',
+        '...uzQ..QUUq..',
+        '....zZUzUUq...',
+        '...qUuqqquzuq.',
+        'qquzq.....quUq',
+      ],
+    ],
+  },
+  {
+    id: 'scorched-ribs',
+    name: 'Charred Ribcage',
+    category: 'flora',
+    biome: 'volcanic',
+    shadowStyle: 'low',
+    stateMode: 'static',
+    stateLabels: ['idle'],
+    blocksMovement: true,
+    frames: [
+      [
+        '...Ne...........',
+        '....en..eN......',
+        '....Nn...Nn..eN.',
+        '...en...en....Nn',
+        '..en...eN....Nn.',
+        '.NNn..Nn...Nnn..',
+        'nNnnnNnnnnNn....',
+      ],
+    ],
+  },
+  {
+    id: 'mesa-spire',
+    name: 'Sandstone Mesa Spire',
+    category: 'flora',
+    biome: 'desert',
+    shadowStyle: 'tall',
+    stateMode: 'static',
+    stateLabels: ['idle'],
+    blocksMovement: true,
+    frames: [
+      [
+        '...eee...',
+        '..eeNNn..',
+        '.eNNNnno.',
+        '..OONno..',
+        '...eNn...',
+        '...Nno...',
+        '..eNNn...',
+        '..oNnn...',
+        '..eennn..',
+        '.eNNNnno.',
+        'NNnnoonnn',
+      ],
+    ],
+  },
+  {
+    id: 'dune-scrub',
+    name: 'Dune Thorn-Scrub',
+    category: 'flora',
+    biome: 'desert',
+    shadowStyle: 'flat',
+    stateMode: 'static',
+    stateLabels: ['idle'],
+    blocksMovement: false,
+    frames: [
+      [
+        '....e..l....',
+        '.l..N..g..e.',
+        '..g.N.lg.N..',
+        '...gNgN.N..l',
+        '.Ng.NgNN..g.',
+        '..NNgNnggg..',
+        '...nnNnNn...',
+      ],
+    ],
+  },
+  {
+    id: 'sun-brazier',
+    name: 'Ancient Sun Brazier',
+    category: 'flora',
+    biome: 'desert',
+    shadowStyle: 'tall',
+    stateMode: 'animated',
+    stateLabels: ['flame_0', 'flame_1', 'flame_2'],
+    blocksMovement: true,
+    frames: [
+      [
+        '.....z..',
+        '....zZ..',
+        '..U.ZYz.',
+        '...zYYU.',
+        '..YyyyyO',
+        '...yOOo.',
+        '....Oo..',
+        '....yO..',
+        '...yOOo.',
+        '..yOOOoo',
+      ],
+      [
+        '...z....',
+        '....zz..',
+        '....ZYU.',
+        '...zYYUz',
+        '..YyyyyO',
+        '...yOOo.',
+        '....Oo..',
+        '....yO..',
+        '...yOOo.',
+        '..yOOOoo',
+      ],
+      [
+        '......U.',
+        '.....z..',
+        '...zZY..',
+        '....ZYUz',
+        '..YyyyyO',
+        '...yOOo.',
+        '....Oo..',
+        '....yO..',
+        '...yOOo.',
+        '..yOOOoo',
+      ],
+    ],
+  },
+  {
+    id: 'buried-statue',
+    name: 'Sand-Buried Relic',
+    category: 'flora',
+    biome: 'desert',
+    shadowStyle: 'low',
+    stateMode: 'static',
+    stateLabels: ['idle'],
+    blocksMovement: true,
+    frames: [
+      [
+        '...eeeNN.....',
+        '..eNNeNNn....',
+        '.eeeNNeNno...',
+        '.NnnNNnnno...',
+        '..NNenNnno...',
+        '..NeenNnn....',
+        '...NnnNNn....',
+        '.eeNNNnnneee.',
+        'eeNNNeeeeNNnn',
+      ],
+    ],
   },
 ];
 
@@ -1055,9 +1492,7 @@ export interface BakedEnvObject {
 export function bakeAllEnvObjects(): readonly BakedEnvObject[] {
   const results: BakedEnvObject[] = [];
   for (const spec of ENV_OBJECT_SPECS) {
-    const tall = spec.id.startsWith('tree-') || spec.id.endsWith('-spire') ||
-      ['ruin-obelisk', 'neutral-watchtower', 'neutral-shrine', 'desert-cactus'].includes(spec.id);
-    const frameSurfaces = spec.frames.map((pattern) => renderPropFrame(pattern, tall, spec.id.endsWith('-arch')));
+    const frameSurfaces = spec.frames.map((pattern) => renderPropFrame(pattern, spec.shadowStyle));
     const cellW = Math.max(...frameSurfaces.map((s) => s.width));
     const cellH = Math.max(...frameSurfaces.map((s) => s.height));
     const strip = createSurface(cellW * frameSurfaces.length, cellH, 0);
@@ -1065,7 +1500,11 @@ export function bakeAllEnvObjects(): readonly BakedEnvObject[] {
       const fs = frameSurfaces[i];
       const ox = i * cellW + Math.floor((cellW - fs.width) / 2);
       const oy = cellH - fs.height;
-      blitScaled(strip, fs, ox, oy, 1);
+      // Copy the shadow alpha into the PNG strip.
+      for (let row = 0; row < fs.height; row++) {
+        const start = row * fs.width;
+        strip.pixels.set(fs.pixels.subarray(start, start + fs.width), (oy + row) * strip.width + ox);
+      }
     }
     results.push({ spec, cellW, cellH, strip, frameSurfaces });
   }

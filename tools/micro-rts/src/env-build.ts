@@ -1,11 +1,11 @@
 /**
  * Full Environment Pack Builder:
  *  - 4 Planet Biomes (Temperate, Tundra, Volcanic, Desert) Wang-16 8x8 tilesets + 3f hazard anims + 4-way ramps + bridges
- *  - 31 Terrain Objects (Resources, Destructible Chokes, Neutral Capture Objectives, Biome Flora, Wreckage)
+ *  - 47 Terrain Objects (Resources, Destructible Chokes, Neutral Capture Objectives, Biome Flora, Wreckage)
  *  - 12 Neutral 8-Way Units (6 Ambient Critters + 6 Creep Guardians, including 2 two-layer neutral turret/mech guardians)
  *  - Proof Sheets:
  *      * output/environment/proof-env-biomes.png    (4-biome diorama patches with objects & neutral critters/guardians!)
- *      * output/environment/proof-env-objects.png   (all 31 terrain objects + all multi-state strips)
+ *      * output/environment/proof-env-objects.png   (all 47 terrain objects + all multi-state strips)
  *      * output/environment/proof-env-neutrals.png  (all 12 neutral units across all 8 headings N..NW)
  *      * output/environment/env-manifest.json
  */
@@ -111,7 +111,7 @@ function main(): void {
     });
   }
 
-  // 2. Build & export all 31 Terrain Objects
+  // 2. Build & export all 47 Terrain Objects
   const bakedObjects = bakeAllEnvObjects();
   const objById = new Map<string, BakedEnvObject>();
   const objectManifest: unknown[] = [];
@@ -127,6 +127,7 @@ function main(): void {
       biome: obj.spec.biome,
       stateMode: obj.spec.stateMode,
       stateLabels: obj.spec.stateLabels,
+      shadowStyle: obj.spec.shadowStyle,
       blocksMovement: obj.spec.blocksMovement,
       blocksVision: Boolean(obj.spec.blocksVision),
       cellW: obj.cellW,
@@ -208,24 +209,16 @@ function main(): void {
       col: 0,
       row: 0,
       populate: (s) => {
-        // High-ground minerals + gas + watchtower
-        stampObj(s, 'mineral-blue', 30, 18, 0);
-        stampObj(s, 'mineral-blue', 44, 15, 1);
-        stampObj(s, 'gas-geyser', 92, 22, 0);
-        stampObj(s, 'neutral-watchtower', 124, 28, 1);
-        // Forest, sight-blocker reeds, mossy boulders, choke rocks, tank wreck
-        stampObj(s, 'tree-pine', 12, 48);
-        stampObj(s, 'tree-oak', 22, 58);
-        stampObj(s, 'brush-reeds', 36, 62);
-        stampObj(s, 'obstacle-rocks', 58, 56, 0);
-        stampObj(s, 'wreck-tank', 136, 56);
-        stampObj(s, 'prop-crates', 146, 64);
-        stampObj(s, 'rock-mossy', 14, 84);
-        stampObj(s, 'fallen-log', 138, 86);
-        // Neutral critters + Stone Golem guardian
-        stampNeutral(s, 'N01', 3, 24, 76);
-        stampNeutral(s, 'N05', 2, 118, 74);
-        stampNeutral(s, 'N07', 4, 108, 46);
+        // Keep the riverbank clear around the bridge.
+        stampObj(s, 'mineral-blue', 30, 19);
+        stampObj(s, 'neutral-watchtower', 134, 28, 1);
+        stampObj(s, 'tree-pine', 17, 56);
+        stampObj(s, 'stump-mossy', 42, 53);
+        stampObj(s, 'ruin-wall-moss', 96, 51);
+        stampObj(s, 'river-boulders', 141, 81);
+        stampObj(s, 'fern-cluster', 16, 86);
+        stampNeutral(s, 'N01', 3, 65, 52);
+        stampNeutral(s, 'N07', 4, 138, 53);
       },
     },
     {
@@ -237,14 +230,14 @@ function main(): void {
         stampObj(s, 'gas-geyser', 88, 20, 1);
         stampObj(s, 'neutral-medpad', 124, 24, 1);
         stampObj(s, 'tree-frost-pine', 14, 48);
-        stampObj(s, 'tree-frost-pine', 26, 62);
-        stampObj(s, 'ice-spire', 132, 46);
-        stampObj(s, 'ice-spire', 146, 62);
-        stampObj(s, 'obstacle-barricade', 60, 56, 0);
+        stampObj(s, 'frozen-stump', 43, 53);
+        stampObj(s, 'tundra-cairn', 134, 42);
+        stampObj(s, 'ice-crystal-cluster', 146, 62);
+        stampObj(s, 'obstacle-barricade', 65, 54, 0);
         stampObj(s, 'wreck-droppod', 102, 56);
-        stampObj(s, 'rock-frozen', 18, 86);
+        stampObj(s, 'snow-drift', 16, 88);
         // Frost Yeti-Ram + Frost Stalker + Rogue Scrapper
-        stampNeutral(s, 'N03', 3, 24, 74);
+        stampNeutral(s, 'N03', 3, 14, 70);
         stampNeutral(s, 'N09', 5, 116, 48);
         stampNeutral(s, 'N12', 3, 140, 82);
       },
@@ -255,17 +248,17 @@ function main(): void {
       row: 1,
       populate: (s) => {
         stampObj(s, 'mineral-gold', 34, 18, 0);
-        stampObj(s, 'mineral-gold', 48, 16, 0);
-        stampObj(s, 'magma-vent', 92, 22, 0);
+        stampObj(s, 'scorched-ribs', 57, 17, 0);
+        stampObj(s, 'sulfur-chimney', 92, 22, 0);
         stampObj(s, 'obsidian-spire', 14, 52);
-        stampObj(s, 'tree-charred', 28, 60);
+        stampObj(s, 'tree-charred', 35, 53);
         stampObj(s, 'basalt-arch', 134, 52);
-        stampObj(s, 'ash-crater', 108, 58);
+        stampObj(s, 'lava-pool-crack', 100, 54);
         stampObj(s, 'obstacle-ribwall', 60, 56, 0);
-        stampObj(s, 'obsidian-spire', 146, 82);
+        stampObj(s, 'basalt-columns', 148, 86);
         // Ash-Salamander + Magma Elemental + Drift-Lantern
-        stampNeutral(s, 'N04', 2, 22, 74);
-        stampNeutral(s, 'N08', 4, 114, 42);
+        stampNeutral(s, 'N04', 2, 14, 73);
+        stampNeutral(s, 'N08', 4, 143, 27);
         stampNeutral(s, 'N06', 3, 134, 74);
       },
     },
@@ -275,18 +268,18 @@ function main(): void {
       row: 1,
       populate: (s) => {
         stampObj(s, 'mineral-gold', 34, 18, 0);
-        stampObj(s, 'neutral-shrine', 94, 24, 1);
+        stampObj(s, 'sun-brazier', 94, 23, 1);
         stampObj(s, 'ruin-arch', 124, 26);
         stampObj(s, 'tree-palm', 18, 62);
-        stampObj(s, 'tree-palm', 142, 82);
-        stampObj(s, 'ruin-obelisk', 14, 42);
-        stampObj(s, 'desert-cactus', 32, 72);
+        stampObj(s, 'tree-palm', 151, 86);
+        stampObj(s, 'mesa-spire', 134, 49);
+        stampObj(s, 'dune-scrub', 13, 76);
         stampObj(s, 'obstacle-pillar', 60, 56, 0);
-        stampObj(s, 'fossil-leviathan', 132, 56);
+        stampObj(s, 'buried-statue', 151, 66);
         // Canyon Scuttler + Dune Wyrm + Auto-Sentry Relic
-        stampNeutral(s, 'N02', 3, 22, 84);
-        stampNeutral(s, 'N10', 5, 110, 48);
-        stampNeutral(s, 'N11', 3, 130, 82);
+        stampNeutral(s, 'N02', 3, 16, 91);
+        stampNeutral(s, 'N10', 5, 96, 54);
+        stampNeutral(s, 'N11', 3, 62, 21);
       },
     },
   ];
@@ -302,8 +295,8 @@ function main(): void {
   }
   writeFileSync(resolve(OUT_DIR, 'proof-env-biomes.png'), encodePNG(dioramaProof));
 
-  // 5. Render Proof 2: All 31 Terrain Objects + Multi-State Strips (2x zoom on crisp dark slate checker)
-  const rowH = 38;
+  // 5. Render Proof 2: All 47 Terrain Objects + Multi-State Strips (2x zoom on crisp dark slate checker)
+  const rowH = Math.max(...bakedObjects.map((o) => o.cellH)) * 2 + 8;
   const maxStripW = Math.max(...bakedObjects.map((o) => o.strip.width));
   const colW = maxStripW * 2 + 16;
   const gridCols = 4;

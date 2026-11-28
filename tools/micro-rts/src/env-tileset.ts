@@ -264,8 +264,9 @@ function paintThemePixel(
     if (theme === 'volcanic') {
       const ridge = [2, 2, 3, 5, 5, 4, 3, 2][v];
       const fault = (u - ridge + 8) & 7;
-      if (fault === 0 && (v + variant) % 7 < 5) {
-        return (v + variant) % 7 === animFrame + 1 ? p.hazFoam : p.hazShallow;
+      if (fault === 0) {
+        const flow = (v + variant - 3 * animFrame + 8) & 7;
+        return flow < 2 ? p.hazFoam : flow < 6 ? p.hazShallow : p.hazMid;
       }
       if (fault < 2 || (v === 4 && fault > 4)) return p.hazMid;
       return fault > 3 && v < 4 ? p.hazWet : p.hazDeep;
@@ -273,16 +274,19 @@ function paintThemePixel(
     if (theme === 'tundra') {
       const plane = (u + (v >> 1)) & 7;
       if (plane === 3 && v === 2 + animFrame) return p.hazFoam;
+      if ((plane === 2 || plane === 4) && v === 2 + animFrame) return p.hazShallow;
       if (plane === 3 && v >= 2 && v < 5) return p.hazShallow;
       return (v === 5 && u < 4) || (v === 6 && u >= 2 && u < 5) ? p.hazDeep : p.hazMid;
     }
     const wave = (u + animFrame * 2 + (v >> 1)) & 7;
     if (v === 2 && wave < 3) return wave === 1 && variant === 2 ? p.hazFoam : p.hazShallow;
+    if (v === 5 && wave > 5) return p.hazShallow;
     return (v === 3 && wave < 4) || (v === 6 && wave > 4) ? p.hazDeep : p.hazMid;
   }
   if (kind === 'cliff') {
-    if (v === 4 && u >= 2 && u < 5) return p.platHi;
-    if (v === 5 && u >= 4 && u < 6) return p.platDark;
+    const seam = GROUND_STAMPS[theme].primary[v][u];
+    if (seam === '+') return p.platHi;
+    if (seam === '-' || (v === 5 && u >= 4 && u < 6)) return p.platDark;
     return p.platBase;
   }
   const stamp = GROUND_STAMPS[theme][kind][v][u];
@@ -292,6 +296,7 @@ function paintThemePixel(
     return stamp === '-' ? p.priDark : p.priBase;
   }
   if (kind === 'secondary') {
+    if (stamp === '.' && (u === 5 && v === 1 || u === 4 && v === 2)) return p.secMid;
     if (theme === 'volcanic' && variant === 3 && u === 2 && v === 4) return p.accVein;
     if (stamp === '+') return p.secHi;
     if (stamp === 'm') return p.secMid;
@@ -426,9 +431,7 @@ export function buildPlanetAtlas(theme: PlanetThemeId): BiomeAtlasBundle {
   // Row 2: primary-on-secondary Wang-16
   for (let mask = 0; mask < 16; mask++) {
     writeTile(atlas, mask, 2, (x, y) => {
-      const onBorder = x === 0 || x === 7 || y === 0 || y === 7;
-      const jitter = onBorder ? 0 : (hash2i(x + mask * 5, y + mask * 11, 202) - 0.5) * 0.14;
-      const c = wangCoverage(x, y, mask, 0.05) + jitter;
+      const c = wangCoverage(x, y, mask, 0.08);
       if (c >= 0.56) return c < 0.72 ? p.priLip : paintThemePixel(theme, 'primary', x % 7, y % 7, 0);
       if (c >= 0.42) return p.secShadow;
       return paintThemePixel(theme, 'secondary', x % 7, y % 7, 0);
@@ -438,17 +441,13 @@ export function buildPlanetAtlas(theme: PlanetThemeId): BiomeAtlasBundle {
   // Row 3 & Row 4: accent-on-secondary & accent-on-primary Wang-16
   for (let mask = 0; mask < 16; mask++) {
     writeTile(atlas, mask, 3, (x, y) => {
-      const onBorder = x === 0 || x === 7 || y === 0 || y === 7;
-      const jitter = onBorder ? 0 : (hash2i(x + mask * 7, y + mask * 13, 303) - 0.5) * 0.16;
-      const c = wangCoverage(x, y, mask, 0.06) + jitter;
+      const c = wangCoverage(x, y, mask, 0.08);
       if (c >= 0.56) return c < 0.70 ? p.accRim : paintThemePixel(theme, 'accent', x % 7, y % 7, 0);
       if (c >= 0.42) return p.accInk;
       return paintThemePixel(theme, 'secondary', x % 7, y % 7, 0);
     });
     writeTile(atlas, mask, 4, (x, y) => {
-      const onBorder = x === 0 || x === 7 || y === 0 || y === 7;
-      const jitter = onBorder ? 0 : (hash2i(x + mask * 11, y + mask * 3, 405) - 0.5) * 0.16;
-      const c = wangCoverage(x, y, mask, 0.06) + jitter;
+      const c = wangCoverage(x, y, mask, 0.08);
       if (c >= 0.56) return c < 0.70 ? p.accRim : paintThemePixel(theme, 'accent', x % 7, y % 7, 0);
       if (c >= 0.42) return p.accInk;
       return paintThemePixel(theme, 'primary', x % 7, y % 7, 0);
@@ -476,13 +475,13 @@ export function buildPlanetAtlas(theme: PlanetThemeId): BiomeAtlasBundle {
     writeTile(atlas, mask, 6, (x, y) => {
       if (mask === 0) return 0;
       const onBorder = x === 0 || x === 7 || y === 0 || y === 7;
-      const rockJitter = onBorder ? 0 : (hash2i(x + mask * 7, y + mask * 13, 601) - 0.5) * 0.06;
-      const c = wangCoverage(x, y, mask, 0.03) + rockJitter;
+      const c = wangCoverage(x, y, mask, 0.05);
+      const southFace = !onBorder && wangCoverage(x, y - 1, mask, 0.05) > c;
       const u = x % 7, v = y % 7;
       if (c >= 0.80) return paintThemePixel(theme, 'cliff', u, v, 0);
       if (c >= 0.66) {
         const facesSun = onBorder || wangCoverage(x + 1, y + 1, mask, 0) > c;
-        return !facesSun && c < 0.73 ? p.platHi : p.cliffTop;
+        return facesSun && c < 0.73 ? p.platHi : p.cliffTop;
       }
       if (c >= 0.55) return p.platDark;
       if (c >= 0.30) {
@@ -490,6 +489,7 @@ export function buildPlanetAtlas(theme: PlanetThemeId): BiomeAtlasBundle {
         return v === 3 && u < 4 ? p.platHi : p.cliffLit;
       }
       if (c >= 0.20) return p.cliffDark;
+      if (southFace && c < 0.13) return c > 0.065 ? SHADOW_DEEP : SHADOW_SOFT;
       if (c >= 0.13) return p.cliffInk;
       if (c > 0.005) return packRGBA(16, 11, 26, Math.round(28 + c * 920));
       return 0;

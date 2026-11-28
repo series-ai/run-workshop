@@ -1,18 +1,23 @@
 /**
- * Constraint-based Wave Function Collapse (WFC) + Dual-Grid Wang-16 Auto-Tiling
- * level generator and canvas baker for RUN Micro-RTS.
+ * Cohesive Constraint-based Wave Function Collapse (WFC) + Dual-Grid Wang-16
+ * Auto-Tiling level generator, WFC-ecological biome prop placer, and canvas baker
+ * for RUN Micro-RTS.
  *
  * Pipeline:
- *   1. Macro-WFC collapses a 15x8 tactical sector grid (each sector = 4x4 tiles)
- *      using 4-neighbor adjacency constraints (plateaus, ramps, rivers, bridges,
- *      roads, groves, creep) with seeded strategic anchors and backtracking.
- *   2. Vertex Expansion maps sectors onto a 61x33 dual-grid vertex field (60x32
- *      tiles = 480x256 px), applies organic edge wobble (strictly flat at ramp
- *      mouths and bridge abutments), and smooths single-vertex spikes.
- *   3. 2-Layer Wang-16 Auto-Tiler resolves Layer-0 ground transitions (rows 2, 3,
- *      4, 5, 7) + Layer-1 alpha cliffs (row 6) + aligned 4-way ramps and bridges.
- *   4. Biome Prop Placer populates mineral patches, gas/magma vents, central
- *      neutral objectives, destructible chokes, wreckage, and biome flora.
+ *   1. Cohesive Macro-WFC collapses a 15x8 tactical sector grid (each sector = 4x4 tiles)
+ *      using 4-neighbor adjacency constraints + strong Potts neighbor affinity + territorial
+ *      macro-priors so landforms, rivers, plateaus, roads, and creep form clean strategic
+ *      regions rather than noisy confetti patches.
+ *   2. WFC-Legal Component Pruning eliminates any isolated 1-sector speckles of water,
+ *      plateau, or disconnected creep while preserving every ramp and bridge invariant.
+ *   3. Smooth Bilinear Contour Expansion maps sectors onto a 61x33 dual-grid vertex field
+ *      (60x32 tiles = 480x256 px) with gentle low-frequency noise (strictly flat at ramp
+ *      mouths and bridge abutments) + 2-pass morphological & micro-island smoothing.
+ *   4. 2-Layer Wang-16 Auto-Tiler resolves Layer-0 ground transitions (rows 2, 3, 4, 5, 7)
+ *      + Layer-1 alpha cliffs (row 6) + aligned 4-way ramps and bridges.
+ *   5. WFC-Respecting Ecological Prop Placer verifies full multi-tile footprints and
+ *      WFC sector/surface rules (shoreline, interior grove, plateau landmark, road flank,
+ *      creep zone, choke, resource, objective) so every biome element belongs where it sits.
  */
 
 import type { BiomeEntry, EnvObjectEntry } from './catalog'
@@ -43,6 +48,16 @@ export type WfcSectorKind =
   | 'RAMP_S'
   | 'RAMP_W'
 
+export type PropZone =
+  | 'resource'
+  | 'objective'
+  | 'choke'
+  | 'shoreline'
+  | 'grove'
+  | 'plateau'
+  | 'creep'
+  | 'road-flank'
+
 export interface RampPlacement {
   readonly dir: 'S' | 'N' | 'E' | 'W'
   readonly tx: number
@@ -58,18 +73,27 @@ export interface BridgePlacement {
 export interface PropPlacement {
   readonly id: string
   readonly sheet: string
+  readonly stateMode: string
   readonly cellW: number
   readonly cellH: number
   readonly frames: number
   readonly x: number
   readonly y: number
   readonly phaseOffset: number
+  readonly sector: WfcSectorKind
+  readonly zone: PropZone
 }
 
 export interface BaseAnchor {
   readonly faction: 'vanguard' | 'kraxen' | 'solaris'
   readonly x: number
   readonly y: number
+}
+
+export interface WfcPatchStats {
+  readonly waterRegions: number
+  readonly plateauRegions: number
+  readonly creepRegions: number
 }
 
 export interface GeneratedBattleMap {
@@ -80,6 +104,7 @@ export interface GeneratedBattleMap {
   readonly sectorW: number
   readonly sectorH: number
   readonly sectors: readonly WfcSectorKind[]
+  readonly patchStats: WfcPatchStats
   readonly gridW: number // MAP_TILES_W + 1 = 61
   readonly gridH: number // MAP_TILES_H + 1 = 33
   readonly vertices: readonly EnvTileKind[] // length gridW * gridH
@@ -108,6 +133,23 @@ export function hash2i(x: number, y: number, seed = 0): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967295
 }
 
+/** Smooth continuous bilinear value noise in [-1, 1] for organic contour edges (no blocky 2x2 teeth). */
+function sampleSmoothNoise(x: number, y: number, seed: number): number {
+  const x0 = Math.floor(x)
+  const y0 = Math.floor(y)
+  const fx = x - x0
+  const fy = y - y0
+  const ux = fx * fx * (3 - 2 * fx)
+  const uy = fy * fy * (3 - 2 * fy)
+  const a = hash2i(x0, y0, seed)
+  const b = hash2i(x0 + 1, y0, seed)
+  const c = hash2i(x0, y0 + 1, seed)
+  const d = hash2i(x0 + 1, y0 + 1, seed)
+  const top = a + (b - a) * ux
+  const bot = c + (d - c) * ux
+  return (top + (bot - top) * uy) * 2 - 1
+}
+
 const ALL_SECTORS: readonly WfcSectorKind[] = [
   'GRASS',
   'ROAD',
@@ -122,11 +164,25 @@ const ALL_SECTORS: readonly WfcSectorKind[] = [
 type CardinalDir = 'N' | 'S' | 'E' | 'W'
 const OPPOSITE: Record<CardinalDir, CardinalDir> = { N: 'S', S: 'N', E: 'W', W: 'E' }
 
+const CARDINAL_DELTAS: ReadonlyArray<readonly [number, number, CardinalDir]> = [
+  [0, -1, 'N'],
+  [0, 1, 'S'],
+  [1, 0, 'E'],
+  [-1, 0, 'W'],
+]
+
+const DIAGONAL_DELTAS: ReadonlyArray<readonly [number, number]> = [
+  [-1, -1],
+  [1, -1],
+  [-1, 1],
+  [1, 1],
+]
+
 /**
  * Strictly symmetric adjacency rule table for Macro-WFC.
  * Guarantees coherent RTS terrain grammar:
- * - Rivers flow vertically or form basins cleanly; BRIDGE_H links WATER/GRASS/ROAD N/S and ROAD/GRASS/CREEP E/W.
- * - PLATEAU connects down to ROAD/GRASS via RAMP_S (PLATEAU to N, ROAD/GRASS to S) or RAMP_W (PLATEAU to E, ROAD/GRASS to W).
+ * - Rivers flow continuously; BRIDGE_H links WATER N/S and walkable land E/W.
+ * - PLATEAU connects down to ROAD/GRASS/CREEP via RAMP_S or RAMP_W.
  * - PLATEAU never drops sheer into WATER without a walkable bank.
  */
 const ALLOWED_NEIGHBORS: Record<WfcSectorKind, Record<CardinalDir, readonly WfcSectorKind[]>> = {
@@ -182,45 +238,167 @@ const ALLOWED_NEIGHBORS: Record<WfcSectorKind, Record<CardinalDir, readonly WfcS
 
 const PRESET_WEIGHTS: Record<MapPresetId, Record<WfcSectorKind, number>> = {
   'wfc-frontier': {
-    GRASS: 34,
-    ROAD: 22,
+    GRASS: 42,
+    ROAD: 20,
     PLATEAU: 14,
-    WATER: 11,
+    WATER: 10,
     CREEP: 12,
-    BRIDGE_H: 2,
-    RAMP_S: 2,
-    RAMP_W: 2,
+    BRIDGE_H: 0.4,
+    RAMP_S: 0.8,
+    RAMP_W: 0.6,
   },
   'high-citadel': {
-    GRASS: 26,
-    ROAD: 22,
+    GRASS: 34,
+    ROAD: 20,
     PLATEAU: 28,
     WATER: 6,
     CREEP: 10,
-    BRIDGE_H: 1,
-    RAMP_S: 4,
-    RAMP_W: 3,
+    BRIDGE_H: 0.3,
+    RAMP_S: 1.4,
+    RAMP_W: 1.0,
   },
   'twin-bridges': {
-    GRASS: 30,
-    ROAD: 24,
+    GRASS: 38,
+    ROAD: 22,
     PLATEAU: 12,
-    WATER: 18,
+    WATER: 16,
     CREEP: 10,
-    BRIDGE_H: 3,
-    RAMP_S: 2,
-    RAMP_W: 1,
+    BRIDGE_H: 0.4,
+    RAMP_S: 0.8,
+    RAMP_W: 0.5,
   },
   'shattered-basins': {
-    GRASS: 24,
+    GRASS: 32,
     ROAD: 18,
-    PLATEAU: 18,
-    WATER: 20,
-    CREEP: 15,
-    BRIDGE_H: 2,
-    RAMP_S: 2,
-    RAMP_W: 2,
+    PLATEAU: 16,
+    WATER: 18,
+    CREEP: 14,
+    BRIDGE_H: 0.5,
+    RAMP_S: 0.9,
+    RAMP_W: 0.7,
   },
+}
+
+function getComponentsOfKind(
+  sectors: readonly WfcSectorKind[],
+  sectorW: number,
+  sectorH: number,
+  target: WfcSectorKind,
+  alsoBridge?: WfcSectorKind,
+): Array<Array<[number, number]>> {
+  const visited = new Uint8Array(sectorW * sectorH)
+  const comps: Array<Array<[number, number]>> = []
+  const matches = (k: WfcSectorKind) => k === target || (alsoBridge !== undefined && k === alsoBridge)
+
+  for (let y = 0; y < sectorH; y++) {
+    for (let x = 0; x < sectorW; x++) {
+      const i = y * sectorW + x
+      if (visited[i] || !matches(sectors[i]!)) continue
+      const comp: Array<[number, number]> = []
+      const q: Array<[number, number]> = [[x, y]]
+      visited[i] = 1
+      while (q.length > 0) {
+        const [cx, cy] = q.pop()!
+        comp.push([cx, cy])
+        for (const [dx, dy] of CARDINAL_DELTAS) {
+          const nx = cx + dx
+          const ny = cy + dy
+          if (nx < 0 || nx >= sectorW || ny < 0 || ny >= sectorH) continue
+          const ni = ny * sectorW + nx
+          if (!visited[ni] && matches(sectors[ni]!)) {
+            visited[ni] = 1
+            q.push([nx, ny])
+          }
+        }
+      }
+      comps.push(comp)
+    }
+  }
+  return comps
+}
+
+/**
+ * Post-collapse WFC-legal coherence pass:
+ * - Absorbs stray 1-sector WATER or PLATEAU speckles (never touching anchored bridges/ramps).
+ * - Absorbs disconnected CREEP pockets so Kraxen creep forms one organic SE colony zone.
+ * - Never breaks any ALLOWED_NEIGHBORS constraint.
+ */
+function pruneFragmentedSectors(sectors: WfcSectorKind[], sectorW: number, sectorH: number): void {
+  const idx = (x: number, y: number) => y * sectorW + x
+
+  const isLegalReplacement = (x: number, y: number, cand: WfcSectorKind): boolean => {
+    for (const [dx, dy, dir] of CARDINAL_DELTAS) {
+      const nx = x + dx
+      const ny = y + dy
+      if (nx < 0 || nx >= sectorW || ny < 0 || ny >= sectorH) continue
+      const nb = sectors[idx(nx, ny)]!
+      if (!ALLOWED_NEIGHBORS[cand][dir].includes(nb) || !ALLOWED_NEIGHBORS[nb][OPPOSITE[dir]].includes(cand)) {
+        return false
+      }
+    }
+    return true
+  }
+
+  const pickBestWalkableNeighbor = (x: number, y: number): WfcSectorKind | null => {
+    const counts = new Map<WfcSectorKind, number>()
+    for (const [dx, dy] of CARDINAL_DELTAS) {
+      const nx = x + dx
+      const ny = y + dy
+      if (nx < 0 || nx >= sectorW || ny < 0 || ny >= sectorH) continue
+      const nb = sectors[idx(nx, ny)]!
+      if (nb === 'GRASS' || nb === 'ROAD') counts.set(nb, (counts.get(nb) ?? 0) + 1)
+    }
+    const order: WfcSectorKind[] =
+      (counts.get('ROAD') ?? 0) > (counts.get('GRASS') ?? 0) ? ['ROAD', 'GRASS'] : ['GRASS', 'ROAD']
+    for (const cand of order) {
+      if (isLegalReplacement(x, y, cand)) return cand
+    }
+    return null
+  }
+
+  // 1. Absorb stray CREEP pockets not connected to Kraxen nest (13, 5)
+  const creepComps = getComponentsOfKind(sectors, sectorW, sectorH, 'CREEP')
+  for (const comp of creepComps) {
+    const touchesNest = comp.some(([x, y]) => x >= 12 && y >= 5)
+    if (!touchesNest) {
+      for (const [x, y] of comp) {
+        const rep = pickBestWalkableNeighbor(x, y)
+        if (rep) sectors[idx(x, y)] = rep
+      }
+    }
+  }
+
+  // 2. Absorb tiny disconnected WATER puddles (size <= 1 and not connected to BRIDGE_H)
+  const waterComps = getComponentsOfKind(sectors, sectorW, sectorH, 'WATER', 'BRIDGE_H')
+  for (const comp of waterComps) {
+    const hasBridge = comp.some(([x, y]) => sectors[idx(x, y)] === 'BRIDGE_H')
+    if (!hasBridge && comp.length <= 2) {
+      for (const [x, y] of comp) {
+        const rep = pickBestWalkableNeighbor(x, y)
+        if (rep) sectors[idx(x, y)] = rep
+      }
+    }
+  }
+
+  // 3. Absorb isolated 1-sector PLATEAU nubs (not connected to any RAMP)
+  const plateauComps = getComponentsOfKind(sectors, sectorW, sectorH, 'PLATEAU')
+  for (const comp of plateauComps) {
+    const touchesRamp = comp.some(([x, y]) =>
+      CARDINAL_DELTAS.some(([dx, dy]) => {
+        const nx = x + dx
+        const ny = y + dy
+        if (nx < 0 || nx >= sectorW || ny < 0 || ny >= sectorH) return false
+        const k = sectors[idx(nx, ny)]!
+        return k === 'RAMP_S' || k === 'RAMP_W'
+      }),
+    )
+    if (!touchesRamp && comp.length <= 2) {
+      for (const [x, y] of comp) {
+        const rep = pickBestWalkableNeighbor(x, y)
+        if (rep) sectors[idx(x, y)] = rep
+      }
+    }
+  }
 }
 
 function solveMacroWfc(
@@ -229,7 +407,8 @@ function solveMacroWfc(
   preset: MapPresetId,
   seed: number,
 ): { sectors: WfcSectorKind[]; usedFallback: boolean } {
-  const weights = PRESET_WEIGHTS[preset]
+  const baseWeights = PRESET_WEIGHTS[preset]
+  const riverCol = preset === 'twin-bridges' ? 7 : 6 + (seed % 3)
 
   for (let attempt = 0; attempt < 24; attempt++) {
     const rng = mulberry32(seed * 7919 + attempt * 104729 + 17)
@@ -251,16 +430,10 @@ function solveMacroWfc(
     }
 
     const propagate = (queue: Array<[number, number]>): boolean => {
-      const dirs: Array<[number, number, CardinalDir]> = [
-        [0, -1, 'N'],
-        [0, 1, 'S'],
-        [1, 0, 'E'],
-        [-1, 0, 'W'],
-      ]
       while (queue.length > 0) {
         const [cx, cy] = queue.pop()!
         const srcDom = domains[idx(cx, cy)]!
-        for (const [dx, dy, dir] of dirs) {
+        for (const [dx, dy, dir] of CARDINAL_DELTAS) {
           const nx = cx + dx
           const ny = cy + dy
           if (nx < 0 || nx >= sectorW || ny < 0 || ny >= sectorH) continue
@@ -290,14 +463,32 @@ function solveMacroWfc(
       return true
     }
 
-    // Strategic anchors (Vanguard West, Solaris NE, Kraxen SE + Preset signatures)
+    // Strategic anchors (Vanguard West, Solaris NE, Kraxen SE + Preset landform spines)
     let ok = true
-    // Vanguard home pad (West center)
-    ok = ok && force(1, 3, ['ROAD']) && force(1, 4, ['ROAD']) && force(2, 3, ['ROAD', 'GRASS']) && force(2, 4, ['ROAD', 'GRASS'])
-    // Solaris home pad (NE)
-    ok = ok && force(13, 1, ['PLATEAU']) && force(12, 1, ['PLATEAU']) && force(12, 2, ['RAMP_S'])
-    // Kraxen creep nest (SE)
-    ok = ok && force(13, 5, ['CREEP']) && force(12, 5, ['CREEP']) && force(13, 6, ['CREEP']) && force(12, 6, ['CREEP'])
+    // Vanguard home pad & west road spur
+    ok =
+      ok &&
+      force(1, 3, ['ROAD']) &&
+      force(1, 4, ['ROAD']) &&
+      force(2, 3, ['ROAD']) &&
+      force(2, 4, ['ROAD', 'GRASS']) &&
+      force(3, 3, ['ROAD', 'GRASS'])
+    // Solaris home plateau (NE)
+    ok =
+      ok &&
+      force(13, 0, ['PLATEAU']) &&
+      force(14, 0, ['PLATEAU']) &&
+      force(13, 1, ['PLATEAU']) &&
+      force(12, 1, ['PLATEAU']) &&
+      force(12, 2, ['RAMP_S'])
+    // Kraxen creep colony (SE)
+    ok =
+      ok &&
+      force(13, 5, ['CREEP']) &&
+      force(12, 5, ['CREEP']) &&
+      force(13, 6, ['CREEP']) &&
+      force(12, 6, ['CREEP']) &&
+      force(14, 6, ['CREEP'])
 
     if (preset === 'twin-bridges') {
       const rx = 7
@@ -311,6 +502,8 @@ function solveMacroWfc(
         force(rx, 5, ['BRIDGE_H']) &&
         force(rx, 6, ['WATER']) &&
         force(rx, 7, ['WATER']) &&
+        force(3, 0, ['PLATEAU']) &&
+        force(4, 0, ['PLATEAU']) &&
         force(4, 1, ['PLATEAU']) &&
         force(4, 2, ['RAMP_S'])
     } else if (preset === 'high-citadel') {
@@ -322,41 +515,124 @@ function solveMacroWfc(
         force(8, 0, ['PLATEAU']) &&
         force(6, 1, ['PLATEAU']) &&
         force(7, 1, ['PLATEAU']) &&
+        force(8, 1, ['PLATEAU']) &&
         force(6, 2, ['RAMP_S']) &&
         force(9, 1, ['PLATEAU']) &&
         force(9, 2, ['RAMP_S']) &&
+        force(6, 6, ['WATER']) &&
         force(7, 6, ['WATER']) &&
-        force(8, 6, ['WATER'])
+        force(8, 6, ['WATER']) &&
+        force(7, 7, ['WATER'])
     } else if (preset === 'shattered-basins') {
       ok =
         ok &&
         force(5, 1, ['WATER']) &&
         force(5, 2, ['WATER']) &&
+        force(6, 1, ['WATER']) &&
         force(9, 5, ['WATER']) &&
         force(9, 6, ['WATER']) &&
+        force(8, 6, ['WATER']) &&
         force(7, 3, ['ROAD']) &&
         force(7, 4, ['ROAD']) &&
+        force(6, 3, ['ROAD']) &&
         force(4, 5, ['PLATEAU']) &&
+        force(4, 6, ['PLATEAU']) &&
+        force(5, 5, ['PLATEAU']) &&
         force(3, 5, ['RAMP_W'])
     } else {
-      // wfc-frontier: winding central crossing + NW plateau
-      const rx = 6 + (seed % 3)
+      // wfc-frontier: cohesive central river with dual crossings + NW high terrace
+      const rx = riverCol
       const b1 = 2 + (seed % 2)
       const b2 = 5
       ok =
         ok &&
+        force(rx, 0, ['WATER']) &&
         force(rx, b1 - 1, ['WATER']) &&
         force(rx, b1, ['BRIDGE_H']) &&
         force(rx, b1 + 1, ['WATER']) &&
         force(rx, b2 - 1, ['WATER']) &&
         force(rx, b2, ['BRIDGE_H']) &&
         force(rx, b2 + 1, ['WATER']) &&
+        force(rx, 7, ['WATER']) &&
+        force(2, 0, ['PLATEAU']) &&
         force(3, 0, ['PLATEAU']) &&
         force(4, 0, ['PLATEAU']) &&
+        force(3, 1, ['PLATEAU']) &&
         force(4, 1, ['RAMP_S'])
     }
 
     if (!ok) continue
+
+    // Contextual weight function: strong Potts neighbor affinity + clean territorial priors
+    const contextualWeight = (cx: number, cy: number, k: WfcSectorKind): number => {
+      let w = baseWeights[k]
+
+      let sameCard = 0
+      let sameDiag = 0
+      let adjWater = 0
+      let adjPlateau = 0
+      let adjRoad = 0
+      let adjCreep = 0
+
+      for (const [dx, dy] of CARDINAL_DELTAS) {
+        const nx = cx + dx
+        const ny = cy + dy
+        if (nx < 0 || nx >= sectorW || ny < 0 || ny >= sectorH) continue
+        const nd = domains[idx(nx, ny)]!
+        if (nd.size === 1) {
+          const nk = [...nd][0]!
+          if (nk === k) sameCard++
+          if (nk === 'WATER' || nk === 'BRIDGE_H') adjWater++
+          if (nk === 'PLATEAU') adjPlateau++
+          if (nk === 'ROAD') adjRoad++
+          if (nk === 'CREEP') adjCreep++
+        }
+      }
+      for (const [dx, dy] of DIAGONAL_DELTAS) {
+        const nx = cx + dx
+        const ny = cy + dy
+        if (nx < 0 || nx >= sectorW || ny < 0 || ny >= sectorH) continue
+        const nd = domains[idx(nx, ny)]!
+        if (nd.size === 1 && [...nd][0]! === k) sameDiag++
+      }
+
+      // Strong regional cohesion — existing landmasses/rivers/creep expand smoothly instead of peppering noise
+      if (k === 'GRASS' || k === 'ROAD') {
+        w *= 1 + sameCard * 3.2 + sameDiag * 1.1
+        if (k === 'ROAD' && (cy === 3 || cy === 4)) w *= 1.9
+        if (k === 'ROAD' && adjRoad === 0 && cx > 3 && cx < 11) w *= 0.35
+      } else if (k === 'WATER') {
+        if (adjWater > 0) {
+          w *= 1 + sameCard * 5.0 + sameDiag * 1.8
+          // Keep rivers compact in width (1-2 sectors) instead of flooding half the map
+          if (preset !== 'shattered-basins' && Math.abs(cx - riverCol) > 1) w *= 0.14
+        } else {
+          // Heavily suppress brand-new disconnected water puddles
+          w *= preset === 'shattered-basins' ? 0.18 : 0.03
+        }
+      } else if (k === 'PLATEAU') {
+        if (adjPlateau > 0) {
+          w *= 1 + sameCard * 5.2 + sameDiag * 2.0
+        } else {
+          // Rarely seed new isolated plateaus; prefer top/bottom edge ridges over midfield clutter
+          w *= cy === 0 || cy === sectorH - 1 ? 0.25 : 0.05
+        }
+      } else if (k === 'CREEP') {
+        // Confine creep organically to SE Kraxen territory so no stray purple blotches appear on west flank
+        if (cx < 9 || cy < 3) {
+          w *= 0.001
+        } else if (adjCreep > 0) {
+          w *= 1 + sameCard * 5.5 + sameDiag * 2.0
+        } else {
+          w *= 0.04
+        }
+      } else {
+        // Special connectors (BRIDGE_H, RAMP_S, RAMP_W): only appear sparingly where naturally justified
+        w *= 0.22
+      }
+
+      return Math.max(0.0001, w)
+    }
 
     // Main minimum-entropy collapse loop
     let contradiction = false
@@ -366,29 +642,41 @@ function solveMacroWfc(
       for (let i = 0; i < domains.length; i++) {
         const size = domains[i]!.size
         if (size <= 1) continue
-        const noise = rng() * 0.01
-        if (size + noise < bestEntropy) {
-          bestEntropy = size + noise
+        // Prefer collapsing cells adjacent to already-collapsed cells so regions grow cohesively!
+        const cx = i % sectorW
+        const cy = Math.floor(i / sectorW)
+        let collapsedNeighbors = 0
+        for (const [dx, dy] of CARDINAL_DELTAS) {
+          const nx = cx + dx
+          const ny = cy + dy
+          if (nx >= 0 && nx < sectorW && ny >= 0 && ny < sectorH && domains[idx(nx, ny)]!.size === 1) {
+            collapsedNeighbors++
+          }
+        }
+        const score = size - collapsedNeighbors * 0.28 + rng() * 0.05
+        if (score < bestEntropy) {
+          bestEntropy = score
           bestIdx = i
         }
       }
       if (bestIdx === -1) break
 
+      const cx = bestIdx % sectorW
+      const cy = Math.floor(bestIdx / sectorW)
       const dom = [...domains[bestIdx]!]
+      const wList = dom.map((k) => contextualWeight(cx, cy, k))
       let totalW = 0
-      for (const k of dom) totalW += weights[k]
+      for (const w of wList) totalW += w
       let pick = rng() * totalW
       let chosen = dom[0]!
-      for (const k of dom) {
-        pick -= weights[k]
+      for (let j = 0; j < dom.length; j++) {
+        pick -= wList[j]!
         if (pick <= 0) {
-          chosen = k
+          chosen = dom[j]!
           break
         }
       }
 
-      const cx = bestIdx % sectorW
-      const cy = Math.floor(bestIdx / sectorW)
       if (!force(cx, cy, [chosen])) {
         contradiction = true
         break
@@ -396,7 +684,9 @@ function solveMacroWfc(
     }
 
     if (!contradiction) {
-      return { sectors: domains.map((d) => [...d][0] ?? 'GRASS'), usedFallback: false }
+      const sectors = domains.map((d) => [...d][0] ?? 'GRASS')
+      pruneFragmentedSectors(sectors, sectorW, sectorH)
+      return { sectors, usedFallback: false }
     }
   }
 
@@ -417,6 +707,114 @@ function solveMacroWfc(
   }
 }
 
+/**
+ * Removes tiny connected islands (<= maxIslandSize vertices) of non-primary vertex kinds
+ * outside locked ramp/bridge mouths so coastlines, cliff walls, and creep borders stay clean.
+ */
+function pruneTinyVertexIslands(
+  vertices: EnvTileKind[],
+  gridW: number,
+  gridH: number,
+  isLocked: (gx: number, gy: number) => boolean,
+  maxIslandSize = 5,
+): void {
+  const targets: readonly EnvTileKind[] = ['hazard', 'cliff', 'accent']
+  for (const kind of targets) {
+    const seen = new Uint8Array(gridW * gridH)
+    for (let gy = 0; gy < gridH; gy++) {
+      for (let gx = 0; gx < gridW; gx++) {
+        const startIdx = gy * gridW + gx
+        if (seen[startIdx] || vertices[startIdx] !== kind) continue
+        const comp: Array<[number, number]> = []
+        const q: Array<[number, number]> = [[gx, gy]]
+        seen[startIdx] = 1
+        let touchesLocked = false
+        while (q.length > 0) {
+          const [cx, cy] = q.pop()!
+          if (isLocked(cx, cy)) touchesLocked = true
+          comp.push([cx, cy])
+          for (const [dx, dy] of CARDINAL_DELTAS) {
+            const nx = cx + dx
+            const ny = cy + dy
+            if (nx < 0 || nx >= gridW || ny < 0 || ny >= gridH) continue
+            const ni = ny * gridW + nx
+            if (!seen[ni] && vertices[ni] === kind) {
+              seen[ni] = 1
+              q.push([nx, ny])
+            }
+          }
+        }
+        if (!touchesLocked && comp.length <= maxIslandSize) {
+          // Replace with majority surrounding non-kind vertex
+          const counts = new Map<EnvTileKind, number>()
+          for (const [cx, cy] of comp) {
+            for (const [dx, dy] of CARDINAL_DELTAS) {
+              const nx = cx + dx
+              const ny = cy + dy
+              if (nx < 0 || nx >= gridW || ny < 0 || ny >= gridH) continue
+              const nb = vertices[ny * gridW + nx]!
+              if (nb !== kind) counts.set(nb, (counts.get(nb) ?? 0) + 1)
+            }
+          }
+          let best: EnvTileKind = 'primary'
+          let bestC = -1
+          for (const [k, c] of counts) {
+            if (c > bestC) {
+              bestC = c
+              best = k
+            }
+          }
+          for (const [cx, cy] of comp) vertices[cy * gridW + cx] = best
+        }
+      }
+    }
+  }
+}
+
+interface BiomeEcologyPools {
+  readonly shoreline: readonly string[]
+  readonly grove: readonly string[]
+  readonly plateau: readonly string[]
+  readonly creep: readonly string[]
+  readonly roadFlank: readonly string[]
+  readonly choke: string
+}
+
+const BIOME_ECOLOGY: Record<BiomeEntry['theme'], BiomeEcologyPools> = {
+  temperate: {
+    shoreline: ['brush-reeds', 'river-boulders'],
+    grove: ['tree-pine', 'tree-oak', 'stump-mossy', 'fern-cluster', 'fallen-log'],
+    plateau: ['rock-mossy', 'ruin-wall-moss', 'tree-pine'],
+    creep: ['fallen-log', 'rock-mossy', 'stump-mossy'],
+    roadFlank: ['wreck-tank', 'wreck-droppod', 'prop-crates'],
+    choke: 'obstacle-rocks',
+  },
+  tundra: {
+    shoreline: ['ice-crystal-cluster', 'ice-spire'],
+    grove: ['tree-frost-pine', 'snow-drift', 'frozen-stump', 'rock-frozen'],
+    plateau: ['tundra-cairn', 'ice-spire', 'ice-crystal-cluster', 'rock-frozen'],
+    creep: ['rock-frozen', 'frozen-stump', 'snow-drift'],
+    roadFlank: ['wreck-droppod', 'wreck-tank', 'prop-crates'],
+    choke: 'obstacle-barricade',
+  },
+  volcanic: {
+    shoreline: ['sulfur-chimney', 'lava-pool-crack', 'obsidian-spire'],
+    grove: ['tree-charred', 'ash-crater', 'scorched-ribs', 'basalt-columns'],
+    plateau: ['basalt-columns', 'basalt-arch', 'obsidian-spire'],
+    creep: ['ash-crater', 'lava-pool-crack', 'scorched-ribs'],
+    roadFlank: ['wreck-tank', 'wreck-droppod', 'prop-crates'],
+    choke: 'obstacle-ribwall',
+  },
+  desert: {
+    shoreline: ['tree-palm', 'dune-scrub'],
+    grove: ['desert-cactus', 'dune-scrub', 'fossil-leviathan', 'buried-statue'],
+    plateau: ['mesa-spire', 'ruin-obelisk', 'sun-brazier', 'ruin-arch'],
+    creep: ['fossil-leviathan', 'buried-statue', 'dune-scrub'],
+    roadFlank: ['wreck-droppod', 'prop-crates', 'wreck-tank'],
+    choke: 'obstacle-pillar',
+  },
+}
+
 export function generateWfcBattleMap(
   theme: BiomeEntry['theme'],
   preset: MapPresetId,
@@ -426,6 +824,12 @@ export function generateWfcBattleMap(
   const sectorW = 15
   const sectorH = 8
   const { sectors, usedFallback } = solveMacroWfc(sectorW, sectorH, preset, seed)
+
+  const patchStats: WfcPatchStats = {
+    waterRegions: getComponentsOfKind(sectors, sectorW, sectorH, 'WATER', 'BRIDGE_H').length,
+    plateauRegions: getComponentsOfKind(sectors, sectorW, sectorH, 'PLATEAU').length,
+    creepRegions: getComponentsOfKind(sectors, sectorW, sectorH, 'CREEP').length,
+  }
 
   const gridW = MAP_TILES_W + 1 // 61
   const gridH = MAP_TILES_H + 1 // 33
@@ -443,19 +847,16 @@ export function generateWfcBattleMap(
     for (let sx = 0; sx < sectorW; sx++) {
       const k = sectorAt(sx, sy)
       if (k === 'RAMP_S') {
-        // Cliff rim sits along vertex row gy = sy * 4 -> ramp spans tx = sx*4 .. sx*4+2, ty = sy*4 .. sy*4+1
         const tx = sx * 4
         const ty = sy * 4
         ramps.push({ dir: 'S', tx, ty })
         lockedZones.push({ x0: tx - 1, y0: ty - 2, x1: tx + 4, y1: ty + 3 })
       } else if (k === 'RAMP_W') {
-        // Cliff rim sits along vertex col gx = (sx + 1) * 4 -> West-facing ramp steps down to the left
         const tx = (sx + 1) * 4 - 1
         const ty = sy * 4
         ramps.push({ dir: 'W', tx, ty })
         lockedZones.push({ x0: tx - 2, y0: ty - 1, x1: tx + 3, y1: ty + 4 })
       } else if (k === 'BRIDGE_H') {
-        // Horizontal bridge (4 tiles wide: left abutment + 2x center span + right abutment)
         const tx = sx * 4
         const ty = sy * 4 + 1
         bridges.push({ orientation: 'h', tx, ty })
@@ -467,14 +868,14 @@ export function generateWfcBattleMap(
   const isLocked = (gx: number, gy: number) =>
     lockedZones.some((z) => gx >= z.x0 && gx <= z.x1 && gy >= z.y0 && gy <= z.y1)
 
-  // Map Macro-WFC sectors -> 61x33 dual-grid vertex kinds with organic edge jitter outside locked ramp/bridge mouths
+  // Map Macro-WFC sectors -> 61x33 dual-grid vertices with smooth low-frequency contour wobble
   for (let gy = 0; gy < gridH; gy++) {
     for (let gx = 0; gx < gridW; gx++) {
       let sampleX = gx
       let sampleY = gy
       if (!isLocked(gx, gy)) {
-        const jx = (hash2i(gx >> 1, gy >> 1, seed + 101) - 0.5) * 1.9
-        const jy = (hash2i(gx >> 1, gy >> 1, seed + 211) - 0.5) * 1.9
+        const jx = sampleSmoothNoise(gx / 6.5, gy / 6.5, seed + 101) * 0.92
+        const jy = sampleSmoothNoise(gx / 6.5, gy / 6.5, seed + 211) * 0.92
         sampleX = Math.max(0, Math.min(MAP_TILES_W - 0.01, gx + jx))
         sampleY = Math.max(0, Math.min(MAP_TILES_H - 0.01, gy + jy))
       }
@@ -487,14 +888,11 @@ export function generateWfcBattleMap(
       else if (sec === 'CREEP') kind = 'accent'
       else if (sec === 'ROAD') kind = 'secondary'
       else if (sec === 'BRIDGE_H') {
-        // Keep a crisp 2-tile-wide water stream underneath the bridge span (middle columns of sector)
         const lx = gx - sx * 4
         kind = lx >= 1 && lx <= 3 ? 'hazard' : 'secondary'
       } else if (sec === 'RAMP_S') {
-        // Exact flat cliff rim at gy === sy * 4
         kind = gy <= sy * 4 ? 'cliff' : 'secondary'
       } else if (sec === 'RAMP_W') {
-        // Exact flat cliff rim at gx === (sx + 1) * 4
         kind = gx >= (sx + 1) * 4 ? 'cliff' : 'secondary'
       }
       vertices[gy * gridW + gx] = kind
@@ -522,52 +920,55 @@ export function generateWfcBattleMap(
     }
   }
 
-  // 1-pass morphological smoothing (eliminates ugly isolated 1-vertex pinches outside locked zones)
-  const smoothed = [...vertices]
-  for (let gy = 1; gy < gridH - 1; gy++) {
-    for (let gx = 1; gx < gridW - 1; gx++) {
-      if (isLocked(gx, gy)) continue
-      const cur = vertices[gy * gridW + gx]!
-      const n = vertices[(gy - 1) * gridW + gx]!
-      const s = vertices[(gy + 1) * gridW + gx]!
-      const w = vertices[gy * gridW + (gx - 1)]!
-      const e = vertices[gy * gridW + (gx + 1)]!
-      const sameCount = [n, s, w, e].filter((k) => k === cur).length
-      if (sameCount <= 1) {
-        // Adopt majority cardinal neighbor
-        const counts = new Map<EnvTileKind, number>()
-        for (const k of [n, s, w, e]) counts.set(k, (counts.get(k) ?? 0) + 1)
-        let best = cur
-        let bestC = 0
-        for (const [k, c] of counts) {
-          if (c > bestC) {
-            bestC = c
-            best = k
+  // 2-pass morphological smoothing + micro-island pruning (smooth coastlines & cliff shelves)
+  for (let pass = 0; pass < 2; pass++) {
+    const smoothed = [...vertices]
+    for (let gy = 1; gy < gridH - 1; gy++) {
+      for (let gx = 1; gx < gridW - 1; gx++) {
+        if (isLocked(gx, gy)) continue
+        const cur = vertices[gy * gridW + gx]!
+        const n = vertices[(gy - 1) * gridW + gx]!
+        const s = vertices[(gy + 1) * gridW + gx]!
+        const w = vertices[gy * gridW + (gx - 1)]!
+        const e = vertices[gy * gridW + (gx + 1)]!
+        const sameCount = [n, s, w, e].filter((k) => k === cur).length
+        if (sameCount <= 1) {
+          const counts = new Map<EnvTileKind, number>()
+          for (const k of [n, s, w, e]) counts.set(k, (counts.get(k) ?? 0) + 1)
+          let best = cur
+          let bestC = 0
+          for (const [k, c] of counts) {
+            if (c > bestC) {
+              bestC = c
+              best = k
+            }
           }
+          smoothed[gy * gridW + gx] = best
         }
-        smoothed[gy * gridW + gx] = best
       }
     }
+    for (let i = 0; i < vertices.length; i++) vertices[i] = smoothed[i]!
   }
-  for (let i = 0; i < vertices.length; i++) vertices[i] = smoothed[i]!
+  pruneTinyVertexIslands(vertices, gridW, gridH, isLocked, 5)
 
   // Compute animated interior hazard tiles + ground walkability mask
   const hazardTiles: Array<{ tx: number; ty: number; variant: number }> = []
   const walkable: boolean[] = new Array(MAP_TILES_W * MAP_TILES_H).fill(true)
-  const vAt = (gx: number, gy: number) => vertices[gy * gridW + gx]!
+  const vAt = (gx: number, gy: number) =>
+    vertices[Math.max(0, Math.min(gridH - 1, gy)) * gridW + Math.max(0, Math.min(gridW - 1, gx))]!
 
-  const inBridge = (tx: number, ty: number) =>
+  const inBridge = (tx: number, ty: number, pad = 0) =>
     bridges.some((b) =>
       b.orientation === 'h'
-        ? tx >= b.tx && tx < b.tx + 4 && ty >= b.ty && ty < b.ty + 2
-        : tx >= b.tx && tx < b.tx + 2 && ty >= b.ty && ty < b.ty + 4,
+        ? tx >= b.tx - pad && tx < b.tx + 4 + pad && ty >= b.ty - pad && ty < b.ty + 2 + pad
+        : tx >= b.tx - pad && tx < b.tx + 2 + pad && ty >= b.ty - pad && ty < b.ty + 4 + pad,
     )
 
-  const inRamp = (tx: number, ty: number) =>
+  const inRamp = (tx: number, ty: number, pad = 0) =>
     ramps.some((r) =>
       r.dir === 'S' || r.dir === 'N'
-        ? tx >= r.tx && tx < r.tx + 3 && ty >= r.ty && ty < r.ty + 2
-        : tx >= r.tx && tx < r.tx + 2 && ty >= r.ty && ty < r.ty + 3,
+        ? tx >= r.tx - pad && tx < r.tx + 3 + pad && ty >= r.ty - pad && ty < r.ty + 2 + pad
+        : tx >= r.tx - pad && tx < r.tx + 2 + pad && ty >= r.ty - pad && ty < r.ty + 3 + pad,
     )
 
   for (let ty = 0; ty < MAP_TILES_H; ty++) {
@@ -593,73 +994,178 @@ export function generateWfcBattleMap(
     { faction: 'kraxen', x: 422, y: 204 },
   ]
 
-  // Place biome-authentic props, mineral lines, objectives, and destructible chokes
+  // =========================================================================
+  // WFC-RESPECTING ECOLOGICAL BIOME PROP PLACER
+  // =========================================================================
   const objById = new Map(envObjects.map((o) => [o.id, o]))
   const props: PropPlacement[] = []
   const rng = mulberry32(seed * 31337 + 99)
 
-  const canPlaceProp = (px: number, py: number, minDistFromBases = 34): boolean => {
-    const tx = Math.floor(px / TILE_PX)
-    const ty = Math.floor(py / TILE_PX)
-    if (tx < 2 || tx >= MAP_TILES_W - 2 || ty < 2 || ty >= MAP_TILES_H - 2) return false
-    if (!walkable[ty * MAP_TILES_W + tx]) return false
-    if (inBridge(tx, ty) || inRamp(tx, ty)) return false
+  const tileKinds = (tx: number, ty: number): readonly EnvTileKind[] => [
+    vAt(tx, ty),
+    vAt(tx + 1, ty),
+    vAt(tx, ty + 1),
+    vAt(tx + 1, ty + 1),
+  ]
+
+  const isUniformTile = (tx: number, ty: number, kind: EnvTileKind): boolean =>
+    tileKinds(tx, ty).every((k) => k === kind)
+
+  const hasNeighborKind = (tx: number, ty: number, kind: EnvTileKind, radiusTiles: number): boolean => {
+    for (let dy = -radiusTiles; dy <= radiusTiles; dy++) {
+      for (let dx = -radiusTiles; dx <= radiusTiles; dx++) {
+        if (dx === 0 && dy === 0) continue
+        const gx = tx + dx
+        const gy = ty + dy
+        if (gx < 0 || gx >= gridW || gy < 0 || gy >= gridH) continue
+        if (vAt(gx, gy) === kind) return true
+      }
+    }
+    return false
+  }
+
+  /**
+   * Verifies full multi-tile footprint clearance + WFC sector & surface rules.
+   * Ensures NO biome prop ever straddles a cliff rim, blocks a ramp/bridge mouth,
+   * floats in water, or violates its biome/WFC terrain zone.
+   */
+  const canPlaceProp = (
+    o: EnvObjectEntry,
+    px: number,
+    py: number,
+    zone: PropZone,
+    minDistFromBases = 36,
+    minPropSpacing = 17,
+  ): boolean => {
+    const halfW = Math.max(4, Math.floor(o.cellW / 2))
+    const footH = Math.max(5, Math.min(10, Math.floor(o.cellH * 0.55)))
+    const tx0 = Math.floor((px - halfW) / TILE_PX)
+    const tx1 = Math.floor((px + halfW - 1) / TILE_PX)
+    const ty0 = Math.floor((py - footH) / TILE_PX)
+    const ty1 = Math.floor(py / TILE_PX)
+    const cx = Math.floor(px / TILE_PX)
+    const cy = Math.floor(py / TILE_PX)
+
+    if (tx0 < 1 || tx1 >= MAP_TILES_W - 1 || ty0 < 1 || ty1 >= MAP_TILES_H - 1) return false
+
+    // Check every footprint tile for walkability, zero cliff rim, zero water overlap, zero ramp/bridge apron
+    let allPlateau = true
+    let anyPlateau = false
+    for (let ty = ty0; ty <= ty1; ty++) {
+      for (let tx = tx0; tx <= tx1; tx++) {
+        if (!walkable[ty * MAP_TILES_W + tx]) return false
+        if (inBridge(tx, ty, 1) || inRamp(tx, ty, 1)) return false
+        const ks = tileKinds(tx, ty)
+        if (ks.some((k) => k === 'hazard')) return false
+        const cCount = ks.filter((k) => k === 'cliff').length
+        if (cCount > 0 && cCount < 4) return false // Never straddle a cliff lip!
+        if (cCount === 4) anyPlateau = true
+        else allPlateau = false
+      }
+    }
+    // Never mix plateau and low ground under one prop footprint
+    if (anyPlateau && !allPlateau) return false
+
+    const sec = sectorAt(Math.floor(cx / 4), Math.floor(cy / 4))
+
+    // Strict WFC ecological surface & sector checks
+    if (zone === 'grove') {
+      if (sec !== 'GRASS' || !isUniformTile(cx, cy, 'primary')) return false
+    } else if (zone === 'shoreline') {
+      if (allPlateau || (sec !== 'GRASS' && sec !== 'ROAD')) return false
+      if (!hasNeighborKind(cx, cy, 'hazard', 2)) return false
+    } else if (zone === 'plateau') {
+      if (sec !== 'PLATEAU' || !allPlateau) return false
+      // Keep inset from cliff rim by checking cardinal neighbors
+      if (
+        !isUniformTile(cx, cy, 'cliff') ||
+        !isUniformTile(Math.max(0, cx - 1), cy, 'cliff') ||
+        !isUniformTile(Math.min(MAP_TILES_W - 1, cx + 1), cy, 'cliff')
+      ) {
+        return false
+      }
+    } else if (zone === 'creep') {
+      if (sec !== 'CREEP' || !isUniformTile(cx, cy, 'accent')) return false
+    } else if (zone === 'road-flank') {
+      if (allPlateau || sec === 'WATER' || sec === 'CREEP') return false
+      if (!isUniformTile(cx, cy, 'primary') || !hasNeighborKind(cx, cy, 'secondary', 2)) return false
+    } else if (zone === 'choke') {
+      if (!isUniformTile(cx, cy, 'secondary')) return false
+    }
+
     for (const b of bases) {
       if (Math.hypot(px - b.x, py - b.y) < minDistFromBases) return false
     }
     for (const p of props) {
-      if (Math.hypot(px - p.x, py - p.y) < 18) return false
+      const pairMin = Math.max(minPropSpacing, Math.round((o.cellW + p.cellW) * 0.48))
+      if (Math.hypot(px - p.x, py - p.y) < pairMin) return false
     }
     return true
   }
 
-  const addProp = (id: string, px: number, py: number) => {
+  const addProp = (id: string, px: number, py: number, zone: PropZone): boolean => {
     const o = objById.get(id)
-    if (!o) return
+    if (!o) return false
+    const cx = Math.floor(px / TILE_PX)
+    const cy = Math.floor(py / TILE_PX)
     props.push({
       id: o.id,
       sheet: o.sheet,
+      stateMode: o.stateMode,
       cellW: o.cellW,
       cellH: o.cellH,
       frames: o.frames,
       x: Math.round(px),
       y: Math.round(py),
       phaseOffset: Math.floor(rng() * 10),
+      sector: sectorAt(Math.floor(cx / 4), Math.floor(cy / 4)),
+      zone,
     })
+    return true
   }
 
-  // 1. Mineral lines & gas vents around the 3 faction bases
+  const existingPool = (ids: readonly string[]) => ids.filter((id) => objById.has(id))
+  const eco = BIOME_ECOLOGY[theme]
+  const shorelinePool = existingPool(eco.shoreline)
+  const grovePool = existingPool(eco.grove)
+  const plateauPool = existingPool(eco.plateau)
+  const creepPool = existingPool(eco.creep)
+  const roadFlankPool = existingPool(eco.roadFlank)
+
+  // 1. Base Mineral Lines & Gas/Magma Vents (respecting WFC base pads)
   const minCoords: Array<[string, number, number]> = [
     ['mineral-blue', 22, 118],
-    ['mineral-blue', 20, 136],
-    [theme === 'volcanic' ? 'magma-vent' : 'gas-geyser', 28, 166],
+    ['mineral-blue', 20, 138],
+    [theme === 'volcanic' ? 'magma-vent' : 'gas-geyser', 28, 168],
     ['mineral-blue', 454, 34],
-    ['mineral-blue', 456, 52],
+    ['mineral-blue', 456, 54],
     ['mineral-blue', 454, 186],
-    ['mineral-blue', 456, 206],
-    [theme === 'volcanic' ? 'magma-vent' : 'gas-geyser', 446, 228],
+    ['mineral-blue', 456, 208],
+    [theme === 'volcanic' ? 'magma-vent' : 'gas-geyser', 446, 232],
   ]
   for (const [id, x, y] of minCoords) {
-    if (canPlaceProp(x, y, 22)) addProp(id, x, y)
+    const o = objById.get(id)
+    if (o && canPlaceProp(o, x, y, 'resource', 22, 15)) addProp(id, x, y, 'resource')
   }
 
-  // 2. Contested Rich Gold & Neutral Objective near battlefield center
+  // 2. Strategic Neutral Objectives & Rich Gold Expansions
   const centerCandidates: Array<[string, number, number]> = [
     ['neutral-watchtower', 240, 128],
-    ['neutral-shrine', 216, 124],
+    ['neutral-shrine', 210, 120],
     ['mineral-gold', 196, 44],
     ['mineral-gold', 292, 212],
     ['neutral-medpad', 184, 198],
   ]
   for (const [id, x, y] of centerCandidates) {
-    // Search nearby walkable tile if exact spot is river/cliff
-    for (let rad = 0; rad <= 40; rad += 8) {
+    const o = objById.get(id)
+    if (!o) continue
+    for (let rad = 0; rad <= 48; rad += 8) {
       let placed = false
       for (let ang = 0; ang < 8; ang++) {
         const cx = x + Math.cos((ang * Math.PI) / 4) * rad
         const cy = y + Math.sin((ang * Math.PI) / 4) * rad
-        if (canPlaceProp(cx, cy, 42)) {
-          addProp(id, cx, cy)
+        if (canPlaceProp(o, cx, cy, 'objective', 42, 20)) {
+          addProp(id, cx, cy, 'objective')
           placed = true
           break
         }
@@ -668,48 +1174,122 @@ export function generateWfcBattleMap(
     }
   }
 
-  // 3. Biome-specific flora, ruins, and wreckage clusters along valley/plateau margins
-  const biomeFlora: Record<BiomeEntry['theme'], readonly string[]> = {
-    temperate: ['tree-pine', 'tree-oak', 'brush-reeds', 'rock-mossy', 'fallen-log'],
-    tundra: ['tree-frost-pine', 'ice-spire', 'rock-frozen'],
-    volcanic: ['tree-charred', 'obsidian-spire', 'basalt-arch', 'ash-crater'],
-    desert: ['tree-palm', 'ruin-obelisk', 'ruin-arch', 'desert-cactus', 'fossil-leviathan'],
-  }
-  const floraPool = biomeFlora[theme]
-  const chokeId =
-    theme === 'temperate'
-      ? 'obstacle-rocks'
-      : theme === 'desert'
-        ? 'obstacle-pillar'
-        : theme === 'volcanic'
-          ? 'obstacle-ribwall'
-          : 'obstacle-barricade'
-
-  // Try placing 1-2 destructible choke obstacles near midfield flank
-  for (let i = 0; i < 16 && props.filter((p) => p.id === chokeId).length < 2; i++) {
-    const px = 140 + rng() * 200
-    const py = 36 + rng() * 184
-    const tx = Math.floor(px / TILE_PX)
-    const ty = Math.floor(py / TILE_PX)
-    if (vAt(tx, ty) === 'secondary' && canPlaceProp(px, py, 56)) {
-      addProp(chokeId, px, py)
+  // 3. Destructible Choke Obstacle on midfield secondary road flank (1-2 max)
+  const chokeObj = objById.get(eco.choke)
+  if (chokeObj) {
+    let chokes = 0
+    for (let i = 0; i < 24 && chokes < 1; i++) {
+      const px = 148 + rng() * 184
+      const py = 44 + rng() * 168
+      if (canPlaceProp(chokeObj, px, py, 'choke', 56, 24)) {
+        addProp(chokeObj.id, px, py, 'choke')
+        chokes++
+      }
     }
   }
 
-  // Place 18-24 atmospheric flora & wreckage pieces away from main battle road
-  for (let i = 0; i < 110 && props.length < 34; i++) {
-    const px = 24 + rng() * (WORLD_W - 48)
-    const py = 20 + rng() * (WORLD_H - 40)
-    const tx = Math.floor(px / TILE_PX)
-    const ty = Math.floor(py / TILE_PX)
-    const vk = vAt(tx, ty)
-    if (vk === 'secondary') continue // Keep roads clean for smooth tank combat
-    if (!canPlaceProp(px, py, 38)) continue
-    const useWreck = rng() < 0.14
-    const pick = useWreck
-      ? (['wreck-tank', 'wreck-droppod', 'prop-crates'] as const)[Math.floor(rng() * 3)]!
-      : floraPool[Math.floor(rng() * floraPool.length)]!
-    addProp(pick, px, py)
+  // 4. WFC Shoreline Ecology (reeds, river cobbles, palms, frost crystals, sulfur chimneys hugging water/lava!)
+  if (shorelinePool.length > 0) {
+    const shoreCandidates: Array<[number, number]> = []
+    for (let ty = 2; ty < MAP_TILES_H - 2; ty++) {
+      for (let tx = 2; tx < MAP_TILES_W - 2; tx++) {
+        if (walkable[ty * MAP_TILES_W + tx] && hasNeighborKind(tx, ty, 'hazard', 2)) {
+          shoreCandidates.push([tx * TILE_PX + 4, ty * TILE_PX + 5])
+        }
+      }
+    }
+    let placedShore = 0
+    for (let i = 0; i < 60 && placedShore < 6 && shoreCandidates.length > 0; i++) {
+      const [px, py] = shoreCandidates[Math.floor(rng() * shoreCandidates.length)]!
+      const id = shorelinePool[Math.floor(rng() * shorelinePool.length)]!
+      const o = objById.get(id)!
+      if (canPlaceProp(o, px, py, 'shoreline', 38, 15)) {
+        addProp(id, px, py, 'shoreline')
+        placedShore++
+      }
+    }
+  }
+
+  // 5. WFC Plateau Landmarks (obelisks, mesa spires, sun braziers, cairns, basalt columns strictly on interior PLATEAU!)
+  if (plateauPool.length > 0) {
+    const platCandidates: Array<[number, number]> = []
+    for (let ty = 2; ty < MAP_TILES_H - 2; ty++) {
+      for (let tx = 2; tx < MAP_TILES_W - 2; tx++) {
+        if (isUniformTile(tx, ty, 'cliff')) {
+          platCandidates.push([tx * TILE_PX + 4, ty * TILE_PX + 5])
+        }
+      }
+    }
+    let placedPlat = 0
+    for (let i = 0; i < 60 && placedPlat < 6 && platCandidates.length > 0; i++) {
+      const [px, py] = platCandidates[Math.floor(rng() * platCandidates.length)]!
+      const id = plateauPool[Math.floor(rng() * plateauPool.length)]!
+      const o = objById.get(id)!
+      if (canPlaceProp(o, px, py, 'plateau', 40, 20)) {
+        addProp(id, px, py, 'plateau')
+        placedPlat++
+      }
+    }
+  }
+
+  // 6. WFC Clustered Groves on interior GRASS (2-3 organic flora clusters rather than random confetti!)
+  if (grovePool.length > 0) {
+    let grovesPlaced = 0
+    for (let g = 0; g < 45 && grovesPlaced < 4 && props.length < 36; g++) {
+      const anchorX = 32 + rng() * (WORLD_W - 64)
+      const anchorY = 24 + rng() * (WORLD_H - 48)
+      const leadId = grovePool[Math.floor(rng() * grovePool.length)]!
+      const leadObj = objById.get(leadId)!
+      if (!canPlaceProp(leadObj, anchorX, anchorY, 'grove', 42, 18)) continue
+      addProp(leadId, anchorX, anchorY, 'grove')
+      grovesPlaced++
+
+      // Cluster 2-3 companion flora elements organically around this grove anchor
+      const companions = 2 + Math.floor(rng() * 2)
+      let added = 0
+      for (let k = 0; k < 14 && added < companions && props.length < 38; k++) {
+        const ang = rng() * Math.PI * 2
+        const dist = 14 + rng() * 14
+        const cx = anchorX + Math.cos(ang) * dist
+        const cy = anchorY + Math.sin(ang) * dist
+        const compId = grovePool[Math.floor(rng() * grovePool.length)]!
+        const compObj = objById.get(compId)!
+        if (canPlaceProp(compObj, cx, cy, 'grove', 38, 13)) {
+          addProp(compId, cx, cy, 'grove')
+          added++
+        }
+      }
+    }
+  }
+
+  // 7. WFC Road-Flank Battlefield Wreckage (2-3 props flanking the central road without blocking it)
+  if (roadFlankPool.length > 0) {
+    let placedRoad = 0
+    for (let i = 0; i < 45 && placedRoad < 3; i++) {
+      const px = 80 + rng() * (WORLD_W - 160)
+      const py = 36 + rng() * (WORLD_H - 72)
+      const id = roadFlankPool[Math.floor(rng() * roadFlankPool.length)]!
+      const o = objById.get(id)!
+      if (canPlaceProp(o, px, py, 'road-flank', 44, 22)) {
+        addProp(id, px, py, 'road-flank')
+        placedRoad++
+      }
+    }
+  }
+
+  // 8. WFC Creep / Accent Zone Props (2-3 props strictly inside SE creep/accent region)
+  if (creepPool.length > 0) {
+    let placedCreep = 0
+    for (let i = 0; i < 40 && placedCreep < 3; i++) {
+      const px = WORLD_W * 0.6 + rng() * (WORLD_W * 0.35)
+      const py = WORLD_H * 0.45 + rng() * (WORLD_H * 0.48)
+      const id = creepPool[Math.floor(rng() * creepPool.length)]!
+      const o = objById.get(id)!
+      if (canPlaceProp(o, px, py, 'creep', 38, 18)) {
+        addProp(id, px, py, 'creep')
+        placedCreep++
+      }
+    }
   }
 
   return {
@@ -720,6 +1300,7 @@ export function generateWfcBattleMap(
     sectorW,
     sectorH,
     sectors,
+    patchStats,
     gridW,
     gridH,
     vertices,
@@ -822,7 +1403,6 @@ export function bakeTerrainToCanvas(
   }
   for (const b of map.bridges) {
     if (b.orientation === 'h' && bridgeH) {
-      // Tile the 24x16 bridge into a flush 32x16 (4x2 tile) crossing: left abutment, 2x center span, right abutment
       ctx.drawImage(bridgeH, 0, 0, TILE_PX, 16, b.tx * TILE_PX, b.ty * TILE_PX, TILE_PX, 16)
       ctx.drawImage(bridgeH, TILE_PX, 0, TILE_PX, 16, (b.tx + 1) * TILE_PX, b.ty * TILE_PX, TILE_PX, 16)
       ctx.drawImage(bridgeH, TILE_PX, 0, TILE_PX, 16, (b.tx + 2) * TILE_PX, b.ty * TILE_PX, TILE_PX, 16)

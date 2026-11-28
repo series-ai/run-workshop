@@ -95,7 +95,7 @@ export function EnvironmentTab({ catalog }: { catalog: MicroRtsCatalog }) {
     for (const p of sortedProps) {
       const img = batch.get(p.sheet)
       if (!img) continue
-      const isAnim = p.id.includes('geyser') || p.id.includes('vent') || p.id.startsWith('neutral-')
+      const isAnim = p.stateMode === 'animated'
       const col = isAnim && p.frames > 1 ? (tick + p.phaseOffset) % p.frames : 0
       ctx.drawImage(img, col * p.cellW, 0, p.cellW, p.cellH, Math.round(p.x - p.cellW / 2), Math.round(p.y - p.cellH + 3), p.cellW, p.cellH)
     }
@@ -204,11 +204,11 @@ export function EnvironmentTab({ catalog }: { catalog: MicroRtsCatalog }) {
         </div>
       </div>
 
-      {/* 31 Terrain Objects */}
+      {/* Terrain Objects */}
       <div className="card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
           <h3 className="section-title" style={{ margin: 0 }}>
-            31 Terrain Objects ({filteredObjects.length})
+            {catalog.environment.objects.length} Terrain Objects ({filteredObjects.length})
           </h3>
           <div className="pill-row">
             {(['all', 'resource', 'obstacle', 'objective', 'flora', 'wreckage'] as const).map((c) => (

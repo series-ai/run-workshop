@@ -744,8 +744,8 @@ export function SkirmishTab({ catalog }: { catalog: MicroRtsCatalog }) {
               draw: () => {
                 const img = m2.get(prop.sheet)
                 if (!img) return
-                // Resource minerals stay full (frame 0); objectives/geysers/vents animate smoothly
-                const isAnim = prop.id.includes('geyser') || prop.id.includes('vent') || prop.id.startsWith('neutral-')
+                // Animated objectives, geysers, vents, fumaroles, magma cracks, sun braziers animate smoothly
+                const isAnim = prop.stateMode === 'animated'
                 const col = isAnim && prop.frames > 1 ? Math.floor(sim.clock * 3 + prop.phaseOffset) % prop.frames : 0
                 ctx.drawImage(
                   img,
