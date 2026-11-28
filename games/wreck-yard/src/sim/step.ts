@@ -124,13 +124,13 @@ interface Hit {
   readonly normal: Vec3;
 }
 
-const HAMMER_REACH = 2.6;
+const HAMMER_REACH = 2.9;
 const HAMMER_SPEED = 7;
 /** Voxel carve radius and surface inset for a sledgehammer chunk whack. */
-const HAMMER_RADIUS = 2.8;
-const HAMMER_INSET = 0.7;
+const HAMMER_RADIUS = 3.2;
+const HAMMER_INSET = 0.85;
 const HAMMER_IMPULSE_BOOST = 2.2;
-const HAMMER_CHUNK_SPEED = 3.2;
+const HAMMER_CHUNK_SPEED = 2.6;
 const SPRAY_REACH = 8;
 const SPRAY_PULSE_TICKS = 1;
 const PAINT_SPACING = 0.085;

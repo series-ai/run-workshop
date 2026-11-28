@@ -18,28 +18,29 @@ import { clamp } from './math';
 import { BUGGY_WHEEL_LAYOUT, GRAVITY } from './constants';
 import { CAGE_CATEGORY, WORLD_CATEGORY } from './cage';
 
-/** Tuned at chassis mass 3.614: stiffness 220, damping 24. */
+/** Tuned at chassis mass 3.614: stiffness 220, damping 31.2. */
 const SUSPENSION_STIFFNESS_PER_MASS = 220 / 3.614;
-const SUSPENSION_DAMPING_PER_MASS = 24 / 3.614;
+const SUSPENSION_DAMPING_PER_MASS = 31.2 / 3.614;
 const STEERING = {
-  maximumAngleTurns: 0.12,
-  lowSpeedGrip: 2.4,
-  highSpeedGrip: 1.4,
-  lowSpeed: 5,
-  highSpeed: 9,
+  maximumAngleTurns: 0.095,
+  /**
+   * Front tire grip. Kept below `rearGrip` so the front never overpowers the driven
+   * rear axle and kicks the tail into an oversteer drift or spin.
+   */
+  frontGrip: 2.2,
   /**
    * Most lateral acceleration (m/s^2) that the steering asks for. The wheel
    * angle falls with speed so that the bicycle-model turn v^2 tan(angle) / L
-   * stays inside the tire grip: the buggy turns on the radius its wheels show.
+   * stays inside the tire grip on concrete, wood, and steel surfaces alike.
    */
-  lateralLimit: 12,
-  /** Grip of the rear (driven) tires. */
-  rearGrip: 1.4,
+  lateralLimit: 8.8,
+  /** Grip of the rear (driven) tires, with enough margin to keep lateral bite under full throttle. */
+  rearGrip: 3.1,
 } as const;
 /** Drive and brake, per unit of chassis mass (m/s^2). */
 const HANDLING = {
   drivePerMass: 13.5,
-  brakePerMass: 20,
+  brakePerMass: 17,
   /** Speed (m/s) at which the drive fades to zero. Rolling resistance holds the buggy a little below it. */
   topSpeed: 12,
   /** The same for reverse: a slow reverse keeps the trailing front wheels from plowing. */
@@ -63,10 +64,10 @@ const HANDLING = {
   /** Most steering input (of 10) at which the front wheels still drive. */
   allWheelDriveSteer: 2,
   /**
-   * Traction control: full steering at low speed takes this share of the drive away, so the
-   * driven rear tires keep sideways grip and the buggy turns instead of spinning out.
+   * Traction control: full steering takes this share of the drive away, so the
+   * driven rear tires keep plenty of lateral grip reserve through tight corners.
    */
-  steerDriveCut: 0.3,
+  steerDriveCut: 0.25,
 
   /** Downforce at top speed, as a share of the chassis weight, while three wheels touch the ground. */
   downforceAtTopSpeed: 0.5,
@@ -92,7 +93,7 @@ export const BUGGY_WHEELS: readonly DeterministicVehicleWheelDefinition3D[] = WH
     // damping do not change when the chassis design changes its mass.
     stiffness: newtonsPerMeter(SUSPENSION_STIFFNESS_PER_MASS),
     damping: newtonSecondsPerMeter(SUSPENSION_DAMPING_PER_MASS),
-    grip: STEERING.highSpeedGrip,
+    grip: z < 0 ? STEERING.frontGrip : STEERING.rearGrip,
     maximumSteerAngleTurns: turns(STEERING.maximumAngleTurns),
     steered: z < 0,
     // stepBuggy drives the front wheels only at low speed (HANDLING.allWheelDriveBelow).
@@ -154,10 +155,6 @@ export function stepBuggy(physics: OpenYardPhysicsWorld, input?: YardInput, prev
   if (body.kind !== 'dynamic') return undefined;
   const steer = vehicleAxis(input?.moveX ?? 0);
   const speed = Math.hypot(body.linearVelocity.x, body.linearVelocity.z);
-  const yawFade = clamp(1 - Math.abs(body.angularVelocity.y) / 1.5, 0, 1);
-  const gripBlend = steer === 0 ? 0 : clamp((STEERING.highSpeed - speed) / (STEERING.highSpeed - STEERING.lowSpeed), 0, 1) * yawFade;
-  // Add front grip while initiating a turn. Reduce the aid at high speed or once turning fast to keep sharp turns stable.
-  const frontGrip = STEERING.highSpeedGrip + (STEERING.lowSpeedGrip - STEERING.highSpeedGrip) * gripBlend;
 
   // Forward stick is moveZ > 0, which drives the nose forward. A stick against the motion brakes.
   const moveZ = input?.moveZ ?? 0;
@@ -170,7 +167,7 @@ export function stepBuggy(physics: OpenYardPhysicsWorld, input?: YardInput, prev
   const definition = {
     wheels: BUGGY_WHEELS.map((wheel) => ({
       ...wheel,
-      grip: wheel.steered ? frontGrip : STEERING.rearGrip,
+      grip: wheel.steered ? STEERING.frontGrip : STEERING.rearGrip,
       driven: wheel.driven || (speed < HANDLING.allWheelDriveBelow && Math.abs(steer) <= HANDLING.allWheelDriveSteer),
       maximumSteerAngleTurns: wheel.steered ? turns(ackermannLimitTurns(steerLimit, wheel.localAnchor.x, steer)) : wheel.maximumSteerAngleTurns,
       stiffness: newtonsPerMeter(wheel.stiffness * body.mass),

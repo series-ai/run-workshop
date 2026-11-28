@@ -270,7 +270,7 @@ export function PointerInput({
   const euler = useMemo(() => new THREE.Euler(0, 0, 0, 'YXZ'), []);
   const buggyQuat = useMemo(() => new THREE.Quaternion(), []);
   const chaseFollowing = useRef(false);
-  const chaseTarget = useMemo(() => new THREE.Vector3(), []);
+  const chaseFocus = useMemo(() => new THREE.Vector3(), []);
   /** Chassis position last frame and smoothed forward speed (m/s), for chase recentering. */
   const lastChassisPosition = useRef<readonly [number, number, number] | null>(null);
   const chassisForwardSpeed = useRef(0);
@@ -343,10 +343,19 @@ export function PointerInput({
     } else {
       if (localPlayer) {
         if (isRiding && buggyPose) {
-          const chase = chaseCameraPose(buggyPose.position, yaw.current, pitch.current);
-          // Snap on mount; after that, follow smoothly so suspension bumps do not shake the view.
-          const follow = chaseFollowing.current ? 1 - Math.exp(-CHASE_FOLLOW_RATE * deltaSeconds) : 1;
-          camera.position.lerp(chaseTarget.set(chase.position[0], chase.position[1], chase.position[2]), follow);
+          // Smooth the focus vertically so suspension bumps do not shake the view, while tracking
+          // horizontal position tightly so camera position and lookAt stay aligned through turns
+          // instead of lagging across the turn chord and making the buggy look sideways.
+          if (!chaseFollowing.current) {
+            chaseFocus.set(buggyPose.position[0], buggyPose.position[1], buggyPose.position[2]);
+          } else {
+            const followY = 1 - Math.exp(-CHASE_FOLLOW_RATE * deltaSeconds);
+            chaseFocus.x = buggyPose.position[0];
+            chaseFocus.y += (buggyPose.position[1] - chaseFocus.y) * followY;
+            chaseFocus.z = buggyPose.position[2];
+          }
+          const chase = chaseCameraPose([chaseFocus.x, chaseFocus.y, chaseFocus.z], yaw.current, pitch.current);
+          camera.position.set(chase.position[0], chase.position[1], chase.position[2]);
           camera.lookAt(chase.lookAt[0], chase.lookAt[1], chase.lookAt[2]);
           chaseFollowing.current = true;
           return;

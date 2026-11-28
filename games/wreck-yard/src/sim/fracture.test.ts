@@ -234,6 +234,36 @@ describe('fractureBody', () => {
     expect([...chunk.body.voxels]).not.toContain(SCORCH_MATERIAL);
     expect(parent.body.voxels.filter((v) => v !== 0).length).toBeLessThan(30 * 12 * 12);
     expect(chunk.body.voxels.filter((v) => v !== 0).length).toBeGreaterThanOrEqual(28);
-    expect(chunk.physics.body.linearVelocity!.z).toBeGreaterThan(0);
+    // Peels sideways into view with a modest outward component instead of shooting straight back past the camera.
+    const vel = chunk.physics.body.linearVelocity!;
+    expect(vel.z).toBeGreaterThan(0);
+    expect(Math.abs(vel.x)).toBeGreaterThan(vel.z);
+  });
+
+  it('still ejects a visible chunk when hammering a thin 1-voxel plate', () => {
+    const dims = { x: 15, y: 1, z: 11 };
+    const plate: YardBody = {
+      ...bar('dynamic'),
+      id: 'plate',
+      dims,
+      voxels: new Uint8Array(dims.x * dims.y * dims.z).fill(3),
+    };
+    const result = fractureBody(plate, pose, {
+      start: [7, -0.35, 5],
+      end: [7, -0.35, 5],
+      through: [7, -0.35, 5],
+      throughEnd: [7, -0.35, 5],
+      radius: 2.5,
+      worldPoint: [0, 1.04, 0],
+      impulseBoost: 2.2,
+      scorch: false,
+      ejectChunk: { normal: [0, 1, 0], speed: 2.6 },
+    }, 5, 25);
+    expect(result.fragments).toHaveLength(2);
+    const chunk = result.fragments.find((f) => f.body.id === 'plate-p5')!;
+    expect(chunk).toBeDefined();
+    const chunkVoxels = chunk.body.voxels.filter((v) => v !== 0).length;
+    expect(chunkVoxels).toBeGreaterThanOrEqual(8);
+    expect(chunkVoxels).toBeLessThan(28);
   });
 });

@@ -234,12 +234,19 @@ export function toChunk(voxels: Uint8Array, dims: VoxelDims) {
  */
 export const STORAGE_COLLIDER_SIDE_INSET = 0.025;
 /**
- * The buggy's center of mass sits this far (m) below the center of its voxel
- * shape, near axle height. A high center of mass lifts the rear wheels under
- * braking and the front wheels under throttle (the Jolt and ArcadeCar vehicle
- * samples also put it at the bottom of the chassis).
+ * The buggy's center of mass sits this far (m) below the cooked voxel tub center
+ * of mass (which is already at -0.43 m from the solid belly pan), placing it near
+ * the underside of the belly pan (-0.81 m) instead of dangling far below the chassis.
+ * Keeping it inside the chassis/suspension envelope avoids inverted-pendulum body
+ * lurch on turn-in while still preventing wheelies and nose-dives.
  */
-export const BUGGY_CENTER_OF_MASS_DROP = 0.6;
+export const BUGGY_CENTER_OF_MASS_DROP = 0.38;
+/**
+ * The cooked voxel inertia covers only the narrow central tub; the four wheels and
+ * hubs sit outside at x = ±0.84 m. Scaling roll inertia (zz) reflects that outboard
+ * track mass so turn-in rolls smoothly instead of snapping laterally.
+ */
+export const BUGGY_ROLL_INERTIA_SCALE = 2.2;
 
 function originOffset(dims: VoxelDims) {
   return vec3(meters, -(dims.x - 1) * 0.5 * VOXEL_SIZE, -(dims.y - 1) * 0.5 * VOXEL_SIZE, -(dims.z - 1) * 0.5 * VOXEL_SIZE);
@@ -359,7 +366,9 @@ export function makePhysicsBody(body: YardBody, pose: BodyPose): YardPhysicsBody
       orientation: { x: pose.rotation[0], y: pose.rotation[1], z: pose.rotation[2], w: pose.rotation[3] },
       angularVelocity: body.motion === 'fixed' ? vec3(radiansPerSecond, 0, 0, 0) : vec3(radiansPerSecond, pose.angularVelocity, TICK_RATE),
       mass: cooked.body.mass,
-      inertia: cooked.body.inertia,
+      inertia: body.id === 'vehicle-chassis'
+        ? { ...cooked.body.inertia, zz: kilogramMetersSquared(cooked.body.inertia.zz * BUGGY_ROLL_INERTIA_SCALE) }
+        : cooked.body.inertia,
       centerOfMass: body.id === 'vehicle-chassis'
         ? vec3(meters, cooked.body.centerOfMass.x, cooked.body.centerOfMass.y - BUGGY_CENTER_OF_MASS_DROP, cooked.body.centerOfMass.z)
         : cooked.body.centerOfMass,

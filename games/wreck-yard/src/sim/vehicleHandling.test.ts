@@ -6,14 +6,14 @@ import { addPhysicsBodies, makePhysicsBody, makeWorld, physicsBodyHandle, type O
 import { buggySpawn } from './presets';
 import { BUGGY_WHEELS, stepBuggy, type BuggyStep } from './vehicle';
 
-/** The real buggy, settled on a large concrete floor. */
-function flatFloorBuggy() {
+/** The real buggy, settled on a large flat floor of the given surface material. */
+function flatFloorBuggy(material: 'concrete' | 'steel' | 'wood' = 'concrete') {
   const world = makeWorld();
   onTestFinished(() => world.dispose());
   const physics: OpenYardPhysicsWorld = { world, bodyIds: new Map() };
   const car = buggySpawn();
   addPhysicsBodies(physics, [
-    { id: 'floor', body: { kind: 'static', material: 'concrete', position: vec3(meters, 0, FLOOR_Y - 0.25, 0),
+    { id: 'floor', body: { kind: 'static', material, position: vec3(meters, 0, FLOOR_Y - 0.25, 0),
       shape: { type: 'box', halfX: meters(400), halfY: meters(0.25), halfZ: meters(400) } } },
     makePhysicsBody(car.body, { position: [0, FLOOR_Y + 1.45, 0], rotation: [0, 1, 0, 0], linearVelocity: [0, 0, 0], angularVelocity: [0, 0, 0] }),
   ]);
@@ -131,5 +131,47 @@ describe('buggy handling', () => {
     expect(slowest).toBeGreaterThan(2.5);
     expect(ratio / samples).toBeGreaterThan(0.7);
     expect(ratio / samples).toBeLessThan(1.3);
+  });
+
+  it.each(['concrete', 'wood', 'steel'] as const)(
+    'holds its rear end without spinning out during a full-throttle turn on %s',
+    (material) => {
+      const car = flatFloorBuggy(material);
+      for (let tick = 0; tick < 25; tick++) car.step(FULL_THROTTLE);
+      const rearZ = BUGGY_WHEELS.reduce((most, wheel) => Math.max(most, wheel.localAnchor.z), -Infinity);
+      let maxRearSlipDeg = 0;
+      let minForwardSpeed = Infinity;
+      for (let tick = 0; tick < 45; tick++) {
+        car.step({ ...NEUTRAL_INPUT, moveZ: 1, moveX: 1 });
+        const body = car.read();
+        const nose = axis(body, [0, 0, -1]);
+        const right = axis(body, [1, 0, 0]);
+        const vFwd = body.linearVelocity.x * nose[0] + body.linearVelocity.z * nose[2];
+        const vLat = body.linearVelocity.x * right[0] + body.linearVelocity.z * right[2];
+        const vLatRear = vLat + body.angularVelocity.y * (rearZ - body.centerOfMass.z);
+        minForwardSpeed = Math.min(minForwardSpeed, vFwd);
+        maxRearSlipDeg = Math.max(maxRearSlipDeg, Math.abs(Math.atan2(vLatRear, Math.max(0.1, vFwd)) * 180 / Math.PI));
+      }
+      expect(minForwardSpeed).toBeGreaterThan(4);
+      expect(maxRearSlipDeg).toBeLessThan(12);
+    },
+  );
+
+  it('straightens cleanly without fishtailing and turns the chassis body into the corner on turn-in', () => {
+    const car = flatFloorBuggy();
+    for (let tick = 0; tick < 35; tick++) car.step(FULL_THROTTLE);
+    const beforeTurn = car.read();
+    car.step({ ...NEUTRAL_INPUT, moveZ: 1, moveX: 1 });
+    const afterFirstTurnTick = car.read();
+    // Facing +Z, turning right moves toward world -X: the visual chassis origin must move into the turn, not lurch outward.
+    expect(afterFirstTurnTick.position.x - beforeTurn.position.x).toBeLessThan(0);
+
+    for (let tick = 1; tick < 15; tick++) car.step({ ...NEUTRAL_INPUT, moveZ: 1, moveX: 1 });
+    let yawAfterTenTicks = 0;
+    for (let tick = 0; tick < 10; tick++) {
+      car.step(FULL_THROTTLE);
+      yawAfterTenTicks = Math.abs(car.read().angularVelocity.y) * 180 / Math.PI;
+    }
+    expect(yawAfterTenTicks).toBeLessThan(5);
   });
 });

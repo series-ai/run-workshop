@@ -16,6 +16,7 @@ import {
   DT,
   BLAST_SEPARATION_BIAS,
   MAX_TORCH_FRAGMENTS,
+  MIN_EJECTED_CHUNK_VOXELS,
   MIN_FRAGMENT_VOXELS,
   SCORCH_MATERIAL,
   VOXEL_SIZE,
@@ -47,6 +48,7 @@ export interface FractureContact {
   readonly ejectChunk?: {
     readonly normal: Vec3;
     readonly speed: number;
+    readonly minVoxels?: number;
   };
 }
 
@@ -196,10 +198,11 @@ export function fractureBody(source: YardBody, pose: BodyPose, contact: Fracture
       removedCount += 1;
     }
   }
-  if (removedCount < MIN_FRAGMENT_VOXELS) return result;
+  const minChunkVoxels = contact.ejectChunk.minVoxels ?? MIN_EJECTED_CHUNK_VOXELS;
+  if (removedCount < minChunkVoxels) return result;
 
   const chunkParts = [...splitVoxelComponents(toChunk(removed, source.dims)).subChunks]
-    .filter((part) => part.occupiedCount >= MIN_FRAGMENT_VOXELS)
+    .filter((part) => part.occupiedCount >= minChunkVoxels)
     .sort(orderSubChunks);
   const chunk = chunkParts[0];
   if (!chunk) return result;
@@ -230,11 +233,13 @@ function buildEjectedChunk(
   const normal = normalize(eject.normal);
   const horiz = Math.hypot(normal[0], normal[2]);
   const tangent: Vec3 = horiz > 0.1 ? [-normal[2] / horiz, 0, normal[0] / horiz] : [1, 0, 0];
-  const side = (serial % 2 === 0 ? 1 : -1) * 0.45;
-  const outDir = normalize(add(add(normal, [0, 0.5, 0]), scale(tangent, side)));
-  const position = add(add(pose.position, worldOffset), scale(normal, BLAST_SEPARATION_BIAS + 0.04));
+  const spinSign = serial % 2 === 0 ? 1 : -1;
+  // Bias the ejected chunk sideways with a modest upward pop so it peels visibly into
+  // the player's view and lands nearby instead of shooting straight back past the camera.
+  const outDir = normalize(add(add(scale(normal, 0.55), [0, 0.6, 0]), scale(tangent, spinSign * 1.15)));
+  const position = add(add(pose.position, worldOffset), scale(normal, BLAST_SEPARATION_BIAS + 0.02));
   const linearVelocity = scale(outDir, eject.speed * DT);
-  const angularVelocity = scale([outDir[2] * 3.5, 2.2, -outDir[0] * 3.5], DT);
+  const angularVelocity = scale([outDir[2] * 5.0, spinSign * 3.2, -outDir[0] * 5.0], DT);
   const shared = {
     id: `${source.id}-p${serial}`,
     label: source.label,

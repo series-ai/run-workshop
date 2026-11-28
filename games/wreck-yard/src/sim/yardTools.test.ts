@@ -46,6 +46,16 @@ it('whacks chunks out of fixed voxel bodies and dents fuel drums with the sledge
   expect(gantryAfter.motion).toBe('fixed');
   expect(voxelStats(gantryAfter.voxels).occupiedCount).toBeLessThan(gantryVoxelsBefore);
   expect(gantryAfter.heat).toBeNull();
+  // Even a narrow fixed steel beam sheds a visible ejected voxel chunk on impact (and may sever the overhang).
+  const gantryChunks = afterGantry.bodies.filter((b) => b.id.startsWith('steel-gantry-p'));
+  expect(gantryChunks.length).toBeGreaterThanOrEqual(1);
+  for (const piece of gantryChunks) {
+    expect(piece.motion).toBe('dynamic');
+    expect(piece.heat).toBeNull();
+  }
+  const ejected = gantryChunks.at(-1)!;
+  const gantryChunkPose = physicsStateBodyById(afterGantry.world, ejected.id)!;
+  expect(Math.abs(gantryChunkPose.vx)).toBeGreaterThan(Math.abs(gantryChunkPose.vz));
 
   // Release and hit a fuel drum: it dents and takes damage instead of fragmenting.
   sim.step([NEUTRAL_INPUT]);

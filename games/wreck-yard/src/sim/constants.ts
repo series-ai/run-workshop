@@ -65,6 +65,8 @@ export const HEAT = { glowSeconds: 1.6, brownSeconds: 3.5, burntSeconds: 6 } as 
 export const IMPACT_COOLDOWN_TICKS = 11;
 
 export const MIN_FRAGMENT_VOXELS = 28;
+/** Minimum voxels for a chunk popped off by a mechanical hit (hammer), so thin props still shed visible pieces. */
+export const MIN_EJECTED_CHUNK_VOXELS = 8;
 export const MAX_TORCH_FRAGMENTS = 5;
 export const CUT_SEPARATION_BIAS = 0.01;
 export const BLAST_SEPARATION_BIAS = 0.045;

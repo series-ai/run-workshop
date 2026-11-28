@@ -52,10 +52,10 @@ export function floodlightLensCenter(x: number, z: number): Vec3Tuple {
 export const VEHICLE_RAMP = { center: [14.0, FLOOR_Y + 0.45, 0.0] as Vec3Tuple, size: [4.8, 0.12, 6.0] as Vec3Tuple, pitch: VEHICLE_RAMP_PITCH };
 const [RAMP_X, RAMP_Y, RAMP_Z] = VEHICLE_RAMP.size;
 
-/** Ramp trim in the ramp frame. Curbs sit inset from the deck edges (no coplanar z-fighting) and rise above the buggy's 0.35 m tire hub so veering on the ramp guides rather than high-centering. */
+/** Ramp trim in the ramp frame. Curbs sit inset from the deck edges (no coplanar z-fighting) and rise to tire-top height (0.65 m above the deck) so veering on the ramp deflects cleanly instead of climbing and straddling the rail. */
 export const RAMP_TRIM = {
   stripe: { center: [0, RAMP_Y / 2 + 0.01, 0] as Vec3Tuple, size: [1.2, 0.02, RAMP_Z - 0.1] as Vec3Tuple },
-  curbs: [-1, 1].map((side) => ({ center: [side * (RAMP_X / 2 - 0.13), 0.25, 0] as Vec3Tuple, size: [0.2, 0.44, RAMP_Z - 0.06] as Vec3Tuple })),
+  curbs: [-1, 1].map((side) => ({ center: [side * (RAMP_X / 2 - 0.13), 0.37, 0] as Vec3Tuple, size: [0.2, 0.68, RAMP_Z - 0.06] as Vec3Tuple })),
 };
 
 /** Open frame of four boxes around a width x depth opening, centered on the origin. */
