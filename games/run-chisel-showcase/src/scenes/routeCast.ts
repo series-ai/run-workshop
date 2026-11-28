@@ -62,19 +62,44 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
     { presetId: 'ww2_radioman', position: [-13.1, 0.24, -1.8], rotationY: 0.65, clip: 'Idle_Loop', holdPhase: 0.4 },
     { presetId: 'ww2_pilot', position: [-5.1, 1.14, 11.4], rotationY: -2.4, clip: 'Idle_Loop', holdPhase: 0.3 },
   ],
+  'sim/bellwater_cut': [
+    // Repair quay morning: builder heading out, barista by the red parasol table, gardener tending flowers.
+    { presetId: 'sim_builder', position: [-21.6, 0.158, 1.4], rotationY: 2.75, clip: 'Idle_Loop', holdPhase: 0.25 },
+    { presetId: 'sim_barista', position: [-23.4, 0.158, 3.6], rotationY: 2.35, clip: 'Idle_Talking_Loop', holdPhase: 0.4 },
+    { presetId: 'sim_gardener', position: [-21.5, 0.158, 5.1], rotationY: -2.45, clip: 'Idle_Loop', holdPhase: 0.55 },
+    // Quayside Café plaza at route end: welcoming barista, strolling businesswoman & courier.
+    { presetId: 'sim_barista', position: [22.9, 0.158, -8.65], rotationY: 0.12, clip: 'Idle_Talking_Loop', holdPhase: 0.3 },
+    { presetId: 'sim_businesswoman', position: [21.65, 0.158, -7.85], rotationY: 0.65, clip: 'Walk_Formal_Loop', holdPhase: 0.2 },
+    { presetId: 'sim_courier', position: [23.85, 0.158, -7.55], rotationY: -0.52, clip: 'Idle_Loop', holdPhase: 0.45 },
+  ],
+  'sim/lantern_steps': [
+    // Florist shop & sunlit zebra crosswalk at route start.
+    { presetId: 'sim_gardener', position: [-0.25, 0.158, -16.6], rotationY: 2.7, clip: 'Idle_Loop', holdPhase: 0.32 },
+    { presetId: 'sim_courier', position: [-1.85, 0.158, -11.4], rotationY: 1.55, clip: 'Jog_Fwd_Loop', holdPhase: 0.25 },
+    { presetId: 'sim_student', position: [0.65, 0.158, -10.8], rotationY: -1.45, clip: 'Walk_Loop', holdPhase: 0.45 },
+    // Elevated footbridge pedestrians heading into the downtown market arcade at route end.
+    { presetId: 'sim_businesswoman', position: [9.4, 1.07, 1.28], rotationY: -1.65, clip: 'Walk_Formal_Loop', holdPhase: 0.28 },
+    { presetId: 'sim_student', position: [10.6, 1.07, 0.72], rotationY: -1.35, clip: 'Idle_Loop', holdPhase: 0.5 },
+  ],
   'sim/kestrel_cross': [
     // Park jogger, courier, gardener, barista & neighbors standing cleanly past the pergola posts.
     { presetId: 'sim_student', position: [13.0, 0.158, 14.0], rotationY: 0.12, clip: 'Jog_Fwd_Loop', holdPhase: 0.22 },
     { presetId: 'sim_gardener', position: [12.15, 0.158, 12.6], rotationY: 0.85, clip: 'Idle_Loop', holdPhase: 0.4 },
     { presetId: 'sim_barista', position: [13.9, 0.158, 12.4], rotationY: -0.95, clip: 'Idle_Loop', holdPhase: 0.5 },
     { presetId: 'sim_courier', position: [11.2, 0.158, 13.8], rotationY: 0.45, clip: 'Jog_Fwd_Loop', holdPhase: 0.35 },
+    // Bright studio office team at route end.
+    { presetId: 'sim_businesswoman', position: [7.05, 0.158, -9.4], rotationY: 0.55, clip: 'Idle_Talking_Loop', holdPhase: 0.3 },
+    { presetId: 'sim_courier', position: [9.35, 0.158, -9.35], rotationY: -0.65, clip: 'Idle_Loop', holdPhase: 0.45 },
   ],
   'sim/halden_viaduct': [
-    // Busy downtown sidewalk: director, police officer, doctor, chef & site builder.
+    // Busy downtown sidewalk: director, police officer, chef & site builder.
     { presetId: 'sim_businesswoman', position: [-14.2, 0.158, 15.1], rotationY: -1.52, clip: 'Walk_Formal_Loop', holdPhase: 0.3 },
     { presetId: 'sim_police', position: [-12.0, 0.158, 15.8], rotationY: -1.65, clip: 'Idle_Lantern_Loop', holdPhase: 0.55 },
     { presetId: 'sim_chef', position: [-15.8, 0.158, 16.5], rotationY: 2.85, clip: 'Idle_Lantern_Loop', holdPhase: 0.18 },
     { presetId: 'sim_builder', position: [-10.4, 0.158, 13.0], rotationY: -0.25, clip: 'Idle_Loop', holdPhase: 0.42 },
+    // Viaduct overlook terrace commuters framing the HOTEL skyline at route end.
+    { presetId: 'sim_student', position: [-13.4, 3.116, -13.4], rotationY: 2.45, clip: 'Idle_Loop', holdPhase: 0.35 },
+    { presetId: 'sim_courier', position: [-6.6, 3.116, -13.6], rotationY: -2.55, clip: 'Walk_Loop', holdPhase: 0.25 },
   ],
   'sim/alder_exchange': [
     // Commuters & civic crew crossing the zebra crosswalk and foreground sidewalk.
@@ -82,6 +107,18 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
     { presetId: 'sim_firefighter', position: [3.2, 0.158, 13.2], rotationY: -0.85, clip: 'Idle_Shield_Loop', holdPhase: 0.6 },
     { presetId: 'sim_detective', position: [0.65, 0.158, 13.35], rotationY: 0.45, clip: 'Idle_Lantern_Loop', holdPhase: 0.15 },
     { presetId: 'sim_paramedic', position: [2.4, 0.158, 12.1], rotationY: -0.4, clip: 'Idle_Loop', holdPhase: 0.35 },
+    // Lit station concourse commuters checking the departure boards & lockers at route end.
+    { presetId: 'sim_businesswoman', position: [2.45, 0.158, -10.2], rotationY: -0.45, clip: 'Idle_Loop', holdPhase: 0.3 },
+    { presetId: 'sim_courier', position: [-1.15, 0.158, -10.1], rotationY: 0.55, clip: 'Idle_Talking_Loop', holdPhase: 0.4 },
+    { presetId: 'sim_barista', position: [3.65, 0.158, -10.6], rotationY: -0.95, clip: 'Idle_Loop', holdPhase: 0.5 },
+  ],
+  'sim/marrow_interchange': [
+    // Bustling Food Street plaza: chef running the hotdog cart, diners & downtown walkers.
+    { presetId: 'sim_chef', position: [-14.2, 0.158, 2.35], rotationY: -1.45, clip: 'Idle_Talking_Loop', holdPhase: 0.28 },
+    { presetId: 'sim_student', position: [-15.55, 0.158, 0.95], rotationY: 0.85, clip: 'Idle_Loop', holdPhase: 0.42 },
+    { presetId: 'sim_businesswoman', position: [-12.6, 0.158, -0.2], rotationY: -1.85, clip: 'Walk_Formal_Loop', holdPhase: 0.35 },
+    { presetId: 'sim_courier', position: [-17.4, 0.158, -0.85], rotationY: 1.55, clip: 'Jog_Fwd_Loop', holdPhase: 0.2 },
+    { presetId: 'sim_police', position: [-10.8, 0.158, 2.8], rotationY: -1.65, clip: 'Idle_Loop', holdPhase: 0.5 },
   ],
   'cyberpunk/mercy_line': [
     // Night-market cyber citizens, samurai, synth idol, rigger, vendor, ripperdoc & heavy patrol beneath the glowing archway.

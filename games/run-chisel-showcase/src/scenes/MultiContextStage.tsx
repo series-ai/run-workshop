@@ -14,6 +14,7 @@ import {
   createMergedPolyMaterial,
   createMergedTranslucentPolyMaterial,
   createPolyMaterial,
+  setPolyMaterialGrain,
   setPolyMaterialInteriorVolumes,
   setPolyMaterialMetalRoughness,
   setPolyMaterialSpecular,
@@ -235,18 +236,21 @@ function Diorama({
   const interiorWeight = !kitLayout || showRoofs ? 1 : 0.35
   // Uniforms only, so a look or roof change compiles no shader and keeps the materials.
   const wetness = context === 'cyberpunk' ? 1 : 0
+  const grain = context === 'sim' ? 0.14 : 1
   useLayoutEffect(() => {
     setPolyMaterialSpecular(mergedMaterial, specular)
     setPolyMaterialMetalRoughness(mergedMaterial, metalRoughness)
+    setPolyMaterialGrain(mergedMaterial, grain)
     setPolyMaterialWetness(mergedMaterial, wetness)
     setPolyMaterialInteriorVolumes(mergedMaterial, interiorVolumes, interiorWeight)
     for (const material of Object.values(animatedMaterials)) {
       setPolyMaterialSpecular(material, specular)
       setPolyMaterialMetalRoughness(material, metalRoughness)
+      setPolyMaterialGrain(material, grain)
       setPolyMaterialWetness(material, wetness)
       setPolyMaterialInteriorVolumes(material, interiorVolumes, interiorWeight)
     }
-  }, [animatedMaterials, interiorVolumes, interiorWeight, mergedMaterial, metalRoughness, specular, wetness])
+  }, [animatedMaterials, grain, interiorVolumes, interiorWeight, mergedMaterial, metalRoughness, specular, wetness])
   useEffect(() => () => Object.values(animatedMaterials).forEach((material) => material.dispose()), [animatedMaterials])
   // When sun shadows are active, static chunks cast true sun shadows, so blob discs render only for animated props.
   const blobShadowPlacements = useMemo(

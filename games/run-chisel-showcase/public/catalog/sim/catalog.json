@@ -4840,22 +4840,22 @@
       "relativePath": "props/prop_sim_env_espalier_edge.glb",
       "nodeName": "prop_sim_env_espalier_edge",
       "label": "Espalier Edge",
-      "triangles": 192,
+      "triangles": 364,
       "bounds": {
         "min": [
-          -1,
+          -1.02,
           0,
-          -0.1725
+          -0.2558
         ],
         "max": [
-          1,
-          1.56,
-          0.1725
+          1.02,
+          1.62,
+          0.2558
         ],
         "size": [
-          2,
-          1.56,
-          0.345
+          2.04,
+          1.62,
+          0.51159
         ]
       }
     },
@@ -7726,22 +7726,22 @@
       "relativePath": "props/prop_sim_env_street_tree_column.glb",
       "nodeName": "prop_sim_env_street_tree_column",
       "label": "Columnar Street Tree",
-      "triangles": 268,
+      "triangles": 207,
       "bounds": {
         "min": [
-          -0.85665,
+          -1.03502,
           0,
-          -0.70923
+          -0.69724
         ],
         "max": [
-          0.85665,
-          5.5,
-          0.70923
+          1.03502,
+          5.55347,
+          0.69724
         ],
         "size": [
-          1.71331,
-          5.5,
-          1.41846
+          2.07003,
+          5.55347,
+          1.39448
         ]
       }
     },
@@ -37790,6 +37790,78 @@
               -0.05,
               12
             ]
+          },
+          {
+            "id": "prop_parasol_table",
+            "position": [
+              21.3,
+              0.158,
+              -8.7
+            ],
+            "rotationY": 0.3
+          },
+          {
+            "id": "prop_cafe_chair",
+            "position": [
+              20.6,
+              0.158,
+              -8.3
+            ],
+            "rotationY": 1.1
+          },
+          {
+            "id": "prop_cafe_chair",
+            "position": [
+              21.9,
+              0.158,
+              -8.2
+            ],
+            "rotationY": -2.1
+          },
+          {
+            "id": "prop_parasol_table",
+            "position": [
+              24.8,
+              0.158,
+              -8.6
+            ],
+            "rotationY": -0.4
+          },
+          {
+            "id": "prop_cafe_chair",
+            "position": [
+              24.55,
+              0.158,
+              -8.2
+            ],
+            "rotationY": 1.4
+          },
+          {
+            "id": "prop_sim_env_menu_board",
+            "position": [
+              22.1,
+              0.158,
+              -9.2
+            ],
+            "rotationY": 0.15
+          },
+          {
+            "id": "prop_sim_env_planter_round",
+            "position": [
+              20.2,
+              0.158,
+              -9.3
+            ],
+            "rotationY": 0
+          },
+          {
+            "id": "prop_sim_env_planter_round",
+            "position": [
+              25.6,
+              0.158,
+              -9.2
+            ],
+            "rotationY": 0.5
           }
         ],
         "route": [
@@ -69780,6 +69852,24 @@
               -0.05,
               16
             ]
+          },
+          {
+            "id": "prop_sim_env_planter_round",
+            "position": [
+              -12.6,
+              3.116,
+              -12.4
+            ],
+            "rotationY": 0.2
+          },
+          {
+            "id": "prop_sim_env_planter_round",
+            "position": [
+              -7.4,
+              3.116,
+              -12.4
+            ],
+            "rotationY": -0.3
           }
         ],
         "route": [

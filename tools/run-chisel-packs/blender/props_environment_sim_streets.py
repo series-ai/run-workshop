@@ -366,16 +366,30 @@ def street_maple(p):
 
 
 def street_hornbeam(p):
-    # A narrow flame-shaped crown. One jagged mass carries three side lobes at different heights.
-    trunk(p, 2.4, 0.13, 0.09)
-    limb(p, (0, 1.75, 0), (0.42, 2.45, 0.18), 0.06, 0.035)
-    limb(p, (0, 1.9, 0), (-0.36, 2.7, -0.2), 0.06, 0.035)
-    blob(p, (0, 3.6, 0), 0.66, 1.0, 0.62, 'hair', 31, n=7, heights=(-1.4, -0.8, 0.1, 0.9, 1.4),
-         radii=(0.55, 0.92, 1.0, 0.7, 0.34), ao=0.02, jitter=0.42)
-    blob(p, (0.48, 2.75, 0.24), 0.46, 0.52, 0.42, 'primary', 32, ao=-0.06)
-    blob(p, (-0.44, 3.55, -0.28), 0.44, 0.6, 0.42, 'primary', 33, ao=0.02)
-    blob(p, (0.3, 4.3, 0.3), 0.4, 0.56, 0.38, 'hair', 35, ao=0.08)
-    blob(p, (-0.16, 5.0, -0.12), 0.34, 0.5, 0.32, 'primary', 34, ao=0.12)
+    # Sculpted columnar urban shade tree with crisp geodesic faceted foliage puffs (Synty POLYGON City Pack bar).
+    from polykit import faceted_foliage_cluster
+    trunk(p, 2.35, 0.14, 0.095)
+    limb(p, (0, 1.72, 0), (0.42, 2.48, 0.18), 0.06, 0.035)
+    limb(p, (0, 1.88, 0), (-0.38, 2.72, -0.20), 0.06, 0.035)
+    limb(p, (0, 2.15, 0), (0.16, 3.05, -0.30), 0.05, 0.030)
+    faceted_foliage_cluster(
+        p,
+        [
+            (0.0, 3.05, 0.02, 0.68, 0.94),
+            (0.46, 2.72, 0.24, 0.48, 0.90),
+            (-0.46, 3.35, -0.24, 0.50, 0.92),
+            (0.32, 3.88, -0.22, 0.52, 0.94),
+            (-0.26, 4.18, 0.28, 0.46, 0.92),
+            (0.06, 4.72, 0.0, 0.48, 1.02),
+            (-0.08, 5.22, -0.06, 0.32, 1.05),
+        ],
+        region='hair',
+        crown_region='primary',
+        under_region='hair',
+        seed=31,
+        n=6,
+        jitter=0.22,
+    )
 
 
 def street_birch(p):

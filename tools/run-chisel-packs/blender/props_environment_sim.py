@@ -10,7 +10,7 @@ on centerlines Z = -0.90 and X = -0.90. Roof panels span 2 m square.
 The buildings occupy 6 x 4 m plots. Their front thresholds are at Z = 2.
 """
 
-from polykit import V, X, Y, Z
+from polykit import V, X, Y, Z, faceted_foliage_cluster
 from props_environment_sim_streets import blob
 from props_level_common import gable_roof, tile_base
 
@@ -261,13 +261,33 @@ def prop_sim_env_overlook_path(p):
 
 
 def prop_sim_env_espalier_edge(p):
+    # Timber footbridge trellis with climbing stems, geodesic faceted foliage puffs, and bright blossoms.
     for x in (-0.92, 0.92):
-        p.box((x, 0.78, 0), (0.16, 1.56, 0.18), 'primary')
+        p.box((x, 0.78, 0), (0.16, 1.56, 0.18), 'primary', bevel=0.014)
+        p.box((x, 1.59, 0), (0.20, 0.06, 0.22), 'skin', ao=0.06)
     for h in (0.44, 0.94, 1.45):
-        p.box((0, h, 0), (1.72, 0.07, 0.10), 'secondary')
-    for x in (-0.56, 0.12, 0.56):
-        p.prism((0, 0.16, 0.10), (x, 1.33, 0.10), 0.07, 0.035, 5, 'primary')
-        p.box((x, 1.29, 0.10), (0.46, 0.38, 0.31), 'hair', corner=0.12, taper=0.65)
+        p.box((0, h, 0), (1.72, 0.07, 0.09), 'secondary')
+    for x in (-0.48, 0.0, 0.48):
+        p.prism((x * 0.25, 0.14, 0.07), (x, 1.24, 0.09), 0.045, 0.026, 5, 'secondary')
+    faceted_foliage_cluster(
+        p,
+        [
+            (-0.56, 1.18, 0.09, 0.26, 0.86),
+            (-0.22, 1.38, 0.10, 0.25, 0.84),
+            (0.16, 1.26, 0.09, 0.27, 0.86),
+            (0.54, 1.34, 0.09, 0.24, 0.84),
+            (-0.42, 0.86, 0.08, 0.19, 0.82),
+            (0.40, 0.90, 0.08, 0.19, 0.82),
+        ],
+        region='hair',
+        crown_region='hair',
+        under_region='hair',
+        seed=63,
+        n=6,
+        jitter=0.18,
+    )
+    for i, (bx, by, bz) in enumerate(((-0.52, 1.30, 0.22), (0.04, 1.44, 0.22), (0.48, 1.24, 0.21), (-0.18, 1.02, 0.19))):
+        blob(p, (bx, by, bz), 0.09, 0.08, 0.09, 'accent', 260 + i, n=5, heights=(-0.4, 0.4), radii=(0.95, 0.8), ao=0.14)
 
 
 def prop_sim_env_park_pergola(p):

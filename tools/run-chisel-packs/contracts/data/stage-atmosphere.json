@@ -1880,80 +1880,169 @@
       ]
     },
     "sim/alder_exchange": {
-      "decals": [
+      "lights": [
         {
-          "id": "subway",
           "position": [
-            1.5,
-            2.38,
-            2.85
+            -2.2,
+            2.62,
+            -8.8
           ],
-          "rotationY": 0,
-          "size": [
-            1.9,
-            0.44
-          ],
-          "bg": "#162842",
-          "border": "#e8b93c",
-          "text": "ALDER METRO",
-          "fg": "#f8fafc"
+          "color": "#fff2dc",
+          "intensity": 16,
+          "distance": 14
         },
         {
-          "id": "walk",
           "position": [
-            -1.18,
-            2.25,
-            13.8
+            1,
+            2.62,
+            -9.2
+          ],
+          "color": "#fff4e2",
+          "intensity": 18,
+          "distance": 15
+        },
+        {
+          "position": [
+            4.2,
+            2.62,
+            -9.2
+          ],
+          "color": "#fff2dc",
+          "intensity": 15,
+          "distance": 14
+        }
+      ],
+      "sunbeams": {
+        "center": [
+          0.5,
+          1.8,
+          -9.8
+        ],
+        "spread": [
+          5.5,
+          1.4,
+          2.5
+        ],
+        "count": 8,
+        "color": "#fff4d8",
+        "baseSize": 150,
+        "opacity": 0.1,
+        "angleDeg": 28
+      },
+      "decals": [
+        {
+          "id": "alder-station-header",
+          "position": [
+            1,
+            2.66,
+            -11.55
           ],
           "rotationY": 0,
           "size": [
-            0.46,
-            0.46
+            3.1,
+            0.44
           ],
-          "bg": "#181a1f",
-          "border": "#f4c430",
-          "text": "WALK",
-          "fg": "#68ff96",
-          "emissive": true
+          "bg": "#16304c",
+          "border": "#58b8e8",
+          "text": "ALDER METRO",
+          "subtext": "CONCOURSE · PLATFORMS 1–4",
+          "fg": "#f4faff",
+          "emissive": true,
+          "style": "sign"
+        },
+        {
+          "id": "alder-departures-right",
+          "position": [
+            1,
+            1.72,
+            -11.06
+          ],
+          "rotationY": 0,
+          "size": [
+            1.44,
+            0.56
+          ],
+          "bg": "#102236",
+          "border": "#f2c14e",
+          "text": "LINE 1 · 2m",
+          "subtext": "HARBOR EXPRESS",
+          "fg": "#ffe88a",
+          "emissive": true,
+          "style": "sign"
+        },
+        {
+          "id": "alder-departures-left",
+          "position": [
+            -3.2,
+            1.72,
+            -11.06
+          ],
+          "rotationY": 0,
+          "size": [
+            1.44,
+            0.56
+          ],
+          "bg": "#102236",
+          "border": "#68d8c0",
+          "text": "LINE 2 · 4m",
+          "subtext": "MARKET LOOP",
+          "fg": "#b8fff0",
+          "emissive": true,
+          "style": "sign"
         }
       ]
     },
     "sim/halden_viaduct": {
+      "lights": [
+        {
+          "position": [
+            -14,
+            3.8,
+            -13.5
+          ],
+          "color": "#ffecd0",
+          "intensity": 7,
+          "distance": 10
+        }
+      ],
+      "particles": {
+        "center": [
+          -10,
+          4.8,
+          -11
+        ],
+        "spread": [
+          14,
+          3.2,
+          12
+        ],
+        "count": 32,
+        "color": "#fff4d6",
+        "size": 8,
+        "opacity": 0.34,
+        "riseSpeed": 0.1,
+        "additive": true
+      },
       "decals": [
         {
-          "id": "bakery",
+          "id": "halden-burger-diner",
           "position": [
-            -14.2,
-            3.16,
-            17.65
+            -11.8,
+            2.68,
+            7.22
           ],
-          "rotationY": 3.14159,
+          "rotationY": 0,
           "size": [
-            2.2,
-            0.44
+            2.1,
+            0.42
           ],
-          "bg": "#1b3a2e",
-          "border": "#f0e6d2",
-          "text": "HALDEN BAKERY",
-          "fg": "#fff8ea"
-        },
-        {
-          "id": "walk-hv",
-          "position": [
-            -9.2,
-            2.55,
-            14.72
-          ],
-          "rotationY": -1.5708,
-          "size": [
-            0.46,
-            0.46
-          ],
-          "bg": "#181a1f",
-          "border": "#f4c430",
-          "text": "WALK",
-          "fg": "#68ff96",
-          "emissive": true
+          "bg": "#8a2b22",
+          "border": "#f6c85e",
+          "text": "HALDEN DINER",
+          "subtext": "BURGERS · SHAKES",
+          "fg": "#fff7e4",
+          "emissive": false,
+          "style": "sign"
         }
       ]
     },
@@ -2169,6 +2258,312 @@
           "text": "NO. 42 SQN",
           "subtext": "FORWARD AIRSTRIP",
           "fg": "#f0e8d4"
+        }
+      ]
+    },
+    "sim/bellwater_cut": {
+      "lights": [
+        {
+          "position": [
+            -23,
+            2.55,
+            -3.4
+          ],
+          "color": "#ffe8c2",
+          "intensity": 11,
+          "distance": 10
+        },
+        {
+          "position": [
+            23,
+            2.55,
+            -6.5
+          ],
+          "color": "#ffecd0",
+          "intensity": 10,
+          "distance": 11
+        }
+      ],
+      "particles": {
+        "center": [
+          -22,
+          2.2,
+          2
+        ],
+        "spread": [
+          12,
+          3.2,
+          12
+        ],
+        "count": 32,
+        "color": "#fff6dd",
+        "size": 8,
+        "opacity": 0.34,
+        "riseSpeed": 0.1,
+        "additive": true
+      },
+      "decals": [
+        {
+          "id": "bellwater-quayside-cafe",
+          "position": [
+            22.62,
+            2.66,
+            -9.62
+          ],
+          "rotationY": 0,
+          "size": [
+            2.15,
+            0.44
+          ],
+          "bg": "#1c3b57",
+          "border": "#f4c56a",
+          "text": "QUAYSIDE CAFÉ",
+          "subtext": "ESPRESSO · BAKERY",
+          "fg": "#fff7e6",
+          "emissive": false,
+          "style": "sign"
+        },
+        {
+          "id": "bellwater-harbor-market",
+          "position": [
+            -23,
+            2.72,
+            8.85
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            2.4,
+            0.48
+          ],
+          "bg": "#234c42",
+          "border": "#f0b860",
+          "text": "BELLWATER QUAY",
+          "subtext": "FLOWERS & BOATWORKS",
+          "fg": "#fff6e4",
+          "emissive": false,
+          "style": "sign"
+        }
+      ]
+    },
+    "sim/lantern_steps": {
+      "lights": [
+        {
+          "position": [
+            -1,
+            2.45,
+            -17.6
+          ],
+          "color": "#ffe8c4",
+          "intensity": 12,
+          "distance": 10
+        },
+        {
+          "position": [
+            12.5,
+            3,
+            1
+          ],
+          "color": "#ffedd0",
+          "intensity": 8,
+          "distance": 12
+        }
+      ],
+      "particles": {
+        "center": [
+          4,
+          2.4,
+          1
+        ],
+        "spread": [
+          14,
+          3.6,
+          10
+        ],
+        "count": 36,
+        "color": "#ffe6ec",
+        "size": 9,
+        "opacity": 0.42,
+        "riseSpeed": 0.12,
+        "additive": true
+      },
+      "decals": [
+        {
+          "id": "lantern-florist-across",
+          "position": [
+            -1,
+            2.48,
+            -7.25
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            2.5,
+            0.5
+          ],
+          "bg": "#264d44",
+          "border": "#f2b866",
+          "text": "LANTERN MARKET",
+          "subtext": "FRESH FLOWERS & PRODUCE",
+          "fg": "#fff8ec",
+          "emissive": false,
+          "style": "sign"
+        },
+        {
+          "id": "lantern-exchange-arcade",
+          "position": [
+            14.1,
+            4.35,
+            1.2
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            2.3,
+            0.44
+          ],
+          "bg": "#20384e",
+          "border": "#f2c15a",
+          "text": "CITY EXCHANGE",
+          "subtext": "MARKET ARCADE",
+          "fg": "#fff7e4",
+          "emissive": false,
+          "style": "sign"
+        }
+      ]
+    },
+    "sim/kestrel_cross": {
+      "lights": [
+        {
+          "position": [
+            7.2,
+            2.58,
+            -8.4
+          ],
+          "color": "#fff3de",
+          "intensity": 15,
+          "distance": 13
+        },
+        {
+          "position": [
+            9.4,
+            2.58,
+            -8.8
+          ],
+          "color": "#fff3de",
+          "intensity": 14,
+          "distance": 13
+        },
+        {
+          "position": [
+            8,
+            1.32,
+            -9.55
+          ],
+          "color": "#84dcff",
+          "intensity": 2.5,
+          "distance": 3.5
+        }
+      ],
+      "particles": {
+        "center": [
+          13,
+          2.2,
+          13.5
+        ],
+        "spread": [
+          10,
+          3,
+          10
+        ],
+        "count": 34,
+        "color": "#fff6da",
+        "size": 8,
+        "opacity": 0.36,
+        "riseSpeed": 0.11,
+        "additive": true
+      },
+      "decals": [
+        {
+          "id": "kestrel-studio-banner",
+          "position": [
+            8,
+            2.48,
+            -10.48
+          ],
+          "rotationY": 0,
+          "size": [
+            2.35,
+            0.44
+          ],
+          "bg": "#1a3248",
+          "border": "#68c8e8",
+          "text": "KESTREL STUDIO",
+          "subtext": "DESIGN · SUITE 402",
+          "fg": "#f2f9ff",
+          "emissive": true,
+          "style": "sign"
+        }
+      ]
+    },
+    "sim/marrow_interchange": {
+      "lights": [
+        {
+          "position": [
+            -15,
+            2.6,
+            2.5
+          ],
+          "color": "#ffe6b8",
+          "intensity": 10,
+          "distance": 11
+        },
+        {
+          "position": [
+            -12,
+            2.5,
+            -1
+          ],
+          "color": "#ffe4b4",
+          "intensity": 9,
+          "distance": 10
+        }
+      ],
+      "particles": {
+        "center": [
+          -14.5,
+          2.2,
+          1
+        ],
+        "spread": [
+          14,
+          3.4,
+          12
+        ],
+        "count": 38,
+        "color": "#fff2cc",
+        "size": 8,
+        "opacity": 0.38,
+        "riseSpeed": 0.12,
+        "additive": true
+      },
+      "decals": [
+        {
+          "id": "marrow-food-street",
+          "position": [
+            -14.2,
+            2.38,
+            -4.35
+          ],
+          "rotationY": 0,
+          "size": [
+            2.9,
+            0.54
+          ],
+          "bg": "#8f2e24",
+          "border": "#f6c453",
+          "text": "MARROW FOOD ST.",
+          "subtext": "HOT DOGS · TACOS",
+          "fg": "#fff8e6",
+          "emissive": false,
+          "style": "sign"
         }
       ]
     }

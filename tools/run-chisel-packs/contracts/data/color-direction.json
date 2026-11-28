@@ -7358,6 +7358,13 @@
             "eye": "#6bb3c9",
             "skin": "#eef2f4",
             "primary": "#c27d53"
+          },
+          "prop_sim_env_espalier_edge": {
+            "primary": "#b67d52",
+            "secondary": "#624838",
+            "skin": "#e6d8c0",
+            "hair": "#4ea858",
+            "accent": "#f2748a"
           }
         }
       },
