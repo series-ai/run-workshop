@@ -37862,6 +37862,42 @@
               -9.2
             ],
             "rotationY": 0.5
+          },
+          {
+            "id": "prop_sim_env_coffee_cart",
+            "position": [
+              -20.5,
+              0.158,
+              2.3
+            ],
+            "rotationY": -1.5708
+          },
+          {
+            "id": "prop_fire_hydrant",
+            "position": [
+              -19.4,
+              0.158,
+              1.8
+            ],
+            "rotationY": 0
+          },
+          {
+            "id": "prop_mailbox",
+            "position": [
+              -19.4,
+              0.158,
+              3.1
+            ],
+            "rotationY": -1.5708
+          },
+          {
+            "id": "prop_sim_env_hatchback_mustard",
+            "position": [
+              -16.3,
+              0.07,
+              4.2
+            ],
+            "rotationY": 0
           }
         ],
         "route": [
@@ -44960,6 +44996,51 @@
             ],
             "rotationY": 3.141592654,
             "backdrop": true
+          },
+          {
+            "id": "prop_stripe_canopy",
+            "position": [
+              -3,
+              2.86,
+              -7.05
+            ],
+            "rotationY": 3.14159
+          },
+          {
+            "id": "prop_stripe_canopy",
+            "position": [
+              1,
+              2.86,
+              -7.05
+            ],
+            "rotationY": 3.14159
+          },
+          {
+            "id": "prop_city_taxi",
+            "position": [
+              2.4,
+              0.07,
+              -10.1
+            ],
+            "rotationY": -1.5708
+          },
+          {
+            "id": "prop_sim_env_planter_round",
+            "position": [
+              -4.6,
+              0.158,
+              -8.65
+            ],
+            "rotationY": 0.2
+          },
+          {
+            "id": "prop_fire_hydrant",
+            "position": [
+              2.6,
+              0.158,
+              -8.65
+            ],
+            "rotationY": 0
           }
         ],
         "route": [
@@ -50349,6 +50430,24 @@
               -0.05,
               12
             ]
+          },
+          {
+            "id": "prop_mailbox",
+            "position": [
+              5.35,
+              0.158,
+              12.7
+            ],
+            "rotationY": 3.14159
+          },
+          {
+            "id": "prop_sim_env_news_boxes",
+            "position": [
+              -1.65,
+              0.158,
+              12.7
+            ],
+            "rotationY": 0
           }
         ],
         "route": [
@@ -59191,6 +59290,24 @@
               13.85
             ],
             "rotationY": 0.6
+          },
+          {
+            "id": "prop_flower_bed",
+            "position": [
+              10.4,
+              0.158,
+              16
+            ],
+            "rotationY": 0
+          },
+          {
+            "id": "prop_flower_bed",
+            "position": [
+              15.6,
+              0.158,
+              16
+            ],
+            "rotationY": 0
           }
         ],
         "route": [
@@ -69870,6 +69987,33 @@
               -12.4
             ],
             "rotationY": -0.3
+          },
+          {
+            "id": "prop_city_taxi",
+            "position": [
+              -5.5,
+              0.07,
+              13.3
+            ],
+            "rotationY": -1.5708
+          },
+          {
+            "id": "prop_mailbox",
+            "position": [
+              -16.8,
+              0.158,
+              16.7
+            ],
+            "rotationY": 3.14159
+          },
+          {
+            "id": "prop_sim_env_coffee_cart",
+            "position": [
+              -14.6,
+              3.116,
+              -13.7
+            ],
+            "rotationY": 2.35
           }
         ],
         "route": [
@@ -81302,6 +81446,33 @@
             ],
             "rotationY": -1.570796327,
             "backdrop": true
+          },
+          {
+            "id": "prop_sim_env_bistro_set",
+            "position": [
+              -12,
+              0.158,
+              3.3
+            ],
+            "rotationY": 0.4
+          },
+          {
+            "id": "prop_fire_hydrant",
+            "position": [
+              -12.6,
+              0.158,
+              5.4
+            ],
+            "rotationY": 0
+          },
+          {
+            "id": "prop_city_taxi",
+            "position": [
+              -23.8,
+              3.028,
+              -13.45
+            ],
+            "rotationY": 1.5708
           }
         ],
         "route": [

@@ -4895,7 +4895,7 @@
           "prop_sim_env_park_seatwall": {
             "primary": "#9b8772",
             "skin": "#cfc2ac",
-            "hair": "#547751",
+            "hair": "#78b646",
             "accent": "#ad7954"
           },
           "prop_sim_env_orchard_sign": {
@@ -5121,10 +5121,10 @@
           },
           "prop_flower_stall": {
             "skin": "#d7bb95",
-            "hair": "#629364",
+            "hair": "#74b64c",
             "primary": "#5b8173",
             "secondary": "#423f3d",
-            "accent": "#bc596b",
+            "accent": "#f26882",
             "eye": "#d7a55c"
           },
           "prop_parasol_table": {
@@ -5532,14 +5532,14 @@
             "metal": "#a5aeb2"
           },
           "prop_sim_env_street_tree_round": {
-            "hair": "#4f8f55",
-            "primary": "#3d7445",
-            "secondary": "#5b4636"
+            "hair": "#78b842",
+            "primary": "#98ca4e",
+            "secondary": "#6a4f3b"
           },
           "prop_sim_env_street_tree_column": {
-            "hair": "#3f7a4a",
-            "primary": "#5a9452",
-            "secondary": "#5b4636"
+            "hair": "#6eb240",
+            "primary": "#92c44c",
+            "secondary": "#6a4f3b"
           },
           "prop_sim_env_tree_planter": {
             "accent": "#e7a0b0",
@@ -5550,14 +5550,14 @@
           "prop_sim_env_planter_long": {
             "skin": "#bdb8ac",
             "metal": "#7f8a8e",
-            "hair": "#4f8f55",
-            "primary": "#e86f5a"
+            "hair": "#72b444",
+            "primary": "#f26e58"
           },
           "prop_sim_env_planter_round": {
             "skin": "#c9bfae",
-            "hair": "#5a9a5c",
-            "primary": "#f0a04b",
-            "accent": "#e0708a"
+            "hair": "#76b848",
+            "primary": "#f4a448",
+            "accent": "#f06e88"
           },
           "prop_sim_env_paving_slabs": {
             "skin": "#b3b2ab",
@@ -5850,15 +5850,15 @@
             "hair": "#c8382e"
           },
           "prop_sim_env_street_tree_birch": {
-            "hair": "#7aa65a",
-            "primary": "#5c8e4e",
-            "skin": "#e4e0d4",
-            "secondary": "#3d3a36"
+            "hair": "#96c854",
+            "primary": "#7ab644",
+            "skin": "#e6e2d6",
+            "secondary": "#403c38"
           },
           "prop_sim_env_street_tree_locust": {
-            "hair": "#6d9a4e",
-            "primary": "#527f45",
-            "secondary": "#5a4838"
+            "hair": "#84be46",
+            "primary": "#a2ce56",
+            "secondary": "#68503c"
           },
           "prop_sim_env_lane_straight": {
             "secondary": "#565e62",
@@ -7325,7 +7325,7 @@
             "secondary": "#3a3f42",
             "skin": "#7a5a44",
             "primary": "#6b4a36",
-            "hair": "#4f8f55"
+            "hair": "#6eb448"
           },
           "prop_flower_bed": {
             "accent": "#e0708a"
@@ -7363,8 +7363,13 @@
             "primary": "#b67d52",
             "secondary": "#624838",
             "skin": "#e6d8c0",
-            "hair": "#4ea858",
-            "accent": "#f2748a"
+            "hair": "#6cb648",
+            "accent": "#f6708c"
+          },
+          "prop_park_tree": {
+            "hair": "#78b842",
+            "primary": "#98ca4e",
+            "secondary": "#6a4f3b"
           }
         }
       },

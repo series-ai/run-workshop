@@ -97,9 +97,10 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
     { presetId: 'sim_police', position: [-12.0, 0.158, 15.8], rotationY: -1.65, clip: 'Idle_Lantern_Loop', holdPhase: 0.55 },
     { presetId: 'sim_chef', position: [-15.8, 0.158, 16.5], rotationY: 2.85, clip: 'Idle_Lantern_Loop', holdPhase: 0.18 },
     { presetId: 'sim_builder', position: [-10.4, 0.158, 13.0], rotationY: -0.25, clip: 'Idle_Loop', holdPhase: 0.42 },
-    // Viaduct overlook terrace commuters framing the HOTEL skyline at route end.
-    { presetId: 'sim_student', position: [-13.4, 3.116, -13.4], rotationY: 2.45, clip: 'Idle_Loop', holdPhase: 0.35 },
+    // Viaduct overlook terrace commuters & coffee cart barista framing the HOTEL skyline at route end.
+    { presetId: 'sim_student', position: [-12.6, 3.116, -13.4], rotationY: 2.45, clip: 'Idle_Loop', holdPhase: 0.35 },
     { presetId: 'sim_courier', position: [-6.6, 3.116, -13.6], rotationY: -2.55, clip: 'Walk_Loop', holdPhase: 0.25 },
+    { presetId: 'sim_barista', position: [-14.2, 3.116, -14.4], rotationY: 2.15, clip: 'Idle_Talking_Loop', holdPhase: 0.4 },
   ],
   'sim/alder_exchange': [
     // Commuters & civic crew crossing the zebra crosswalk and foreground sidewalk.

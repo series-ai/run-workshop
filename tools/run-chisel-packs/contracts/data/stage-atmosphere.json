@@ -1989,6 +1989,26 @@
           "fg": "#b8fff0",
           "emissive": true,
           "style": "sign"
+        },
+        {
+          "id": "alder-station-exterior",
+          "position": [
+            0,
+            5.55,
+            -3.72
+          ],
+          "rotationY": 0,
+          "size": [
+            3.8,
+            0.62
+          ],
+          "bg": "#163250",
+          "border": "#f6c85a",
+          "text": "ALDER STATION",
+          "subtext": "CITY TRANSIT HUB",
+          "fg": "#fff9ec",
+          "emissive": false,
+          "style": "sign"
         }
       ]
     },
@@ -2041,6 +2061,26 @@
           "text": "HALDEN DINER",
           "subtext": "BURGERS · SHAKES",
           "fg": "#fff7e4",
+          "emissive": false,
+          "style": "sign"
+        },
+        {
+          "id": "halden-bakery-right",
+          "position": [
+            -13.5,
+            2.82,
+            16.82
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            2.35,
+            0.44
+          ],
+          "bg": "#1f4f44",
+          "border": "#f4c65e",
+          "text": "HALDEN BAKERY",
+          "subtext": "COFFEE · PASTRIES",
+          "fg": "#fff8e6",
           "emissive": false,
           "style": "sign"
         }
@@ -2342,6 +2382,26 @@
           "fg": "#fff6e4",
           "emissive": false,
           "style": "sign"
+        },
+        {
+          "id": "bellwater-quay-bakery",
+          "position": [
+            -25.55,
+            2.75,
+            3.8
+          ],
+          "rotationY": 1.5708,
+          "size": [
+            2.2,
+            0.44
+          ],
+          "bg": "#963226",
+          "border": "#f6cc68",
+          "text": "QUAY BAKERY",
+          "subtext": "FRESH BREAD · COFFEE",
+          "fg": "#fff8e6",
+          "emissive": false,
+          "style": "sign"
         }
       ]
     },
@@ -2500,6 +2560,26 @@
           "fg": "#f2f9ff",
           "emissive": true,
           "style": "sign"
+        },
+        {
+          "id": "kestrel-park-gate",
+          "position": [
+            13,
+            2.66,
+            15.98
+          ],
+          "rotationY": 0,
+          "size": [
+            1.65,
+            0.34
+          ],
+          "bg": "#23523c",
+          "border": "#f4c864",
+          "text": "KESTREL PARK",
+          "subtext": "CITY GARDEN",
+          "fg": "#fff8e4",
+          "emissive": false,
+          "style": "sign"
         }
       ]
     },
@@ -2563,6 +2643,46 @@
           "subtext": "HOT DOGS · TACOS",
           "fg": "#fff8e6",
           "emissive": false,
+          "style": "sign"
+        },
+        {
+          "id": "marrow-gelato-sign",
+          "position": [
+            -11.5,
+            2.76,
+            15.45
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            2.2,
+            0.44
+          ],
+          "bg": "#8c2d52",
+          "border": "#ffd670",
+          "text": "SWEET GELATO",
+          "subtext": "CONES · SHAKES",
+          "fg": "#fff8ec",
+          "emissive": false,
+          "style": "sign"
+        },
+        {
+          "id": "marrow-skyline-billboard",
+          "position": [
+            -25.5,
+            9.8,
+            -4.4
+          ],
+          "rotationY": 1.5708,
+          "size": [
+            4.2,
+            1.65
+          ],
+          "bg": "#1b6ca8",
+          "border": "#ffd15c",
+          "text": "CITY LIFE",
+          "subtext": "DOWNTOWN MARROW",
+          "fg": "#ffffff",
+          "emissive": true,
           "style": "sign"
         }
       ]
