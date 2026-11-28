@@ -242,6 +242,44 @@ input[type='range'] {
   gap: 6px;
 }
 
+.json-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.json-textarea {
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  background: #0a1019;
+  color: #cfe4ff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.json-textarea:focus {
+  outline: none;
+  border-color: var(--accent-2);
+}
+
+.json-status {
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.json-status.ok {
+  color: var(--good);
+}
+
+.json-status.err {
+  color: var(--bad);
+}
+
 .pill-btn {
   padding: 5px 10px;
   border-radius: 999px;
