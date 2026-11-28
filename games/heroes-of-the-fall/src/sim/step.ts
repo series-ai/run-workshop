@@ -26,6 +26,8 @@ import {
   clampStratagemTarget,
   getEffectiveThrowRangePx,
   HERO_CHASSIS,
+  HERO_FACTIONS,
+  HEROES_BY_FACTION,
   isqrtInt,
   MAX_CHARGE,
   SIM_TICK_RATE,
@@ -329,8 +331,14 @@ export function createInitialGameState(
   coopBotCount = 3,
 ): HeroesFallState {
   let nextId = 1
-  const otherChassis = HERO_CHASSIS.map((c) => c.id).filter((id) => id !== playerChassis)
-  const chassisOrder: HeroChassisId[] = [playerChassis, ...otherChassis]
+  // Pick 3 Co-Op bot allies from other factions using deterministic seed rotation so squads stay diverse!
+  const p0Def = CHASSIS_BY_ID[playerChassis]
+  const otherFactions = HERO_FACTIONS.map((f) => f.id).filter((f) => f !== p0Def.faction)
+  const botChassis: HeroChassisId[] = otherFactions.slice(0, 3).map((fid, i) => {
+    const pool = HEROES_BY_FACTION[fid]
+    return pool[(sector.seed + i) % pool.length]!.id
+  })
+  const chassisOrder: HeroChassisId[] = [playerChassis, ...botChassis]
   const seatCount = Math.max(1, Math.min(4, 1 + coopBotCount))
 
   const seats: SeatState[] = []
@@ -371,7 +379,7 @@ export function createInitialGameState(
       kind: 'hero',
       spriteId: ch.spriteId,
       twoLayer: ch.twoLayer,
-      isAir: false,
+      isAir: ch.isAir,
       armor: ch.armor,
       xFx: hx * FX,
       yFx: hy * FX,
@@ -804,7 +812,7 @@ export function stepHeroesFall(
           kind: 'hero',
           spriteId: ch.spriteId,
           twoLayer: ch.twoLayer,
-          isAir: false,
+          isAir: ch.isAir,
           armor: ch.armor,
           xFx: Math.max(20, Math.min(WORLD_W - 20, rx)) * FX,
           yFx: Math.max(20, Math.min(WORLD_H - 20, ry)) * FX,
@@ -872,7 +880,7 @@ export function stepHeroesFall(
         )
         const tx = clamped.x
         const ty = clamped.y
-        const calldown = seat.chassis === 'siege-tech' ? ((def.calldownTicks * 85) / 100) | 0 : def.calldownTicks
+        const calldown = ((def.calldownTicks * CHASSIS_BY_ID[seat.chassis].calldownPct) / 100) | 0
         beacons.push({
           id: nextId++,
           seatIndex: sIdx,
@@ -1329,17 +1337,17 @@ export function stepHeroesFall(
       rangePx = 58
       speedFx = 390
       damage = 11
-      // Vanguard Marshal perk: +20% fire rate for nearby allied troopers!
-      const nearMarshal =
+      // Command Aura perk: +20% fire rate for nearby allied troopers!
+      const nearCommander =
         u.seatIndex >= 0 &&
-        seats[u.seatIndex]?.chassis === 'marshal' &&
+        CHASSIS_BY_ID[seats[u.seatIndex]!.chassis].squadAura &&
         units.some(
           (h) =>
             h.id === seats[u.seatIndex]!.heroUnitId &&
             h.hp > 0 &&
             ((h.xFx >> 8) - ux) * ((h.xFx >> 8) - ux) + ((h.yFx >> 8) - uy) * ((h.yFx >> 8) - uy) <= 64 * 64,
         )
-      atkPeriod = nearMarshal ? 15 : 19
+      atkPeriod = nearCommander ? 15 : 19
       armorPen = 'light'
     } else if (u.kind === 'tank') {
       rangePx = 88
@@ -1519,18 +1527,18 @@ export function stepHeroesFall(
           } else {
             const d = isqrt(ad2) || 1
             const heroDef = u.kind === 'hero' && u.seatIndex >= 0 ? CHASSIS_BY_ID[seats[u.seatIndex]!.chassis] : null
-            const pSpdFx = u.kind === 'tank' || heroDef?.id === 'siege-tech' ? 1100 : 1450
-            const flight = Math.max(3, Math.min(18, Math.trunc((d * FX) / pSpdFx)))
             const projKind: SimProjectile['kind'] =
               u.team === 'eldritch'
                 ? u.kind === 'E08'
                   ? 'void-lance'
                   : 'eldritch-bolt'
-                : heroDef?.id === 'rift-exorcist'
-                  ? 'void-lance'
-                  : u.kind === 'tank' || heroDef?.id === 'siege-tech'
+                : heroDef
+                  ? heroDef.projectileKind
+                  : u.kind === 'tank'
                     ? 'shell'
                     : 'bullet'
+            const pSpdFx = projKind === 'shell' ? 1100 : 1450
+            const flight = Math.max(3, Math.min(18, Math.trunc((d * FX) / pSpdFx)))
             const projColor =
               u.team === 'eldritch'
                 ? u.kind === 'E04' || u.kind === 'E06'
@@ -1541,6 +1549,7 @@ export function stepHeroesFall(
                   : u.kind === 'tank'
                     ? '#ff9d3b'
                     : '#ffe17a'
+            const isInstantBeam = projKind === 'void-lance' || projKind === 'tesla-arc'
             projectiles.push({
               id: nextId++,
               team: u.team,
@@ -1551,7 +1560,7 @@ export function stepHeroesFall(
               tyFx: ty * FX,
               vxFx: Math.trunc(((tx * FX) - u.xFx) / flight),
               vyFx: Math.trunc(((ty * FX) - u.yFx) / flight),
-              ticksLeft: projKind === 'void-lance' && u.team === 'ally' ? 5 : flight,
+              ticksLeft: isInstantBeam && u.team === 'ally' ? 5 : flight,
               damage,
               armorPen,
               color: projColor,
@@ -1576,8 +1585,8 @@ export function stepHeroesFall(
       continue
     }
     if (p.damage <= 0) continue
-    const px = (p.kind === 'void-lance' ? p.txFx : p.xFx) >> 8
-    const py = (p.kind === 'void-lance' ? p.tyFx : p.yFx) >> 8
+    const px = (p.kind === 'void-lance' || p.kind === 'tesla-arc' ? p.txFx : p.xFx) >> 8
+    const py = (p.kind === 'void-lance' || p.kind === 'tesla-arc' ? p.tyFx : p.yFx) >> 8
 
     let hit = false
     for (const u of units) {

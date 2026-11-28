@@ -386,21 +386,20 @@ function main(): void {
     writeFileSync(resolve(OUT_DIR, `proof-8way-${f}.png`), encodePNG(proof));
   }
 
-  // 3b. Dedicated 5-Faction Hero Commanders proof sheet (Idle + Attack A1 rows at 3x zoom!)
-  {
-    const heroEntries = HERO_RIGS.map((r) => manifest.find((m) => m.id === r.id)!);
-    const cellW = 72;
-    const cellH = 66;
+  // 3b. Dedicated 5-per-Faction Hero Commanders proof sheets (Idle + Attack A1 at 3x zoom!)
+  const renderHeroProof = (entries: readonly RosterManifestEntry[], outFile: string, zoom = 3): void => {
+    const cellW = zoom === 3 ? 72 : 54;
+    const cellH = zoom === 3 ? 66 : 48;
     const pad = 2;
     const labelW = 46;
-    const totalRows = heroEntries.length * 2;
+    const totalRows = entries.length * 2;
     const proof = createSurface(
       labelW + 8 * cellW + 9 * pad,
       totalRows * cellH + (totalRows + 1) * pad,
       hexToU32('#0d1018'),
     );
-    for (let i = 0; i < heroEntries.length; i++) {
-      const ent = heroEntries[i]!;
+    for (let i = 0; i < entries.length; i++) {
+      const ent = entries[i]!;
       const info = sheetsById.get(ent.id)!;
       const [cA, cB, badgeCol] = bgMap[ent.faction];
       for (const [subRow, colIdx] of [[0, 0], [1, 6]] as const) {
@@ -416,12 +415,54 @@ function main(): void {
             }
           }
           const frame = cropCell(info.sheet, colIdx, d, info.cellW, info.cellH);
-          const z = 3;
-          const ox = cx + Math.floor((cellW - frame.width * z) / 2);
-          const oy = cy + Math.floor((cellH - frame.height * z) / 2);
-          drawEllipse(proof, cx + Math.floor(cellW / 2), oy + frame.height * z - 6, Math.floor(frame.width * 1.1), 5, SHADOW_GROUND);
-          blitScaled(proof, frame, ox, oy, z);
+          const ox = cx + Math.floor((cellW - frame.width * zoom) / 2);
+          const oy = cy + Math.floor((cellH - frame.height * zoom) / 2);
+          drawEllipse(proof, cx + Math.floor(cellW / 2), oy + frame.height * zoom - (ent.layer === 'air' ? 2 : 6), Math.floor(frame.width * (zoom * 0.36)), 5, SHADOW_GROUND);
+          blitScaled(proof, frame, ox, oy - (ent.layer === 'air' ? 3 : 0), zoom);
         }
+      }
+    }
+    writeFileSync(resolve(OUT_DIR, outFile), encodePNG(proof));
+  };
+
+  const allHeroEntries = HERO_RIGS.map((r) => manifest.find((m) => m.id === r.id)!);
+  for (const f of ['vanguard', 'solaris', 'kraxen', 'neutral', 'eldritch'] as const) {
+    renderHeroProof(
+      allHeroEntries.filter((e) => e.faction === f),
+      `proof-8way-heroes-${f}.png`,
+      3,
+    );
+  }
+  // Compact master 25-Hero showcase sheet (25 rows x 8 headings idle at 2x zoom!)
+  {
+    const cellW = 48;
+    const cellH = 42;
+    const pad = 2;
+    const labelW = 42;
+    const proof = createSurface(
+      labelW + 8 * cellW + 9 * pad,
+      allHeroEntries.length * cellH + (allHeroEntries.length + 1) * pad,
+      hexToU32('#0d1018'),
+    );
+    for (let r = 0; r < allHeroEntries.length; r++) {
+      const ent = allHeroEntries[r]!;
+      const info = sheetsById.get(ent.id)!;
+      const [cA, cB, badgeCol] = bgMap[ent.faction];
+      const cy = pad + r * (cellH + pad);
+      fillRect(proof, pad, cy, labelW - pad, cellH, hexToU32('#141925'));
+      drawBadgeText(proof, ent.id, pad + 5, cy + Math.floor((cellH - 10) / 2), 2, badgeCol);
+      for (let d = 0; d < 8; d++) {
+        const cx = labelW + pad + d * (cellW + pad);
+        for (let py = 0; py < cellH; py += 8) {
+          for (let px = 0; px < cellW; px += 8) {
+            fillRect(proof, cx + px, cy + py, Math.min(8, cellW - px), Math.min(8, cellH - py), (((px >> 3) + (py >> 3)) & 1) ? cB : cA);
+          }
+        }
+        const frame = cropCell(info.sheet, 0, d, info.cellW, info.cellH);
+        const ox = cx + Math.floor((cellW - frame.width * 2) / 2);
+        const oy = cy + Math.floor((cellH - frame.height * 2) / 2);
+        drawEllipse(proof, cx + Math.floor(cellW / 2), oy + frame.height * 2 - (ent.layer === 'air' ? 1 : 4), Math.max(8, Math.floor(frame.width * 0.72)), 4, SHADOW_GROUND);
+        blitScaled(proof, frame, ox, oy - (ent.layer === 'air' ? 2 : 0), 2);
       }
     }
     writeFileSync(resolve(OUT_DIR, 'proof-8way-heroes.png'), encodePNG(proof));

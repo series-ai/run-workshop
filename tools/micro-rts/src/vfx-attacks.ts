@@ -542,12 +542,36 @@ export const UNIT_ATTACK_CATALOG: readonly UnitAttackProfile[] = [
   { id: 'E07', archetype: 'hitscan_burst', colorTheme: 'plasma', burstCount: 3 },
   { id: 'E08', archetype: 'beam_ramp', colorTheme: 'plasma', rampTiers: [1, 2, 4] },
 
-  // FACTION HERO COMMANDERS (5)
+  // FACTION HERO COMMANDERS (25 = 5 per faction!)
   { id: 'HV1', archetype: 'hitscan_burst', colorTheme: 'kinetic', burstCount: 3 },
+  { id: 'HV2', archetype: 'hitscan_burst', colorTheme: 'plasma', burstCount: 4 },
+  { id: 'HV3', archetype: 'rail_pierce', colorTheme: 'plasma' },
+  { id: 'HV4', archetype: 'explosive_aoe', colorTheme: 'kinetic', aoeRadiusPx: 10 },
+  { id: 'HV5', archetype: 'cone_flame', colorTheme: 'flame', aoeRadiusPx: 10, leavesHazard: 'burn' },
+
   { id: 'HS1', archetype: 'rail_pierce', colorTheme: 'plasma' },
+  { id: 'HS2', archetype: 'beam_ramp', colorTheme: 'plasma', rampTiers: [1, 2.0, 3.4] },
+  { id: 'HS3', archetype: 'melee', colorTheme: 'plasma' },
+  { id: 'HS4', archetype: 'chain_arc', colorTheme: 'plasma', chainBounces: 3 },
+  { id: 'HS5', archetype: 'melee', colorTheme: 'plasma', aoeRadiusPx: 9 },
+
   { id: 'HK1', archetype: 'projectile_dot', colorTheme: 'acid', aoeRadiusPx: 8 },
+  { id: 'HK2', archetype: 'projectile_dot', colorTheme: 'acid', aoeRadiusPx: 11, leavesHazard: 'acid_pool' },
+  { id: 'HK3', archetype: 'ballistic_arc', colorTheme: 'acid', aoeRadiusPx: 12, leavesHazard: 'acid_pool' },
+  { id: 'HK4', archetype: 'melee', colorTheme: 'acid' },
+  { id: 'HK5', archetype: 'support_utility', colorTheme: 'acid', aoeRadiusPx: 12 },
+
   { id: 'HN1', archetype: 'explosive_aoe', colorTheme: 'flame', aoeRadiusPx: 12, leavesHazard: 'scorch' },
+  { id: 'HN2', archetype: 'hitscan_burst', colorTheme: 'kinetic', burstCount: 4 },
+  { id: 'HN3', archetype: 'melee', colorTheme: 'flame', aoeRadiusPx: 10 },
+  { id: 'HN4', archetype: 'chain_arc', colorTheme: 'emp', chainBounces: 3 },
+  { id: 'HN5', archetype: 'rail_pierce', colorTheme: 'kinetic' },
+
   { id: 'HE1', archetype: 'beam_ramp', colorTheme: 'emp', rampTiers: [1, 1.8, 3.0] },
+  { id: 'HE2', archetype: 'beam_ramp', colorTheme: 'plasma', rampTiers: [1, 2.2, 3.8], aoeRadiusPx: 10 },
+  { id: 'HE3', archetype: 'rail_pierce', colorTheme: 'emp' },
+  { id: 'HE4', archetype: 'chain_arc', colorTheme: 'emp', chainBounces: 3 },
+  { id: 'HE5', archetype: 'melee', colorTheme: 'emp', aoeRadiusPx: 10 },
 
   // NEUTRALS (12)
   { id: 'N01', archetype: 'melee', colorTheme: 'earth' },

@@ -10,7 +10,7 @@ import {
 import { FOG_EXPLORED, FOG_UNEXPLORED, FOG_VISIBLE } from '../sim/fogOfWar'
 import { MAP_TILES_H, MAP_TILES_W, TILE_PX, WORLD_H, WORLD_W, type GeneratedSector } from '../sim/sectorGen'
 import { resolveHeroThrowInfo, type HeroesFallState, type SimUnit } from '../sim/step'
-import { CHASSIS_BY_ID, clampStratagemTarget, STRATAGEM_BY_ID, type StratagemId } from '../sim/stratagems'
+import { CHASSIS_BY_ID, clampStratagemTarget, HERO_CHASSIS, STRATAGEM_BY_ID, type StratagemId } from '../sim/stratagems'
 import { drawPixelLine, useSpriteBatch } from '../spriteCache'
 import { bakeSectorTerrain } from './terrainBaker'
 
@@ -177,7 +177,7 @@ export function BattleCanvas({
       if (b?.stateSheet) paths.add(b.stateSheet)
     }
     const neededUnits = [
-      'HV1', 'HS1', 'HK1', 'HN1', 'HE1',
+      ...HERO_CHASSIS.map((h) => h.spriteId),
       'V04', 'V12', 'V16', 'V17', 'S12', 'S16',
       'E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08',
       'K01', 'K04', 'K05', 'K10', 'K14', 'K17', 'K19', 'K20',

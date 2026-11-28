@@ -1,22 +1,47 @@
-import { useEffect, useRef, useState } from 'react'
-import type { PlanetThemeId } from '../catalog'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { LEAF_2D, type HotfCatalog, type PlanetThemeId, type RosterUnitEntry } from '../catalog'
 import { FOG_EXPLORED, FOG_VISIBLE } from '../sim/fogOfWar'
 import { MAP_TILES_H, MAP_TILES_W, WORLD_H, WORLD_W, type GeneratedSector } from '../sim/sectorGen'
 import type { HeroesFallState } from '../sim/step'
 import {
   CHASSIS_BY_ID,
-  HERO_CHASSIS,
+  HERO_FACTIONS,
+  HEROES_BY_FACTION,
   MAX_CHARGE,
   SIM_TICK_RATE,
   STRATAGEM_BY_ID,
   type HeroChassisId,
+  type HeroFactionId,
   type StratagemId,
 } from '../sim/stratagems'
 import type { DragTargetPreview } from '../render/BattleCanvas'
-import { BiomeIcon, BrandMark, ChassisIcon, HudIcon, StratagemIcon } from './Icons'
+import { useSpriteBatch } from '../spriteCache'
+import { BiomeIcon, BrandMark, FactionIcon, HudIcon, StratagemIcon } from './Icons'
 import { TutorialOverlay } from './TutorialOverlay'
 
+/** Crisp nearest-neighbor 2x pixel-art preview of a Hero Commander's SE idle frame. */
+function HeroSpriteThumb({ entry, img }: { readonly entry: RosterUnitEntry | undefined; readonly img: HTMLImageElement | undefined }) {
+  const ref = useRef<HTMLCanvasElement | null>(null)
+  useEffect(() => {
+    const c = ref.current
+    if (!c) return
+    const ctx = c.getContext('2d')
+    if (!ctx) return
+    ctx.clearRect(0, 0, c.width, c.height)
+    if (!entry || !img) return
+    ctx.imageSmoothingEnabled = false
+    const sx = 0
+    const sy = 3 * entry.cellH // Row 3 = SE iconic 3/4 hero angle
+    const scale = Math.max(1, Math.min(2, Math.floor(Math.min(c.width / entry.cellW, c.height / entry.cellH))))
+    const dw = entry.cellW * scale
+    const dh = entry.cellH * scale
+    ctx.drawImage(img, sx, sy, entry.cellW, entry.cellH, Math.floor((c.width - dw) / 2), Math.floor((c.height - dh) / 2), dw, dh)
+  }, [entry, img])
+  return <canvas ref={ref} width={32} height={32} className="md-hero-sprite" aria-hidden="true" />
+}
+
 interface HudOverlayProps {
+  readonly catalog: HotfCatalog
   readonly state: HeroesFallState
   readonly sector: GeneratedSector
   readonly cameraRef: React.MutableRefObject<{ x: number; y: number; zoom: number; shake: number; manualUntil: number }>
@@ -74,6 +99,7 @@ function formatClock(frames: number): string {
 }
 
 export function HudOverlay({
+  catalog,
   state,
   sector,
   cameraRef,
@@ -103,6 +129,24 @@ export function HudOverlay({
   const menuBtnRef = useRef<HTMLButtonElement | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [hoverSlot, setHoverSlot] = useState<number | null>(null)
+  const [heroFactionTab, setHeroFactionTab] = useState<HeroFactionId>(() => CHASSIS_BY_ID[chassis].faction)
+
+  useEffect(() => {
+    setHeroFactionTab(CHASSIS_BY_ID[chassis].faction)
+  }, [chassis])
+
+  // Load crisp pixel-art sprite sheets for the 5 Heroes in the active faction tab (only while drawer is open)
+  const tabHeroes = HEROES_BY_FACTION[heroFactionTab]
+  const thumbRefs = useMemo(() => {
+    if (!menuOpen) return []
+    const refs: Array<{ leafId: string; path: string }> = []
+    for (const h of tabHeroes) {
+      const entry = catalog.unitsById.get(h.spriteId)
+      if (entry) refs.push({ leafId: LEAF_2D, path: entry.sheet })
+    }
+    return refs
+  }, [menuOpen, tabHeroes, catalog])
+  const thumbImgs = useSpriteBatch(thumbRefs)
 
   // Close the Mission Menu on an outside press or Escape.
   useEffect(() => {
@@ -345,23 +389,48 @@ export function HudOverlay({
                 ))}
               </div>
 
-              <span className="md-label">Faction hero</span>
-              <div className="md-grid heroes">
-                {HERO_CHASSIS.map((ch) => (
+              <span className="md-label">Faction heroes (5 per faction)</span>
+              <div className="md-faction-tabs" role="tablist" aria-label="Hero faction">
+                {HERO_FACTIONS.map((f) => (
                   <button
-                    key={ch.id}
+                    key={f.id}
                     type="button"
-                    className={`md-opt md-hero ${chassis === ch.id ? 'active' : ''}`}
-                    style={{ '--chassis-accent': ch.accent } as React.CSSProperties}
-                    onClick={() => onSelectChassis(ch.id)}
-                    title={`${ch.name} (${ch.factionName}) · Throw ${ch.throwRangePx}px · ${ch.perk}`}
-                    aria-pressed={chassis === ch.id}
+                    role="tab"
+                    aria-selected={heroFactionTab === f.id}
+                    className={`md-ftab ${heroFactionTab === f.id ? 'active' : ''}`}
+                    style={{ '--faction-accent': f.accent } as React.CSSProperties}
+                    onClick={() => setHeroFactionTab(f.id)}
+                    title={`${f.label} — 5 unique Heroes`}
                   >
-                    <ChassisIcon id={ch.id} size={13} />
-                    <span className="md-hero-name">{ch.shortName}</span>
-                    <span className="md-hero-faction">{ch.factionName}</span>
+                    <FactionIcon id={f.id} size={12} />
+                    <span>{f.shortLabel}</span>
                   </button>
                 ))}
+              </div>
+
+              <div className="md-hero-list">
+                {tabHeroes.map((ch) => {
+                  const unitEntry = catalog.unitsById.get(ch.spriteId)
+                  const img = unitEntry ? thumbImgs.get(unitEntry.sheet) : undefined
+                  return (
+                    <button
+                      key={ch.id}
+                      type="button"
+                      className={`md-opt md-hero-row ${chassis === ch.id ? 'active' : ''}`}
+                      style={{ '--chassis-accent': ch.accent } as React.CSSProperties}
+                      onClick={() => onSelectChassis(ch.id)}
+                      title={`${ch.name} (${ch.factionName}) · Throw ${ch.throwRangePx}px · ${ch.perk}`}
+                      aria-pressed={chassis === ch.id}
+                    >
+                      <HeroSpriteThumb entry={unitEntry} img={img} />
+                      <span className="md-hero-meta">
+                        <span className="md-hero-name">{ch.shortName}</span>
+                        <span className="md-hero-faction">{ch.roleTag}</span>
+                      </span>
+                      <span className="md-hero-range tnum">{ch.throwRangePx}px</span>
+                    </button>
+                  )
+                })}
               </div>
               <p className="md-hero-perk">
                 <b>{CHASSIS_BY_ID[chassis].name}</b> · {CHASSIS_BY_ID[chassis].perk}

@@ -9,6 +9,8 @@ import {
   clampStratagemTarget,
   getEffectiveThrowRangePx,
   HERO_CHASSIS,
+  HERO_FACTIONS,
+  HEROES_BY_FACTION,
   HIGH_GROUND_THROW_BONUS_PX,
   RECON_FLARE_RANGE_BONUS_PX,
   STRATAGEM_BY_ID,
@@ -125,19 +127,23 @@ describe('Heroes of the Fall — 96x64 Cohesive WFC, Stratagems, Fog of War & Sy
     expect(hydrated.fogLive[sector.dropzone.ty * 96 + sector.dropzone.tx]).toBeGreaterThanOrEqual(FOG_EXPLORED)
   })
 
-  it('spawns all 5 unique faction Heroes with distinct sprites and enforces Hero throw/summon range clamping', () => {
+  it('spawns all 25 unique faction Heroes (5 per faction) with distinct sprites and enforces Hero throw/summon range clamping', () => {
     const sector = generateSectorMap('temperate', 17, MOCK_OBJECTS)
-    expect(HERO_CHASSIS.length).toBe(5)
-    const uniqueFactions = new Set(HERO_CHASSIS.map((h) => h.faction))
+    expect(HERO_FACTIONS.length).toBe(5)
+    expect(HERO_CHASSIS.length).toBe(25)
+    for (const f of HERO_FACTIONS) {
+      expect(HEROES_BY_FACTION[f.id].length).toBe(5)
+    }
     const uniqueSprites = new Set(HERO_CHASSIS.map((h) => h.spriteId))
-    expect(uniqueFactions.size).toBe(5)
-    expect(uniqueSprites.size).toBe(5)
+    expect(uniqueSprites.size).toBe(25)
+    expect(HERO_CHASSIS.filter((h) => h.twoLayer).length).toBe(5)
 
     for (const ch of HERO_CHASSIS) {
       const st = createInitialGameState(sector, ch.id, 3)
       const p0Hero = st.units.find((u) => u.id === st.seats[0]!.heroUnitId)!
       expect(p0Hero.spriteId).toBe(ch.spriteId)
       expect(p0Hero.twoLayer).toBe(ch.twoLayer)
+      expect(p0Hero.isAir).toBe(ch.isAir)
       // All 4 Co-Op squad seats get distinct Hero Commanders
       expect(new Set(st.seats.map((s) => s.chassis)).size).toBe(4)
     }

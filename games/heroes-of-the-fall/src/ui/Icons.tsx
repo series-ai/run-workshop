@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { PlanetThemeId } from '../catalog'
-import type { HeroChassisId, StratagemId } from '../sim/stratagems'
+import type { HeroFactionId, StratagemId } from '../sim/stratagems'
 
 /**
  * Custom geometric inline SVG icon set for the Heroes of the Fall tactical console.
@@ -306,41 +306,41 @@ export function BiomeIcon({ theme, size = 16, className }: { readonly theme: Pla
 }
 
 /* ------------------------------------------------------------------ */
-/* Hero Chassis emblems (16x16 viewBox)                                */
+/* Faction Crest emblems (16x16 viewBox)                              */
 /* ------------------------------------------------------------------ */
 
-const CHASSIS_PATHS: Record<HeroChassisId, ReactNode> = {
-  // Vanguard Marshal: rank shield with double chevron
-  marshal: (
+const FACTION_PATHS: Record<HeroFactionId, ReactNode> = {
+  // Vanguard: rank shield with double chevron
+  vanguard: (
     <>
       <path d="M8 1 14 3.5V8c0 3.5-2.6 5.8-6 7-3.4-1.2-6-3.5-6-7V3.5z" {...S} strokeWidth={1.3} />
       <path d="M4.5 6.5 8 9l3.5-2.5M4.5 9.5 8 12l3.5-2.5" {...S} strokeWidth={1.3} />
     </>
   ),
-  // Solaris Archon: radiant halo cross
-  templar: (
+  // Solaris: radiant halo cross
+  solaris: (
     <>
       <circle cx="8" cy="8" r="5.6" {...S} strokeWidth={1.1} />
       <path d="M6.6 1h2.8v5.6H15v2.8H9.4V15H6.6V9.4H1V6.6h5.6z" fill="currentColor" stroke="none" />
     </>
   ),
-  // Kraxen Brood-Alpha: horned mantis claw crest
-  'brood-alpha': (
+  // Kraxen: horned mantis claw crest
+  kraxen: (
     <>
       <path d="M2 13 4.5 5 8 8.5 11.5 5 14 13 11 10.5 8 14 5 10.5z" fill="currentColor" stroke="none" />
       <path d="M3 3 6.2 6.2M13 3 9.8 6.2M8 1.5v4" {...S} strokeWidth={1.4} />
     </>
   ),
-  // Frontier Iron-Warden: armored forge hexagon
-  'siege-tech': (
+  // Frontier (Neutral): armored forge hexagon
+  neutral: (
     <>
       <path d="M8 1 14 4.5v7L8 15l-6-3.5v-7z" fill="currentColor" stroke="none" />
       <circle cx="8" cy="8" r="2.6" fill="#05060c" stroke="none" />
       <path d="M8 5.4v5.2M5.4 8h5.2" stroke="currentColor" strokeWidth={1} />
     </>
   ),
-  // Hollow Rift-Exorcist: fractured rift halo & void scythe
-  'rift-exorcist': (
+  // Hollow Choir (Eldritch): fractured rift halo & void scythe
+  eldritch: (
     <>
       <path d="M3.5 12.5A6 6 0 1 1 12.5 12.5" {...S} strokeWidth={1.2} />
       <path d="M8 2.5v11.5" {...S} strokeWidth={1.4} />
@@ -350,10 +350,10 @@ const CHASSIS_PATHS: Record<HeroChassisId, ReactNode> = {
   ),
 }
 
-export function ChassisIcon({ id, size = 16, className }: { readonly id: HeroChassisId; readonly size?: number; readonly className?: string }) {
+export function FactionIcon({ id, size = 14, className }: { readonly id: HeroFactionId; readonly size?: number; readonly className?: string }) {
   return (
     <svg className={className} width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      {CHASSIS_PATHS[id]}
+      {FACTION_PATHS[id]}
     </svg>
   )
 }

@@ -239,6 +239,7 @@ export function App() {
         screenToWorldRef={screenToWorldRef}
       />
       <HudOverlay
+        catalog={catalog}
         state={hudState}
         sector={sector}
         cameraRef={cameraRef}
