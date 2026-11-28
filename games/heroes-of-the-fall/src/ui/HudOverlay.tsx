@@ -23,11 +23,13 @@ import {
   type HeroChassisId,
   type HeroFactionId,
   type PassiveModId,
+  type StratagemArrow,
   type StratagemId,
 } from '../sim/stratagems'
 import type { DragTargetPreview } from '../render/BattleCanvas'
 import { useSpriteBatch } from '../spriteCache'
-import { BiomeIcon, BrandMark, FactionIcon, HudIcon, PassiveIcon, StratagemIcon } from './Icons'
+import { ArrowGlyph, BiomeIcon, BrandMark, FactionIcon, HudIcon, PassiveIcon, StratagemIcon } from './Icons'
+import { TerminalOverlay, type ActiveTerminalSession } from './TerminalOverlay'
 import { TutorialOverlay } from './TutorialOverlay'
 
 /** Crisp nearest-neighbor 2x pixel-art preview of a Hero Commander's SE idle frame. */
@@ -102,6 +104,11 @@ interface HudOverlayProps {
   readonly onCloseSquadModal: () => void
   readonly onJoinSquadCode: (rawCode: string) => SquadInviteParams | null
   readonly onShareSquad: () => Promise<{ readonly method: 'sdk' | 'clipboard' | 'code'; readonly url: string; readonly code: string }>
+  readonly activeTerminal: ActiveTerminalSession | null
+  readonly dialBuffer: readonly StratagemArrow[]
+  readonly onOpenTerminal: (sp: Extract<SpecialStratagemSlot, { readonly kind: 'instant' }>) => void
+  readonly onCloseTerminal: () => void
+  readonly onCompleteTerminal: (action: RedeemActionId) => void
 }
 
 const BIOME_BUTTONS: ReadonlyArray<{ readonly id: PlanetThemeId; readonly label: string }> = [
@@ -192,6 +199,11 @@ export function HudOverlay({
   onCloseSquadModal,
   onJoinSquadCode,
   onShareSquad,
+  activeTerminal,
+  dialBuffer,
+  onOpenTerminal,
+  onCloseTerminal,
+  onCompleteTerminal,
 }: HudOverlayProps) {
   const minimapRef = useRef<HTMLCanvasElement | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
@@ -484,12 +496,19 @@ export function HudOverlay({
   const objective = (() => {
     if (state.phase === 'extracting') {
       return (
-        <div className="pill objective extracting" title="Hold the golden Extraction Pad">
+        <div
+          className="pill objective extracting"
+          title={state.extractionArmed ? 'Hold the golden Extraction Pad' : 'Reach Extraction Pad and calibrate the Beacon Terminal'}
+        >
           <HudIcon name="extract" size={13} className="obj-icon" />
-          <span className="pill-value tnum">{formatSeconds(state.extractTicksLeft)}s</span>
-          <span className="obj-progress">
-            <span style={{ width: `${extractPct}%` }} />
+          <span className="pill-value tnum">
+            {state.extractionArmed ? `${formatSeconds(state.extractTicksLeft)}s` : 'BEACON'}
           </span>
+          {state.extractionArmed && (
+            <span className="obj-progress">
+              <span style={{ width: `${extractPct}%` }} />
+            </span>
+          )}
         </div>
       )
     }
@@ -1137,7 +1156,39 @@ export function HudOverlay({
       {/* ---------------- Bottom Loadout Dock + Dynamic Special Stratagems Rail ---------------- */}
       {!ended && (
         <footer className="dock-stack">
-          {focusDef && (
+          {dialBuffer.length > 0 && !activeTerminal && (
+            <div className="dial-strip" role="status" aria-label="Stratagem directional dial">
+              <span className="dial-label">DIAL</span>
+              <span className="dial-arrows">
+                {dialBuffer.map((dir, i) => (
+                  <span key={i} className="dial-arrow-pip">
+                    <ArrowGlyph dir={dir} size={11} />
+                  </span>
+                ))}
+              </span>
+              <span className="dial-matches">
+                {seat0.loadout
+                  .filter((sid) => dialBuffer.every((a, i) => STRATAGEM_BY_ID[sid].dialCode[i] === a))
+                  .map((sid) => {
+                    const d = STRATAGEM_BY_ID[sid]
+                    return (
+                      <span key={sid} className="dial-match-chip" style={{ '--card-accent': d.accentColor } as React.CSSProperties}>
+                        <span>{d.shortName}</span>
+                        <span className="dial-chip-code">
+                          {d.dialCode.map((dir, idx) => (
+                            <span key={idx} className={idx < dialBuffer.length ? 'hit' : ''}>
+                              <ArrowGlyph dir={dir} size={9} />
+                            </span>
+                          ))}
+                        </span>
+                      </span>
+                    )
+                  })}
+              </span>
+            </div>
+          )}
+
+          {focusDef && dialBuffer.length === 0 && (
             <div
               className={`card-tip ${focusDef.friendlyFire === 'lethal' ? 'danger' : ''}`}
               style={{ '--card-accent': focusDef.accentColor } as React.CSSProperties}
@@ -1145,6 +1196,11 @@ export function HudOverlay({
             >
               <StratagemIcon id={focusDef.id} size={13} className="card-tip-icon" />
               <span className="card-tip-name">{focusDef.name}</span>
+              <span className="card-tip-code" title="Directional Stratagem dial code (Arrow Keys / WASD)">
+                {focusDef.dialCode.map((dir, i) => (
+                  <ArrowGlyph key={i} dir={dir} size={9} />
+                ))}
+              </span>
               <span className="card-tip-meta tnum">
                 <HudIcon name="timer" size={9} />
                 {(focusDef.calldownTicks / SIM_TICK_RATE).toFixed(1)}s drop
@@ -1225,17 +1281,25 @@ export function HudOverlay({
                     )
                   }
 
-                  // Instant Special Stratagem (Eagle Rearm, SEAF Uplink, Call Harvester)
+                  // Instant Special Stratagem or Full-Screen POI Terminal (Eagle Rearm, SEAF Uplink, Watchtower Dish, Refinery Patch, Hellbomb Terminal, Extraction Beacon, Med-Bay, Harvester Relay)
                   const activePct = sp.activeTicks > 0 ? Math.min(100, (sp.activeTicks / Math.max(1, sp.activeTotal)) * 100) : 0
-                  const iconName = sp.id === 'eagle-rearm' ? 'rearm' : sp.id === 'activate-seaf' ? 'seaf' : 'harvester'
+                  const iconName = sp.terminalGame
+                    ? 'terminal'
+                    : sp.id === 'eagle-rearm'
+                      ? 'rearm'
+                      : sp.id === 'activate-seaf'
+                        ? 'seaf'
+                        : 'harvester'
                   return (
                     <button
                       key={sp.id}
                       type="button"
+                      data-terminal-btn={sp.terminalGame ? sp.id : undefined}
                       className={[
                         'special-card',
                         'instant',
                         `src-${sp.source}`,
+                        sp.terminalGame ? 'is-terminal' : '',
                         sp.ready ? 'ready' : sp.activeTicks > 0 ? 'rearming' : 'locked',
                       ].join(' ')}
                       style={{ '--card-accent': sp.accentColor } as React.CSSProperties}
@@ -1243,6 +1307,7 @@ export function HudOverlay({
                       onClick={() => {
                         if (!sp.ready) return
                         if (sp.action.type === 'rearm') onRearmWing()
+                        else if (sp.terminalGame) onOpenTerminal(sp)
                         else onRedeemAction(sp.action.redeemAction)
                       }}
                       title={`${sp.title}: ${sp.summary}`}
@@ -1369,6 +1434,16 @@ export function HudOverlay({
             </div>
           </div>
         </footer>
+      )}
+
+      {/* ---------------- Full-Screen Tactical POI Terminal (Battle Continues Live!) ---------------- */}
+      {activeTerminal && !ended && (
+        <TerminalOverlay
+          session={activeTerminal}
+          state={state}
+          onComplete={onCompleteTerminal}
+          onExit={onCloseTerminal}
+        />
       )}
     </div>
   )

@@ -2,6 +2,7 @@ export type FriendlyFireKind = 'none' | 'knockback' | 'lethal'
 export type TargetProfile = 'single' | 'swarm' | 'utility'
 export type ArmorTier = 'light' | 'medium' | 'heavy' | 'siege'
 export type StratagemCategory = 'orbital' | 'defense' | 'reinforce' | 'tactical'
+export type StratagemArrow = 'U' | 'D' | 'L' | 'R'
 
 export type StratagemId =
   | 'micro-nova'
@@ -57,6 +58,8 @@ export interface StratagemDef {
   readonly accentColor: string
   readonly badge: string
   readonly summary: string
+  /** Helldivers-style directional dial code (prefix-free across all stratagems). */
+  readonly dialCode: readonly StratagemArrow[]
 }
 
 export const SIM_TICK_RATE = 30
@@ -126,6 +129,7 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     accentColor: '#ff5c4d',
     badge: 'EAGLE x2 · FF!',
     summary: 'Strike Wing bomb (2 sorties) deletes guards & Risen husks. Rearm to refill.',
+    dialCode: ['U', 'R', 'D', 'D', 'D'],
   },
   {
     id: 'railcannon',
@@ -145,6 +149,7 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     accentColor: '#ffaa3b',
     badge: '3 USES · BOSS',
     summary: 'Limited-use pinpoint auto-lock beam onto heaviest armor. Zero friendly fire.',
+    dialCode: ['R', 'U', 'D', 'D', 'R'],
   },
   {
     id: 'cluster-airburst',
@@ -165,6 +170,7 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     accentColor: '#ff7b3b',
     badge: 'EAGLE x3 · FF!',
     summary: 'Strike Wing sweep (3 sorties) shreds swarms & husks. Rearm to refill.',
+    dialCode: ['U', 'R', 'D', 'R'],
   },
   {
     id: 'emp-dome',
@@ -184,6 +190,7 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     accentColor: '#4be4ff',
     badge: 'STUN 6s',
     summary: 'Freezes Eldritch hordes & halts Risen Protocol timers inside static field.',
+    dialCode: ['R', 'R', 'L', 'D'],
   },
   {
     id: 'autocannon-pod',
@@ -203,6 +210,7 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     accentColor: '#56c2ff',
     badge: 'RIG · TURRET',
     summary: 'Drops a rotating sentry turret. Remote link occupies Hero Passive Slot while active.',
+    dialCode: ['D', 'U', 'R', 'U'],
   },
   {
     id: 'tesla-spire',
@@ -222,6 +230,7 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     accentColor: '#66f0ff',
     badge: 'RIG · ARC · FF!',
     summary: 'Chains lightning to 4 targets (occupies Passive Slot while active). Clear yellow ring!',
+    dialCode: ['D', 'U', 'R', 'L', 'R'],
   },
   {
     id: 'marine-pod',
@@ -241,6 +250,7 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     accentColor: '#5ee88d',
     badge: '+3 TROOPS',
     summary: 'Drops 3 Vanguard troopers tethered to your Hero Commander.',
+    dialCode: ['U', 'D', 'R', 'L'],
   },
   {
     id: 'tank-airlift',
@@ -260,6 +270,7 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     accentColor: '#ffd24c',
     badge: 'RIG · 2 USES',
     summary: 'Airlifts a heavy 2-layer Siege Tank (2 uses). Command link occupies Passive Slot while active.',
+    dialCode: ['L', 'D', 'R', 'U', 'D'],
   },
   {
     id: 'recon-flare',
@@ -279,6 +290,7 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     accentColor: '#a8ff60',
     badge: 'REVEAL FOW',
     summary: 'Illuminates massive Fog of War radius for 18s & marks enemies for +25% dmg.',
+    dialCode: ['U', 'R', 'U'],
   },
   {
     id: 'nano-repair',
@@ -298,6 +310,7 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     accentColor: '#4df5b4',
     badge: '4 USES · HEAL',
     summary: 'Repairs nearby Heroes, Harvesters & squads and restores +1 Reinforce charge.',
+    dialCode: ['U', 'L', 'D', 'U'],
   },
   {
     id: 'seaf-barrage',
@@ -319,6 +332,7 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     accentColor: '#ffe066',
     badge: 'MISSION x5 · FF!',
     summary: 'Mission-unlocked SEAF Artillery battery (5 siege shells). Huge blast radius — stand clear!',
+    dialCode: ['R', 'U', 'U', 'D'],
   },
   {
     id: 'hellbomb-nuke',
@@ -341,6 +355,7 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     accentColor: '#ffbf3b',
     badge: 'ZONE NUKE · FF!',
     summary: 'Location-only orbital nuke available inside a Rift Monolith zone. Drop & sprint clear!',
+    dialCode: ['D', 'U', 'L', 'D', 'U', 'R'],
   },
 ]
 

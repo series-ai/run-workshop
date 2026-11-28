@@ -29,9 +29,18 @@ import {
   type HeroesFallInput,
   type HeroesFallState,
   type RedeemActionId,
+  type SpecialStratagemSlot,
 } from './sim/step'
-import { SIM_TICK_RATE, type HeroChassisId, type PassiveModId, type StratagemId } from './sim/stratagems'
+import {
+  SIM_TICK_RATE,
+  STRATAGEM_BY_ID,
+  type HeroChassisId,
+  type PassiveModId,
+  type StratagemArrow,
+  type StratagemId,
+} from './sim/stratagems'
 import { HudOverlay } from './ui/HudOverlay'
+import { clearTerminalProgressCache, type ActiveTerminalSession } from './ui/TerminalOverlay'
 import { TUTORIAL_STEP_COUNT } from './ui/TutorialOverlay'
 
 export function App() {
@@ -59,6 +68,11 @@ export function App() {
   const [resumePrompt, setResumePrompt] = useState<{ readonly meta: SavedCheckpoint; readonly state: HeroesFallState } | null>(null)
   const [squadModalOpen, setSquadModalOpen] = useState(false)
   const [inviteBanner, setInviteBanner] = useState<string | null>(null)
+  const [activeTerminal, setActiveTerminal] = useState<ActiveTerminalSession | null>(null)
+  const [dialBuffer, setDialBuffer] = useState<readonly StratagemArrow[]>([])
+  const dialTimerRef = useRef<number | null>(null)
+  const activeTerminalRef = useRef<ActiveTerminalSession | null>(null)
+  activeTerminalRef.current = activeTerminal
 
   const friendlyFirePrefRef = useRef<boolean>(DEFAULT_PREFS.friendlyFire)
   const startInTutorialRef = useRef<boolean>(false)
@@ -217,6 +231,9 @@ export function App() {
     setArmedSlot(null)
     setArmedSpecialId(null)
     setDragPreview(null)
+    setActiveTerminal(null)
+    setDialBuffer([])
+    clearTerminalProgressCache()
     const p0Hero = init.units.find((u) => u.id === init.seats[0]?.heroUnitId)
     cameraRef.current.x = p0Hero ? p0Hero.xFx >> 8 : sector.dropzone.x + 28
     cameraRef.current.y = p0Hero ? p0Hero.yFx >> 8 : sector.dropzone.y
@@ -231,6 +248,43 @@ export function App() {
     )
     if (!stillReady) setArmedSpecialId(null)
   }, [armedSpecialId, hudState, sector])
+
+  // Auto-exit active POI terminal if mission ends, Hero dies, or Hero leaves the POI proximity zone
+  useEffect(() => {
+    if (!activeTerminal || !hudState || !sector) return
+    if (hudState.phase === 'victory' || hudState.phase === 'defeat') {
+      setActiveTerminal(null)
+      return
+    }
+    const stillValid = getSpecialStratagems(hudState, sector).some(
+      (sp) =>
+        sp.kind === 'instant' &&
+        sp.action.type === 'redeem' &&
+        sp.action.redeemAction === activeTerminal.redeemAction &&
+        sp.ready,
+    )
+    if (!stillValid) setActiveTerminal(null)
+  }, [activeTerminal, hudState, sector])
+
+  const openTerminalForSpecial = useCallback(
+    (sp: Extract<SpecialStratagemSlot, { readonly kind: 'instant' }>) => {
+      if (!sp.terminalGame || sp.action.type !== 'redeem') return
+      setArmedSlot(null)
+      setArmedSpecialId(null)
+      setDragPreview(null)
+      setDialBuffer([])
+      setActiveTerminal({
+        key: `${seed}-${sp.id}-${sp.terminalTargetId ?? 0}`,
+        kind: sp.terminalGame,
+        title: sp.title,
+        subtitle: sp.terminalSubtitle ?? sp.summary,
+        accentColor: sp.accentColor,
+        redeemAction: sp.action.redeemAction,
+        seed: seed * 31 + (sp.terminalTargetId ?? 17),
+      })
+    },
+    [seed],
+  )
 
   // Auto-pause & write checkpoint when the browser tab backgrounds!
   useEffect(() => {
@@ -270,18 +324,93 @@ export function App() {
     return () => window.clearInterval(iv)
   }, [chassis, passive, squadCode])
 
-  // Keyboard shortcuts: 1-4 loadout, 5/F/G/R Special Stratagems, Escape, Space
+  // Keyboard shortcuts: 1-4 loadout, 5/F/G/T/R Special & POI Terminals, WASD/Arrows Helldivers Stratagem Dial, Escape, Space
   useEffect(() => {
+    const pushDialArrow = (arrow: StratagemArrow) => {
+      const st = stateRef.current
+      if (!st || !sector) return
+      const seat0 = st.seats[0]
+      if (!seat0) return
+
+      // Gather all ready loadout + targeted special stratagems that can be dialed
+      const candidates: Array<{
+        readonly code: readonly StratagemArrow[]
+        readonly slotIdx: number | null
+        readonly stratagemId: StratagemId
+      }> = []
+      seat0.loadout.forEach((sid, idx) => {
+        const def = STRATAGEM_BY_ID[sid]
+        const cd = seat0.cardCooldowns[sid] ?? 0
+        const uses = def.maxUses !== null ? (seat0.usesLeft[sid] ?? 0) : 1
+        const wingRem = def.strikeWing ? (seat0.wingCharges[sid] ?? 0) : 1
+        const wingRearming = Boolean(def.strikeWing) && seat0.wingRearmTicks > 0
+        if (cd <= 0 && uses > 0 && wingRem > 0 && !wingRearming) {
+          candidates.push({ code: def.dialCode, slotIdx: idx, stratagemId: sid })
+        }
+      })
+      for (const sp of getSpecialStratagems(st, sector)) {
+        if (sp.kind === 'targeted' && sp.ready) {
+          candidates.push({ code: STRATAGEM_BY_ID[sp.stratagemId].dialCode, slotIdx: null, stratagemId: sp.stratagemId })
+        }
+      }
+
+      const matchesPrefix = (buf: readonly StratagemArrow[]) =>
+        candidates.filter((c) => buf.every((a, i) => c.code[i] === a))
+
+      setDialBuffer((prev) => {
+        let next: readonly StratagemArrow[] = [...prev, arrow]
+        let matching = matchesPrefix(next)
+        if (matching.length === 0) {
+          // If mistyped, check if the newly pressed arrow starts a fresh code
+          const fresh = [arrow]
+          const freshMatch = matchesPrefix(fresh)
+          next = freshMatch.length > 0 ? fresh : []
+          matching = freshMatch
+        }
+
+        const exact = matching.find((c) => c.code.length === next.length)
+        if (exact) {
+          if (exact.slotIdx !== null) {
+            setArmedSpecialId(null)
+            setArmedSlot(exact.slotIdx)
+          } else {
+            setArmedSlot(null)
+            setArmedSpecialId(exact.stratagemId)
+          }
+          setInviteBanner(`Dialed ${STRATAGEM_BY_ID[exact.stratagemId].shortName} — tap battlefield to drop!`)
+          return []
+        }
+        return next
+      })
+
+      if (dialTimerRef.current !== null) window.clearTimeout(dialTimerRef.current)
+      dialTimerRef.current = window.setTimeout(() => setDialBuffer([]), 2200)
+    }
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      // When inside a full-screen POI terminal, TerminalOverlay handles Arrow/WASD/Space/Esc directly!
+      if (activeTerminalRef.current) return
+
       if (e.key >= '1' && e.key <= '4') {
         const idx = Number(e.key) - 1
         const loadoutLen = stateRef.current?.seats[0]?.loadout.length ?? 4
         if (idx < loadoutLen) {
           setArmedSpecialId(null)
           setArmedSlot((prev) => (prev === idx ? null : idx))
+          setDialBuffer([])
         }
-      } else if (e.key === '5' || e.key === 'f' || e.key === 'F' || e.key === 'g' || e.key === 'G' || e.key === 'r' || e.key === 'R') {
+      } else if (
+        e.key === '5' ||
+        e.key === 'f' ||
+        e.key === 'F' ||
+        e.key === 'g' ||
+        e.key === 'G' ||
+        e.key === 't' ||
+        e.key === 'T' ||
+        e.key === 'r' ||
+        e.key === 'R'
+      ) {
         const st = stateRef.current
         if (!st || !sector) return
         const upper = e.key.toUpperCase()
@@ -291,6 +420,8 @@ export function App() {
           if (match.action.type === 'rearm') {
             pendingInputRef.current = { ...pendingInputRef.current, rearmWing: true }
             completeTutorialAction(2)
+          } else if (match.terminalGame) {
+            openTerminalForSpecial(match)
           } else {
             pendingInputRef.current = { ...pendingInputRef.current, redeemAction: match.action.redeemAction }
           }
@@ -298,10 +429,36 @@ export function App() {
           setArmedSlot(null)
           setArmedSpecialId((prev) => (prev === match.stratagemId ? null : match.stratagemId))
         }
+      } else if (
+        !pausedRef.current &&
+        (e.key === 'ArrowUp' ||
+          e.key === 'ArrowDown' ||
+          e.key === 'ArrowLeft' ||
+          e.key === 'ArrowRight' ||
+          e.key === 'w' ||
+          e.key === 'W' ||
+          e.key === 'a' ||
+          e.key === 'A' ||
+          e.key === 's' ||
+          e.key === 'S' ||
+          e.key === 'd' ||
+          e.key === 'D')
+      ) {
+        e.preventDefault()
+        const arrow: StratagemArrow =
+          e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W'
+            ? 'U'
+            : e.key === 'ArrowDown' || e.key === 's' || e.key === 'S'
+              ? 'D'
+              : e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A'
+                ? 'L'
+                : 'R'
+        pushDialArrow(arrow)
       } else if (e.key === 'Escape') {
         setArmedSlot(null)
         setArmedSpecialId(null)
         setDragPreview(null)
+        setDialBuffer([])
         setSquadModalOpen(false)
       } else if (e.key === ' ') {
         e.preventDefault()
@@ -310,7 +467,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [sector, completeTutorialAction])
+  }, [sector, completeTutorialAction, openTerminalForSpecial])
 
   const handleRearmWing = useCallback(() => {
     pendingInputRef.current = { ...pendingInputRef.current, rearmWing: true }
@@ -707,6 +864,14 @@ export function App() {
         onCloseSquadModal={() => setSquadModalOpen(false)}
         onJoinSquadCode={handleJoinSquadCode}
         onShareSquad={handleShareSquad}
+        activeTerminal={activeTerminal}
+        dialBuffer={dialBuffer}
+        onOpenTerminal={openTerminalForSpecial}
+        onCloseTerminal={() => setActiveTerminal(null)}
+        onCompleteTerminal={(redeemAction) => {
+          setActiveTerminal(null)
+          pendingInputRef.current = { ...pendingInputRef.current, redeemAction }
+        }}
       />
     </main>
   )

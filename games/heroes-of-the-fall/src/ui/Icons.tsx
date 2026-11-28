@@ -162,6 +162,10 @@ export type HudIconName =
   | 'squad'
   | 'share'
   | 'copy'
+  | 'terminal'
+  | 'arrow-up'
+  | 'arrow-down'
+  | 'arrow-left'
 
 const HUD_PATHS: Record<HudIconName, ReactNode> = {
   'monolith-eye': (
@@ -329,6 +333,39 @@ const HUD_PATHS: Record<HudIconName, ReactNode> = {
       <path d="M10.5 5.5V3H3v8h2.5" {...S} strokeWidth={1.3} />
     </>
   ),
+  terminal: (
+    <>
+      <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" {...S} strokeWidth={1.3} />
+      <path d="M4.5 6.5 7 8.5 4.5 10.5M8.5 10.5h3" {...S} strokeWidth={1.4} />
+    </>
+  ),
+  'arrow-up': <path d="M8 2.5 3 8h3.2v5.5h3.6V8H13z" fill="currentColor" stroke="none" />,
+  'arrow-down': <path d="M8 13.5 13 8H9.8V2.5H6.2V8H3z" fill="currentColor" stroke="none" />,
+  'arrow-left': <path d="M2.5 8 8 13V9.8h5.5V6.2H8V3z" fill="currentColor" stroke="none" />,
+}
+
+export function ArrowGlyph({
+  dir,
+  size = 14,
+  className,
+}: {
+  readonly dir: 'U' | 'D' | 'L' | 'R'
+  readonly size?: number
+  readonly className?: string
+}) {
+  const path =
+    dir === 'U'
+      ? 'M8 2 2.5 8h3.5v6h4V8h3.5z'
+      : dir === 'D'
+        ? 'M8 14 13.5 8H10V2H6v6H2.5z'
+        : dir === 'L'
+          ? 'M2 8 8 13.5V10h6V6H8V2.5z'
+          : 'M14 8 8 2.5V6H2v4h6v3.5z'
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path d={path} fill="currentColor" />
+    </svg>
+  )
 }
 
 export function HudIcon({ name, size = 16, className }: { readonly name: HudIconName; readonly size?: number; readonly className?: string }) {

@@ -49,9 +49,16 @@ const MAX_DECALS = 96
 
 export type MatchPhase = 'active' | 'extracting' | 'victory' | 'defeat'
 
+export type TerminalMiniGameKind = 'arrow-code' | 'wire-patch' | 'radar-align' | 'signal-diff' | 'freq-lock'
+
 export type RedeemActionId =
   | ''
   | 'activate-seaf'
+  | 'activate-watchtower'
+  | 'refinery-overclock'
+  | 'arm-hellbomb'
+  | 'activate-extraction'
+  | 'activate-medpad'
   | 'rebuild-harvester'
   | 'upgrade-harvester'
   | 'upgrade-rearm'
@@ -278,6 +285,10 @@ export interface HeroesFallState {
   /** True once the mid-map SEAF Artillery Battery has been activated for the level */
   readonly seafUnlocked: boolean
   readonly seafProgress: number
+  /** True once the Field Refinery Surge terminal has been patched for the sector */
+  readonly refineryOverclocked: boolean
+  /** True once the Extraction Beacon terminal has been calibrated to call the shuttle */
+  readonly extractionArmed: boolean
   readonly upgrades: Readonly<Record<FieldUpgradeId, boolean>>
   readonly monolithsRemaining: number
   readonly totalEldritchSlain: number
@@ -343,13 +354,16 @@ export interface HeroProximityInfo {
   readonly nearSeaf: boolean
   readonly nearRefinery: boolean
   readonly nearDownedNode: boolean
+  readonly nearWatchtower: { readonly id: number; readonly x: number; readonly y: number } | null
+  readonly nearMedpad: { readonly id: number; readonly x: number; readonly y: number; readonly ready: boolean } | null
+  readonly nearExtractionPad: boolean
   readonly nearMonolith: { readonly id: number; readonly x: number; readonly y: number; readonly radiusPx: number } | null
   readonly harvestersAlive: number
   readonly harvestersMax: number
 }
 
 export function getHeroProximityInfo(
-  state: Pick<HeroesFallState, 'seats' | 'units' | 'structures' | 'seafUnlocked'>,
+  state: Pick<HeroesFallState, 'seats' | 'units' | 'structures' | 'seafUnlocked' | 'phase' | 'extractionArmed'>,
   sector: GeneratedSector,
 ): HeroProximityInfo {
   const seat0 = state.seats[0]
@@ -361,6 +375,9 @@ export function getHeroProximityInfo(
       nearSeaf: false,
       nearRefinery: false,
       nearDownedNode: false,
+      nearWatchtower: null,
+      nearMedpad: null,
+      nearExtractionPad: false,
       nearMonolith: null,
       harvestersAlive: harvesters.length,
       harvestersMax,
@@ -369,12 +386,29 @@ export function getHeroProximityInfo(
   const hx = hero.xFx >> 8
   const hy = hero.yFx >> 8
   const nearPt = (x: number, y: number, r: number) => (hx - x) * (hx - x) + (hy - y) * (hy - y) <= r * r
-  const nearSeaf = !state.seafUnlocked && nearPt(sector.seafBattery.x, sector.seafBattery.y, 44)
+  const nearSeaf = !state.seafUnlocked && nearPt(sector.seafBattery.x, sector.seafBattery.y, 46)
   const nearRefinery = nearPt(sector.refineryPad.x, sector.refineryPad.y, 52) || nearPt(sector.dropzone.x, sector.dropzone.y, 52)
   const nearDownedNode = sector.resourceNodes.some((node, idx) => {
     const hasHarv = harvesters.some((h) => h.homeNodeIndex === idx)
     return !hasHarv && nearPt(node.x, node.y, 48)
   })
+  let nearWatchtower: HeroProximityInfo['nearWatchtower'] = null
+  let bestWtDist = 44 * 44 + 1
+  let nearMedpad: HeroProximityInfo['nearMedpad'] = null
+  let bestMedDist = 40 * 40 + 1
+  for (const st of state.structures) {
+    if (st.destroyed) continue
+    const d2 = (hx - st.x) * (hx - st.x) + (hy - st.y) * (hy - st.y)
+    if (st.kind === 'watchtower' && st.team !== 'ally' && d2 <= 44 * 44 && d2 < bestWtDist) {
+      bestWtDist = d2
+      nearWatchtower = { id: st.id, x: st.x, y: st.y }
+    } else if (st.kind === 'medpad' && d2 <= 40 * 40 && d2 < bestMedDist) {
+      bestMedDist = d2
+      nearMedpad = { id: st.id, x: st.x, y: st.y, ready: st.atkCd <= 0 }
+    }
+  }
+  const nearExtractionPad =
+    state.phase === 'extracting' && !state.extractionArmed && nearPt(sector.extractionPad.x, sector.extractionPad.y, 54)
   const hellbombZoneR = STRATAGEM_BY_ID['hellbomb-nuke'].locationRadiusPx ?? 72
   let nearMonolith: HeroProximityInfo['nearMonolith'] = null
   let bestMonoDist = hellbombZoneR * hellbombZoneR + 1
@@ -390,6 +424,9 @@ export function getHeroProximityInfo(
     nearSeaf,
     nearRefinery,
     nearDownedNode,
+    nearWatchtower,
+    nearMedpad,
+    nearExtractionPad,
     nearMonolith,
     harvestersAlive: harvesters.length,
     harvestersMax,
@@ -413,7 +450,15 @@ export type SpecialStratagemSlot =
       readonly zoneAnchor?: { readonly x: number; readonly y: number; readonly radiusPx: number; readonly label: string }
     }
   | {
-      readonly id: 'eagle-rearm' | 'activate-seaf' | 'rebuild-harvester'
+      readonly id:
+        | 'eagle-rearm'
+        | 'activate-seaf'
+        | 'activate-watchtower'
+        | 'refinery-overclock'
+        | 'arm-hellbomb'
+        | 'activate-extraction'
+        | 'activate-medpad'
+        | 'rebuild-harvester'
       readonly kind: 'instant'
       readonly source: SpecialStratagemSource
       readonly sourceTag: string
@@ -426,17 +471,24 @@ export type SpecialStratagemSlot =
       readonly activeTicks: number
       readonly activeTotal: number
       readonly costLabel?: string
+      /** Full-screen tactical terminal mini-game required to activate this POI (battle continues live!). */
+      readonly terminalGame?: TerminalMiniGameKind
+      readonly terminalSubtitle?: string
+      readonly terminalTargetId?: number
       readonly action: { readonly type: 'rearm' } | { readonly type: 'redeem'; readonly redeemAction: RedeemActionId }
     }
 
 /**
- * Resolves all active non-loadout Special Stratagems for Player 1:
- * - Location-specific (e.g. Monolith Hellbomb ONLY while inside a Monolith zone, SEAF Uplink at SEAF Site, Call Harvester at empty Deposit)
+ * Resolves all active non-loadout Special Stratagems & POI Terminals for Player 1:
+ * - Location-specific POI Terminals (SEAF Uplink, Watchtower Radar, Refinery Circuit Patch, Monolith Hellbomb Terminal, Extraction Beacon, Med-Pad, Harvester Relay)
  * - Mission-granted (e.g. SEAF Heavy Barrage unlocked for the level)
  * - Stratagem-granted (e.g. Eagle Rearm added when an Eagle Strike Wing card has spent sorties or is rearming)
  */
 export function getSpecialStratagems(
-  state: Pick<HeroesFallState, 'seats' | 'units' | 'structures' | 'seafUnlocked' | 'salvage'>,
+  state: Pick<
+    HeroesFallState,
+    'seats' | 'units' | 'structures' | 'seafUnlocked' | 'salvage' | 'phase' | 'refineryOverclocked' | 'extractionArmed' | 'tutorialMode'
+  >,
   sector: GeneratedSector,
 ): readonly SpecialStratagemSlot[] {
   const seat0 = state.seats[0]
@@ -444,10 +496,52 @@ export function getSpecialStratagems(
   const prox = getHeroProximityInfo(state, sector)
   const specials: SpecialStratagemSlot[] = []
 
-  // 1. Location-specific: Monolith Hellbomb (ONLY while Hero stands inside an active Monolith zone!)
+  // 1. Extraction Shuttle Beacon Terminal (freq-lock mini-game while standing on Extraction Pad)
+  if (prox.nearExtractionPad) {
+    specials.push({
+      id: 'activate-extraction',
+      kind: 'instant',
+      source: 'location',
+      sourceTag: 'TERMINAL',
+      title: 'Extraction Beacon',
+      shortName: 'Call Shuttle',
+      summary: 'Calibrate all 3 frequency channels to call in the Extraction Shuttle (battle continues live!).',
+      accentColor: '#ffd24c',
+      hotkey: 'F',
+      ready: true,
+      activeTicks: 0,
+      activeTotal: 1,
+      costLabel: 'HACK',
+      terminalGame: 'freq-lock',
+      terminalSubtitle: 'LOCK ALL 3 EXTRACTION SIGNAL CHANNELS TO CALL THE SHUTTLE',
+      terminalTargetId: 901,
+      action: { type: 'redeem', redeemAction: 'activate-extraction' },
+    })
+  }
+
+  // 2. Location-specific: Monolith Hellbomb (drag card OR full-screen signal-diff arming terminal!)
   if (prox.nearMonolith) {
     const def = STRATAGEM_BY_ID['hellbomb-nuke']
     const cd = seat0.cardCooldowns['hellbomb-nuke'] ?? 0
+    specials.push({
+      id: 'arm-hellbomb',
+      kind: 'instant',
+      source: 'location',
+      sourceTag: 'TERMINAL',
+      title: 'Arm Hellbomb',
+      shortName: 'Arm Nuke',
+      summary: 'Purge 3 corrupted telemetry cells to arm a fast-fuse Hellbomb directly on this Monolith.',
+      accentColor: '#ff7a59',
+      hotkey: 'T',
+      ready: cd <= 0,
+      activeTicks: cd,
+      activeTotal: def.cooldownTicks,
+      costLabel: 'SCAN',
+      terminalGame: 'signal-diff',
+      terminalSubtitle: 'SPOT 3 CORRUPTED TELEMETRY CELLS TO ARM THE MONOLITH HELLBOMB',
+      terminalTargetId: prox.nearMonolith.id,
+      action: { type: 'redeem', redeemAction: 'arm-hellbomb' },
+    })
     specials.push({
       id: 'special-hellbomb',
       kind: 'targeted',
@@ -468,42 +562,117 @@ export function getSpecialStratagems(
     })
   }
 
-  // 2. Location-specific: SEAF Artillery Uplink (ONLY while standing inside an unactivated SEAF site)
+  // 3. Location-specific: SEAF Artillery Uplink (Helldivers directional arrow-code terminal!)
   if (prox.nearSeaf) {
     specials.push({
       id: 'activate-seaf',
       kind: 'instant',
       source: 'location',
-      sourceTag: 'ZONE',
+      sourceTag: 'TERMINAL',
       title: 'SEAF Uplink',
       shortName: 'SEAF Uplink',
-      summary: 'Bring the mid-map SEAF Artillery Battery online (grants 5 siege shells).',
+      summary: 'Enter the directional uplink code to bring the SEAF Artillery Battery online (grants 5 siege shells).',
       accentColor: '#ffe066',
       hotkey: 'F',
       ready: true,
       activeTicks: 0,
       activeTotal: 1,
-      costLabel: 'FREE',
+      costLabel: 'CODE',
+      terminalGame: 'arrow-code',
+      terminalSubtitle: 'INPUT DIRECTIONAL UPLINK SEQUENCE TO ACTIVATE SEAF ARTILLERY',
+      terminalTargetId: 701,
       action: { type: 'redeem', redeemAction: 'activate-seaf' },
     })
   }
 
-  // 3. Location-specific: Call Replacement Harvester (ONLY while standing at a deposit with no Harvester)
+  // 4. Location-specific: Radar Watchtower Dish Alignment (radar-align terminal!)
+  if (prox.nearWatchtower) {
+    specials.push({
+      id: 'activate-watchtower',
+      kind: 'instant',
+      source: 'location',
+      sourceTag: 'TERMINAL',
+      title: 'Radar Watchtower',
+      shortName: 'Align Dish',
+      summary: 'Rotate the radar dish to >=95% signal lock to permanently reveal this quadrant (+25 Salvage).',
+      accentColor: '#5fe7ff',
+      hotkey: 'F',
+      ready: true,
+      activeTicks: 0,
+      activeTotal: 1,
+      costLabel: 'DISH',
+      terminalGame: 'radar-align',
+      terminalSubtitle: 'ROTATE RADAR DISH UNTIL SIGNAL HITS >=95% LOCK',
+      terminalTargetId: prox.nearWatchtower.id,
+      action: { type: 'redeem', redeemAction: 'activate-watchtower' },
+    })
+  }
+
+  // 5. Location-specific: Field Refinery Surge (wire-patch terminal right at Dropzone — instant +40 Salvage & +30 Res!)
+  if (prox.nearRefinery && !state.refineryOverclocked && !state.tutorialMode) {
+    specials.push({
+      id: 'refinery-overclock',
+      kind: 'instant',
+      source: 'location',
+      sourceTag: 'TERMINAL',
+      title: 'Refinery Circuit',
+      shortName: 'Patch Grid',
+      summary: 'Patch all 4 Refinery circuit wires for an immediate +40 Salvage & +30 Resource surge.',
+      accentColor: '#4df5b4',
+      hotkey: 'T',
+      ready: true,
+      activeTicks: 0,
+      activeTotal: 1,
+      costLabel: '+40',
+      terminalGame: 'wire-patch',
+      terminalSubtitle: 'CONNECT ALL 4 MATCHING CIRCUIT BUS WIRES TO OVERCLOCK REFINERY',
+      terminalTargetId: 501,
+      action: { type: 'redeem', redeemAction: 'refinery-overclock' },
+    })
+  }
+
+  // 6. Location-specific: Med-Pad Overcharge (freq-lock terminal for full-squad Nano-Heal burst!)
+  if (prox.nearMedpad && prox.nearMedpad.ready) {
+    specials.push({
+      id: 'activate-medpad',
+      kind: 'instant',
+      source: 'location',
+      sourceTag: 'TERMINAL',
+      title: 'Med-Bay Link',
+      shortName: 'Nano Surge',
+      summary: 'Lock 3 frequency channels to trigger an instant +120 HP squad-wide heal burst.',
+      accentColor: '#5ee88d',
+      hotkey: 'G',
+      ready: true,
+      activeTicks: 0,
+      activeTotal: 1,
+      costLabel: 'HEAL',
+      terminalGame: 'freq-lock',
+      terminalSubtitle: 'CALIBRATE NANO-BAY FREQUENCIES FOR FULL-SQUAD HEAL BURST',
+      terminalTargetId: prox.nearMedpad.id,
+      action: { type: 'redeem', redeemAction: 'activate-medpad' },
+    })
+  }
+
+  // 7. Location-specific: Call Replacement Harvester (wire-patch relay at empty deposit)
   if (prox.nearDownedNode) {
     specials.push({
       id: 'rebuild-harvester',
       kind: 'instant',
       source: 'location',
-      sourceTag: 'ZONE',
-      title: 'Call Harvester',
+      sourceTag: 'TERMINAL',
+      title: 'Harvester Relay',
       shortName: 'Harvester',
-      summary: `Drop a replacement Hover-Mule Harvester at this deposit (${HARVESTER_REBUILD_COST} Salvage).`,
+      summary: `Patch the deposit relay to drop a replacement Hover-Mule Harvester (${HARVESTER_REBUILD_COST} Salvage).`,
       accentColor: '#8eeeff',
       hotkey: 'G',
       ready: state.salvage >= HARVESTER_REBUILD_COST,
       activeTicks: 0,
       activeTotal: 1,
       costLabel: `${HARVESTER_REBUILD_COST}`,
+      terminalGame: 'wire-patch',
+      terminalSubtitle: 'PATCH HARVESTER BEACON CIRCUITS TO CALL REPLACEMENT MULE',
+      terminalTargetId: 601,
       action: { type: 'redeem', redeemAction: 'rebuild-harvester' },
     })
   }
@@ -617,7 +786,7 @@ function computeStateChecksum(state: Omit<HeroesFallState, 'runningChecksum'>): 
     0x01000193,
   ) >>> 0
   h = Math.imul(
-    h ^ state.units.length ^ (state.husks.length << 8) ^ (state.beacons.length << 12) ^ (state.breaches.length << 16) ^ (state.seafUnlocked ? 0x55 : 0) ^ (state.friendlyFireEnabled ? 0xaa00 : 0),
+    h ^ state.units.length ^ (state.husks.length << 8) ^ (state.beacons.length << 12) ^ (state.breaches.length << 16) ^ (state.seafUnlocked ? 0x55 : 0) ^ (state.refineryOverclocked ? 0x110 : 0) ^ (state.extractionArmed ? 0x220 : 0) ^ (state.friendlyFireEnabled ? 0xaa00 : 0),
     0x01000193,
   ) >>> 0
   for (const s of state.seats) {
@@ -1146,6 +1315,8 @@ export function createInitialGameState(
     salvage: 20,
     seafUnlocked: false,
     seafProgress: 0,
+    refineryOverclocked: false,
+    extractionArmed: false,
     upgrades: {
       'harvester-mk2': false,
       'rearm-bay': false,
@@ -1341,6 +1512,8 @@ export function stepHeroesFall(
   let salvage = prev.salvage
   let seafUnlocked = prev.seafUnlocked
   let seafProgress = prev.seafProgress
+  let refineryOverclocked = prev.refineryOverclocked
+  let extractionArmed = prev.extractionArmed
   let friendlyFireEnabled = prev.friendlyFireEnabled
   let tutorialMode = prev.tutorialMode
   let breachCooldownTicks = Math.max(0, prev.breachCooldownTicks - 1)
@@ -1533,11 +1706,65 @@ export function stepHeroesFall(
       if (h0 && sIdx === 0) events.push({ kind: 'pod-land', x: h0.xFx >> 8, y: h0.yFx >> 8, text: 'REARMING WING...' })
     }
 
-    // Contextual Map Redemption & Field Refinery Upgrades (Seat 0 proximity!)
+    // Contextual Map Redemption, POI Terminals & Field Refinery Upgrades (Seat 0 proximity!)
     if (sIdx === 0 && inp.redeemAction) {
-      const prox = getHeroProximityInfo({ seats, units, structures, seafUnlocked }, sector)
+      const prox = getHeroProximityInfo(
+        { seats, units, structures, seafUnlocked, phase: prev.phase, extractionArmed },
+        sector,
+      )
       if (inp.redeemAction === 'activate-seaf' && prox.nearSeaf) {
         grantSeafToSquad()
+      } else if (inp.redeemAction === 'activate-watchtower' && prox.nearWatchtower) {
+        const wt = structures.find((st) => st.id === prox.nearWatchtower!.id)
+        if (wt && wt.team !== 'ally') {
+          wt.team = 'ally'
+          wt.captureProgress = 60
+          salvage += 25
+          events.push({ kind: 'pod-land', x: wt.x, y: wt.y, text: 'WATCHTOWER ONLINE (+25)' })
+        }
+      } else if (inp.redeemAction === 'refinery-overclock' && prox.nearRefinery && !refineryOverclocked) {
+        refineryOverclocked = true
+        salvage += 40
+        totalHarvested += 30
+        events.push({ kind: 'pod-land', x: sector.refineryPad.x, y: sector.refineryPad.y, text: 'REFINERY SURGE +40!' })
+      } else if (inp.redeemAction === 'arm-hellbomb' && prox.nearMonolith) {
+        const hbDef = STRATAGEM_BY_ID['hellbomb-nuke']
+        if ((seat.cardCooldowns['hellbomb-nuke'] ?? 0) <= 0) {
+          seat.cardCooldowns['hellbomb-nuke'] = Math.max(90, Math.trunc((hbDef.cooldownTicks * effectiveCdPct) / 100))
+          seat.stratagemsDropped++
+          const fastFuse = 75
+          beacons.push({
+            id: nextId++,
+            seatIndex: 0,
+            stratagemId: 'hellbomb-nuke',
+            x: prox.nearMonolith.x,
+            y: prox.nearMonolith.y,
+            ticksLeft: fastFuse,
+            totalTicks: fastFuse,
+            radiusPx: hbDef.radiusPx,
+          })
+          events.push({
+            kind: 'ff-warn',
+            x: prox.nearMonolith.x,
+            y: prox.nearMonolith.y - 10,
+            text: 'HELLBOMB ARMED — CLEAR OUT!',
+          })
+        }
+      } else if (inp.redeemAction === 'activate-extraction' && prox.nearExtractionPad) {
+        extractionArmed = true
+        events.push({ kind: 'pod-land', x: sector.extractionPad.x, y: sector.extractionPad.y, text: 'SHUTTLE INBOUND — HOLD PAD!' })
+      } else if (inp.redeemAction === 'activate-medpad' && prox.nearMedpad && prox.nearMedpad.ready) {
+        const mp = structures.find((st) => st.id === prox.nearMedpad!.id)
+        if (mp) {
+          mp.atkCd = 450
+          for (const u of units) {
+            if (u.team !== 'ally' || u.hp <= 0) continue
+            const dx = (u.xFx >> 8) - mp.x
+            const dy = (u.yFx >> 8) - mp.y
+            if (dx * dx + dy * dy <= 96 * 96) u.hp = Math.min(u.maxHp, u.hp + 120)
+          }
+          events.push({ kind: 'pod-land', x: mp.x, y: mp.y, text: 'NANO-HEAL SURGE!' })
+        }
       } else if (inp.redeemAction === 'rebuild-harvester' && prox.nearDownedNode && salvage >= HARVESTER_REBUILD_COST) {
         const hero0 = units.find((u) => u.id === seat.heroUnitId && u.hp > 0)
         const h0x = hero0 ? hero0.xFx >> 8 : sector.dropzone.x
@@ -1654,7 +1881,10 @@ export function stepHeroesFall(
       if (specialSid === 'seaf-barrage') {
         specialAllowed = seafUnlocked
       } else if (specialSid === 'hellbomb-nuke') {
-        const prox = sIdx === 0 ? getHeroProximityInfo({ seats, units, structures, seafUnlocked }, sector) : null
+        const prox =
+          sIdx === 0
+            ? getHeroProximityInfo({ seats, units, structures, seafUnlocked, phase: prev.phase, extractionArmed }, sector)
+            : null
         locationZone = prox?.nearMonolith ?? null
         specialAllowed = locationZone !== null
       }
@@ -2067,42 +2297,15 @@ export function stepHeroesFall(
           })
         }
       }
-    } else if (st.kind === 'seaf' && !seafUnlocked) {
-      // Standing near the abandoned SEAF Artillery Battery channels activation automatically!
-      const heroNear = units.some(
-        (u) =>
-          u.team === 'ally' &&
-          u.kind === 'hero' &&
-          u.hp > 0 &&
-          ((u.xFx >> 8) - st.x) * ((u.xFx >> 8) - st.x) + ((u.yFx >> 8) - st.y) * ((u.yFx >> 8) - st.y) <= 44 * 44,
-      )
-      if (heroNear) {
-        seafProgress = Math.min(60, seafProgress + 1)
-        st.captureProgress = seafProgress
-        if (seafProgress >= 60) {
-          grantSeafToSquad()
+    } else if (st.kind === 'medpad') {
+      if (st.atkCd > 0) st.atkCd--
+      if (prev.frame % 15 === 0) {
+        for (const u of units) {
+          if (u.team !== 'ally' || u.hp <= 0) continue
+          const dx = (u.xFx >> 8) - st.x
+          const dy = (u.yFx >> 8) - st.y
+          if (dx * dx + dy * dy <= 28 * 28) u.hp = Math.min(u.maxHp, u.hp + 12)
         }
-      }
-    } else if (st.kind === 'watchtower' && st.team !== 'ally') {
-      const heroNear = units.some(
-        (u) =>
-          u.team === 'ally' &&
-          u.hp > 0 &&
-          ((u.xFx >> 8) - st.x) * ((u.xFx >> 8) - st.x) + ((u.yFx >> 8) - st.y) * ((u.yFx >> 8) - st.y) <= 32 * 32,
-      )
-      if (heroNear) {
-        st.captureProgress = Math.min(60, st.captureProgress + 1)
-        if (st.captureProgress >= 60) {
-          st.team = 'ally'
-          events.push({ kind: 'pod-land', x: st.x, y: st.y, text: 'WATCHTOWER ONLINE' })
-        }
-      }
-    } else if (st.kind === 'medpad' && prev.frame % 15 === 0) {
-      for (const u of units) {
-        if (u.team !== 'ally' || u.hp <= 0) continue
-        const dx = (u.xFx >> 8) - st.x
-        const dy = (u.yFx >> 8) - st.y
-        if (dx * dx + dy * dy <= 28 * 28) u.hp = Math.min(u.maxHp, u.hp + 12)
       }
     }
   }
@@ -2210,14 +2413,14 @@ export function stepHeroesFall(
           ((u.yFx >> 8) - sector.extractionPad.y) * ((u.yFx >> 8) - sector.extractionPad.y) <=
           48 * 48,
     )
-    if (heroOnPad) {
+    if (extractionArmed && heroOnPad) {
       extractTicksLeft = Math.max(0, extractTicksLeft - 1)
       if (extractTicksLeft === 0) {
         phase = 'victory'
       }
     }
     // Extraction counter-assault waves from map edges!
-    if (prev.frame % 110 === 0) {
+    if (extractionArmed && prev.frame % 110 === 0) {
       spawnEldritch('E01', sector.extractionPad.x + 110, sector.extractionPad.y - 40)
       spawnEldritch('E03', sector.extractionPad.x + 110, sector.extractionPad.y + 40)
       spawnEldritch(prev.frame % 220 === 0 ? 'E08' : 'E05', sector.extractionPad.x + 120, sector.extractionPad.y)
@@ -2903,6 +3106,8 @@ export function stepHeroesFall(
     salvage,
     seafUnlocked,
     seafProgress,
+    refineryOverclocked,
+    extractionArmed,
     upgrades,
     monolithsRemaining: monolithsAlive,
     totalEldritchSlain,

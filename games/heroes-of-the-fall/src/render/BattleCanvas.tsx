@@ -578,9 +578,14 @@ export function BattleCanvas({
                   s.x,
                   s.y,
                   12,
-                  s.team === 'ally' ? '#5ee88d' : 'rgba(255,255,255,0.48)',
-                  { progress: s.team === 'ally' ? 1 : Math.max(0.15, s.captureProgress / 60) },
+                  s.team === 'ally' ? '#5ee88d' : '#5fe7ff',
+                  { progress: s.team === 'ally' ? 1 : 0.65 },
                 )
+                if (s.team !== 'ally') {
+                  ctx.font = 'bold 6px monospace'
+                  ctx.fillStyle = '#5fe7ff'
+                  ctx.fillText('DISH [TERM]', s.x - 20, s.y - 16)
+                }
               }
               return
             }
@@ -618,13 +623,13 @@ export function BattleCanvas({
               )
               ctx.font = 'bold 6px monospace'
               ctx.fillStyle = st.seafUnlocked ? '#5ee88d' : '#ffd24c'
-              ctx.fillText(st.seafUnlocked ? 'SEAF READY' : 'SEAF SITE', s.x - 18, s.y - 18)
+              ctx.fillText(st.seafUnlocked ? 'SEAF READY' : 'SEAF [TERM]', s.x - 21, s.y - 18)
               return
             }
             if (s.kind === 'refinery') {
               ctx.font = 'bold 6px monospace'
               ctx.fillStyle = '#4df5b4'
-              ctx.fillText('REFINERY', s.x - 16, s.y - 18)
+              ctx.fillText(!st.refineryOverclocked && !st.tutorialMode ? 'REFINERY [TERM]' : 'REFINERY', s.x - (!st.refineryOverclocked && !st.tutorialMode ? 28 : 16), s.y - 18)
               return
             }
             if (!s.destroyed) {

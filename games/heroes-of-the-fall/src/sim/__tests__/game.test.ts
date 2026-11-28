@@ -26,6 +26,7 @@ import {
   PASSIVE_MODS,
   RECON_FLARE_RANGE_BONUS_PX,
   STRATAGEM_BY_ID,
+  STRATAGEMS,
 } from '../stratagems'
 
 const MOCK_OBJECTS: EnvObjectEntry[] = [
@@ -373,5 +374,72 @@ describe('Heroes of the Fall — Zero-Mana Helldivers Stratagems, Harvesters, SE
     expect(resumed.getState().frame).toBe(hydrated.frame)
     const nextTick = resumed.stepWithLocalInput(EMPTY_INPUT)
     expect(nextTick.frame).toBe(hydrated.frame + 1)
+  })
+
+  it('requires Terminal mini-game activation across all 5 POI types and provides prefix-free Stratagem dial codes', () => {
+    // 1. All 12 Stratagems have unique, prefix-free Helldivers directional dial codes
+    const codeStrings = STRATAGEMS.map((s) => s.dialCode.join(''))
+    for (let i = 0; i < codeStrings.length; i++) {
+      expect(codeStrings[i]!.length).toBeGreaterThanOrEqual(3)
+      for (let j = 0; j < codeStrings.length; j++) {
+        if (i !== j) expect(codeStrings[j]!.startsWith(codeStrings[i]!)).toBe(false)
+      }
+    }
+
+    const sector = generateSectorMap('temperate', 17, MOCK_OBJECTS)
+    let st = createInitialGameState(sector, 'marshal', 0)
+    const moveHero = (x: number, y: number) => {
+      const hi = st.units.findIndex((u) => u.id === st.seats[0]!.heroUnitId)
+      st = {
+        ...st,
+        units: st.units.map((u, idx) =>
+          idx === hi ? { ...u, xFx: x * 256, yFx: y * 256, orderXFx: x * 256, orderYFx: y * 256, hp: 999, maxHp: 999 } : u,
+        ),
+      }
+    }
+
+    // 2. Refinery Surge (wire-patch) available right at Dropzone
+    const refSlots = getSpecialStratagems(st, sector)
+    expect(refSlots.some((sp) => sp.kind === 'instant' && sp.id === 'refinery-overclock' && sp.terminalGame === 'wire-patch')).toBe(true)
+    const salv0 = st.salvage
+    st = stepHeroesFall(st, [{ ...EMPTY_INPUT, redeemAction: 'refinery-overclock' }], sector)
+    expect(st.refineryOverclocked).toBe(true)
+    expect(st.salvage).toBe(salv0 + 40)
+
+    // 3. SEAF Battery does NOT passively auto-capture; exposes arrow-code terminal until activated
+    moveHero(sector.seafBattery.x, sector.seafBattery.y)
+    for (let i = 0; i < 80; i++) st = stepHeroesFall(st, [EMPTY_INPUT], sector)
+    expect(st.seafUnlocked).toBe(false)
+    expect(getSpecialStratagems(st, sector).some((sp) => sp.kind === 'instant' && sp.id === 'activate-seaf' && sp.terminalGame === 'arrow-code')).toBe(true)
+
+    // 4. Radar Watchtower does NOT passively auto-capture; exposes radar-align terminal & grants +25 Salvage
+    const wt = st.structures.find((s) => s.kind === 'watchtower' && s.team !== 'ally')!
+    moveHero(wt.x, wt.y)
+    for (let i = 0; i < 80; i++) st = stepHeroesFall(st, [EMPTY_INPUT], sector)
+    expect(st.structures.find((s) => s.id === wt.id)?.team).not.toBe('ally')
+    expect(getSpecialStratagems(st, sector).some((sp) => sp.kind === 'instant' && sp.id === 'activate-watchtower' && sp.terminalGame === 'radar-align')).toBe(true)
+    const salvBeforeWt = st.salvage
+    st = stepHeroesFall(st, [{ ...EMPTY_INPUT, redeemAction: 'activate-watchtower' }], sector)
+    expect(st.structures.find((s) => s.id === wt.id)?.team).toBe('ally')
+    expect(st.salvage).toBeGreaterThanOrEqual(salvBeforeWt + 25)
+
+    // 5. Monolith Hellbomb Terminal exposes signal-diff & arms fast-fuse nuke
+    const mono = st.structures.find((s) => s.kind === 'monolith' && !s.destroyed)!
+    moveHero(mono.x - 18, mono.y)
+    expect(getSpecialStratagems(st, sector).some((sp) => sp.kind === 'instant' && sp.id === 'arm-hellbomb' && sp.terminalGame === 'signal-diff')).toBe(true)
+    st = stepHeroesFall(st, [{ ...EMPTY_INPUT, redeemAction: 'arm-hellbomb' }], sector)
+    expect(st.beacons.some((b) => b.stratagemId === 'hellbomb-nuke')).toBe(true)
+
+    // 6. Extraction Beacon exposes freq-lock & holds countdown until armed!
+    st = { ...st, phase: 'extracting', extractionArmed: false }
+    moveHero(sector.extractionPad.x, sector.extractionPad.y)
+    const ticksBefore = st.extractTicksLeft
+    st = stepHeroesFall(st, [EMPTY_INPUT], sector)
+    expect(st.extractTicksLeft).toBe(ticksBefore)
+    expect(getSpecialStratagems(st, sector).some((sp) => sp.kind === 'instant' && sp.id === 'activate-extraction' && sp.terminalGame === 'freq-lock')).toBe(true)
+    st = stepHeroesFall(st, [{ ...EMPTY_INPUT, redeemAction: 'activate-extraction' }], sector)
+    expect(st.extractionArmed).toBe(true)
+    st = stepHeroesFall(st, [EMPTY_INPUT], sector)
+    expect(st.extractTicksLeft).toBeLessThan(ticksBefore)
   })
 })
