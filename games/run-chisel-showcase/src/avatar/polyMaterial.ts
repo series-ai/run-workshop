@@ -11,7 +11,7 @@ import { getSharedArchitecturalDetailTexture } from './proceduralDetail'
  * The material draws front faces only. Open cloth has a modelled inner lining (see polykit.py).
  */
 
-const PROGRAM_KEY = 'run-chisel-atlas-v15'
+const PROGRAM_KEY = 'run-chisel-atlas-v16'
 const LIGHTWEIGHT_LIGHTING = new URLSearchParams(globalThis.location?.search).get('lighting') === 'fast'
 
 export const MAX_INTERIOR_VOLUMES = 8
@@ -259,6 +259,20 @@ const PROCEDURAL_GRAIN_SNIPPET = /* glsl */ `
   float polyWetNoise = polyNoise3(vPolyWorldPos * 0.42) * 0.62 + polyNoise3(vPolyWorldPos * 1.15 + 4.1) * 0.38;
   float polyWetPuddle = polyWetStreet * smoothstep(0.44, 0.66, polyWetNoise);
   diffuseColor.rgb *= mix(1.0, 0.78, polyWetPuddle);
+  // Subtle recessed sub-floor glowing vent grates along wet Cyberpunk street tiles (Synty 01.png floor depth).
+  if (polyWetStreet > 0.01 && vPolyWorldPos.y < 0.35) {
+    vec2 polyGrateUv = vPolyWorldPos.xz * 0.5;
+    vec2 polyGrateCell = fract(polyGrateUv);
+    vec2 polyGrateId = floor(polyGrateUv);
+    float polyGrateSeed = polyHash3(vec3(polyGrateId, 13.7));
+    float polyGrateBox = smoothstep(0.32, 0.36, polyGrateCell.x) * (1.0 - smoothstep(0.64, 0.68, polyGrateCell.x))
+      * smoothstep(0.36, 0.40, polyGrateCell.y) * (1.0 - smoothstep(0.60, 0.64, polyGrateCell.y));
+    float polyGrateSlats = smoothstep(0.35, 0.65, sin(polyGrateCell.y * 44.0));
+    float polyGrateMask = step(0.82, polyGrateSeed) * polyGrateBox * polyWetStreet;
+    diffuseColor.rgb *= mix(1.0, 0.35, polyGrateMask);
+    vec3 polyGrateCol = polyGrateSeed > 0.91 ? vec3(0.16, 0.86, 1.05) : vec3(1.05, 0.46, 0.14);
+    polyCyberEmit += polyGrateCol * polyGrateMask * polyGrateSlats * 0.52;
+  }
 `
 
 const BUMP_NORMAL_SNIPPET = /* glsl */ `
@@ -484,7 +498,9 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
         vec3 polyNormal = normalize(normal);
         float polyRim = pow(1.0 - clamp(dot(polyNormal, polyView), 0.0, 1.0), ${glsl(LOOK.rimPower)});
         float polyRimMask = mix(0.42, 1.0, smoothstep(-0.35, 0.65, vPolyWorldNormal.y));
-        outgoingLight += (diffuseColor.rgb * 0.68 + ${LOOK.rimTint}) * polyRim * ${glsl(LOOK.rimStrength)} * polyRimMask;
+        vec3 polyCyberRimCol = mix(vec3(0.46, 0.10, 0.44), vec3(0.08, 0.48, 0.58), smoothstep(-0.45, 0.45, vPolyWorldNormal.x - vPolyWorldNormal.z * 0.35));
+        vec3 polyRimColor = mix(${LOOK.rimTint}, polyCyberRimCol * mix(0.68, 1.35, polyAvatarMask), uPolyWetness);
+        outgoingLight += (diffuseColor.rgb * 0.68 + polyRimColor) * polyRim * ${glsl(LOOK.rimStrength)} * polyRimMask;
         float polySky = smoothstep(-0.25, 0.9, reflect(-polyView, polyNormal).y);
         outgoingLight += diffuseColor.rgb * polyMetal * polySky * ${glsl(LOOK.metalSky)};
         // Crisp stylized directional glint on forged steel & avatar brass/gold accents, plus warm skin terminator wrap.
@@ -693,7 +709,9 @@ export function createMergedPolyMaterial(): MeshStandardMaterial {
         vec3 polyNormal = normalize(normal);
         float polyRim = pow(1.0 - clamp(dot(polyNormal, polyView), 0.0, 1.0), ${glsl(LOOK.rimPower)});
         float polyRimMask = mix(0.42, 1.0, smoothstep(-0.35, 0.65, vPolyWorldNormal.y));
-        outgoingLight += (diffuseColor.rgb * 0.68 + ${LOOK.rimTint}) * polyRim * ${glsl(LOOK.rimStrength)} * polyRimMask;
+        vec3 polyCyberRimCol = mix(vec3(0.46, 0.10, 0.44), vec3(0.08, 0.48, 0.58), smoothstep(-0.45, 0.45, vPolyWorldNormal.x - vPolyWorldNormal.z * 0.35));
+        vec3 polyRimColor = mix(${LOOK.rimTint}, polyCyberRimCol * mix(0.68, 1.35, polyAvatarMask), uPolyWetness);
+        outgoingLight += (diffuseColor.rgb * 0.68 + polyRimColor) * polyRim * ${glsl(LOOK.rimStrength)} * polyRimMask;
         float polySky = smoothstep(-0.25, 0.9, reflect(-polyView, polyNormal).y);
         outgoingLight += diffuseColor.rgb * polyMetal * polySky * ${glsl(LOOK.metalSky)};
         // Crisp stylized directional glint on forged steel & avatar brass/gold accents, plus warm skin terminator wrap.

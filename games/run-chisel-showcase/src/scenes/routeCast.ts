@@ -56,18 +56,21 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
     { presetId: 'sim_paramedic', position: [2.4, 0.158, 12.1], rotationY: -0.4, clip: 'Idle_Loop', holdPhase: 0.35 },
   ],
   'cyberpunk/mercy_line': [
-    // Night-market cyber citizens, samurai, synth idol, rigger, ripperdoc & heavy patrol beneath the glowing archway.
+    // Night-market cyber citizens, samurai, synth idol, rigger, vendor, ripperdoc & heavy patrol beneath the glowing archway.
     { presetId: 'cyber_street_samurai', position: [-6.8, 0, 8.25], rotationY: -1.42, clip: 'Idle_Shield_Loop', holdPhase: 0.3 },
     { presetId: 'cyber_synth_idol', position: [-5.1, 0, 7.35], rotationY: -1.8, clip: 'Dance_Loop', holdPhase: 0.48 },
     { presetId: 'cyber_drone_rigger', position: [-8.55, 0, 7.12], rotationY: 0.55, clip: 'Idle_Loop', holdPhase: 0.2 },
+    { presetId: 'cyber_street_vendor', position: [-9.65, 0, 5.25], rotationY: 0.15, clip: 'Idle_Talking_Loop', holdPhase: 0.35 },
     { presetId: 'cyber_heavy_trooper', position: [-5.8, 0, 9.65], rotationY: -2.15, clip: 'Idle_Shield_Loop', holdPhase: 0.55 },
     { presetId: 'cyber_ripperdoc', position: [-7.65, 0, 8.95], rotationY: -1.15, clip: 'Idle_FoldArms_Loop', holdPhase: 0.4 },
     // Clinic medbay attendant at upper deck route end.
     { presetId: 'cyber_neon_hacker', position: [-12.75, 5.72, 9.65], rotationY: -2.15, clip: 'Idle_Loop', holdPhase: 0.25 },
   ],
   'cyberpunk/floodline_interchange': [
-    // Techwear merc, cowboy bounty hunter, corp detective & cat-screen idol framed cleanly along the neon noodle promenade.
+    // Techwear merc, diner patron, streetwalker, bounty hunter & cat-screen idol framed cleanly along the neon noodle promenade.
+    { presetId: 'cyber_street_vendor', position: [-4.12, 0, 17.5], rotationY: -1.35, clip: 'Idle_Talking_Loop', holdPhase: 0.25 },
     { presetId: 'cyber_synth_idol', position: [-4.22, 0, 15.65], rotationY: 0.72, clip: 'Dance_Loop', holdPhase: 0.4 },
+    { presetId: 'cyber_neon_hacker', position: [-2.05, 0, 16.5], rotationY: 2.95, clip: 'Walk_Loop', holdPhase: 0.32 },
     { presetId: 'cyber_bio_mechanic', position: [-4.32, 0, 13.5], rotationY: 0.58, clip: 'Pistol_Idle_Loop', holdPhase: 0.25 },
     { presetId: 'cyber_corp_exec', position: [-4.45, 0, 11.4], rotationY: 0.42, clip: 'Walk_Formal_Loop', holdPhase: 0.35 },
     { presetId: 'cyber_bounty_hunter', position: [-4.15, 0, 9.2], rotationY: 0.32, clip: 'Pistol_Idle_Loop', holdPhase: 0.6 },
@@ -76,7 +79,8 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
     { presetId: 'cyber_corp_sec', position: [3.2, 2.8, -7.4], rotationY: -0.5, clip: 'Ranged_2H_Aiming', holdPhase: 0.25 },
   ],
   'cyberpunk/kettle_row': [
-    // Alley walkers, heavy soldier & breather punk framing the stepped neon corridor.
+    // Foreground vending-machine shopper + alley walkers, heavy soldier & breather punk framing the stepped neon corridor.
+    { presetId: 'cyber_drone_rigger', position: [-6.15, 0, 2.55], rotationY: 2.95, clip: 'Idle_Loop', holdPhase: 0.35 },
     { presetId: 'cyber_corp_sec', position: [1.8, 0, 3.6], rotationY: 1.5, clip: 'Ranged_2H_Aiming', holdPhase: 0.3 },
     { presetId: 'cyber_ripperdoc', position: [-0.8, 0, 4.9], rotationY: 1.85, clip: 'Idle_FoldArms_Loop', holdPhase: 0.45 },
     { presetId: 'cyber_street_vendor', position: [3.2, 0, 4.7], rotationY: 2.3, clip: 'Idle_Talking_Loop', holdPhase: 0.25 },
@@ -85,9 +89,9 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
     // Commuters inside the Floodline monorail tram at route start.
     { presetId: 'cyber_street_samurai', position: [-2.05, 0.37, 20.5], rotationY: 1.35, clip: 'Idle_FoldArms_Loop', holdPhase: 0.3 },
     { presetId: 'cyber_neon_hacker', position: [-0.35, 0.37, 19.72], rotationY: 2.65, clip: 'Idle_Loop', holdPhase: 0.55 },
-    // Plaza citizens, cyber-cat idol, detective & drone runner around the cyber taxi & ramen stall.
+    // Plaza hero gazing up at the turquoise holo-dragon + cyber-cat idol & drone runner around the cyber taxi & ramen stall.
+    { presetId: 'cyber_corp_exec', position: [-3.55, 0, 11.45], rotationY: -2.9, clip: 'Idle_Lantern_Loop', holdPhase: 0.25 },
     { presetId: 'cyber_synth_idol', position: [-2.55, 0, 10.2], rotationY: -0.65, clip: 'Dance_Loop', holdPhase: 0.35 },
-    { presetId: 'cyber_corp_exec', position: [-1.25, 0, 11.6], rotationY: -2.45, clip: 'Walk_Formal_Loop', holdPhase: 0.2 },
     { presetId: 'cyber_drone_rigger', position: [0.35, 0, 10.6], rotationY: -1.8, clip: 'Walk_Loop', holdPhase: 0.4 },
   ],
   'monsters/skullgate-ossuary': [

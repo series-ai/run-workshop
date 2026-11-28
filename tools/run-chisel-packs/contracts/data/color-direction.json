@@ -9622,11 +9622,11 @@
           "prop_fish_display": {
             "primary": "#2e3546",
             "secondary": "#1a1e2a",
-            "skin": "#e6c992",
-            "hair": "#233c52",
-            "accent": "#e85468",
+            "skin": "#f0c988",
+            "hair": "#2c2238",
+            "accent": "#ff4c44",
             "metal": "#768499",
-            "eye": "#5ef2ff"
+            "eye": "#ffbe4a"
           }
         }
       },

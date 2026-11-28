@@ -10,8 +10,8 @@
             5.2
           ],
           "color": "#ff9e38",
-          "intensity": 14,
-          "distance": 12
+          "intensity": 16,
+          "distance": 13
         },
         {
           "position": [
@@ -75,12 +75,12 @@
         },
         {
           "position": [
-            -9.6,
-            0.65,
+            -8.1,
+            0.28,
             8
           ],
-          "color": "#ff8c38",
-          "intensity": 6.5,
+          "color": "#ff8424",
+          "intensity": 9.5,
           "distance": 5.5
         }
       ],
@@ -159,14 +159,14 @@
         {
           "id": "holo-map-left",
           "position": [
-            -9.78,
-            2.12,
-            6.88
+            -9.45,
+            2.28,
+            6.95
           ],
           "rotationY": 0.45,
           "size": [
-            0.46,
-            0.64
+            0.42,
+            0.56
           ],
           "bg": "#081c2c",
           "border": "#ff4ad8",
@@ -456,6 +456,16 @@
           "color": "#ffaa42",
           "intensity": 12,
           "distance": 15
+        },
+        {
+          "position": [
+            -4.4,
+            1.55,
+            17.8
+          ],
+          "color": "#ffae3c",
+          "intensity": 10,
+          "distance": 5.5
         }
       ],
       "particles": {
@@ -1053,6 +1063,25 @@
           "fg": "#5cf6ff",
           "emissive": true,
           "style": "poster-cyber"
+        },
+        {
+          "id": "kettle-underpass-map",
+          "position": [
+            -6.8,
+            2.15,
+            5.6
+          ],
+          "rotationY": 2.85,
+          "size": [
+            0.58,
+            0.8
+          ],
+          "bg": "#081c2c",
+          "border": "#ff4ad8",
+          "text": "SECTOR 09",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-map"
         }
       ]
     },
