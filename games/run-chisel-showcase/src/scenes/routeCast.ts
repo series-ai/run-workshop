@@ -82,6 +82,9 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
     { presetId: 'cyber_street_vendor', position: [3.2, 0, 4.7], rotationY: 2.3, clip: 'Idle_Talking_Loop', holdPhase: 0.25 },
   ],
   'cyberpunk/kettle_court': [
+    // Commuters inside the Floodline monorail tram at route start.
+    { presetId: 'cyber_street_samurai', position: [-2.05, 0.37, 20.5], rotationY: 1.35, clip: 'Idle_FoldArms_Loop', holdPhase: 0.3 },
+    { presetId: 'cyber_neon_hacker', position: [-0.35, 0.37, 19.72], rotationY: 2.65, clip: 'Idle_Loop', holdPhase: 0.55 },
     // Plaza citizens, cyber-cat idol, detective & drone runner around the cyber taxi & ramen stall.
     { presetId: 'cyber_synth_idol', position: [-2.55, 0, 10.2], rotationY: -0.65, clip: 'Dance_Loop', holdPhase: 0.35 },
     { presetId: 'cyber_corp_exec', position: [-1.25, 0, 11.6], rotationY: -2.45, clip: 'Walk_Formal_Loop', holdPhase: 0.2 },

@@ -3,178 +3,1102 @@
   "routes": {
     "cyberpunk/mercy_line": {
       "lights": [
-        { "position": [-9.2, 2.35, 5.2], "color": "#ff9e38", "intensity": 14.0, "distance": 12 },
-        { "position": [-7.4, 2.5, 6.2], "color": "#ff42c8", "intensity": 11.0, "distance": 14 },
-        { "position": [-5.2, 2.7, 9.8], "color": "#34f2ff", "intensity": 12.0, "distance": 14 },
-        { "position": [-2.6, 2.6, 7.8], "color": "#ff38b8", "intensity": 14.0, "distance": 16 },
-        { "position": [1.8, 3.2, 8.2], "color": "#3cf6ff", "intensity": 15.0, "distance": 18 },
-        { "position": [-12.2, 7.1, 8.6], "color": "#3cf2ff", "intensity": 7.5, "distance": 9 },
-        { "position": [-11.4, 6.6, 7.2], "color": "#ff4ad8", "intensity": 4.5, "distance": 8 }
+        {
+          "position": [
+            -9.2,
+            2.35,
+            5.2
+          ],
+          "color": "#ff9e38",
+          "intensity": 14,
+          "distance": 12
+        },
+        {
+          "position": [
+            -7.4,
+            2.5,
+            6.2
+          ],
+          "color": "#ff42c8",
+          "intensity": 11,
+          "distance": 14
+        },
+        {
+          "position": [
+            -5.2,
+            2.7,
+            9.8
+          ],
+          "color": "#34f2ff",
+          "intensity": 12,
+          "distance": 14
+        },
+        {
+          "position": [
+            -2.6,
+            2.6,
+            7.8
+          ],
+          "color": "#ff38b8",
+          "intensity": 14,
+          "distance": 16
+        },
+        {
+          "position": [
+            1.8,
+            3.2,
+            8.2
+          ],
+          "color": "#3cf6ff",
+          "intensity": 15,
+          "distance": 18
+        },
+        {
+          "position": [
+            -12.2,
+            7.1,
+            8.6
+          ],
+          "color": "#3cf2ff",
+          "intensity": 7.5,
+          "distance": 9
+        },
+        {
+          "position": [
+            -11.4,
+            6.6,
+            7.2
+          ],
+          "color": "#ff4ad8",
+          "intensity": 4.5,
+          "distance": 8
+        },
+        {
+          "position": [
+            -9.6,
+            0.65,
+            8
+          ],
+          "color": "#ff8c38",
+          "intensity": 6.5,
+          "distance": 5.5
+        }
       ],
       "particles": {
-        "center": [-5.5, 2.2, 8.0], "spread": [12, 3.2, 7], "count": 90,
-        "color": "#7ff6ff", "size": 7, "opacity": 0.42, "riseSpeed": 0.42, "additive": true
+        "center": [
+          -5.5,
+          2.2,
+          8
+        ],
+        "spread": [
+          12,
+          3.2,
+          7
+        ],
+        "count": 90,
+        "color": "#7ff6ff",
+        "size": 7,
+        "opacity": 0.42,
+        "riseSpeed": 0.42,
+        "additive": true
       },
       "volumetrics": {
-        "center": [-5.2, 1.4, 7.8], "spread": [6.5, 2.4, 3.8], "count": 26,
-        "color": "#ff5ec8", "baseSize": 88, "opacity": 0.055
+        "center": [
+          -5.2,
+          1.4,
+          7.8
+        ],
+        "spread": [
+          6.5,
+          2.4,
+          3.8
+        ],
+        "count": 26,
+        "color": "#ff5ec8",
+        "baseSize": 88,
+        "opacity": 0.055
       },
       "decals": [
-        { "id": "ramen", "position": [-8.65, 2.02, 6.02], "rotationY": 0.16, "size": [1.35, 0.44], "bg": "#1a0a24", "border": "#ff9b38", "text": "ラーメン", "subtext": "CYBER RAMEN 24H", "fg": "#ffe668", "emissive": true },
-        { "id": "overpass-sign", "position": [-8.58, 3.04, 8.0], "rotationY": -1.5708, "size": [2.35, 0.48], "bg": "#0a1628", "border": "#38f6ff", "text": "MERCY LINE", "subtext": "電脳市場 · SECTOR 07", "fg": "#72faff", "emissive": true },
-        { "id": "right-vend", "position": [-8.1, 2.32, 10.65], "rotationY": 3.14159, "size": [1.5, 0.46], "bg": "#1d0928", "border": "#ff44cc", "text": "NEKO VEND", "subtext": "SYNTH DRINKS · 24H", "fg": "#ff88e4", "emissive": true },
-        { "id": "alley-mid", "position": [-2.2, 3.35, 8.0], "rotationY": -1.5708, "size": [2.1, 0.52], "bg": "#0a1c26", "border": "#48ff9c", "text": "CYBER TECH", "subtext": "電脳市場 · CHROME", "fg": "#7cffb8", "emissive": true },
-        { "id": "medbay", "position": [-12.2, 7.25, 9.64], "rotationY": 3.14159, "size": [1.32, 0.40], "bg": "#081c28", "border": "#3ef4ff", "text": "RIPPERDOC", "subtext": "救急 · BIO-CLINIC", "fg": "#7cfcff", "emissive": true }
+        {
+          "id": "ramen",
+          "position": [
+            -8.65,
+            2.02,
+            6.02
+          ],
+          "rotationY": 0.16,
+          "size": [
+            1.35,
+            0.44
+          ],
+          "bg": "#1a0a24",
+          "border": "#ff9b38",
+          "text": "ラーメン",
+          "subtext": "CYBER RAMEN 24H",
+          "fg": "#ffe668",
+          "emissive": true
+        },
+        {
+          "id": "overpass-sign",
+          "position": [
+            -8.58,
+            3.04,
+            8
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            2.35,
+            0.48
+          ],
+          "bg": "#0a1628",
+          "border": "#38f6ff",
+          "text": "MERCY LINE",
+          "subtext": "電脳市場 · SECTOR 07",
+          "fg": "#72faff",
+          "emissive": true
+        },
+        {
+          "id": "right-vend",
+          "position": [
+            -8.38,
+            2.58,
+            10.65
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            1.5,
+            0.46
+          ],
+          "bg": "#1d0928",
+          "border": "#ff44cc",
+          "text": "NEKO VEND",
+          "subtext": "SYNTH DRINKS · 24H",
+          "fg": "#ff88e4",
+          "emissive": true
+        },
+        {
+          "id": "alley-mid",
+          "position": [
+            -2.2,
+            3.35,
+            8
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            2.1,
+            0.52
+          ],
+          "bg": "#0a1c26",
+          "border": "#48ff9c",
+          "text": "CYBER TECH",
+          "subtext": "電脳市場 · CHROME",
+          "fg": "#7cffb8",
+          "emissive": true
+        },
+        {
+          "id": "medbay",
+          "position": [
+            -12.2,
+            7.25,
+            9.64
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            1.32,
+            0.4
+          ],
+          "bg": "#081c28",
+          "border": "#3ef4ff",
+          "text": "RIPPERDOC",
+          "subtext": "救急 · BIO-CLINIC",
+          "fg": "#7cfcff",
+          "emissive": true
+        }
       ]
     },
     "cyberpunk/floodline_interchange": {
       "lights": [
-        { "position": [-4.4, 2.2, 16.5], "color": "#ff9b38", "intensity": 14.0, "distance": 13 },
-        { "position": [-4.2, 2.3, 12.6], "color": "#ff42c8", "intensity": 13.0, "distance": 14 },
-        { "position": [2.4, 2.8, 14.2], "color": "#38f4ff", "intensity": 15.0, "distance": 16 },
-        { "position": [0.2, 4.6, 4.5], "color": "#48f2ff", "intensity": 18.0, "distance": 22 },
-        { "position": [-2.2, 4.2, -5.8], "color": "#ff3cc8", "intensity": 14.0, "distance": 18 },
-        { "position": [3.6, 5.2, -5.2], "color": "#ffaa42", "intensity": 12.0, "distance": 15 }
+        {
+          "position": [
+            -4.4,
+            2.2,
+            16.5
+          ],
+          "color": "#ff9b38",
+          "intensity": 14,
+          "distance": 13
+        },
+        {
+          "position": [
+            -4.2,
+            2.3,
+            12.6
+          ],
+          "color": "#ff42c8",
+          "intensity": 13,
+          "distance": 14
+        },
+        {
+          "position": [
+            2.4,
+            2.8,
+            14.2
+          ],
+          "color": "#38f4ff",
+          "intensity": 15,
+          "distance": 16
+        },
+        {
+          "position": [
+            0.2,
+            4.6,
+            4.5
+          ],
+          "color": "#48f2ff",
+          "intensity": 18,
+          "distance": 22
+        },
+        {
+          "position": [
+            -2.2,
+            4.2,
+            -5.8
+          ],
+          "color": "#ff3cc8",
+          "intensity": 14,
+          "distance": 18
+        },
+        {
+          "position": [
+            3.6,
+            5.2,
+            -5.2
+          ],
+          "color": "#ffaa42",
+          "intensity": 12,
+          "distance": 15
+        }
       ],
       "particles": {
-        "center": [-0.5, 3.2, 11.5], "spread": [11, 3.8, 14], "count": 95,
-        "color": "#ff78e6", "size": 8, "opacity": 0.42, "riseSpeed": 0.42, "additive": true
+        "center": [
+          -0.5,
+          3.2,
+          11.5
+        ],
+        "spread": [
+          11,
+          3.8,
+          14
+        ],
+        "count": 95,
+        "color": "#ff78e6",
+        "size": 8,
+        "opacity": 0.42,
+        "riseSpeed": 0.42,
+        "additive": true
       },
       "volumetrics": {
-        "center": [-1.2, 2.4, 9.5], "spread": [9.0, 3.6, 8.0], "count": 28,
-        "color": "#58dcff", "baseSize": 96, "opacity": 0.05
+        "center": [
+          -1.2,
+          2.4,
+          9.5
+        ],
+        "spread": [
+          9,
+          3.6,
+          8
+        ],
+        "count": 28,
+        "color": "#58dcff",
+        "baseSize": 96,
+        "opacity": 0.05
       },
       "decals": [
-        { "id": "noodle-near", "position": [-4.86, 2.22, 17.35], "rotationY": 1.5708, "size": [1.35, 0.42], "bg": "#1e0c28", "border": "#ff9c38", "text": "HUMAN FOOD", "subtext": "ラーメン · NOODLE 24H", "fg": "#ffe868", "emissive": true },
-        { "id": "noodle", "position": [-4.95, 2.42, 13.4], "rotationY": 1.5708, "size": [1.85, 0.54], "bg": "#1c0c2a", "border": "#ff44d4", "text": "NOODLE 24H", "subtext": "電脳市場 · OPEN", "fg": "#78faff", "emissive": true },
-        { "id": "fresh-air", "position": [3.55, 4.78, 8.2], "rotationY": -0.22, "size": [2.2, 0.68], "bg": "#0a221c", "border": "#52ff9a", "text": "FRESH AIR™", "subtext": "CANNED OXYGEN · 99%", "fg": "#8cffbe", "emissive": true },
-        { "id": "skyway-billboard", "position": [-0.2, 6.2, 5.2], "rotationY": 0.0, "size": [2.8, 0.76], "bg": "#120c28", "border": "#3cf6ff", "text": "CYBER CITY", "subtext": "FLOODLINE EXPRESSWAY", "fg": "#6cfaff", "emissive": true }
+        {
+          "id": "noodle-near",
+          "position": [
+            -4.86,
+            2.22,
+            17.35
+          ],
+          "rotationY": 1.5708,
+          "size": [
+            1.35,
+            0.42
+          ],
+          "bg": "#1e0c28",
+          "border": "#ff9c38",
+          "text": "HUMAN FOOD",
+          "subtext": "ラーメン · NOODLE 24H",
+          "fg": "#ffe868",
+          "emissive": true
+        },
+        {
+          "id": "noodle",
+          "position": [
+            -4.95,
+            2.42,
+            13.4
+          ],
+          "rotationY": 1.5708,
+          "size": [
+            1.85,
+            0.54
+          ],
+          "bg": "#1c0c2a",
+          "border": "#ff44d4",
+          "text": "NOODLE 24H",
+          "subtext": "電脳市場 · OPEN",
+          "fg": "#78faff",
+          "emissive": true
+        },
+        {
+          "id": "fresh-air",
+          "position": [
+            3.55,
+            4.78,
+            8.2
+          ],
+          "rotationY": -0.22,
+          "size": [
+            2.2,
+            0.68
+          ],
+          "bg": "#0a221c",
+          "border": "#52ff9a",
+          "text": "FRESH AIR™",
+          "subtext": "CANNED OXYGEN · 99%",
+          "fg": "#8cffbe",
+          "emissive": true
+        },
+        {
+          "id": "skyway-billboard",
+          "position": [
+            -0.2,
+            6.2,
+            5.2
+          ],
+          "rotationY": 0,
+          "size": [
+            2.8,
+            0.76
+          ],
+          "bg": "#120c28",
+          "border": "#3cf6ff",
+          "text": "CYBER CITY",
+          "subtext": "FLOODLINE EXPRESSWAY",
+          "fg": "#6cfaff",
+          "emissive": true
+        }
       ]
     },
     "cyberpunk/kettle_row": {
       "lights": [
-        { "position": [-1.5, 2.6, 4.0], "color": "#ff42c8", "intensity": 13.0, "distance": 15 },
-        { "position": [3.2, 2.5, 4.2], "color": "#38f4ff", "intensity": 12.0, "distance": 14 },
-        { "position": [-6.4, 2.4, 4.0], "color": "#ff9c38", "intensity": 12.0, "distance": 15 }
+        {
+          "position": [
+            -1.5,
+            2.6,
+            4
+          ],
+          "color": "#ff42c8",
+          "intensity": 13,
+          "distance": 15
+        },
+        {
+          "position": [
+            3.2,
+            2.5,
+            4.2
+          ],
+          "color": "#38f4ff",
+          "intensity": 12,
+          "distance": 14
+        },
+        {
+          "position": [
+            -6.4,
+            2.4,
+            4
+          ],
+          "color": "#ff9c38",
+          "intensity": 12,
+          "distance": 15
+        }
       ],
       "particles": {
-        "center": [-1.0, 2.4, 4.0], "spread": [12, 3.0, 5], "count": 75,
-        "color": "#6cf6ff", "size": 7, "opacity": 0.38, "riseSpeed": 0.36, "additive": true
+        "center": [
+          -1,
+          2.4,
+          4
+        ],
+        "spread": [
+          12,
+          3,
+          5
+        ],
+        "count": 75,
+        "color": "#6cf6ff",
+        "size": 7,
+        "opacity": 0.38,
+        "riseSpeed": 0.36,
+        "additive": true
       },
       "volumetrics": {
-        "center": [-2.5, 1.8, 4.0], "spread": [8.0, 2.4, 3.2], "count": 22,
-        "color": "#ff5cc8", "baseSize": 84, "opacity": 0.048
+        "center": [
+          -2.5,
+          1.8,
+          4
+        ],
+        "spread": [
+          8,
+          2.4,
+          3.2
+        ],
+        "count": 22,
+        "color": "#ff5cc8",
+        "baseSize": 84,
+        "opacity": 0.048
       },
       "decals": [
-        { "id": "kettle-canyon", "position": [-2.5, 3.15, 4.0], "rotationY": 1.5708, "size": [2.1, 0.54], "bg": "#1a0a28", "border": "#ff44d4", "text": "HEX9 ARCADE", "subtext": "電脳遊技場 · OPEN", "fg": "#ff8ae6", "emissive": true },
-        { "id": "kettle-shop", "position": [2.2, 2.55, 6.2], "rotationY": 3.14159, "size": [1.65, 0.5], "bg": "#0a1c28", "border": "#3cf4ff", "text": "SYNTH LAB", "subtext": "CYBERNETICS · 24H", "fg": "#7afcff", "emissive": true }
+        {
+          "id": "kettle-canyon",
+          "position": [
+            -2.5,
+            3.15,
+            4
+          ],
+          "rotationY": 1.5708,
+          "size": [
+            2.1,
+            0.54
+          ],
+          "bg": "#1a0a28",
+          "border": "#ff44d4",
+          "text": "HEX9 ARCADE",
+          "subtext": "電脳遊技場 · OPEN",
+          "fg": "#ff8ae6",
+          "emissive": true
+        },
+        {
+          "id": "kettle-shop",
+          "position": [
+            2.2,
+            2.55,
+            6.2
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            1.65,
+            0.5
+          ],
+          "bg": "#0a1c28",
+          "border": "#3cf4ff",
+          "text": "SYNTH LAB",
+          "subtext": "CYBERNETICS · 24H",
+          "fg": "#7afcff",
+          "emissive": true
+        }
       ]
     },
     "cyberpunk/kettle_court": {
       "lights": [
-        { "position": [-3.5, 2.4, 11.2], "color": "#38f4ff", "intensity": 12.0, "distance": 15 },
-        { "position": [-1.2, 2.4, 8.2], "color": "#ff9c38", "intensity": 14.0, "distance": 15 },
-        { "position": [-5.2, 2.8, 7.6], "color": "#ff42c8", "intensity": 12.0, "distance": 15 }
+        {
+          "position": [
+            -3.5,
+            2.4,
+            11.2
+          ],
+          "color": "#38f4ff",
+          "intensity": 12,
+          "distance": 15
+        },
+        {
+          "position": [
+            -1.2,
+            2.4,
+            8.2
+          ],
+          "color": "#ff9c38",
+          "intensity": 14,
+          "distance": 15
+        },
+        {
+          "position": [
+            -5.2,
+            2.8,
+            7.6
+          ],
+          "color": "#ff42c8",
+          "intensity": 12,
+          "distance": 15
+        },
+        {
+          "position": [
+            -0.6,
+            2.25,
+            20.2
+          ],
+          "color": "#68e8ff",
+          "intensity": 7.5,
+          "distance": 8.5
+        },
+        {
+          "position": [
+            -2.4,
+            2.1,
+            20.2
+          ],
+          "color": "#ff72c8",
+          "intensity": 5,
+          "distance": 7
+        }
       ],
       "particles": {
-        "center": [-2.8, 2.4, 9.6], "spread": [9, 3.2, 8], "count": 80,
-        "color": "#ff88e0", "size": 7, "opacity": 0.38, "riseSpeed": 0.38, "additive": true
+        "center": [
+          -2.8,
+          2.4,
+          9.6
+        ],
+        "spread": [
+          9,
+          3.2,
+          8
+        ],
+        "count": 80,
+        "color": "#ff88e0",
+        "size": 7,
+        "opacity": 0.38,
+        "riseSpeed": 0.38,
+        "additive": true
       },
       "volumetrics": {
-        "center": [-2.5, 2.2, 8.6], "spread": [6.0, 3.0, 5.0], "count": 20,
-        "color": "#4cecff", "baseSize": 88, "opacity": 0.045
+        "center": [
+          -2.5,
+          2.2,
+          8.6
+        ],
+        "spread": [
+          6,
+          3,
+          5
+        ],
+        "count": 20,
+        "color": "#4cecff",
+        "baseSize": 88,
+        "opacity": 0.045
       },
       "decals": [
-        { "id": "court-ramen", "position": [1.15, 2.75, 10.65], "rotationY": -1.5708, "size": [1.62, 0.45], "bg": "#1e0c24", "border": "#ff9e38", "text": "KETTLE RAMEN", "subtext": "ラーメン · 24H", "fg": "#ffe66c", "emissive": true }
+        {
+          "id": "court-ramen",
+          "position": [
+            1.15,
+            2.75,
+            10.65
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            1.62,
+            0.45
+          ],
+          "bg": "#1e0c24",
+          "border": "#ff9e38",
+          "text": "KETTLE RAMEN",
+          "subtext": "ラーメン · 24H",
+          "fg": "#ffe66c",
+          "emissive": true
+        }
       ]
     },
     "monsters/skullgate-ossuary": {
       "lights": [
-        { "position": [-2.6, 3.6, 19.4], "color": "#ff8828", "intensity": 16, "distance": 14 },
-        { "position": [2.6, 3.6, 19.4], "color": "#ff8828", "intensity": 16, "distance": 14 },
-        { "position": [0, 5.2, 10.6], "color": "#ff621c", "intensity": 18, "distance": 18 },
-        { "position": [0, 3.4, 7.2], "color": "#38e880", "intensity": 11, "distance": 14 }
+        {
+          "position": [
+            -2.6,
+            3.6,
+            19.4
+          ],
+          "color": "#ff8828",
+          "intensity": 16,
+          "distance": 14
+        },
+        {
+          "position": [
+            2.6,
+            3.6,
+            19.4
+          ],
+          "color": "#ff8828",
+          "intensity": 16,
+          "distance": 14
+        },
+        {
+          "position": [
+            0,
+            5.2,
+            10.6
+          ],
+          "color": "#ff621c",
+          "intensity": 18,
+          "distance": 18
+        },
+        {
+          "position": [
+            0,
+            3.4,
+            7.2
+          ],
+          "color": "#38e880",
+          "intensity": 11,
+          "distance": 14
+        }
       ],
       "particles": {
-        "center": [0, 3.8, 15.5], "spread": [12, 3.5, 11], "count": 85,
-        "color": "#ff9e3d", "size": 9, "opacity": 0.88, "riseSpeed": 0.55, "additive": true
+        "center": [
+          0,
+          3.8,
+          15.5
+        ],
+        "spread": [
+          12,
+          3.5,
+          11
+        ],
+        "count": 85,
+        "color": "#ff9e3d",
+        "size": 9,
+        "opacity": 0.88,
+        "riseSpeed": 0.55,
+        "additive": true
       }
     },
     "monsters/ash-king-colonnade": {
       "lights": [
-        { "position": [1.1, 1.4, 7.0], "color": "#ffaa42", "intensity": 8, "distance": 12 },
-        { "position": [-3.0, 2.4, 11.2], "color": "#42d896", "intensity": 7, "distance": 14 },
-        { "position": [0.0, 2.9, -9.6], "color": "#54ff8e", "intensity": 23, "distance": 22 },
-        { "position": [-2.4, 6.2, -9.0], "color": "#50f88e", "intensity": 14, "distance": 24 },
-        { "position": [2.4, 6.2, -9.0], "color": "#50f88e", "intensity": 14, "distance": 24 },
-        { "position": [0.0, 3.6, -5.8], "color": "#8ae8b8", "intensity": 10, "distance": 14 },
-        { "position": [0.0, 6.6, -2.2], "color": "#ff9634", "intensity": 12, "distance": 14 },
-        { "position": [0.0, 7.0, -7.1], "color": "#ff9836", "intensity": 13, "distance": 14 }
+        {
+          "position": [
+            1.1,
+            1.4,
+            7
+          ],
+          "color": "#ffaa42",
+          "intensity": 8,
+          "distance": 12
+        },
+        {
+          "position": [
+            -3,
+            2.4,
+            11.2
+          ],
+          "color": "#42d896",
+          "intensity": 7,
+          "distance": 14
+        },
+        {
+          "position": [
+            0,
+            2.9,
+            -9.6
+          ],
+          "color": "#54ff8e",
+          "intensity": 23,
+          "distance": 22
+        },
+        {
+          "position": [
+            -2.4,
+            6.2,
+            -9
+          ],
+          "color": "#50f88e",
+          "intensity": 14,
+          "distance": 24
+        },
+        {
+          "position": [
+            2.4,
+            6.2,
+            -9
+          ],
+          "color": "#50f88e",
+          "intensity": 14,
+          "distance": 24
+        },
+        {
+          "position": [
+            0,
+            3.6,
+            -5.8
+          ],
+          "color": "#8ae8b8",
+          "intensity": 10,
+          "distance": 14
+        },
+        {
+          "position": [
+            0,
+            6.6,
+            -2.2
+          ],
+          "color": "#ff9634",
+          "intensity": 12,
+          "distance": 14
+        },
+        {
+          "position": [
+            0,
+            7,
+            -7.1
+          ],
+          "color": "#ff9836",
+          "intensity": 13,
+          "distance": 14
+        }
       ],
       "particles": {
-        "center": [0, 3.3, -7.2], "spread": [10.5, 4.8, 12], "count": 95,
-        "color": "#6eff9e", "size": 8, "opacity": 0.72, "riseSpeed": 0.3, "additive": true
+        "center": [
+          0,
+          3.3,
+          -7.2
+        ],
+        "spread": [
+          10.5,
+          4.8,
+          12
+        ],
+        "count": 95,
+        "color": "#6eff9e",
+        "size": 8,
+        "opacity": 0.72,
+        "riseSpeed": 0.3,
+        "additive": true
       },
       "volumetrics": {
-        "center": [0, 2.2, -9.85], "spread": [4.2, 5.4, 2.6], "count": 24,
-        "color": "#58ff96", "baseSize": 82, "opacity": 0.068
+        "center": [
+          0,
+          2.2,
+          -9.85
+        ],
+        "spread": [
+          4.2,
+          5.4,
+          2.6
+        ],
+        "count": 24,
+        "color": "#58ff96",
+        "baseSize": 82,
+        "opacity": 0.068
       }
     },
     "medieval/harrowgate": {
       "lights": [
-        { "position": [-2.0, 4.8, 10.0], "color": "#ffb852", "intensity": 10, "distance": 13 },
-        { "position": [1.8, 4.8, 10.0], "color": "#ffb852", "intensity": 10, "distance": 13 },
-        { "position": [-1.0, 3.7, 9.7], "color": "#ff9b3c", "intensity": 5.5, "distance": 9 },
-        { "position": [3.8, 1.35, 8.0], "color": "#ff9234", "intensity": 14, "distance": 12 },
-        { "position": [3.1, 1.95, 7.2], "color": "#ffc66a", "intensity": 3.4, "distance": 7.5 },
-        { "position": [3.1, 1.95, 8.8], "color": "#ffc66a", "intensity": 3.4, "distance": 7.5 },
-        { "position": [3.42, 2.48, -25.95], "color": "#ffbd5c", "intensity": 3.8, "distance": 7.0 }
+        {
+          "position": [
+            -2,
+            4.8,
+            10
+          ],
+          "color": "#ffb852",
+          "intensity": 10,
+          "distance": 13
+        },
+        {
+          "position": [
+            1.8,
+            4.8,
+            10
+          ],
+          "color": "#ffb852",
+          "intensity": 10,
+          "distance": 13
+        },
+        {
+          "position": [
+            -1,
+            3.7,
+            9.7
+          ],
+          "color": "#ff9b3c",
+          "intensity": 5.5,
+          "distance": 9
+        },
+        {
+          "position": [
+            3.8,
+            1.35,
+            8
+          ],
+          "color": "#ff9234",
+          "intensity": 14,
+          "distance": 12
+        },
+        {
+          "position": [
+            3.1,
+            1.95,
+            7.2
+          ],
+          "color": "#ffc66a",
+          "intensity": 3.4,
+          "distance": 7.5
+        },
+        {
+          "position": [
+            3.1,
+            1.95,
+            8.8
+          ],
+          "color": "#ffc66a",
+          "intensity": 3.4,
+          "distance": 7.5
+        },
+        {
+          "position": [
+            3.42,
+            2.48,
+            -25.95
+          ],
+          "color": "#ffbd5c",
+          "intensity": 3.8,
+          "distance": 7
+        }
       ],
       "particles": {
-        "center": [0.0, 2.5, -22.5], "spread": [16.0, 4.0, 14.0], "count": 84,
-        "color": "#ffe8a6", "size": 5.5, "opacity": 0.48, "riseSpeed": 0.14, "additive": true
+        "center": [
+          0,
+          2.5,
+          -22.5
+        ],
+        "spread": [
+          16,
+          4,
+          14
+        ],
+        "count": 84,
+        "color": "#ffe8a6",
+        "size": 5.5,
+        "opacity": 0.48,
+        "riseSpeed": 0.14,
+        "additive": true
       },
       "volumetrics": {
-        "center": [0.0, 1.9, -16.2], "spread": [14.0, 4.4, 3.6], "count": 20,
-        "color": "#ffe2ad", "baseSize": 96, "opacity": 0.048
+        "center": [
+          0,
+          1.9,
+          -16.2
+        ],
+        "spread": [
+          14,
+          4.4,
+          3.6
+        ],
+        "count": 20,
+        "color": "#ffe2ad",
+        "baseSize": 96,
+        "opacity": 0.048
       },
       "sunbeams": {
-        "center": [-1.2, 5.4, -15.5], "spread": [15.0, 2.2, 7.0], "count": 7,
-        "color": "#ffe7b3", "baseSize": 220, "opacity": 0.052, "angleDeg": -34
+        "center": [
+          -1.2,
+          5.4,
+          -15.5
+        ],
+        "spread": [
+          15,
+          2.2,
+          7
+        ],
+        "count": 7,
+        "color": "#ffe7b3",
+        "baseSize": 220,
+        "opacity": 0.052,
+        "angleDeg": -34
       }
     },
     "ww2/alderwick-exchange": {
       "lights": [
-        { "position": [-29.4, 1.9, -3.2], "color": "#ff7a22", "intensity": 18, "distance": 14 }
+        {
+          "position": [
+            -29.4,
+            1.9,
+            -3.2
+          ],
+          "color": "#ff7a22",
+          "intensity": 18,
+          "distance": 14
+        }
       ],
       "particles": {
-        "center": [-29.4, 2.4, -3.2], "spread": [1.5, 2.2, 1.5], "count": 32,
-        "color": "#8f8b84", "size": 42, "opacity": 0.2, "riseSpeed": 0.65, "additive": false
+        "center": [
+          -29.4,
+          2.4,
+          -3.2
+        ],
+        "spread": [
+          1.5,
+          2.2,
+          1.5
+        ],
+        "count": 32,
+        "color": "#8f8b84",
+        "size": 42,
+        "opacity": 0.2,
+        "riseSpeed": 0.65,
+        "additive": false
       },
       "decals": [
-        { "id": "checkpoint", "position": [-32.5, 2.38, 5.15], "rotationY": 3.14159, "size": [2.05, 0.48], "bg": "#dcd2ba", "border": "#4a3c2c", "text": "ALDERWICK", "subtext": "SECTOR CHECKPOINT", "fg": "#231e18" }
+        {
+          "id": "checkpoint",
+          "position": [
+            -32.5,
+            2.38,
+            5.15
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            2.05,
+            0.48
+          ],
+          "bg": "#dcd2ba",
+          "border": "#4a3c2c",
+          "text": "ALDERWICK",
+          "subtext": "SECTOR CHECKPOINT",
+          "fg": "#231e18"
+        }
       ]
     },
     "ww2/kestrel-head-front": {
       "particles": {
-        "center": [-16.0, 2.2, -21.0], "spread": [14, 2.8, 5], "count": 55,
-        "color": "#d8cbb8", "size": 7, "opacity": 0.3, "riseSpeed": 0.22, "additive": false
+        "center": [
+          -16,
+          2.2,
+          -21
+        ],
+        "spread": [
+          14,
+          2.8,
+          5
+        ],
+        "count": 55,
+        "color": "#d8cbb8",
+        "size": 7,
+        "opacity": 0.3,
+        "riseSpeed": 0.22,
+        "additive": false
       },
       "decals": [
-        { "id": "boulangerie", "position": [-17.92, 3.02, -16.1], "rotationY": -1.5708, "size": [2.4, 0.56], "bg": "#c9a64b", "border": "#3e2d1a", "text": "BOULANGERIE", "subtext": "PAIN · PÂTISSERIE", "fg": "#1d222b" },
-        { "id": "cafe", "position": [-16.6, 2.74, -23.72], "rotationY": 0, "size": [2.1, 0.48], "bg": "#2c3d34", "border": "#d8ccb2", "text": "CAFÉ DU PORT", "fg": "#f2ead8" }
+        {
+          "id": "boulangerie",
+          "position": [
+            -17.92,
+            3.02,
+            -16.1
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            2.4,
+            0.56
+          ],
+          "bg": "#c9a64b",
+          "border": "#3e2d1a",
+          "text": "BOULANGERIE",
+          "subtext": "PAIN · PÂTISSERIE",
+          "fg": "#1d222b"
+        },
+        {
+          "id": "cafe",
+          "position": [
+            -16.6,
+            2.74,
+            -23.72
+          ],
+          "rotationY": 0,
+          "size": [
+            2.1,
+            0.48
+          ],
+          "bg": "#2c3d34",
+          "border": "#d8ccb2",
+          "text": "CAFÉ DU PORT",
+          "fg": "#f2ead8"
+        }
       ]
     },
     "sim/alder_exchange": {
       "decals": [
-        { "id": "subway", "position": [1.5, 2.38, 2.85], "rotationY": 0, "size": [1.9, 0.44], "bg": "#162842", "border": "#e8b93c", "text": "ALDER METRO", "fg": "#f8fafc" },
-        { "id": "walk", "position": [-1.18, 2.25, 13.8], "rotationY": 0, "size": [0.46, 0.46], "bg": "#181a1f", "border": "#f4c430", "text": "WALK", "fg": "#68ff96", "emissive": true }
+        {
+          "id": "subway",
+          "position": [
+            1.5,
+            2.38,
+            2.85
+          ],
+          "rotationY": 0,
+          "size": [
+            1.9,
+            0.44
+          ],
+          "bg": "#162842",
+          "border": "#e8b93c",
+          "text": "ALDER METRO",
+          "fg": "#f8fafc"
+        },
+        {
+          "id": "walk",
+          "position": [
+            -1.18,
+            2.25,
+            13.8
+          ],
+          "rotationY": 0,
+          "size": [
+            0.46,
+            0.46
+          ],
+          "bg": "#181a1f",
+          "border": "#f4c430",
+          "text": "WALK",
+          "fg": "#68ff96",
+          "emissive": true
+        }
       ]
     },
     "sim/halden_viaduct": {
       "decals": [
-        { "id": "bakery", "position": [-14.2, 3.16, 17.65], "rotationY": 3.14159, "size": [2.2, 0.44], "bg": "#1b3a2e", "border": "#f0e6d2", "text": "HALDEN BAKERY", "fg": "#fff8ea" },
-        { "id": "walk-hv", "position": [-9.2, 2.55, 14.72], "rotationY": -1.5708, "size": [0.46, 0.46], "bg": "#181a1f", "border": "#f4c430", "text": "WALK", "fg": "#68ff96", "emissive": true }
+        {
+          "id": "bakery",
+          "position": [
+            -14.2,
+            3.16,
+            17.65
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            2.2,
+            0.44
+          ],
+          "bg": "#1b3a2e",
+          "border": "#f0e6d2",
+          "text": "HALDEN BAKERY",
+          "fg": "#fff8ea"
+        },
+        {
+          "id": "walk-hv",
+          "position": [
+            -9.2,
+            2.55,
+            14.72
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            0.46,
+            0.46
+          ],
+          "bg": "#181a1f",
+          "border": "#f4c430",
+          "text": "WALK",
+          "fg": "#68ff96",
+          "emissive": true
+        }
       ]
     }
   }

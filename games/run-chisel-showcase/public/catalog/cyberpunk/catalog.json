@@ -6571,7 +6571,7 @@
       "relativePath": "props/prop_cyberpunk_env_skybridge.glb",
       "nodeName": "prop_cyberpunk_env_skybridge",
       "label": "Ribbed Sky Bridge",
-      "triangles": 240,
+      "triangles": 348,
       "bounds": {
         "min": [
           -2.01,
@@ -7871,22 +7871,22 @@
       "relativePath": "props/prop_cyberpunk_env_hover_sedan.glb",
       "nodeName": "prop_cyberpunk_env_hover_sedan",
       "label": "Low Hover Sedan",
-      "triangles": 222,
+      "triangles": 834,
       "bounds": {
         "min": [
-          -0.948,
+          -0.955,
           0,
-          -2.1
+          -2.231
         ],
         "max": [
-          0.948,
-          0.98,
-          2.1
+          0.955,
+          1.05964,
+          2.231
         ],
         "size": [
-          1.896,
-          0.98,
-          4.2
+          1.91,
+          1.05964,
+          4.462
         ]
       }
     },
@@ -9015,22 +9015,22 @@
       "relativePath": "props/prop_cyberpunk_env_canyon_ac_cluster.glb",
       "nodeName": "prop_cyberpunk_env_canyon_ac_cluster",
       "label": "Wall Air Conditioner Cluster",
-      "triangles": 204,
+      "triangles": 822,
       "bounds": {
         "min": [
-          -0.95,
+          -0.96,
           0,
-          -0.245
+          -0.257
         ],
         "max": [
-          0.95,
-          1.84,
-          0.245
+          0.96,
+          1.8725,
+          0.257
         ],
         "size": [
-          1.9,
-          1.84,
-          0.49
+          1.92,
+          1.8725,
+          0.514
         ]
       }
     },
@@ -10523,22 +10523,22 @@
       "relativePath": "props/prop_cyberpunk_env_struct_block_low.glb",
       "nodeName": "prop_cyberpunk_env_struct_block_low",
       "label": "Low Shop Backdrop Block",
-      "triangles": 354,
+      "triangles": 674,
       "bounds": {
         "min": [
           -6.525,
           0,
-          -4.501
+          -4.504
         ],
         "max": [
           6.525,
           12.2,
-          4.501
+          4.504
         ],
         "size": [
           13.05,
           12.2,
-          9.002
+          9.008
         ]
       }
     },
@@ -10549,22 +10549,22 @@
       "relativePath": "props/prop_cyberpunk_env_struct_block_mid.glb",
       "nodeName": "prop_cyberpunk_env_struct_block_mid",
       "label": "Mid Rise Backdrop Block",
-      "triangles": 444,
+      "triangles": 828,
       "bounds": {
         "min": [
           -5.15,
           0,
-          -4.703
+          -4.7045
         ],
         "max": [
           5.15,
           17.6,
-          4.703
+          4.7045
         ],
         "size": [
           10.3,
           17.6,
-          9.406
+          9.409
         ]
       }
     },
@@ -10601,22 +10601,22 @@
       "relativePath": "props/prop_cyberpunk_env_struct_traffic_gantry.glb",
       "nodeName": "prop_cyberpunk_env_struct_traffic_gantry",
       "label": "Overhead Traffic Gantry",
-      "triangles": 408,
+      "triangles": 972,
       "bounds": {
         "min": [
-          -4.35,
+          -4.33,
           0,
-          -0.5755
+          -0.566
         ],
         "max": [
-          4.35,
+          4.33,
           6.32,
-          0.5755
+          0.566
         ],
         "size": [
-          8.7,
+          8.66,
           6.32,
-          1.151
+          1.132
         ]
       }
     },
@@ -10679,22 +10679,22 @@
       "relativePath": "props/prop_cyberpunk_env_struct_shop_row.glb",
       "nodeName": "prop_cyberpunk_env_struct_shop_row",
       "label": "One-Storey Shop Row",
-      "triangles": 278,
+      "triangles": 726,
       "bounds": {
         "min": [
           -6.1,
           0,
-          -3.001
+          -3.004
         ],
         "max": [
           6.1,
           7.69,
-          3.001
+          3.004
         ],
         "size": [
           12.2,
           7.69,
-          6.002
+          6.008
         ]
       }
     },
@@ -42283,11 +42283,11 @@
           {
             "id": "prop_cyberpunk_env_sky_food_truck",
             "position": [
-              1.8,
-              5.4,
-              9.5
+              1.55,
+              3.85,
+              8.1
             ],
-            "rotationY": -2.45
+            "rotationY": -2.25
           },
           {
             "id": "prop_cyberpunk_env_sky_coupe",

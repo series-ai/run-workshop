@@ -929,19 +929,61 @@ def hover_pads(p, half_x, half_z, radius=.20):
 
 
 def hover_coupe(p, length, width, cabin_height, cabin_shift):
-    """A low wedge hull on four glowing pads. The nose points to +Z."""
-    hover_pads(p, width * .32, length * .32)
-    box(p, (0, .32, 0), (width, .40, length), 'primary', taper=(.94, .96), bevel=.05, corner=.14)
-    box(p, (0, .14, 0), (width * .80, .12, length * .86), 'secondary')
+    """Synty Cyber City sleek faceted spinner hull on shrouded thruster pods. Nose points to +Z."""
+    # Four shrouded vectored hover-thruster pods with glowing cyan lift cores.
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            px, pz = sx * width * .40, sz * length * .31
+            spindle(p, px, pz, [(.14, 0), (.21, .06), (.22, .14)], 'metal', 8)
+            spindle(p, px, pz, [(.13, 0), (.16, .04)], 'eye', 8)
+            box(p, (px, .24, pz), (.34, .20, .68), 'secondary', corner=.06)
+    # Multi-station tapered cyber-spinner hull (replaces flat rectangular box!).
+    hl, hw = length / 2, width / 2
+    stations = (
+        (-hl, .24, .60, hw * .78, hw * .68),
+        (-hl * .78, .18, .66, hw * .98, hw * .86),
+        (-hl * .22, .18, .66, hw, hw * .88),
+        (hl * .36, .18, .58, hw * .98, hw * .84),
+        (hl * .78, .20, .46, hw * .90, hw * .74),
+        (hl, .24, .38, hw * .70, hw * .56),
+    )
+    hull_rings = []
+    for z, y0, y1, wb, wt in stations:
+        ym = y0 + (y1 - y0) * .54
+        hull_rings.append([
+            V(-wb * .88, y0, z), V(wb * .88, y0, z), V(wb, ym, z),
+            V(wt, y1, z), V(-wt, y1, z), V(-wb, ym, z),
+        ])
+    p.loft(hull_rings, 'primary', cap_start=True, cap_end=True)
+    # Lower armored chassis tray & raked front chin splitter.
+    box(p, (0, .16, 0), (width * .78, .09, length * .86), 'secondary')
+    box(p, (0, .20, hl - .04), (width * .84, .055, .32), 'metal', corner=.04)
+    # Recessed hood vents.
+    for k in range(3):
+        box(p, (0, .54 - k * .025, hl * .44 + k * .16), (width * .48 - k * .05, .025, .06), 'secondary')
+    # Raked multi-station canopy with dark structural pillars.
     rings = []
-    for y, scale, z in ((.52, 1.0, cabin_shift), (.52 + cabin_height, .66, cabin_shift - .15)):
-        w, d = width * .78 * scale, length * .46 * scale
+    for y, scale, z in ((.58, 1.0, cabin_shift), (.58 + cabin_height * .55, .82, cabin_shift - .08),
+                        (.58 + cabin_height, .64, cabin_shift - .16)):
+        w, d = width * .76 * scale, length * .46 * scale
         rings.append([V(sx * w / 2, y, z + sz * d / 2) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
     p.loft(rings, 'hair', cap_end=True)
-    for side in (-1, 1):
-        box(p, (side * width * .51, .36, -length * .05), (.06, .10, length * .70), 'secondary')
-    box(p, (0, .40, length / 2 - .02), (width * .70, .06, .04), 'eye')
-    box(p, (0, .42, -length / 2 + .02), (width * .84, .08, .04), 'accent')
+    for sx in (-1, 1):
+        rod(p, (sx * width * .36, .60, cabin_shift + length * .22),
+            (sx * width * .24, .58 + cabin_height, cabin_shift + length * .08), .024, 'secondary', 4)
+        rod(p, (sx * width * .36, .60, cabin_shift - length * .22),
+            (sx * width * .24, .58 + cabin_height, cabin_shift - length * .18), .024, 'secondary', 4)
+        box(p, (sx * (hw + .01), .32, -length * .04), (.07, .11, length * .66), 'secondary', corner=.03)
+        box(p, (sx * (hw + .045), .32, -length * .04), (.02, .035, length * .58), 'eye')
+        # Twin rear thruster exhaust cones.
+        p.prism(V(sx * .42, .34, -hl + .06), V(sx * .42, .34, -hl - .14), .13, .15, 8, 'metal', up=Y)
+        quad(p, (sx * .42, .34, -hl - .142), -X, Y, .18, .18, 'eye')
+    # Rear louvered engine deck, front headlamp blade, and wrap-around tail light bar.
+    for k in range(4):
+        box(p, (0, .64 - k * .018, cabin_shift - length * .24 - k * .15), (width * .56, .03, .08), 'metal',
+            up=V(0, 1, .3).normalized())
+    box(p, (0, .38, hl + .01), (width * .68, .055, .04), 'eye')
+    box(p, (0, .48, -hl - .01), (width * .80, .075, .045), 'accent')
 
 
 @asset('hover_sedan', 'Low Hover Sedan')

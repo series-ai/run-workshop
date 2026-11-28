@@ -329,15 +329,22 @@ def tower_ring(p):
 # ---- Backdrop blocks ------------------------------------------------------------------------
 
 def shop_band(p, z, width, n, roles):
-    """Ground floor shops on a face at depth z that looks along +Z (n = 1) or -Z (n = -1)."""
+    """Ground floor architectural shop bays with vertical mullions, half-shutters, and crisp neon fascia."""
     count = len(roles)
     bay = width / count
     for i, role in enumerate(roles):
         x = -width / 2 + bay * (i + .5)
-        quad(p, (x, 1.35, z + n * .005), X * n, Y, bay - .5, 2.0, 'hair', ao=-.1)
-        quad(p, (x, 1.20, z + n * .010), X * n, Y, bay - 1.0, 1.2, role, ao=.1)
-        box(p, (x, 2.70, z + n * .25), (bay - .2, .40, .50), 'secondary')
-        quad(p, (x, 2.70, z + n * .501), X * n, Y, bay - .8, .22, 'eye' if i % 2 else 'accent', ao=.2)
+        # Dark recessed shop window cavity framed by steel mullions and a transom bar.
+        quad(p, (x, 1.35, z + n * .005), X * n, Y, bay - .44, 2.04, 'hair', ao=-.14)
+        for mx in (-.32, .32):
+            box(p, (x + mx * (bay - .5), 1.35, z + n * .04), (.08, 2.04, .08), 'secondary')
+        box(p, (x, 1.88, z + n * .05), (bay - .44, .10, .09), 'metal')
+        # Warm interior shop glow strip (slim, not a giant blank neon rectangle!).
+        quad(p, (x, 1.38, z + n * .012), X * n, Y, bay - 1.35, .42, role, ao=.08)
+        box(p, (x, .58, z + n * .06), (bay - .44, .56, .12), 'secondary')
+        # Framed cantilevered shop fascia box with crisp neon sign bar.
+        box(p, (x, 2.70, z + n * .25), (bay - .18, .42, .50), 'secondary', corner=.04)
+        quad(p, (x, 2.70, z + n * .504), X * n, Y, bay - .76, .18, 'eye' if i % 2 else 'accent', ao=.2)
 
 
 def block_shell(p, w, h, d, rows, seed, roof_units=2):
@@ -411,33 +418,49 @@ def elevated_rail(p):
 
 @asset('struct_traffic_gantry', 'Overhead Traffic Gantry')
 def traffic_gantry(p):
+    # Synty Cyber City armored industrial highway gantry: fluted dark steel side stanchions,
+    # slim vertical neon telemetry channels (replaces chunky neon waist cuff), and Warren box truss.
     SPAN, TOP = 8.6, 6.4
     for x in (-3.9, 3.9):
-        box(p, (x, .15, 0), (.90, .30, .90), 'secondary', corner=.12)
-        box(p, (x, (TOP - .3) / 2, 0), (.36, TOP - .3, .36), 'primary', corner=.08)
-        box(p, (x, .70, 0), (.42, .30, .42), 'accent', corner=.09)
-    # A box truss: two chords, posts and diagonals.
+        sx = 1 if x < 0 else -1
+        box(p, (x, .16, 0), (.86, .32, .86), 'secondary', corner=.10)
+        box(p, (x, .36, 0), (.62, .10, .62), 'metal', corner=.06)
+        box(p, (x, (TOP - .3) / 2, 0), (.36, TOP - .3, .36), 'primary', corner=.05)
+        # Ribbed steel flange collars + vertical cable conduit + slim glowing telemetry strip.
+        for y in (1.10, 2.30, 3.60, 4.90):
+            box(p, (x, y, 0), (.44, .09, .44), 'metal', corner=.03)
+        pipe(p, (x - sx * .22, .38, .10), (x - sx * .22, TOP - .60, .10), .028, 'metal', 5)
+        for sz in (-1, 1):
+            box(p, (x, 1.70, sz * .188), (.06, 1.15, .02), 'eye', ao=.2)
+        box(p, (x, .68, 0), (.40, .14, .40), 'secondary', corner=.04)
+        for sz in (-1, 1):
+            box(p, (x, .68, sz * .206), (.28, .04, .016), 'accent', ao=.2)
+        # Diagonal corner gusset strut bracing gantry truss.
+        pipe(p, (x + sx * .18, TOP - 1.75, 0), (x + sx * .88, TOP - 1.05, 0), .045, 'metal', 4)
+    # Box truss: top/bottom chords, vertical posts, and Warren diagonals.
     for y in (TOP - .15, TOP - 1.05):
         for z in (-.30, .30):
             pipe(p, (-SPAN / 2, y, z), (SPAN / 2, y, z), .07, 'metal', 4)
     for k in range(8):
         x = -3.6 + k * .9
         pipe(p, (x, TOP - 1.05, .30), (x + .9 if k < 7 else x, TOP - .15, .30), .035, 'skin', 3)
-    # Lane signals hang under the truss and look to +Z.
+        pipe(p, (x, TOP - 1.05, -.30), (x + .9 if k < 7 else x, TOP - .15, -.30), .030, 'metal', 3)
+    # Hooded lane signal housings hang under the truss and look to +Z.
     for x, role, arrow in ((-2.3, 'eye', 1), (0, 'accent', 0), (2.3, 'eye', -1)):
-        box(p, (x, TOP - 1.60, .30), (1.30, .90, .16), 'secondary', corner=.05)
-        quad(p, (x, TOP - 1.60, .381), X, Y, 1.10, .70, 'hair', ao=-.1)
+        box(p, (x, TOP - 1.60, .30), (1.32, .92, .18), 'secondary', corner=.05)
+        box(p, (x, TOP - 1.14, .44), (1.36, .06, .20), 'metal')
+        quad(p, (x, TOP - 1.60, .392), X, Y, 1.10, .70, 'hair', ao=-.1)
         if arrow:
-            ids = [p.vert(V(x - .25, TOP - 1.70, .386)), p.vert(V(x + .25, TOP - 1.70, .386)),
-                   p.vert(V(x, TOP - 1.30, .386))]
+            ids = [p.vert(V(x - .25, TOP - 1.70, .398)), p.vert(V(x + .25, TOP - 1.70, .398)),
+                   p.vert(V(x, TOP - 1.30, .398))]
             p.face(ids, role, ao=.25, toward=Z)
-            quad(p, (x, TOP - 1.82, .386), X, Y, .12, .26, role, ao=.25)
+            quad(p, (x, TOP - 1.82, .398), X, Y, .12, .26, role, ao=.25)
         else:
-            stroke(p, (x - .24, TOP - 1.84), (x + .24, TOP - 1.36), .10, .386, role, ao=.25)
-            stroke(p, (x - .24, TOP - 1.36), (x + .24, TOP - 1.84), .10, .387, role, ao=.25)
+            stroke(p, (x - .24, TOP - 1.84), (x + .24, TOP - 1.36), .10, .398, role, ao=.25)
+            stroke(p, (x - .24, TOP - 1.36), (x + .24, TOP - 1.84), .10, .399, role, ao=.25)
     for x in (-3.5, 3.5):
-        box(p, (x, TOP - .60, .55), (.40, .22, .30), 'metal')
-        quad(p, (x, TOP - .60, .701), X, Y, .28, .12, 'eye', ao=.25)
+        box(p, (x, TOP - .60, .55), (.40, .22, .30), 'metal', corner=.03)
+        quad(p, (x, TOP - .60, .702), X, Y, .28, .12, 'eye', ao=.25)
 
 
 @asset('struct_jersey_barrier', 'Hazard Jersey Barrier')

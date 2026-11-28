@@ -326,11 +326,20 @@ def switchback(p):
 
 @asset('skybridge', 'Ribbed Sky Bridge')
 def skybridge(p):
-    box(p, (0, .14, 0), (4, .28, 4), 'secondary')
+    # Synty Cyber City skybridge with recessed illuminated soffit channels & steel underside ribs
+    # (all underside detail stays y >= 0.0 so street clearance below remains 2.52m!).
+    box(p, (0, .16, 0), (4, .24, 4), 'secondary')
+    # Flush illuminated ceiling strip channels & transverse steel soffit ribs on the underside.
+    for z in (-1.40, 0.0, 1.40):
+        box(p, (0, .03, z), (3.88, .06, .16), 'metal')
+    for x in (-1.05, 1.05):
+        box(p, (x, .025, 0), (.18, .05, 3.64), 'primary')
+        box(p, (x, .012, 0), (.10, .024, 3.40), 'eye', ao=.24)
     for x in (-1, 1):
         box(p, (x*1.93, .62, 0), (.14, .68, 4), 'primary')
         box(p, (x*1.93, 1.62, 0), (.04, 1.32, 3.70), 'hair')
         box(p, (x*1.86, .32, 0), (.02, .04, 3.80), 'eye')
+        box(p, (x*1.99, .14, 0), (.02, .05, 3.70), 'accent')
     # Three open ribs carry a light spine over the walkway.
     for z in (-1.70, 0, 1.70):
         for x in (-1.93, 1.93):

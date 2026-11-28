@@ -461,18 +461,31 @@ def wall_conduit(p):
 
 @asset('canyon_ac_cluster', 'Wall Air Conditioner Cluster')
 def ac_cluster(p):
-    # Three units sit on a wall frame. Their drip pipes run down to the base.
-    box(p, (0, 1.30, .02), (1.90, .06, .04), 'metal')
-    box(p, (0, .40, .02), (1.90, .06, .04), 'metal')
+    # Synty Cyber City wall HVAC bank: dark steel mounting brackets, chamfered louvered condenser housings,
+    # fan guard rings with cross-bars, copper/steel refrigerant conduits, and glowing status LEDs.
+    box(p, (0, 1.30, .02), (1.92, .07, .05), 'secondary')
+    box(p, (0, .40, .02), (1.92, .07, .05), 'secondary')
     for x in (-.88, .88):
-        box(p, (x, .90, .02), (.06, 1.80, .04), 'metal')
-    for x, y in ((-.45, .72), (.48, .72), (0, 1.56)):
-        box(p, (x, y, .26), (.80, .56, .44), 'metal')
-        disc(p, (x - .12, y, .48), (0, 0, 1), .19, .01, 'secondary', 8)
-        front(p, x + .26, y, .481, .16, .40, 'secondary')
-        front(p, x + .26, y + .23, .482, .06, .04, 'eye', ao=.25)
-    for x in (-.70, .70):
-        rod(p, (x, .44, .10), (x, 0, .10), .015, 'hair', 4)
+        box(p, (x, .90, .02), (.07, 1.82, .05), 'secondary')
+    for x, y in ((-.46, .72), (.48, .72), (0, 1.56)):
+        # L-brackets cradling each condenser unit.
+        for dx in (-.32, .32):
+            box(p, (x + dx, y - .30, .24), (.05, .05, .44), 'secondary')
+            rod(p, (x + dx, y - .46, .04), (x + dx, y - .30, .40), .02, 'metal', 4)
+        box(p, (x, y, .26), (.82, .56, .44), 'primary', corner=.03)
+        box(p, (x, y + .285, .26), (.86, .035, .48), 'secondary', corner=.02)
+        # Recessed fan shroud with octagonal guard ring & cross-blades.
+        disc(p, (x - .13, y, .482), (0, 0, 1), .20, .012, 'secondary', 8)
+        disc(p, (x - .13, y, .494), (0, 0, 1), .14, .01, 'hair', 8)
+        box(p, (x - .13, y, .502), (.36, .022, .014), 'metal')
+        box(p, (x - .13, y, .502), (.022, .36, .014), 'metal')
+        # Louvered side exhaust vents + glowing status indicator LED.
+        for k in range(5):
+            box(p, (x + .26, y - .15 + k * .075, .488), (.18, .024, .022), 'secondary')
+        front(p, x + .26, y + .22, .486, .09, .04, 'eye', ao=.25)
+    # Bundled drip & refrigerant conduit pipes descending to the wall base.
+    for x in (-.72, -.62, .70):
+        rod(p, (x, 1.54 if x < -.65 else .52, .12), (x, 0, .12), .02, 'metal', 4)
 
 
 @asset('canyon_bollards', 'Lit Bollard Row')

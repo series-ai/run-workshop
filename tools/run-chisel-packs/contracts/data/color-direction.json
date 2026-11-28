@@ -8620,12 +8620,13 @@
             "skin": "#9b968a"
           },
           "prop_cyberpunk_env_canyon_ac_cluster": {
-            "metal": "#80868e",
-            "secondary": "#3a3a3a",
-            "eye": "#7ff7e0",
-            "hair": "#294064",
-            "primary": "#6a6862",
-            "skin": "#9b968a"
+            "primary": "#383f4e",
+            "secondary": "#1c202a",
+            "metal": "#6a7488",
+            "hair": "#161d2b",
+            "eye": "#5ef2ff",
+            "accent": "#e85c68",
+            "skin": "#7e8799"
           },
           "prop_cyberpunk_env_canyon_bollards": {
             "secondary": "#3a3a3a",
@@ -9151,13 +9152,13 @@
             "eye": "#5ff0ff"
           },
           "prop_cyberpunk_env_struct_traffic_gantry": {
-            "primary": "#555c66",
-            "secondary": "#22262c",
-            "skin": "#8a8f96",
-            "metal": "#7a828c",
-            "hair": "#10161c",
-            "accent": "#ff4f5f",
-            "eye": "#6ff7a0"
+            "primary": "#2e3545",
+            "secondary": "#181d28",
+            "skin": "#6e798e",
+            "metal": "#636e82",
+            "hair": "#131926",
+            "accent": "#ff4f78",
+            "eye": "#56f2ff"
           },
           "prop_cyberpunk_env_struct_jersey_barrier": {
             "primary": "#8a8780",
