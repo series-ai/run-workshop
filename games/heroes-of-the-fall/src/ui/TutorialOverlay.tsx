@@ -52,37 +52,37 @@ const STEPS: readonly TutorialStep[] = [
     tone: 'cyan',
     text: (
       <>
-        <b>Tap the map</b> to march your Hero.
+        <b>Tap the map</b> to march your Hero &amp; guard your Harvesters.
       </>
     ),
   },
   {
     key: 'card',
-    icon: <StratagemIcon id="recon-flare" size={14} />,
+    icon: <StratagemIcon id="cluster-airburst" size={14} />,
     tone: 'lime',
     text: (
       <>
-        <b>Drag a card</b> inside your Hero&apos;s summon ring.
+        <b>Drag a Stratagem</b> inside your Hero&apos;s summon ring (no mana — cooldowns, uses &amp; Rearm!).
       </>
     ),
   },
   {
-    key: 'hazard',
-    icon: <HudIcon name="hazard" size={14} />,
-    tone: 'red',
+    key: 'seaf',
+    icon: <HudIcon name="seaf" size={14} />,
+    tone: 'violet',
     text: (
       <>
-        Cards with a <b>red hazard</b> also hit your allies.
+        Stand near the <b>SEAF Site</b> to unlock a 5th Barrage, or the <b>Refinery</b> to buy upgrades.
       </>
     ),
   },
   {
     key: 'goal',
-    icon: <HudIcon name="monolith-eye" size={14} />,
-    tone: 'violet',
+    icon: <HudIcon name="crystal" size={14} />,
+    tone: 'red',
     text: (
       <>
-        Destroy <b>3 Monoliths</b>, then hold the gold pad.
+        Gather <b>300 Resources</b> (or purge 3 Monoliths), then hold the gold Extraction pad.
       </>
     ),
   },

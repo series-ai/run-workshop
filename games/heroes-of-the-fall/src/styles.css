@@ -712,6 +712,229 @@ svg {
   opacity: 1;
 }
 
+/* ---------------------------------------------------------------------
+   Helldivers Stratagem Economy: Harvest Pills, Proximity Redemption,
+   Rig/Uses/Wing Badges & Eagle Rearm Button
+   --------------------------------------------------------------------- */
+.pill.objective.harvest .obj-icon {
+  color: #ffd24c;
+}
+
+.obj-progress.harvest-bar {
+  width: 44px;
+}
+
+.obj-progress.harvest-bar > span {
+  background: linear-gradient(90deg, #4df5b4, #ffd24c);
+}
+
+.pill.salvage {
+  color: #4df5b4;
+}
+
+.pill.harvesters {
+  color: #8eeeff;
+}
+
+.pill.harvesters.warn {
+  color: #ff9c42;
+  border-color: rgba(255, 156, 66, 0.45);
+}
+
+.redeem-strip {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: rgba(8, 11, 20, 0.88);
+  border: 1px solid rgba(95, 231, 255, 0.24);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+}
+
+.refinery-upgrades {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.refinery-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #4df5b4;
+  padding-right: 3px;
+}
+
+.redeem-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #eef4ff;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 120ms ease, transform 80ms ease;
+}
+
+.redeem-btn:hover:not(:disabled) {
+  background: rgba(95, 231, 255, 0.16);
+  border-color: rgba(95, 231, 255, 0.45);
+}
+
+.redeem-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.redeem-btn.seaf {
+  color: #ffe875;
+  border-color: rgba(255, 210, 76, 0.55);
+  background: rgba(155, 110, 18, 0.28);
+}
+
+.redeem-btn.owned {
+  opacity: 0.72;
+  color: #5ee88d;
+  border-color: rgba(94, 232, 141, 0.35);
+}
+
+.redeem-tag {
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.42);
+  color: #ffd24c;
+}
+
+.card-count {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  z-index: 2;
+  padding: 1px 4px;
+  border-radius: 5px;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1.2;
+  background: rgba(6, 10, 18, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #8eeeff;
+}
+
+.card-count.limited {
+  color: #ffd24c;
+  border-color: rgba(255, 210, 76, 0.4);
+}
+
+.card-rig {
+  position: absolute;
+  top: 4px;
+  left: 16px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 3px;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 7.5px;
+  font-weight: 900;
+  background: rgba(16, 22, 36, 0.88);
+  border: 1px solid rgba(95, 231, 255, 0.35);
+  color: #7eeeff;
+}
+
+.card-tip-rig {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #7eeeff;
+  font-weight: 800;
+}
+
+.strat-card.seaf-bonus {
+  border-color: rgba(255, 224, 102, 0.55);
+}
+
+.strat-card.depleted {
+  opacity: 0.45;
+}
+
+.card-cd-curtain.depleted-curtain {
+  background: rgba(8, 10, 16, 0.84);
+}
+
+.rearm-card {
+  position: relative;
+  flex: 0 0 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 78px;
+  padding: 6px 4px;
+  border-radius: var(--r-mid);
+  border: 1px solid rgba(255, 210, 76, 0.38);
+  background: rgba(26, 22, 12, 0.86);
+  color: #ffd24c;
+  cursor: pointer;
+  transition: transform 100ms ease, background 120ms ease, border-color 120ms ease;
+}
+
+.rearm-card.full {
+  opacity: 0.36;
+  border-color: rgba(255, 255, 255, 0.1);
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.rearm-card.ready:hover {
+  transform: translateY(-2px);
+  background: rgba(70, 52, 14, 0.9);
+  border-color: rgba(255, 210, 76, 0.78);
+}
+
+.rearm-card.rearming {
+  border-color: rgba(95, 231, 255, 0.5);
+  color: #62f2ff;
+}
+
+.rearm-label {
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+
+.rearm-key {
+  position: absolute;
+  top: 4px;
+  left: 5px;
+  font-family: var(--mono);
+  font-size: 8px;
+  font-weight: 800;
+  opacity: 0.6;
+}
+
 .md-opt,
 .md-btn {
   display: flex;
@@ -1136,7 +1359,7 @@ svg {
   pointer-events: auto;
   position: relative;
   align-self: center;
-  width: min(520px, 100%);
+  width: min(560px, 100%);
   padding: 6px;
   border-radius: var(--r-outer);
   background: rgba(8, 10, 18, 0.78);
@@ -1215,53 +1438,16 @@ svg {
 }
 
 .card-row {
-  display: grid;
-  grid-template-columns: 44px repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  align-items: stretch;
-}
-
-.next-card {
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
-  gap: 4px;
-  padding: 5px 2px;
-  border-radius: var(--r-inner);
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px dashed rgba(255, 255, 255, 0.12);
-  color: var(--card-accent, var(--text-dim));
-  opacity: 0.75;
+  gap: 6px;
 }
 
-.next-label {
-  font-size: 7.5px;
-  font-weight: 900;
-  letter-spacing: 0.16em;
-  color: var(--text-faint);
-}
-
-.next-emblem {
-  filter: grayscale(0.3);
-}
-
-.next-cost {
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #e9a8ff, #8f3dff 55%, #4c1690);
-  color: #fff;
-  font-size: 9px;
-  font-weight: 900;
-  font-family: var(--mono);
-}
-
-/* Stratagem card: emblem, cost orb, title. Nothing else. */
+/* Stratagem card: emblem, charges/rig badges, title, cooldown curtain */
 .strat-card {
   --card-accent: #56c2ff;
+  flex: 1 1 0;
   position: relative;
   overflow: hidden;
   display: flex;
@@ -1271,7 +1457,7 @@ svg {
   gap: 5px;
   min-width: 0;
   min-height: 78px;
-  padding: 10px 4px 7px;
+  padding: 12px 4px 7px;
   border-radius: var(--r-mid);
   text-align: center;
   color: #f3f7ff;
@@ -1582,16 +1768,29 @@ svg {
     gap: 5px;
   }
   .card-row {
-    grid-template-columns: 36px repeat(4, minmax(0, 1fr));
     gap: 4px;
-  }
-  .next-card {
-    padding: 4px 1px;
   }
   .strat-card {
     min-height: 74px;
-    padding: 9px 3px 6px;
+    padding: 10px 2px 6px;
     gap: 4px;
+  }
+  .rearm-card {
+    flex: 0 0 44px;
+    min-height: 74px;
+    padding: 4px 2px;
+  }
+  .rearm-label {
+    font-size: 7.5px;
+  }
+  .redeem-strip {
+    padding: 4px 6px;
+    gap: 4px;
+  }
+  .redeem-btn {
+    height: 24px;
+    padding: 0 6px;
+    font-size: 9.5px;
   }
   .card-emblem {
     width: 32px;

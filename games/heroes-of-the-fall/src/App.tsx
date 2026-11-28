@@ -3,7 +3,7 @@ import { loadHotfCatalog, type HotfCatalog, type PlanetThemeId } from './catalog
 import { BattleCanvas, type DragTargetPreview } from './render/BattleCanvas'
 import { createHotfSyncplaySession, type HotfSyncplaySession } from './sim/runtime'
 import { generateSectorMap } from './sim/sectorGen'
-import { EMPTY_INPUT, type HeroesFallInput, type HeroesFallState } from './sim/step'
+import { EMPTY_INPUT, type HeroesFallInput, type HeroesFallState, type RedeemActionId } from './sim/step'
 import { SIM_TICK_RATE, type HeroChassisId, type PassiveModId, type StratagemId } from './sim/stratagems'
 import { HudOverlay } from './ui/HudOverlay'
 import { hasSeenTutorial, markTutorialSeen, TUTORIAL_STEP_COUNT } from './ui/TutorialOverlay'
@@ -114,12 +114,17 @@ export function App() {
     return () => window.clearInterval(iv)
   }, [])
 
-  // Keyboard 1-4 shortcuts for Clash Royale Stratagem cards on desktop
+  // Keyboard 1-5 shortcuts for Helldivers Stratagems + R for Strike Wing Rearm
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key >= '1' && e.key <= '4') {
+      if (e.key >= '1' && e.key <= '5') {
         const idx = Number(e.key) - 1
-        setArmedSlot((prev) => (prev === idx ? null : idx))
+        const loadoutLen = stateRef.current?.seats[0]?.loadout.length ?? 4
+        if (idx < loadoutLen) {
+          setArmedSlot((prev) => (prev === idx ? null : idx))
+        }
+      } else if (e.key === 'r' || e.key === 'R') {
+        pendingInputRef.current = { ...pendingInputRef.current, rearmWing: true }
       } else if (e.key === 'Escape') {
         setArmedSlot(null)
         setDragPreview(null)
@@ -132,10 +137,18 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
+  const handleRearmWing = useCallback(() => {
+    pendingInputRef.current = { ...pendingInputRef.current, rearmWing: true }
+  }, [])
+
+  const handleRedeemAction = useCallback((action: RedeemActionId) => {
+    pendingInputRef.current = { ...pendingInputRef.current, redeemAction: action }
+  }, [])
+
   const issueCardPlay = useCallback((slotIdx: number, wx: number, wy: number) => {
     pendingInputRef.current = {
       ...pendingInputRef.current,
-      playCardSlot: (slotIdx + 1) as 1 | 2 | 3 | 4,
+      playCardSlot: (slotIdx + 1) as 1 | 2 | 3 | 4 | 5,
       targetX: Math.round(wx),
       targetY: Math.round(wy),
     }
@@ -261,6 +274,8 @@ export function App() {
         onRestart={() => setSeed((s) => s + 1)}
         onArmSlot={setArmedSlot}
         onStartCardDrag={handleStartCardDrag}
+        onRearmWing={handleRearmWing}
+        onRedeemAction={handleRedeemAction}
         onPeekMinimap={handlePeekMinimap}
         onOpenTutorial={() => setTutorialStep(0)}
         onTutorialNext={advanceTutorial}

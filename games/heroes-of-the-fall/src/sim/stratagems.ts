@@ -14,18 +14,34 @@ export type StratagemId =
   | 'tank-airlift'
   | 'recon-flare'
   | 'nano-repair'
+  | 'seaf-barrage'
+
+export interface StrikeWingConfig {
+  /** Eagle-style sorties available before flying back to rearm */
+  readonly maxCharges: number
+  /** Short recharge delay between individual Eagle sorties (ticks) */
+  readonly betweenUseTicks: number
+  /** Full reload duration when empty or manually rearmed (ticks) */
+  readonly rearmTicks: number
+}
 
 export interface StratagemDef {
   readonly id: StratagemId
   readonly name: string
   readonly shortName: string
   readonly category: StratagemCategory
-  /** Clash Royale-style Orbital Charge cost (2..7 out of 10 max) */
-  readonly chargeCost: number
-  /** Per-card Helldivers cooldown in 30 Hz sim ticks */
+  /** 1. Standard cooldown in 30 Hz sim ticks (ignored for Strike Wing cards which use betweenUseTicks/rearmTicks) */
   readonly cooldownTicks: number
-  /** Visible orbital laser calldown delay in 30 Hz sim ticks */
+  /** 2. Visible orbital laser activation / calldown delay in 30 Hz sim ticks */
   readonly calldownTicks: number
+  /** 3. Gear/Rig slot lock (like HD2 Backpack slot): occupies Hero's Passive Slot while deployed/linked */
+  readonly occupiesPassiveSlot: boolean
+  /** 4. Strict mission use limit (like HD2 Orbital Laser); null = unlimited */
+  readonly maxUses: number | null
+  /** 5. Eagle-style multi-charge Strike Wing with short between-use delay + manual/auto Rearm */
+  readonly strikeWing?: StrikeWingConfig
+  /** True for map-redeemed level bonus stratagems (e.g. SEAF Artillery) */
+  readonly mapBonusOnly?: boolean
   /** World-pixel effect radius */
   readonly radiusPx: number
   readonly friendlyFire: FriendlyFireKind
@@ -39,8 +55,51 @@ export interface StratagemDef {
 }
 
 export const SIM_TICK_RATE = 30
-export const MAX_CHARGE = 1000 // 10.0 Orbital Charge in fixed-point hundredths
-export const CHARGE_PER_TICK = 10 // +0.30 charge/sec -> 1 full charge every ~3.3s
+export const MISSION_RESOURCE_QUOTA = 300
+export const HARVESTER_REBUILD_COST = 40
+export const EAGLE_REARM_TICKS = 30 * 20
+
+export type FieldUpgradeId = 'harvester-mk2' | 'rearm-bay' | 'hero-overdrive'
+
+export interface FieldUpgradeDef {
+  readonly id: FieldUpgradeId
+  readonly name: string
+  readonly shortName: string
+  readonly cost: number
+  readonly summary: string
+  readonly accent: string
+}
+
+export const FIELD_UPGRADES: readonly FieldUpgradeDef[] = [
+  {
+    id: 'harvester-mk2',
+    name: 'Harvester Mk.II',
+    shortName: 'Harvesters',
+    cost: 60,
+    summary: 'Repairs Harvesters, +100 HP & +45% crystal yield',
+    accent: '#4df5b4',
+  },
+  {
+    id: 'rearm-bay',
+    name: 'Eagle Rearm Bay',
+    shortName: 'Rearm Bay',
+    cost: 75,
+    summary: '−25% Stratagem cooldowns & Strike Wing rearm',
+    accent: '#ffd24c',
+  },
+  {
+    id: 'hero-overdrive',
+    name: 'Hero Overdrive',
+    shortName: 'Overdrive',
+    cost: 90,
+    summary: '+30% Hero passive attack damage & +60 Max HP',
+    accent: '#ff6b6b',
+  },
+]
+
+export const UPGRADE_BY_ID: Readonly<Record<FieldUpgradeId, FieldUpgradeDef>> = Object.fromEntries(
+  FIELD_UPGRADES.map((u) => [u.id, u]),
+) as Record<FieldUpgradeId, FieldUpgradeDef>
 
 export const STRATAGEMS: readonly StratagemDef[] = [
   {
@@ -48,9 +107,11 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     name: '500kg Micro-Nova',
     shortName: '500kg Nova',
     category: 'orbital',
-    chargeCost: 6,
-    cooldownTicks: 30 * 24,
-    calldownTicks: 30 * 3.6,
+    cooldownTicks: 30 * 20,
+    calldownTicks: 30 * 3.4,
+    occupiesPassiveSlot: false,
+    maxUses: null,
+    strikeWing: { maxCharges: 2, betweenUseTicks: 30 * 5.5, rearmTicks: EAGLE_REARM_TICKS },
     radiusPx: 46,
     friendlyFire: 'lethal',
     targetProfile: 'swarm',
@@ -58,35 +119,38 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     damage: 340,
     overkillsHusk: true,
     accentColor: '#ff5c4d',
-    badge: 'SIEGE · FF!',
-    summary: 'Thermobaric blast deletes Monolith guards & vaporizes Risen husks. Clear the red laser!',
+    badge: 'EAGLE x2 · FF!',
+    summary: 'Strike Wing bomb (2 sorties) deletes guards & Risen husks. Rearm to refill.',
   },
   {
     id: 'railcannon',
     name: 'Orbital Railcannon',
     shortName: 'Railcannon',
     category: 'orbital',
-    chargeCost: 5,
-    cooldownTicks: 30 * 18,
-    calldownTicks: 30 * 1.6,
+    cooldownTicks: 30 * 24,
+    calldownTicks: 30 * 1.5,
+    occupiesPassiveSlot: false,
+    maxUses: 3,
     radiusPx: 26,
     friendlyFire: 'none',
     targetProfile: 'single',
     armorPen: 'siege',
-    damage: 420,
+    damage: 440,
     overkillsHusk: true,
     accentColor: '#ffaa3b',
-    badge: 'ANTI-BOSS',
-    summary: 'Pinpoint auto-lock beam onto the heaviest armor near beacon. Zero friendly fire.',
+    badge: '3 USES · BOSS',
+    summary: 'Limited-use pinpoint auto-lock beam onto heaviest armor. Zero friendly fire.',
   },
   {
     id: 'cluster-airburst',
     name: 'Cluster Airburst',
     shortName: 'Cluster',
     category: 'orbital',
-    chargeCost: 3,
-    cooldownTicks: 30 * 12,
-    calldownTicks: 30 * 2.2,
+    cooldownTicks: 30 * 16,
+    calldownTicks: 30 * 2.0,
+    occupiesPassiveSlot: false,
+    maxUses: null,
+    strikeWing: { maxCharges: 3, betweenUseTicks: 30 * 4.0, rearmTicks: EAGLE_REARM_TICKS },
     radiusPx: 40,
     friendlyFire: 'lethal',
     targetProfile: 'swarm',
@@ -94,17 +158,18 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     damage: 115,
     overkillsHusk: true,
     accentColor: '#ff7b3b',
-    badge: 'SWARM · FF!',
-    summary: '3-burst shrapnel sweep shreds Thrall swarms & husks; weak vs heavy armor.',
+    badge: 'EAGLE x3 · FF!',
+    summary: 'Strike Wing sweep (3 sorties) shreds swarms & husks. Rearm to refill.',
   },
   {
     id: 'emp-dome',
     name: 'EMP Static Dome',
     shortName: 'EMP Dome',
     category: 'orbital',
-    chargeCost: 3,
-    cooldownTicks: 30 * 14,
-    calldownTicks: 30 * 1.5,
+    cooldownTicks: 30 * 15,
+    calldownTicks: 30 * 1.4,
+    occupiesPassiveSlot: false,
+    maxUses: null,
     radiusPx: 44,
     friendlyFire: 'knockback',
     targetProfile: 'utility',
@@ -120,9 +185,10 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     name: 'Autocannon Turret',
     shortName: 'Sentry Pod',
     category: 'defense',
-    chargeCost: 4,
-    cooldownTicks: 30 * 16,
+    cooldownTicks: 30 * 18,
     calldownTicks: 30 * 2.4,
+    occupiesPassiveSlot: true,
+    maxUses: null,
     radiusPx: 14,
     friendlyFire: 'knockback',
     targetProfile: 'single',
@@ -130,17 +196,18 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     damage: 140,
     overkillsHusk: false,
     accentColor: '#56c2ff',
-    badge: 'TURRET',
-    summary: 'Drops a rotating sentry turret. Pod impact crushes anything underneath!',
+    badge: 'RIG · TURRET',
+    summary: 'Drops a rotating sentry turret. Remote link occupies Hero Passive Slot while active.',
   },
   {
     id: 'tesla-spire',
     name: 'Tesla Arc Spire',
     shortName: 'Tesla Coil',
     category: 'defense',
-    chargeCost: 4,
-    cooldownTicks: 30 * 18,
+    cooldownTicks: 30 * 20,
     calldownTicks: 30 * 2.4,
+    occupiesPassiveSlot: true,
+    maxUses: null,
     radiusPx: 38,
     friendlyFire: 'lethal',
     targetProfile: 'swarm',
@@ -148,17 +215,18 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     damage: 90,
     overkillsHusk: true,
     accentColor: '#66f0ff',
-    badge: 'ARC · FF!',
-    summary: 'Chains lightning to 4 nearby targets — stay outside the yellow danger ring!',
+    badge: 'RIG · ARC · FF!',
+    summary: 'Chains lightning to 4 targets (occupies Passive Slot while active). Clear yellow ring!',
   },
   {
     id: 'marine-pod',
     name: 'Drop-Pod Squad',
     shortName: 'Drop Squad',
     category: 'reinforce',
-    chargeCost: 3,
-    cooldownTicks: 30 * 13,
+    cooldownTicks: 30 * 18,
     calldownTicks: 30 * 2.2,
+    occupiesPassiveSlot: false,
+    maxUses: null,
     radiusPx: 14,
     friendlyFire: 'knockback',
     targetProfile: 'swarm',
@@ -174,9 +242,10 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     name: 'Siege Tank Airlift',
     shortName: 'Siege Tank',
     category: 'reinforce',
-    chargeCost: 7,
-    cooldownTicks: 30 * 30,
+    cooldownTicks: 30 * 32,
     calldownTicks: 30 * 3.5,
+    occupiesPassiveSlot: true,
+    maxUses: 2,
     radiusPx: 18,
     friendlyFire: 'knockback',
     targetProfile: 'single',
@@ -184,17 +253,18 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     damage: 180,
     overkillsHusk: true,
     accentColor: '#ffd24c',
-    badge: 'HEAVY TANK',
-    summary: 'Airlifts an armored 2-layer Siege Tank escort with heavy cannon shells.',
+    badge: 'RIG · 2 USES',
+    summary: 'Airlifts a heavy 2-layer Siege Tank (2 uses). Command link occupies Passive Slot while active.',
   },
   {
     id: 'recon-flare',
     name: 'Recon Flare Sat',
     shortName: 'Recon Flare',
     category: 'tactical',
-    chargeCost: 2,
-    cooldownTicks: 30 * 10,
+    cooldownTicks: 30 * 12,
     calldownTicks: 30 * 1.1,
+    occupiesPassiveSlot: false,
+    maxUses: null,
     radiusPx: 120,
     friendlyFire: 'none',
     targetProfile: 'utility',
@@ -210,9 +280,10 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     name: 'Nano-Repair Drop',
     shortName: 'Nano-Heal',
     category: 'tactical',
-    chargeCost: 3,
-    cooldownTicks: 30 * 14,
+    cooldownTicks: 30 * 20,
     calldownTicks: 30 * 1.6,
+    occupiesPassiveSlot: false,
+    maxUses: 4,
     radiusPx: 42,
     friendlyFire: 'none',
     targetProfile: 'utility',
@@ -220,8 +291,28 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     damage: 0,
     overkillsHusk: false,
     accentColor: '#4df5b4',
-    badge: 'HEAL +1 REF',
-    summary: 'Repairs all nearby Heroes & squads and restores +1 Reinforce charge.',
+    badge: '4 USES · HEAL',
+    summary: 'Repairs nearby Heroes, Harvesters & squads and restores +1 Reinforce charge.',
+  },
+  {
+    id: 'seaf-barrage',
+    name: 'SEAF Heavy Barrage',
+    shortName: 'SEAF Shell',
+    category: 'orbital',
+    cooldownTicks: 30 * 9,
+    calldownTicks: 30 * 2.6,
+    occupiesPassiveSlot: false,
+    maxUses: 5,
+    mapBonusOnly: true,
+    radiusPx: 50,
+    friendlyFire: 'lethal',
+    targetProfile: 'swarm',
+    armorPen: 'siege',
+    damage: 310,
+    overkillsHusk: true,
+    accentColor: '#ffe066',
+    badge: 'SEAF x5 · FF!',
+    summary: 'Map-redeemed SEAF Artillery battery (5 siege shells). Huge blast radius — stand clear!',
   },
 ]
 
@@ -295,20 +386,19 @@ export interface PassiveModDef {
   readonly throwBonusPx: number
   readonly sightBonusTiles: number
   readonly calldownPct: number
-  readonly extraChargeOnOddTick: number
+  readonly cooldownPct: number
   readonly damagePct: number
   readonly penStepUp: boolean
   readonly overkillsHusk: boolean
   readonly speedPct: number
-  readonly startChargeBonus: number
+  readonly betweenUsePct: number
   readonly squadAura: boolean
 }
 
 /**
  * 6 Universal Passives — equippable in the Passive Slot of ANY of the 25 Heroes!
- * While each Hero Chassis determines its intrinsic passive attack, HP, and armor,
- * this universal slot lets players customize any Hero into a support, siege, scout,
- * bruiser, or rapid-drop build.
+ * Note: Rig-Slot Stratagems (Sentry Pod, Tesla Coil, Siege Tank) temporarily occupy
+ * this slot while their active remote link is deployed on the battlefield.
  */
 export const PASSIVE_MODS: readonly PassiveModDef[] = [
   {
@@ -322,31 +412,31 @@ export const PASSIVE_MODS: readonly PassiveModDef[] = [
     throwBonusPx: 0,
     sightBonusTiles: 0,
     calldownPct: 100,
-    extraChargeOnOddTick: 0,
+    cooldownPct: 100,
     damagePct: 100,
     penStepUp: false,
     overkillsHusk: false,
     speedPct: 100,
-    startChargeBonus: 0,
+    betweenUsePct: 100,
     squadAura: true,
   },
   {
     id: 'fast-uplink',
     name: 'Orbital Relay',
     shortName: 'Relay',
-    summary: '−20% Stratagem calldown & +15% Charge regen',
+    summary: '−20% Stratagem calldown & −15% cooldown/rearm',
     accent: '#ffd24c',
     bonusHp: 0,
     regenPerHalfSec: 0,
     throwBonusPx: 0,
     sightBonusTiles: 0,
     calldownPct: 80,
-    extraChargeOnOddTick: 3,
+    cooldownPct: 85,
     damagePct: 100,
     penStepUp: false,
     overkillsHusk: false,
     speedPct: 100,
-    startChargeBonus: 0,
+    betweenUsePct: 100,
     squadAura: false,
   },
   {
@@ -360,12 +450,12 @@ export const PASSIVE_MODS: readonly PassiveModDef[] = [
     throwBonusPx: 28,
     sightBonusTiles: 2,
     calldownPct: 100,
-    extraChargeOnOddTick: 0,
+    cooldownPct: 100,
     damagePct: 100,
     penStepUp: false,
     overkillsHusk: false,
     speedPct: 100,
-    startChargeBonus: 0,
+    betweenUsePct: 100,
     squadAura: false,
   },
   {
@@ -379,12 +469,12 @@ export const PASSIVE_MODS: readonly PassiveModDef[] = [
     throwBonusPx: 0,
     sightBonusTiles: 0,
     calldownPct: 100,
-    extraChargeOnOddTick: 0,
+    cooldownPct: 100,
     damagePct: 100,
     penStepUp: false,
     overkillsHusk: false,
     speedPct: 100,
-    startChargeBonus: 0,
+    betweenUsePct: 100,
     squadAura: false,
   },
   {
@@ -398,31 +488,31 @@ export const PASSIVE_MODS: readonly PassiveModDef[] = [
     throwBonusPx: 0,
     sightBonusTiles: 0,
     calldownPct: 100,
-    extraChargeOnOddTick: 0,
+    cooldownPct: 100,
     damagePct: 125,
     penStepUp: true,
     overkillsHusk: true,
     speedPct: 100,
-    startChargeBonus: 0,
+    betweenUsePct: 100,
     squadAura: false,
   },
   {
     id: 'thruster-pack',
     name: 'Kinetic Stride',
     shortName: 'Stride',
-    summary: '+18% Hero speed & starts with +2.0 Charge',
+    summary: '+18% Hero speed & −20% Eagle sortie delay',
     accent: '#c87dff',
     bonusHp: 0,
     regenPerHalfSec: 0,
     throwBonusPx: 0,
     sightBonusTiles: 0,
     calldownPct: 100,
-    extraChargeOnOddTick: 0,
+    cooldownPct: 100,
     damagePct: 100,
     penStepUp: false,
     overkillsHusk: false,
     speedPct: 118,
-    startChargeBonus: 200,
+    betweenUsePct: 80,
     squadAura: false,
   },
 ]

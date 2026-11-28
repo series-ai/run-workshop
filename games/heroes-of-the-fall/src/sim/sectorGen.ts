@@ -66,7 +66,7 @@ export interface SectorPoint {
 
 export interface SectorLandmark {
   readonly id: string
-  readonly kind: 'monolith' | 'watchtower' | 'medpad' | 'extract' | 'dropzone'
+  readonly kind: 'monolith' | 'watchtower' | 'medpad' | 'extract' | 'dropzone' | 'resource' | 'seaf' | 'refinery'
   readonly tx: number
   readonly ty: number
   readonly x: number
@@ -92,6 +92,9 @@ export interface GeneratedSector {
   readonly visionBlockers: readonly boolean[] // cliff walls + sight-blocker flora
   readonly dropzone: SectorPoint
   readonly extractionPad: SectorPoint
+  readonly refineryPad: SectorLandmark
+  readonly seafBattery: SectorLandmark
+  readonly resourceNodes: readonly SectorLandmark[]
   readonly monolithSpawns: readonly SectorPoint[]
   readonly watchtowers: readonly SectorLandmark[]
   readonly medpads: readonly SectorLandmark[]
@@ -798,7 +801,17 @@ export function generateSectorMap(
   const wt2 = findCleanSpot(52, 46)
   const mp1 = findCleanSpot(24, 46)
   const mp2 = findCleanSpot(62, 16)
+  const refPt = findCleanSpot(15, 35)
+  const res1 = findCleanSpot(23, 22)
+  const res2 = findCleanSpot(36, 42)
+  const seafPt = findCleanSpot(44, 21)
 
+  const refineryPad: SectorLandmark = { id: 'refinery-1', kind: 'refinery', ...refPt }
+  const seafBattery: SectorLandmark = { id: 'seaf-1', kind: 'seaf', ...seafPt }
+  const resourceNodes: SectorLandmark[] = [
+    { id: 'resource-1', kind: 'resource', ...res1 },
+    { id: 'resource-2', kind: 'resource', ...res2 },
+  ]
   const watchtowers: SectorLandmark[] = [
     { id: 'watchtower-1', kind: 'watchtower', ...wt1 },
     { id: 'watchtower-2', kind: 'watchtower', ...wt2 },
@@ -812,7 +825,19 @@ export function generateSectorMap(
   const objById = new Map(envObjects.map((o) => [o.id, o]))
   const props: SectorPropPlacement[] = []
   const rand = makePrng(seed * 31337 + 99)
-  const keepClearPoints: SectorPoint[] = [dropzone, extractionPad, ...monolithSpawns, wt1, wt2, mp1, mp2]
+  const keepClearPoints: SectorPoint[] = [
+    dropzone,
+    extractionPad,
+    refPt,
+    seafPt,
+    res1,
+    res2,
+    ...monolithSpawns,
+    wt1,
+    wt2,
+    mp1,
+    mp2,
+  ]
 
   const tileKinds = (tx: number, ty: number) => [vAt(tx, ty), vAt(tx + 1, ty), vAt(tx, ty + 1), vAt(tx + 1, ty + 1)]
   const isUniform = (tx: number, ty: number, k: EnvTileKind) => tileKinds(tx, ty).every((v) => v === k)
@@ -1004,6 +1029,9 @@ export function generateSectorMap(
     visionBlockers,
     dropzone,
     extractionPad,
+    refineryPad,
+    seafBattery,
+    resourceNodes,
     monolithSpawns,
     watchtowers,
     medpads,

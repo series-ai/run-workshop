@@ -96,6 +96,12 @@ const STRATAGEM_PATHS: Record<StratagemId, ReactNode> = {
       <path d="M8.5 6h3v2.5H14v3h-2.5V14h-3v-2.5H6v-3h2.5z" fill="currentColor" stroke="none" />
     </>
   ),
+  'seaf-barrage': (
+    <>
+      <path d="M4 16.5 9 4l2.5 1-5 12.5zM10.5 16.5 15 6l2.2 1-4.5 10.5z" fill="currentColor" stroke="none" />
+      <path d="M2 18h16M5 2.5 7.5 1M12 4.5 14.5 3" {...S} strokeWidth={1.3} />
+    </>
+  ),
 }
 
 export function StratagemIcon({ id, size = 20, className }: { readonly id: StratagemId; readonly size?: number; readonly className?: string }) {
@@ -139,6 +145,11 @@ export type HudIconName =
   | 'timer'
   | 'drop'
   | 'menu'
+  | 'crystal'
+  | 'harvester'
+  | 'rearm'
+  | 'rig'
+  | 'seaf'
 
 const HUD_PATHS: Record<HudIconName, ReactNode> = {
   'monolith-eye': (
@@ -247,6 +258,43 @@ const HUD_PATHS: Record<HudIconName, ReactNode> = {
       <rect x="9" y="1.8" width="3" height="3.4" rx="0.8" fill="currentColor" stroke="none" />
       <rect x="3.5" y="6.3" width="3" height="3.4" rx="0.8" fill="currentColor" stroke="none" />
       <rect x="7.5" y="10.8" width="3" height="3.4" rx="0.8" fill="currentColor" stroke="none" />
+    </>
+  ),
+  // Crystal resource shard
+  crystal: (
+    <>
+      <path d="M8 1 13.5 6.5 8 15 2.5 6.5z" fill="currentColor" stroke="none" />
+      <path d="M8 1v14M2.5 6.5h11" stroke="#080a12" strokeWidth={1} />
+    </>
+  ),
+  // Hover-Mule Harvester icon
+  harvester: (
+    <>
+      <path d="M2 9h12v4H2z" {...S} strokeWidth={1.3} />
+      <path d="M5 9 6.5 4h3L11 9" {...S} strokeWidth={1.3} />
+      <circle cx="5" cy="11" r="1" fill="currentColor" stroke="none" />
+      <circle cx="11" cy="11" r="1" fill="currentColor" stroke="none" />
+    </>
+  ),
+  // Eagle Strike Wing Rearm loop
+  rearm: (
+    <>
+      <path d="M13 7a5 5 0 1 0-1.5 4.2" {...S} strokeWidth={1.5} />
+      <path d="M13 3v4H9" {...S} strokeWidth={1.5} />
+    </>
+  ),
+  // Passive / Rig Slot lock icon
+  rig: (
+    <>
+      <rect x="3" y="4" width="10" height="9" {...S} strokeWidth={1.3} />
+      <path d="M6 4V2.5h4V4M6 8.5h4" {...S} strokeWidth={1.3} />
+    </>
+  ),
+  // SEAF Artillery cannon
+  seaf: (
+    <>
+      <path d="M3 13h10M5 13l2-5 5-5 1.5 1.5-5 5" {...S} strokeWidth={1.5} />
+      <circle cx="6.5" cy="10.5" r="1.5" fill="currentColor" stroke="none" />
     </>
   ),
 }

@@ -21,20 +21,23 @@ import {
 } from './sectorGen'
 import {
   armorDamagePercent,
-  CHARGE_PER_TICK,
   CHASSIS_BY_ID,
   clampStratagemTarget,
+  EAGLE_REARM_TICKS,
   getEffectiveThrowRangePx,
+  HARVESTER_REBUILD_COST,
   HERO_FACTIONS,
   HEROES_BY_FACTION,
   isqrtInt,
-  MAX_CHARGE,
+  MISSION_RESOURCE_QUOTA,
   PASSIVE_BY_ID,
   PASSIVE_MODS,
   SIM_TICK_RATE,
   stepUpArmorPen,
   STRATAGEM_BY_ID,
+  UPGRADE_BY_ID,
   type ArmorTier,
+  type FieldUpgradeId,
   type HeroChassisId,
   type PassiveModId,
   type StratagemId,
@@ -46,14 +49,26 @@ const MAX_DECALS = 96
 
 export type MatchPhase = 'active' | 'extracting' | 'victory' | 'defeat'
 
+export type RedeemActionId =
+  | ''
+  | 'activate-seaf'
+  | 'rebuild-harvester'
+  | 'upgrade-harvester'
+  | 'upgrade-rearm'
+  | 'upgrade-overdrive'
+
 export interface HeroesFallInput {
   /** Tap-to-march Hero Commander destination in world px (-1 = no new order) */
   readonly moveX: number
   readonly moveY: number
-  /** Clash Royale Stratagem card slot played this frame (0 = none, 1..4 = hand slot) */
-  readonly playCardSlot: 0 | 1 | 2 | 3 | 4
+  /** Helldivers Stratagem slot played this frame (0 = none, 1..4 = loadout, 5 = map bonus SEAF) */
+  readonly playCardSlot: 0 | 1 | 2 | 3 | 4 | 5
   readonly targetX: number
   readonly targetY: number
+  /** Trigger manual Strike Wing (Eagle) Rearm early during a lull */
+  readonly rearmWing?: boolean
+  /** Contextual map-site redemption or Field Refinery upgrade */
+  readonly redeemAction?: RedeemActionId
 }
 
 export const EMPTY_INPUT: HeroesFallInput = {
@@ -62,23 +77,29 @@ export const EMPTY_INPUT: HeroesFallInput = {
   playCardSlot: 0,
   targetX: 0,
   targetY: 0,
+  rearmWing: false,
+  redeemAction: '',
 }
 
 export interface SeatState {
   readonly seatIndex: number
   readonly isBot: boolean
   readonly chassis: HeroChassisId
-  /** Universal passive slot equippable on ANY Hero */
+  /** Universal passive slot equippable on ANY Hero (suppressed while a Rig-Slot Stratagem is deployed) */
   readonly passive: PassiveModId
   readonly heroUnitId: number
   readonly respawnTicks: number
-  /** Orbital Charge in fixed-point hundredths (0..1000 = 0.0..10.0) */
-  readonly charge: number
-  /** 4 active Clash Royale hand slots */
-  readonly hand: readonly [StratagemId, StratagemId, StratagemId, StratagemId]
-  /** 2 queued cycle cards (nextCard is cycle[0]) */
-  readonly cycle: readonly [StratagemId, StratagemId]
+  /** Fixed 4-slot Helldivers Stratagem loadout (+ optional 5th SEAF map-bonus slot when unlocked) */
+  readonly loadout: readonly StratagemId[]
+  /** Per-stratagem cooldown or Eagle between-use recharge ticks */
   readonly cardCooldowns: Readonly<Record<string, number>>
+  /** Remaining limited mission uses for capped stratagems (e.g. Railcannon 3, Siege Tank 2, SEAF 5) */
+  readonly usesLeft: Readonly<Record<string, number>>
+  /** Remaining Strike Wing (Eagle) sorties before Rearm */
+  readonly wingCharges: Readonly<Record<string, number>>
+  /** >0 while Eagle Strike Wing is flying back to reload all sorties */
+  readonly wingRearmTicks: number
+  readonly wingRearmTotal: number
   readonly kills: number
   readonly stratagemsDropped: number
   readonly friendlyFireHits: number
@@ -88,6 +109,7 @@ export interface SeatState {
 
 export type UnitKind =
   | 'hero'
+  | 'harvester'
   | 'trooper'
   | 'tank'
   | 'turret'
@@ -125,11 +147,15 @@ export interface SimUnit {
   readonly lifespanTicks: number // -1 = permanent
   readonly orderXFx: number
   readonly orderYFx: number
+  /** Harvester fields (undefined for combat units) */
+  readonly homeNodeIndex?: number
+  readonly carryResources?: number
+  readonly miningTicks?: number
 }
 
 export interface SimStructure {
   readonly id: number
-  readonly kind: 'monolith' | 'reliquary' | 'obelisk' | 'watchtower' | 'medpad'
+  readonly kind: 'monolith' | 'reliquary' | 'obelisk' | 'watchtower' | 'medpad' | 'resource' | 'seaf' | 'refinery'
   readonly team: 'ally' | 'eldritch' | 'neutral'
   readonly spriteId: string
   readonly x: number
@@ -137,7 +163,7 @@ export interface SimStructure {
   readonly hp: number
   readonly maxHp: number
   readonly armor: ArmorTier
-  readonly captureProgress: number // 0..90 for watchtowers
+  readonly captureProgress: number // 0..60 for watchtowers & SEAF activation
   readonly spawnCd: number
   readonly atkCd: number
   readonly destroyed: boolean
@@ -212,6 +238,15 @@ export interface HeroesFallState {
   readonly threatLevel: 1 | 2 | 3
   readonly extractTicksLeft: number
   readonly reinforceCharges: number
+  /** Primary Mission Objective: Gather resourceQuota (300) resources via protected Harvesters */
+  readonly resourceQuota: number
+  readonly totalHarvested: number
+  /** Spendable harvested salvage for Field Upgrades & rebuilding downed Harvesters */
+  readonly salvage: number
+  /** True once the mid-map SEAF Artillery Battery has been activated for the level */
+  readonly seafUnlocked: boolean
+  readonly seafProgress: number
+  readonly upgrades: Readonly<Record<FieldUpgradeId, boolean>>
   readonly monolithsRemaining: number
   readonly totalEldritchSlain: number
   readonly seats: readonly SeatState[]
@@ -246,15 +281,91 @@ export interface HeroThrowInfo {
  * Shared deterministic Hero Stratagem throw-range origin & effective radius.
  * Used identically by both the 30 Hz SyncPlay sim and BattleCanvas targeting preview.
  */
+/** True when a seat has an active Rig-Slot Stratagem deployed (occupying its Hero Passive Slot). */
+export function isPassiveSlotOccupied(
+  state: Pick<HeroesFallState, 'units' | 'beacons'>,
+  seatIndex: number,
+): boolean {
+  for (const u of state.units) {
+    if (
+      u.seatIndex === seatIndex &&
+      u.hp > 0 &&
+      (u.kind === 'tank' || u.kind === 'turret' || u.kind === 'tesla')
+    ) {
+      return true
+    }
+  }
+  for (const b of state.beacons) {
+    if (b.seatIndex === seatIndex && STRATAGEM_BY_ID[b.stratagemId].occupiesPassiveSlot) {
+      return true
+    }
+  }
+  return false
+}
+
+export interface HeroProximityInfo {
+  readonly nearSeaf: boolean
+  readonly nearRefinery: boolean
+  readonly nearDownedNode: boolean
+  readonly harvestersAlive: number
+  readonly harvestersMax: number
+}
+
+export function getHeroProximityInfo(
+  state: Pick<HeroesFallState, 'seats' | 'units' | 'seafUnlocked'>,
+  sector: GeneratedSector,
+): HeroProximityInfo {
+  const seat0 = state.seats[0]
+  const hero = seat0 ? state.units.find((u) => u.id === seat0.heroUnitId && u.hp > 0) : undefined
+  const harvesters = state.units.filter((u) => u.kind === 'harvester' && u.hp > 0)
+  const harvestersMax = sector.resourceNodes.length
+  if (!hero) {
+    return {
+      nearSeaf: false,
+      nearRefinery: false,
+      nearDownedNode: false,
+      harvestersAlive: harvesters.length,
+      harvestersMax,
+    }
+  }
+  const hx = hero.xFx >> 8
+  const hy = hero.yFx >> 8
+  const nearPt = (x: number, y: number, r: number) => (hx - x) * (hx - x) + (hy - y) * (hy - y) <= r * r
+  const nearSeaf = !state.seafUnlocked && nearPt(sector.seafBattery.x, sector.seafBattery.y, 44)
+  const nearRefinery = nearPt(sector.refineryPad.x, sector.refineryPad.y, 52) || nearPt(sector.dropzone.x, sector.dropzone.y, 52)
+  const nearDownedNode = sector.resourceNodes.some((node, idx) => {
+    const hasHarv = harvesters.some((h) => h.homeNodeIndex === idx)
+    return !hasHarv && nearPt(node.x, node.y, 48)
+  })
+  return {
+    nearSeaf,
+    nearRefinery,
+    nearDownedNode,
+    harvestersAlive: harvesters.length,
+    harvestersMax,
+  }
+}
+
+export function canManualRearmWing(seat: SeatState): boolean {
+  if (seat.wingRearmTicks > 0) return false
+  return seat.loadout.some((sid) => {
+    const sw = STRATAGEM_BY_ID[sid].strikeWing
+    if (!sw) return false
+    const left = seat.wingCharges[sid] ?? sw.maxCharges
+    return left < sw.maxCharges
+  })
+}
+
 export function resolveHeroThrowInfo(
-  state: Pick<HeroesFallState, 'seats' | 'units'>,
+  state: Pick<HeroesFallState, 'seats' | 'units' | 'beacons'>,
   seatIndex: number,
   sector: GeneratedSector,
   stratagemId: StratagemId,
 ): HeroThrowInfo {
   const seat = state.seats[seatIndex]
   const chassisId: HeroChassisId = seat?.chassis ?? 'marshal'
-  const passiveId: PassiveModId = seat?.passive ?? 'command-aura'
+  const rigOccupied = isPassiveSlotOccupied(state, seatIndex)
+  const passiveId: PassiveModId = rigOccupied ? 'command-aura' : (seat?.passive ?? 'command-aura')
   const ownHero = seat ? state.units.find((u) => u.id === seat.heroUnitId && u.hp > 0) : undefined
   const fallbackHero = ownHero ?? state.units.find((u) => u.team === 'ally' && u.kind === 'hero' && u.hp > 0)
   const originX = fallbackHero ? fallbackHero.xFx >> 8 : (seat?.rallyX ?? sector.dropzone.x)
@@ -294,11 +405,17 @@ function nextRand(state: number): [number, number] {
 function computeStateChecksum(state: Omit<HeroesFallState, 'runningChecksum'>): number {
   let h = (0x811c9dc5 ^ state.frame) >>> 0
   h = Math.imul(h ^ state.rngState, 0x01000193) >>> 0
-  h = Math.imul(h ^ state.monolithsRemaining ^ (state.extractTicksLeft << 4), 0x01000193) >>> 0
-  h = Math.imul(h ^ state.units.length ^ (state.husks.length << 8) ^ (state.beacons.length << 12), 0x01000193) >>> 0
+  h = Math.imul(
+    h ^ state.monolithsRemaining ^ (state.extractTicksLeft << 4) ^ (state.totalHarvested << 12) ^ (state.salvage << 20),
+    0x01000193,
+  ) >>> 0
+  h = Math.imul(
+    h ^ state.units.length ^ (state.husks.length << 8) ^ (state.beacons.length << 12) ^ (state.seafUnlocked ? 0x55 : 0),
+    0x01000193,
+  ) >>> 0
   for (const s of state.seats) {
     const pIdx = PASSIVE_MODS.findIndex((p) => p.id === s.passive)
-    h = Math.imul(h ^ s.charge ^ (s.kills << 10) ^ s.heroUnitId ^ ((pIdx + 1) << 20), 0x01000193) >>> 0
+    h = Math.imul(h ^ s.wingRearmTicks ^ (s.kills << 10) ^ s.heroUnitId ^ ((pIdx + 1) << 20), 0x01000193) >>> 0
   }
   for (const u of state.units) {
     h = Math.imul(h ^ u.id ^ (u.xFx >> 4) ^ (u.yFx >> 4) ^ (u.hp << 1), 0x01000193) >>> 0
@@ -367,6 +484,15 @@ export function createInitialGameState(
     const heroId = nextId++
     const heroMaxHp = ch.maxHp + passive.bonusHp
 
+    const loadout: readonly StratagemId[] = [ch.defaultDeck[0], ch.defaultDeck[1], ch.defaultDeck[2], ch.defaultDeck[3]]
+    const usesLeft: Record<string, number> = {}
+    const wingCharges: Record<string, number> = {}
+    for (const sid of loadout) {
+      const sdef = STRATAGEM_BY_ID[sid]
+      if (sdef.maxUses !== null) usesLeft[sid] = sdef.maxUses
+      if (sdef.strikeWing) wingCharges[sid] = sdef.strikeWing.maxCharges
+    }
+
     seats.push({
       seatIndex: s,
       isBot: s > 0,
@@ -374,10 +500,12 @@ export function createInitialGameState(
       passive: passiveId,
       heroUnitId: heroId,
       respawnTicks: 0,
-      charge: Math.min(MAX_CHARGE, 550 + passive.startChargeBonus),
-      hand: [ch.defaultDeck[0], ch.defaultDeck[1], ch.defaultDeck[2], ch.defaultDeck[3]],
-      cycle: [ch.defaultDeck[4], ch.defaultDeck[5]],
+      loadout,
       cardCooldowns: {},
+      usesLeft,
+      wingCharges,
+      wingRearmTicks: 0,
+      wingRearmTotal: EAGLE_REARM_TICKS,
       kills: 0,
       stratagemsDropped: 0,
       friendlyFireHits: 0,
@@ -552,6 +680,85 @@ export function createInitialGameState(
     })
   }
 
+  // Dropzone Field Refinery / Armory + Mid-Map SEAF Artillery Battery + Crystal Resource Deposits & Harvesters!
+  structures.push({
+    id: nextId++,
+    kind: 'refinery',
+    team: 'ally',
+    spriteId: 'vanguard-refinery',
+    x: sector.refineryPad.x,
+    y: sector.refineryPad.y,
+    hp: 900,
+    maxHp: 900,
+    armor: 'siege',
+    captureProgress: 60,
+    spawnCd: 0,
+    atkCd: 0,
+    destroyed: false,
+  })
+  structures.push({
+    id: nextId++,
+    kind: 'seaf',
+    team: 'neutral',
+    spriteId: 'vanguard-turret',
+    x: sector.seafBattery.x,
+    y: sector.seafBattery.y,
+    hp: 600,
+    maxHp: 600,
+    armor: 'heavy',
+    captureProgress: 0,
+    spawnCd: 0,
+    atkCd: 0,
+    destroyed: false,
+  })
+  for (let nIdx = 0; nIdx < sector.resourceNodes.length; nIdx++) {
+    const rn = sector.resourceNodes[nIdx]!
+    structures.push({
+      id: nextId++,
+      kind: 'resource',
+      team: 'neutral',
+      spriteId: 'mineral-gold',
+      x: rn.x,
+      y: rn.y,
+      hp: 9999,
+      maxHp: 9999,
+      armor: 'siege',
+      captureProgress: 0,
+      spawnCd: 0,
+      atkCd: 0,
+      destroyed: false,
+    })
+    // Spawn 1 allied Automated Hover-Mule Harvester per Resource Deposit!
+    units.push({
+      id: nextId++,
+      team: 'ally',
+      seatIndex: 0,
+      kind: 'harvester',
+      spriteId: 'V02',
+      twoLayer: false,
+      isAir: false,
+      armor: 'medium',
+      xFx: (rn.x - 10) * FX,
+      yFx: (rn.y + 8) * FX,
+      hp: 260,
+      maxHp: 260,
+      hullDir: 2,
+      turretDir: 2,
+      atkCd: 0,
+      atkAnim: 0,
+      hitFlash: 0,
+      lastDamagedFrame: -999,
+      empStunTicks: 0,
+      markedTicks: 0,
+      lifespanTicks: -1,
+      orderXFx: -1,
+      orderYFx: -1,
+      homeNodeIndex: nIdx,
+      carryResources: 0,
+      miningTicks: 0,
+    })
+  }
+
   for (const wt of sector.watchtowers) {
     structures.push({
       id: nextId++,
@@ -607,8 +814,18 @@ export function createInitialGameState(
     nextEntityId: nextId,
     phase: 'active',
     threatLevel: 1,
-    extractTicksLeft: 45 * SIM_TICK_RATE,
+    extractTicksLeft: 35 * SIM_TICK_RATE,
     reinforceCharges: 6,
+    resourceQuota: MISSION_RESOURCE_QUOTA,
+    totalHarvested: 0,
+    salvage: 20,
+    seafUnlocked: false,
+    seafProgress: 0,
+    upgrades: {
+      'harvester-mk2': false,
+      'rearm-bay': false,
+      'hero-overdrive': false,
+    },
     monolithsRemaining: sector.monolithSpawns.length,
     totalEldritchSlain: 0,
     seats,
@@ -665,12 +882,12 @@ function computeBotInput(
     }
   }
 
-  // Bot casts Stratagem every ~3 seconds if charge allows and a valid threat exists
-  let playCardSlot: 0 | 1 | 2 | 3 | 4 = 0
+  // Bot casts Stratagem when off cooldown / charges available and a valid threat exists
+  let playCardSlot: 0 | 1 | 2 | 3 | 4 | 5 = 0
   let targetX = goalX
   let targetY = goalY
 
-  if ((state.frame + seat.seatIndex * 19) % 45 === 0) {
+  if ((state.frame + seat.seatIndex * 19) % 55 === 0) {
     // Look for nearest visible enemy cluster
     let bestEnemy: SimUnit | null = null
     let bestEd = 170 * 170
@@ -684,20 +901,22 @@ function computeBotInput(
         bestEnemy = e
       }
     }
-    for (let slot = 0; slot < 4; slot++) {
-      const sid = seat.hand[slot]!
+    for (let slot = 0; slot < seat.loadout.length; slot++) {
+      const sid = seat.loadout[slot]!
       const def = STRATAGEM_BY_ID[sid]
       const cd = seat.cardCooldowns[sid] ?? 0
-      if (cd > 0 || seat.charge < def.chargeCost * 100) continue
+      const uses = def.maxUses !== null ? (seat.usesLeft[sid] ?? 0) : 1
+      const wingLeft = def.strikeWing ? (seat.wingCharges[sid] ?? 0) : 1
+      if (cd > 0 || uses <= 0 || wingLeft <= 0 || (def.strikeWing && seat.wingRearmTicks > 0)) continue
       if (def.category === 'tactical' && sid === 'recon-flare') {
-        playCardSlot = (slot + 1) as 1 | 2 | 3 | 4
+        playCardSlot = (slot + 1) as 1 | 2 | 3 | 4 | 5
         targetX = Math.min(WORLD_W - 24, hx + 90)
         targetY = hy
         break
       }
       if (def.category === 'reinforce' || def.category === 'defense') {
         if (bestEnemy && def.friendlyFire !== 'lethal') {
-          playCardSlot = (slot + 1) as 1 | 2 | 3 | 4
+          playCardSlot = (slot + 1) as 1 | 2 | 3 | 4 | 5
           targetX = Math.max(24, Math.min(WORLD_W - 24, hx + 28))
           targetY = hy
           break
@@ -716,7 +935,7 @@ function computeBotInput(
                 (def.radiusPx + 14) * (def.radiusPx + 14),
           )
         if (!unsafe) {
-          playCardSlot = (slot + 1) as 1 | 2 | 3 | 4
+          playCardSlot = (slot + 1) as 1 | 2 | 3 | 4 | 5
           targetX = ex
           targetY = ey
           break
@@ -731,6 +950,8 @@ function computeBotInput(
     playCardSlot,
     targetX,
     targetY,
+    rearmWing: false,
+    redeemAction: '',
   }
 }
 
@@ -754,7 +975,10 @@ export function stepHeroesFall(
   const events: SimEvent[] = []
   const seats = prev.seats.map((s) => ({
     ...s,
+    loadout: [...s.loadout],
     cardCooldowns: { ...s.cardCooldowns },
+    usesLeft: { ...s.usesLeft },
+    wingCharges: { ...s.wingCharges },
   }))
   const units = prev.units.map((u) => ({ ...u }))
   const structures = prev.structures.map((st) => ({ ...st }))
@@ -763,8 +987,32 @@ export function stepHeroesFall(
   const flares = prev.flares.map((f) => ({ ...f }))
   const projectiles = prev.projectiles.map((p) => ({ ...p }))
   const decals = prev.decals.map((d) => ({ ...d }))
+  const upgrades: Record<FieldUpgradeId, boolean> = { ...prev.upgrades }
   let reinforceCharges = prev.reinforceCharges
   let totalEldritchSlain = prev.totalEldritchSlain
+  let totalHarvested = prev.totalHarvested
+  let salvage = prev.salvage
+  let seafUnlocked = prev.seafUnlocked
+  let seafProgress = prev.seafProgress
+
+  const grantSeafToSquad = () => {
+    if (seafUnlocked) return
+    seafUnlocked = true
+    seafProgress = 60
+    const seafDef = STRATAGEM_BY_ID['seaf-barrage']
+    for (const s of seats) {
+      if (!s.loadout.includes('seaf-barrage')) {
+        s.loadout = [...s.loadout, 'seaf-barrage']
+        if (seafDef.maxUses !== null) s.usesLeft['seaf-barrage'] = seafDef.maxUses
+      }
+    }
+    const seafSt = structures.find((st) => st.kind === 'seaf')
+    if (seafSt) {
+      seafSt.team = 'ally'
+      seafSt.captureProgress = 60
+    }
+    events.push({ kind: 'pod-land', x: sector.seafBattery.x, y: sector.seafBattery.y, text: 'SEAF ARTILLERY ONLINE!' })
+  }
 
   const pushDecal = (kind: BattlefieldDecal['kind'], x: number, y: number) => {
     decals.push({ id: nextId++, kind, x, y })
@@ -803,16 +1051,40 @@ export function stepHeroesFall(
     })
   }
 
-  // 1. Process Seat Regeneration, Respawns, and Clash Royale Card Inputs
+  // 1. Process Seat Cooldowns, Eagle Strike Wing Rearms, Respawns, Proximity Redemptions & Stratagem Inputs!
+  const rearmUpgradePct = upgrades['rearm-bay'] ? 75 : 100
+  const overdriveHpBonus = upgrades['hero-overdrive'] ? 60 : 0
+
   for (let sIdx = 0; sIdx < seats.length; sIdx++) {
     const seat = seats[sIdx]!
-    const seatPassive = PASSIVE_BY_ID[seat.passive]
-    const chargeGain = CHARGE_PER_TICK + ((prev.frame & 1) === 1 ? seatPassive.extraChargeOnOddTick : 0)
-    seat.charge = Math.min(MAX_CHARGE, seat.charge + chargeGain)
+    const rigOccupied = isPassiveSlotOccupied({ units, beacons }, sIdx)
+    const seatPassive = rigOccupied ? null : PASSIVE_BY_ID[seat.passive]
+    const effectiveCdPct = Math.trunc(((seatPassive?.cooldownPct ?? 100) * rearmUpgradePct) / 100)
+    const effectiveCalldownPct = seatPassive?.calldownPct ?? 100
+    const effectiveBetweenPct = seatPassive?.betweenUsePct ?? 100
+
     for (const key of Object.keys(seat.cardCooldowns)) {
       const rem = (seat.cardCooldowns[key] ?? 0) - 1
       if (rem <= 0) delete seat.cardCooldowns[key]
       else seat.cardCooldowns[key] = rem
+    }
+
+    // Strike Wing (Eagle) Rearm countdown -> refills ALL Eagle Stratagem charges on completion!
+    if (seat.wingRearmTicks > 0) {
+      seat.wingRearmTicks--
+      if (seat.wingRearmTicks === 0) {
+        for (const sid of seat.loadout) {
+          const sw = STRATAGEM_BY_ID[sid].strikeWing
+          if (sw) {
+            seat.wingCharges[sid] = sw.maxCharges
+            delete seat.cardCooldowns[sid]
+          }
+        }
+        if (sIdx === 0) {
+          const h0 = units.find((u) => u.id === seat.heroUnitId)
+          if (h0) events.push({ kind: 'pod-land', x: h0.xFx >> 8, y: h0.yFx >> 8, text: 'STRIKE WING REARMED' })
+        }
+      }
     }
 
     // Hero respawn via Reinforce pod
@@ -823,7 +1095,7 @@ export function stepHeroesFall(
       } else if (reinforceCharges > 0) {
         reinforceCharges--
         const ch = CHASSIS_BY_ID[seat.chassis]
-        const heroMaxHp = ch.maxHp + seatPassive.bonusHp
+        const heroMaxHp = ch.maxHp + PASSIVE_BY_ID[seat.passive].bonusHp + overdriveHpBonus
         const anchor = units.find((u) => u.team === 'ally' && u.kind === 'hero')
         const rx = anchor ? (anchor.xFx >> 8) - 16 : sector.dropzone.x
         const ry = anchor ? (anchor.yFx >> 8) : sector.dropzone.y
@@ -861,6 +1133,94 @@ export function stepHeroesFall(
 
     const inp = seat.isBot ? computeBotInput(prev, seat, sector) : (inputsBySeat[sIdx] ?? EMPTY_INPUT)
 
+    // Manual Strike Wing (Eagle) Rearm during a quiet moment!
+    if (inp.rearmWing && canManualRearmWing(seat)) {
+      const rearmLen = Math.max(90, Math.trunc((EAGLE_REARM_TICKS * effectiveCdPct) / 100))
+      seat.wingRearmTicks = rearmLen
+      seat.wingRearmTotal = rearmLen
+      for (const sid of seat.loadout) {
+        if (STRATAGEM_BY_ID[sid].strikeWing) seat.wingCharges[sid] = 0
+      }
+      const h0 = units.find((u) => u.id === seat.heroUnitId)
+      if (h0 && sIdx === 0) events.push({ kind: 'pod-land', x: h0.xFx >> 8, y: h0.yFx >> 8, text: 'REARMING WING...' })
+    }
+
+    // Contextual Map Redemption & Field Refinery Upgrades (Seat 0 proximity!)
+    if (sIdx === 0 && inp.redeemAction) {
+      const prox = getHeroProximityInfo({ seats, units, seafUnlocked }, sector)
+      if (inp.redeemAction === 'activate-seaf' && prox.nearSeaf) {
+        grantSeafToSquad()
+      } else if (inp.redeemAction === 'rebuild-harvester' && prox.nearDownedNode && salvage >= HARVESTER_REBUILD_COST) {
+        const missingIdx = sector.resourceNodes.findIndex(
+          (_, idx) => !units.some((u) => u.kind === 'harvester' && u.hp > 0 && u.homeNodeIndex === idx),
+        )
+        if (missingIdx >= 0) {
+          salvage -= HARVESTER_REBUILD_COST
+          const rn = sector.resourceNodes[missingIdx]!
+          const harvHp = upgrades['harvester-mk2'] ? 360 : 260
+          units.push({
+            id: nextId++,
+            team: 'ally',
+            seatIndex: 0,
+            kind: 'harvester',
+            spriteId: 'V02',
+            twoLayer: false,
+            isAir: false,
+            armor: 'medium',
+            xFx: (rn.x - 10) * FX,
+            yFx: (rn.y + 8) * FX,
+            hp: harvHp,
+            maxHp: harvHp,
+            hullDir: 2,
+            turretDir: 2,
+            atkCd: 0,
+            atkAnim: 0,
+            hitFlash: 0,
+            lastDamagedFrame: -999,
+            empStunTicks: 0,
+            markedTicks: 0,
+            lifespanTicks: -1,
+            orderXFx: -1,
+            orderYFx: -1,
+            homeNodeIndex: missingIdx,
+            carryResources: 0,
+            miningTicks: 0,
+          })
+          events.push({ kind: 'pod-land', x: rn.x, y: rn.y, text: 'HARVESTER DEPLOYED' })
+        }
+      } else if (prox.nearRefinery) {
+        const upgMap: Partial<Record<RedeemActionId, FieldUpgradeId>> = {
+          'upgrade-harvester': 'harvester-mk2',
+          'upgrade-rearm': 'rearm-bay',
+          'upgrade-overdrive': 'hero-overdrive',
+        }
+        const upgId = upgMap[inp.redeemAction]
+        if (upgId && !upgrades[upgId]) {
+          const uDef = UPGRADE_BY_ID[upgId]
+          if (salvage >= uDef.cost) {
+            salvage -= uDef.cost
+            upgrades[upgId] = true
+            if (upgId === 'harvester-mk2') {
+              for (const u of units) {
+                if (u.kind === 'harvester' && u.hp > 0) {
+                  u.maxHp = 360
+                  u.hp = 360
+                }
+              }
+            } else if (upgId === 'hero-overdrive') {
+              for (const u of units) {
+                if (u.kind === 'hero' && u.hp > 0) {
+                  u.maxHp += 60
+                  u.hp = Math.min(u.maxHp, u.hp + 60)
+                }
+              }
+            }
+            events.push({ kind: 'pod-land', x: sector.refineryPad.x, y: sector.refineryPad.y, text: `${uDef.name.toUpperCase()}!` })
+          }
+        }
+      }
+    }
+
     // Tap-to-March Hero Commander
     if (inp.moveX >= 0 && inp.moveY >= 0) {
       const mx = Math.max(16, Math.min(WORLD_W - 16, inp.moveX | 0))
@@ -874,26 +1234,44 @@ export function stepHeroesFall(
       }
     }
 
-    // Clash Royale Card Play -> Plant Synchronized Orbital Beacon + Cycle Deck
-    if (inp.playCardSlot >= 1 && inp.playCardSlot <= 4) {
+    // Helldivers Stratagem Beacon Throw (Zero Mana: balanced by Cooldown, Calldown, Rig-Slot, Uses & Eagle Rearm!)
+    if (inp.playCardSlot >= 1 && inp.playCardSlot <= seat.loadout.length) {
       const slotIdx = inp.playCardSlot - 1
-      const sid = seat.hand[slotIdx]!
+      const sid = seat.loadout[slotIdx]!
       const def = STRATAGEM_BY_ID[sid]
       const cd = seat.cardCooldowns[sid] ?? 0
-      if (cd <= 0 && seat.charge >= def.chargeCost * 100) {
-        seat.charge -= def.chargeCost * 100
-        seat.cardCooldowns[sid] = def.cooldownTicks
-        seat.stratagemsDropped++
+      const uses = def.maxUses !== null ? (seat.usesLeft[sid] ?? 0) : 1
+      const wingLeft = def.strikeWing ? (seat.wingCharges[sid] ?? 0) : 1
+      const wingBusy = Boolean(def.strikeWing && seat.wingRearmTicks > 0)
 
-        // Rotate played card to back of 6-card Clash Royale deck!
-        const nextHand = [...seat.hand] as [StratagemId, StratagemId, StratagemId, StratagemId]
-        const drawn = seat.cycle[0]
-        nextHand[slotIdx] = drawn
-        seat.hand = nextHand
-        seat.cycle = [seat.cycle[1], sid]
+      if (cd <= 0 && uses > 0 && wingLeft > 0 && !wingBusy) {
+        seat.stratagemsDropped++
+        if (def.maxUses !== null) {
+          seat.usesLeft[sid] = Math.max(0, uses - 1)
+        }
+        if (def.strikeWing) {
+          const remCharges = Math.max(0, wingLeft - 1)
+          seat.wingCharges[sid] = remCharges
+          seat.cardCooldowns[sid] = Math.max(
+            30,
+            Math.trunc((def.strikeWing.betweenUseTicks * effectiveBetweenPct) / 100),
+          )
+          // Auto-trigger Strike Wing Rearm when ALL Eagle stratagems in this loadout hit 0 charges!
+          const anyWingLeft = seat.loadout.some((id) => {
+            const sw = STRATAGEM_BY_ID[id].strikeWing
+            return sw ? (seat.wingCharges[id] ?? 0) > 0 : false
+          })
+          if (!anyWingLeft) {
+            const rearmLen = Math.max(90, Math.trunc((def.strikeWing.rearmTicks * effectiveCdPct) / 100))
+            seat.wingRearmTicks = rearmLen
+            seat.wingRearmTotal = rearmLen
+          }
+        } else {
+          seat.cardCooldowns[sid] = Math.max(60, Math.trunc((def.cooldownTicks * effectiveCdPct) / 100))
+        }
 
         // Clamp target deterministically inside Hero Commander's live Stratagem throw/summon range!
-        const throwInfo = resolveHeroThrowInfo({ seats, units }, sIdx, sector, sid)
+        const throwInfo = resolveHeroThrowInfo({ seats, units, beacons }, sIdx, sector, sid)
         const clamped = clampStratagemTarget(
           throwInfo.originX,
           throwInfo.originY,
@@ -905,7 +1283,7 @@ export function stepHeroesFall(
         )
         const tx = clamped.x
         const ty = clamped.y
-        const calldown = ((def.calldownTicks * seatPassive.calldownPct) / 100) | 0
+        const calldown = Math.max(15, Math.trunc((def.calldownTicks * effectiveCalldownPct) / 100))
         beacons.push({
           id: nextId++,
           seatIndex: sIdx,
@@ -931,11 +1309,11 @@ export function stepHeroesFall(
     const def = STRATAGEM_BY_ID[b.stratagemId]
     const seat = seats[b.seatIndex]
 
-    if (b.stratagemId === 'micro-nova' || b.stratagemId === 'cluster-airburst') {
+    if (b.stratagemId === 'micro-nova' || b.stratagemId === 'cluster-airburst' || b.stratagemId === 'seaf-barrage') {
       const r2 = def.radiusPx * def.radiusPx
-      pushDecal(b.stratagemId === 'micro-nova' ? 'crater-lg' : 'crater-sm', b.x, b.y)
+      pushDecal(b.stratagemId === 'cluster-airburst' ? 'crater-sm' : 'crater-lg', b.x, b.y)
       events.push({
-        kind: b.stratagemId === 'micro-nova' ? 'nova-blast' : 'explosion-lg',
+        kind: b.stratagemId === 'cluster-airburst' ? 'explosion-lg' : 'nova-blast',
         x: b.x,
         y: b.y,
         radius: def.radiusPx,
@@ -1154,11 +1532,15 @@ export function stepHeroesFall(
     if (st.hp <= 0) {
       st.destroyed = true
       pushDecal('crater-lg', st.x, st.y)
+      if (st.kind === 'monolith') {
+        totalHarvested += 45
+        salvage += 45
+      }
       events.push({
         kind: st.kind === 'monolith' ? 'monolith-down' : 'explosion-lg',
         x: st.x,
         y: st.y,
-        text: st.kind === 'monolith' ? 'RIFT MONOLITH PURGED!' : undefined,
+        text: st.kind === 'monolith' ? 'MONOLITH PURGED +45 RES!' : undefined,
       })
       continue
     }
@@ -1226,6 +1608,22 @@ export function stepHeroesFall(
           })
         }
       }
+    } else if (st.kind === 'seaf' && !seafUnlocked) {
+      // Standing near the abandoned SEAF Artillery Battery channels activation automatically!
+      const heroNear = units.some(
+        (u) =>
+          u.team === 'ally' &&
+          u.kind === 'hero' &&
+          u.hp > 0 &&
+          ((u.xFx >> 8) - st.x) * ((u.xFx >> 8) - st.x) + ((u.yFx >> 8) - st.y) * ((u.yFx >> 8) - st.y) <= 44 * 44,
+      )
+      if (heroNear) {
+        seafProgress = Math.min(60, seafProgress + 1)
+        st.captureProgress = seafProgress
+        if (seafProgress >= 60) {
+          grantSeafToSquad()
+        }
+      }
     } else if (st.kind === 'watchtower' && st.team !== 'ally') {
       const heroNear = units.some(
         (u) =>
@@ -1250,16 +1648,17 @@ export function stepHeroesFall(
     }
   }
 
-  // Threat level escalates as Monoliths fall (1 -> 2 -> 3)
+  // Threat level escalates as Resources are gathered or Monoliths fall (1 -> 2 -> 3)
   const purged = sector.monolithSpawns.length - monolithsAlive
-  const threatLevel: 1 | 2 | 3 = purged >= 2 ? 3 : purged === 1 ? 2 : 1
+  const threatLevel: 1 | 2 | 3 =
+    purged >= 2 || totalHarvested >= 200 ? 3 : purged === 1 || totalHarvested >= 100 ? 2 : 1
 
-  // Extraction phase when all 3 Monoliths are purged!
+  // Extraction phase unlocks once Resource Quota (300) is gathered (or all 3 Monoliths purged)!
   let phase: MatchPhase = prev.phase
   let extractTicksLeft = prev.extractTicksLeft
-  if (monolithsAlive === 0 && phase === 'active') {
+  if ((totalHarvested >= prev.resourceQuota || monolithsAlive === 0) && phase === 'active') {
     phase = 'extracting'
-    events.push({ kind: 'pod-land', x: sector.extractionPad.x, y: sector.extractionPad.y, text: 'HOLD EXTRACTION PAD!' })
+    events.push({ kind: 'pod-land', x: sector.extractionPad.x, y: sector.extractionPad.y, text: 'QUOTA MET — EXTRACT!' })
   }
   if (phase === 'extracting') {
     const heroOnPad = units.some(
@@ -1306,6 +1705,55 @@ export function stepHeroesFall(
 
     const ux = u.xFx >> 8
     const uy = u.yFx >> 8
+    if (u.kind === 'harvester') {
+      // Automated Hover-Mule Harvester: mines assigned Crystal Deposit -> ferries to Refinery!
+      const node = sector.resourceNodes[u.homeNodeIndex ?? 0] ?? sector.resourceNodes[0]!
+      const ref = sector.refineryPad
+      const carrying = u.carryResources ?? 0
+      const goalX = carrying > 0 ? ref.x : node.x
+      const goalY = carrying > 0 ? ref.y : node.y
+      const dx = goalX - ux
+      const dy = goalY - uy
+      const d2 = dx * dx + dy * dy
+      if (d2 <= 18 * 18) {
+        if (carrying > 0) {
+          totalHarvested += carrying
+          salvage += carrying
+          u.carryResources = 0
+          events.push({ kind: 'pod-land', x: ref.x, y: ref.y, text: `+${carrying} RES` })
+        } else {
+          u.miningTicks = (u.miningTicks ?? 0) + 1
+          const mineDuration = upgrades['harvester-mk2'] ? 55 : 75
+          if (u.miningTicks >= mineDuration) {
+            u.miningTicks = 0
+            u.carryResources = upgrades['harvester-mk2'] ? 22 : 15
+          }
+        }
+      } else {
+        const dist = isqrt(d2) || 1
+        const hSpeed = upgrades['harvester-mk2'] ? 330 : 275
+        const vxFx = Math.trunc((dx * hSpeed) / dist)
+        const vyFx = Math.trunc((dy * hSpeed) / dist)
+        const nxFx = Math.max(12 * FX, Math.min((WORLD_W - 12) * FX, u.xFx + vxFx))
+        const nyFx = Math.max(12 * FX, Math.min((WORLD_H - 12) * FX, u.yFx + vyFx))
+        if (isSectorWalkable(sector, nxFx >> 8, nyFx >> 8)) {
+          u.xFx = nxFx
+          u.yFx = nyFx
+        } else if (isSectorWalkable(sector, nxFx >> 8, uy)) {
+          u.xFx = nxFx
+        } else if (isSectorWalkable(sector, ux, nyFx >> 8)) {
+          u.yFx = nyFx
+        } else {
+          // Hover-Mule skims over tiny terrain snags
+          u.xFx = nxFx
+          u.yFx = nyFx
+        }
+        u.hullDir = dir8FromDelta(vxFx, vyFx)
+        u.turretDir = u.hullDir
+      }
+      continue
+    }
+
     const isStatic = u.kind === 'turret' || u.kind === 'tesla'
 
     // Find nearest enemy unit or structure
@@ -1359,23 +1807,32 @@ export function stepHeroesFall(
     if (u.kind === 'hero') {
       const seat = seats[u.seatIndex]!
       const ch = CHASSIS_BY_ID[seat.chassis]
-      const passive = PASSIVE_BY_ID[seat.passive]
+      const rigOccupied = isPassiveSlotOccupied({ units, beacons }, u.seatIndex)
+      const passive = rigOccupied ? null : PASSIVE_BY_ID[seat.passive]
+      const overdrivePct = upgrades['hero-overdrive'] ? 130 : 100
       rangePx = ch.rangePx
-      speedFx = Math.trunc((ch.speedFx * passive.speedPct) / 100)
-      damage = Math.trunc((ch.damage * passive.damagePct) / 100)
+      speedFx = Math.trunc((ch.speedFx * (passive?.speedPct ?? 100)) / 100)
+      damage = Math.trunc((ch.damage * (passive?.damagePct ?? 100) * overdrivePct) / 10000)
       atkPeriod = ch.atkPeriod
-      armorPen = passive.penStepUp ? stepUpArmorPen(ch.armorPen) : ch.armorPen
-      // Reactive Plating universal passive: +6 HP/s out of combat (3s without taking damage)
-      if (passive.regenPerHalfSec > 0 && prev.frame % 15 === 0 && u.hp < u.maxHp && prev.frame - u.lastDamagedFrame >= 90) {
+      armorPen = passive?.penStepUp ? stepUpArmorPen(ch.armorPen) : ch.armorPen
+      // Reactive Plating universal passive: +6 HP/s out of combat (suppressed if Rig Slot is occupied)
+      if (
+        passive &&
+        passive.regenPerHalfSec > 0 &&
+        prev.frame % 15 === 0 &&
+        u.hp < u.maxHp &&
+        prev.frame - u.lastDamagedFrame >= 90
+      ) {
         u.hp = Math.min(u.maxHp, u.hp + passive.regenPerHalfSec)
       }
     } else if (u.kind === 'trooper') {
       rangePx = 58
       speedFx = 390
       damage = 11
-      // Tactical Cadence universal passive: +25% fire rate for nearby allied troopers!
+      // Tactical Cadence universal passive: +25% fire rate for nearby allied troopers (when Passive Slot is active)
       const nearCommander =
         u.seatIndex >= 0 &&
+        !isPassiveSlotOccupied({ units, beacons }, u.seatIndex) &&
         PASSIVE_BY_ID[seats[u.seatIndex]!.passive].squadAura &&
         units.some(
           (h) =>
@@ -1786,6 +2243,12 @@ export function stepHeroesFall(
     threatLevel,
     extractTicksLeft,
     reinforceCharges,
+    resourceQuota: prev.resourceQuota,
+    totalHarvested,
+    salvage,
+    seafUnlocked,
+    seafProgress,
+    upgrades,
     monolithsRemaining: monolithsAlive,
     totalEldritchSlain,
     seats,

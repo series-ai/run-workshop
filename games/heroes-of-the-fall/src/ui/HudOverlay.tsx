@@ -2,12 +2,19 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { LEAF_2D, type HotfCatalog, type PlanetThemeId, type RosterUnitEntry } from '../catalog'
 import { FOG_EXPLORED, FOG_VISIBLE } from '../sim/fogOfWar'
 import { MAP_TILES_H, MAP_TILES_W, WORLD_H, WORLD_W, type GeneratedSector } from '../sim/sectorGen'
-import type { HeroesFallState } from '../sim/step'
+import {
+  canManualRearmWing,
+  getHeroProximityInfo,
+  isPassiveSlotOccupied,
+  type HeroesFallState,
+  type RedeemActionId,
+} from '../sim/step'
 import {
   CHASSIS_BY_ID,
+  FIELD_UPGRADES,
+  HARVESTER_REBUILD_COST,
   HERO_FACTIONS,
   HEROES_BY_FACTION,
-  MAX_CHARGE,
   PASSIVE_BY_ID,
   PASSIVE_MODS,
   SIM_TICK_RATE,
@@ -66,6 +73,8 @@ interface HudOverlayProps {
   readonly onRestart: () => void
   readonly onArmSlot: (slot: number | null) => void
   readonly onStartCardDrag: (slot: number, stratagemId: StratagemId, e: React.PointerEvent) => void
+  readonly onRearmWing: () => void
+  readonly onRedeemAction: (action: RedeemActionId) => void
   readonly onPeekMinimap: (wx: number, wy: number) => void
   readonly onOpenTutorial: () => void
   readonly onTutorialNext: () => void
@@ -125,6 +134,8 @@ export function HudOverlay({
   onRestart,
   onArmSlot,
   onStartCardDrag,
+  onRearmWing,
+  onRedeemAction,
   onPeekMinimap,
   onOpenTutorial,
   onTutorialNext,
@@ -174,11 +185,13 @@ export function HudOverlay({
     }
   }, [menuOpen])
   const seat0 = state.seats[0]!
-  const chargeUnits = seat0.charge / 100
-  const chargeWhole = Math.floor(chargeUnits)
-  const nextDef = STRATAGEM_BY_ID[seat0.cycle[0]]
+  const prox = getHeroProximityInfo(state, sector)
+  const rigOccupied = isPassiveSlotOccupied(state, 0)
+  const canRearm = canManualRearmWing(seat0)
+  const hasWingCard = seat0.loadout.some((sid) => Boolean(STRATAGEM_BY_ID[sid].strikeWing))
   const purged = 3 - state.monolithsRemaining
-  const extractTotal = 45 * SIM_TICK_RATE
+  const harvestPct = Math.max(0, Math.min(100, (state.totalHarvested / Math.max(1, state.resourceQuota)) * 100))
+  const extractTotal = 35 * SIM_TICK_RATE
   const extractPct = Math.max(0, Math.min(100, ((extractTotal - state.extractTicksLeft) / extractTotal) * 100))
   const ended = state.phase === 'victory' || state.phase === 'defeat'
 
@@ -222,6 +235,15 @@ export function HudOverlay({
       if (st.destroyed) continue
       if (st.kind === 'monolith') {
         ctx.fillStyle = '#e066ff'
+        ctx.fillRect((st.x >> 3) - 1, (st.y >> 3) - 1, 3, 3)
+      } else if (st.kind === 'resource') {
+        ctx.fillStyle = '#ffd24c'
+        ctx.fillRect((st.x >> 3) - 1, (st.y >> 3) - 1, 2, 2)
+      } else if (st.kind === 'seaf') {
+        ctx.fillStyle = state.seafUnlocked ? '#5ee88d' : '#ffaa3b'
+        ctx.fillRect((st.x >> 3) - 1, (st.y >> 3) - 1, 3, 3)
+      } else if (st.kind === 'refinery') {
+        ctx.fillStyle = '#4df5b4'
         ctx.fillRect((st.x >> 3) - 1, (st.y >> 3) - 1, 3, 3)
       } else if (st.kind === 'watchtower') {
         ctx.fillStyle = st.team === 'ally' ? '#5ee88d' : '#cfd8e8'
@@ -278,21 +300,21 @@ export function HudOverlay({
       )
     }
     return (
-      <div className="pill objective" title="Purge 3 Rift Monoliths">
-        <HudIcon name="monolith-eye" size={13} className="obj-icon" />
-        <span className="obj-pips" aria-hidden="true">
-          {[0, 1, 2].map((i) => (
-            <span key={i} className={`obj-pip ${i < purged ? 'on' : ''}`} />
-          ))}
+      <div className="pill objective harvest" title="Protect Harvesters & gather 300 Resources (or purge 3 Monoliths)">
+        <HudIcon name="crystal" size={13} className="obj-icon" />
+        <span className="pill-value tnum">
+          {Math.min(state.totalHarvested, state.resourceQuota)}/{state.resourceQuota}
         </span>
-        <span className="pill-value tnum">{purged}/3</span>
+        <span className="obj-progress harvest-bar">
+          <span style={{ width: `${harvestPct}%` }} />
+        </span>
       </div>
     )
   })()
 
-  // Details strip: shows the full Stratagem data only while a card is hovered or armed.
+  // Details strip: shows the full Stratagem balance levers while a card is hovered or armed.
   const focusSlot = dragPreview?.slotIndex ?? armedSlot ?? hoverSlot
-  const focusId = focusSlot !== null && focusSlot !== undefined ? seat0.hand[focusSlot] : undefined
+  const focusId = focusSlot !== null && focusSlot !== undefined ? seat0.loadout[focusSlot] : undefined
   const focusDef = focusId ? STRATAGEM_BY_ID[focusId] : null
 
   return (
@@ -301,6 +323,19 @@ export function HudOverlay({
       <header className="hud-top">
         <div className="hud-left">
           {objective}
+          <div className="pill salvage" title="Spendable Salvage (stand near Refinery to buy Field Upgrades)">
+            <HudIcon name="crystal" size={12} />
+            <span className="pill-value tnum">{state.salvage}</span>
+          </div>
+          <div
+            className={`pill harvesters ${prox.harvestersAlive < prox.harvestersMax ? 'warn' : ''}`}
+            title="Active Harvesters mining crystal deposits"
+          >
+            <HudIcon name="harvester" size={13} />
+            <span className="pill-value tnum">
+              {prox.harvestersAlive}/{prox.harvestersMax}
+            </span>
+          </div>
           <div className="pill reinforce" title="Reinforce charges">
             <HudIcon name="reinforce" size={13} />
             <span className="pill-value tnum">{state.reinforceCharges}</span>
@@ -462,7 +497,9 @@ export function HudOverlay({
                       </div>
                     </div>
 
-                    <span className="md-label">Passive slot (universal)</span>
+                    <span className="md-label">
+                      Passive slot (universal){rigOccupied ? ' · RIG LINKED' : ''}
+                    </span>
                     <div className="md-grid passive-grid">
                       {PASSIVE_MODS.map((pm) => (
                         <button
@@ -586,8 +623,67 @@ export function HudOverlay({
         )}
       </div>
 
-      {/* ---------------- Bottom Stratagem Card Dock ---------------- */}
+      {/* ---------------- Bottom Helldivers Stratagem Dock (Zero Mana!) ---------------- */}
       <footer className="clash-dock">
+        {/* Contextual Map-Site Redemption & Field Refinery Upgrades (only visible when Hero stands near a site!) */}
+        {!ended && (prox.nearSeaf || prox.nearDownedNode || prox.nearRefinery) && (
+          <div className="redeem-strip" role="region" aria-label="Nearby site actions">
+            {prox.nearSeaf && (
+              <button
+                type="button"
+                className="redeem-btn seaf"
+                onClick={() => onRedeemAction('activate-seaf')}
+              >
+                <HudIcon name="seaf" size={12} />
+                <span>Activate SEAF Artillery</span>
+                <span className="redeem-tag">FREE · +5 SHELLS</span>
+              </button>
+            )}
+            {prox.nearDownedNode && (
+              <button
+                type="button"
+                className="redeem-btn"
+                disabled={state.salvage < HARVESTER_REBUILD_COST}
+                onClick={() => onRedeemAction('rebuild-harvester')}
+              >
+                <HudIcon name="harvester" size={12} />
+                <span>Rebuild Harvester</span>
+                <span className="redeem-tag tnum">{HARVESTER_REBUILD_COST} RES</span>
+              </button>
+            )}
+            {prox.nearRefinery && (
+              <div className="refinery-upgrades">
+                <span className="refinery-label">
+                  <HudIcon name="crystal" size={10} />
+                  REFINERY
+                </span>
+                {FIELD_UPGRADES.map((u) => {
+                  const owned = state.upgrades[u.id]
+                  const actionId: RedeemActionId =
+                    u.id === 'harvester-mk2'
+                      ? 'upgrade-harvester'
+                      : u.id === 'rearm-bay'
+                        ? 'upgrade-rearm'
+                        : 'upgrade-overdrive'
+                  return (
+                    <button
+                      key={u.id}
+                      type="button"
+                      className={`redeem-btn upgrade ${owned ? 'owned' : ''}`}
+                      disabled={owned || state.salvage < u.cost}
+                      onClick={() => onRedeemAction(actionId)}
+                      title={`${u.name}: ${u.summary}`}
+                    >
+                      <span>{u.shortName}</span>
+                      <span className="redeem-tag tnum">{owned ? 'OK' : `${u.cost}`}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
         {focusDef && tutorialStep === null && (
           <div
             className={`card-tip ${focusDef.friendlyFire === 'lethal' ? 'danger' : ''}`}
@@ -598,9 +694,15 @@ export function HudOverlay({
             <span className="card-tip-name">{focusDef.name}</span>
             <span className="card-tip-meta tnum">
               <HudIcon name="timer" size={9} />
-              {(focusDef.calldownTicks / SIM_TICK_RATE).toFixed(1)}s
+              {(focusDef.calldownTicks / SIM_TICK_RATE).toFixed(1)}s drop
             </span>
             <span className="card-tip-meta">{cleanBadge(focusDef.badge) || ROLE_LABEL[focusDef.category]}</span>
+            {focusDef.occupiesPassiveSlot && (
+              <span className="card-tip-rig">
+                <HudIcon name="rig" size={9} />
+                Uses Passive Slot
+              </span>
+            )}
             {focusDef.friendlyFire === 'lethal' && (
               <span className="card-tip-ff">
                 <HudIcon name="hazard" size={9} />
@@ -611,26 +713,32 @@ export function HudOverlay({
         )}
 
         <div className="card-row">
-          <div
-            className="next-card"
-            style={{ '--card-accent': nextDef.accentColor } as React.CSSProperties}
-            title={`Next in deck: ${nextDef.name}`}
-          >
-            <span className="next-label">NEXT</span>
-            <StratagemIcon id={nextDef.id} size={18} className="next-emblem" />
-            <span className="next-cost tnum">{nextDef.chargeCost}</span>
-          </div>
-
-          {seat0.hand.map((sid, idx) => {
+          {seat0.loadout.map((sid, idx) => {
             const def = STRATAGEM_BY_ID[sid]
             const cdTicks = seat0.cardCooldowns[sid] ?? 0
-            const cdPct = cdTicks > 0 ? Math.min(100, (cdTicks / def.cooldownTicks) * 100) : 0
-            const canAfford = seat0.charge >= def.chargeCost * 100
-            const onCooldown = cdTicks > 0
-            const ready = !onCooldown && canAfford
+            const isWing = Boolean(def.strikeWing)
+            const wingRearming = isWing && seat0.wingRearmTicks > 0
+            const usesRem = def.maxUses !== null ? (seat0.usesLeft[sid] ?? 0) : null
+            const wingRem = def.strikeWing ? (seat0.wingCharges[sid] ?? 0) : null
+            const depleted = usesRem !== null && usesRem <= 0
+            const activeTimerTicks = wingRearming ? seat0.wingRearmTicks : cdTicks
+            const activeTimerTotal = wingRearming
+              ? Math.max(1, seat0.wingRearmTotal)
+              : isWing && def.strikeWing
+                ? def.strikeWing.betweenUseTicks
+                : def.cooldownTicks
+            const cdPct = activeTimerTicks > 0 ? Math.min(100, (activeTimerTicks / activeTimerTotal) * 100) : 0
+            const ready = !depleted && activeTimerTicks <= 0 && (wingRem === null || wingRem > 0)
             const isDragging = dragPreview?.slotIndex === idx
             const isSelected = armedSlot === idx || isDragging
             const lethal = def.friendlyFire === 'lethal'
+
+            const counterText =
+              def.strikeWing && wingRem !== null
+                ? `${wingRem}/${def.strikeWing.maxCharges}`
+                : usesRem !== null
+                  ? `x${usesRem}`
+                  : null
 
             return (
               <button
@@ -639,10 +747,11 @@ export function HudOverlay({
                 className={[
                   'strat-card',
                   ready ? 'ready' : 'locked',
-                  !canAfford && !onCooldown ? 'poor' : '',
+                  depleted ? 'depleted' : '',
                   isSelected ? 'selected' : '',
                   isDragging ? 'dragging' : '',
                   lethal ? 'danger-ff' : '',
+                  def.mapBonusOnly ? 'seaf-bonus' : '',
                 ].join(' ')}
                 style={{ '--card-accent': def.accentColor } as React.CSSProperties}
                 onPointerDown={(e) => {
@@ -658,45 +767,59 @@ export function HudOverlay({
                 }}
                 onPointerLeave={() => setHoverSlot((h) => (h === idx ? null : h))}
                 title={`${def.name}: ${def.summary}`}
-                aria-label={`${def.name}, cost ${def.chargeCost}${lethal ? ', friendly fire hazard' : ''}`}
+                aria-label={`${def.name}${counterText ? `, ${counterText}` : ''}${lethal ? ', friendly fire hazard' : ''}`}
               >
                 <span className="card-sheen" />
                 <span className="card-hotkey tnum">{idx + 1}</span>
-                <span className="card-cost tnum">{def.chargeCost}</span>
+                {counterText && (
+                  <span className={`card-count tnum ${isWing ? 'wing' : 'limited'}`}>{counterText}</span>
+                )}
                 {lethal && (
                   <span className="card-ff" title="Friendly fire: lethal to allies">
                     <HudIcon name="hazard" size={10} />
+                  </span>
+                )}
+                {def.occupiesPassiveSlot && (
+                  <span className="card-rig" title="Occupies Hero Passive Slot while deployed">
+                    <HudIcon name="rig" size={9} />
+                    RIG
                   </span>
                 )}
                 <span className="card-emblem">
                   <StratagemIcon id={def.id} size={24} />
                 </span>
                 <span className="card-title">{def.shortName}</span>
-                {onCooldown && (
-                  <span className="card-cd-curtain" style={{ height: `${cdPct}%` }}>
-                    <span className="card-cd-text tnum">{formatSeconds(cdTicks)}s</span>
+                {(activeTimerTicks > 0 || (isWing && wingRem === 0)) && !depleted && (
+                  <span className="card-cd-curtain" style={{ height: `${wingRearming || activeTimerTicks > 0 ? cdPct : 100}%` }}>
+                    <span className="card-cd-text tnum">
+                      {wingRearming ? `R ${formatSeconds(seat0.wingRearmTicks)}s` : `${formatSeconds(activeTimerTicks)}s`}
+                    </span>
+                  </span>
+                )}
+                {depleted && (
+                  <span className="card-cd-curtain depleted-curtain" style={{ height: '100%' }}>
+                    <span className="card-cd-text">OUT</span>
                   </span>
                 )}
               </button>
             )
           })}
-        </div>
 
-        <div className="charge-bar-wrap" title="Orbital Charge">
-          <div className="charge-orb">
-            <HudIcon name="charge" size={10} className="charge-orb-bolt" />
-            <span className="tnum">{chargeWhole}</span>
-          </div>
-          <div className="charge-track" aria-label={`Orbital charge ${chargeWhole} of 10`}>
-            {Array.from({ length: MAX_CHARGE / 100 }, (_, i) => {
-              const fill = Math.max(0, Math.min(1, chargeUnits - i))
-              return (
-                <span key={i} className={`charge-seg ${fill >= 1 ? 'full' : ''}`}>
-                  <span className="charge-seg-fill" style={{ width: `${fill * 100}%` }} />
-                </span>
-              )
-            })}
-          </div>
+          {hasWingCard && (
+            <button
+              type="button"
+              className={`rearm-card ${seat0.wingRearmTicks > 0 ? 'rearming' : canRearm ? 'ready' : 'full'}`}
+              disabled={!canRearm}
+              onClick={onRearmWing}
+              title="Recall Eagle Strike Wing early to refill all sorties (R)"
+            >
+              <HudIcon name="rearm" size={15} />
+              <span className="rearm-label">
+                {seat0.wingRearmTicks > 0 ? `${formatSeconds(seat0.wingRearmTicks)}s` : 'REARM'}
+              </span>
+              <span className="rearm-key">R</span>
+            </button>
+          )}
         </div>
       </footer>
     </div>

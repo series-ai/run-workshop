@@ -162,7 +162,7 @@ export function BattleCanvas({
       'vfx/fx-hitscan-spark.png',
     ])
     for (const p of sector.props) paths.add(p.sheet)
-    for (const oid of ['neutral-watchtower', 'neutral-medpad', 'risen-husk']) {
+    for (const oid of ['neutral-watchtower', 'neutral-medpad', 'risen-husk', 'mineral-gold']) {
       const o = catalog.objectsById.get(oid)
       if (o) paths.add(o.sheet)
     }
@@ -172,13 +172,15 @@ export function BattleCanvas({
       'eldritch-reliquary',
       'kraxen-spire',
       'kraxen-colony',
+      'vanguard-refinery',
+      'vanguard-turret',
     ]) {
       const b = catalog.buildingsById.get(bid)
       if (b?.stateSheet) paths.add(b.stateSheet)
     }
     const neededUnits = [
       ...HERO_CHASSIS.map((h) => h.spriteId),
-      'V04', 'V12', 'V16', 'V17', 'S12', 'S16',
+      'V02', 'V04', 'V12', 'V16', 'V17', 'S12', 'S16',
       'E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08',
       'K01', 'K04', 'K05', 'K10', 'K14', 'K17', 'K19', 'K20',
     ]
@@ -489,9 +491,18 @@ export function BattleCanvas({
         queue.push({
           y: s.y,
           draw: () => {
-            if (s.kind === 'watchtower' || s.kind === 'medpad') {
+            if (s.kind === 'watchtower' || s.kind === 'medpad' || s.kind === 'resource') {
               const obj = catalog.objectsById.get(s.spriteId)
               const img = obj ? m2.get(obj.sheet) : undefined
+              if (s.kind === 'resource') {
+                ctx.strokeStyle = 'rgba(255, 212, 76, 0.42)'
+                ctx.lineWidth = 1
+                ctx.setLineDash([3, 3])
+                ctx.beginPath()
+                ctx.arc(s.x, s.y, 13, 0, Math.PI * 2)
+                ctx.stroke()
+                ctx.setLineDash([])
+              }
               if (img && obj) {
                 const col = Math.floor(now / 320) % obj.frames
                 ctx.drawImage(
@@ -520,15 +531,40 @@ export function BattleCanvas({
             const bImg = bDef?.stateSheet ? m2.get(bDef.stateSheet) : undefined
             const ringBldg = mui.get('selection-rings/sel-bldg.png')
             if (ringBldg && !s.destroyed) {
-              ctx.drawImage(ringBldg, 2 * 36, 0, 36, 20, Math.round(s.x - 18), Math.round(s.y - 12), 36, 20)
+              const ringColIdx = s.team === 'ally' ? 3 : s.team === 'neutral' ? 1 : 2
+              ctx.drawImage(ringBldg, ringColIdx * 36, 0, 36, 20, Math.round(s.x - 18), Math.round(s.y - 12), 36, 20)
             }
             if (bImg && bDef) {
               const cw = bDef.stateCellW ?? bDef.width
               const ch = bDef.stateCellH ?? bDef.height
               const ax = bDef.stateAnchorX ?? bDef.anchorX
               const ay = bDef.stateAnchorY ?? bDef.anchorY
-              const col = s.destroyed ? 6 : s.hp < s.maxHp * 0.5 ? 5 : 3 + (Math.floor(now / 300) % 2)
+              const col =
+                s.destroyed
+                  ? 6
+                  : s.kind === 'seaf' && !st.seafUnlocked
+                    ? 5
+                    : s.hp < s.maxHp * 0.5
+                      ? 5
+                      : 3 + (Math.floor(now / 300) % 2)
               ctx.drawImage(bImg, col * cw, 0, cw, ch, Math.round(s.x - ax), Math.round(s.y - ay), cw, ch)
+            }
+            if (s.kind === 'seaf') {
+              ctx.strokeStyle = st.seafUnlocked ? 'rgba(94, 232, 141, 0.7)' : 'rgba(255, 210, 76, 0.7)'
+              ctx.lineWidth = 1.2
+              ctx.beginPath()
+              ctx.arc(s.x, s.y, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (st.seafUnlocked ? 1 : Math.max(0.12, st.seafProgress / 60)))
+              ctx.stroke()
+              ctx.font = 'bold 6px monospace'
+              ctx.fillStyle = st.seafUnlocked ? '#5ee88d' : '#ffd24c'
+              ctx.fillText(st.seafUnlocked ? 'SEAF READY' : 'SEAF SITE', s.x - 18, s.y - 18)
+              return
+            }
+            if (s.kind === 'refinery') {
+              ctx.font = 'bold 6px monospace'
+              ctx.fillStyle = '#4df5b4'
+              ctx.fillText('REFINERY', s.x - 16, s.y - 18)
+              return
             }
             if (!s.destroyed) {
               // Classic Warcraft II / Dune II burning damage flame & smoke!
@@ -646,14 +682,27 @@ export function BattleCanvas({
           ctx.fillRect(Math.round(ux - 1), dy - 4, 2, 2)
         }
 
-        // HP bar for Heroes, damaged units, and bosses
-        if (u.kind === 'hero' || u.hp < u.maxHp || u.twoLayer) {
-          const bw = u.kind === 'hero' ? 16 : u.twoLayer ? 18 : 10
+        // Harvester cargo glow + crisp HP bar
+        if (u.kind === 'harvester' && (u.carryResources ?? 0) > 0) {
+          ctx.fillStyle = '#ffe066'
+          ctx.fillRect(Math.round(ux - 2), dy - 6, 4, 2)
+        }
+
+        // HP bar for Heroes, Harvesters, damaged units, and bosses
+        if (u.kind === 'hero' || u.kind === 'harvester' || u.hp < u.maxHp || u.twoLayer) {
+          const bw = u.kind === 'hero' ? 16 : u.kind === 'harvester' ? 16 : u.twoLayer ? 18 : 10
           const bx = Math.round(ux - bw / 2)
           const by = dy - 3
           ctx.fillStyle = '#090c14'
           ctx.fillRect(bx, by, bw, 2)
-          ctx.fillStyle = u.team === 'ally' ? (u.kind === 'hero' ? '#56f2ff' : '#4fe085') : '#ff5588'
+          ctx.fillStyle =
+            u.team === 'ally'
+              ? u.kind === 'hero'
+                ? '#56f2ff'
+                : u.kind === 'harvester'
+                  ? '#ffd24c'
+                  : '#4fe085'
+              : '#ff5588'
           ctx.fillRect(bx, by, Math.max(1, Math.round((bw * u.hp) / u.maxHp)), 2)
         }
       }
@@ -796,11 +845,11 @@ export function BattleCanvas({
         }
       }
 
-      // 9. Hero Commander Summon/Throw Range Ring + Clamped Clash Royale Drag-Arc Preview!
+      // 9. Hero Commander Summon/Throw Range Ring + Clamped Stratagem Drag-Arc Preview!
       const activeSlot = dragPreviewRef.current?.slotIndex ?? armedSlotRef.current
       const activeStratId: StratagemId | null =
         dragPreviewRef.current?.stratagemId ??
-        (activeSlot !== null && p0Seat ? p0Seat.hand[activeSlot] ?? null : null)
+        (activeSlot !== null && p0Seat ? p0Seat.loadout[activeSlot] ?? null : null)
 
       const preview =
         dragPreviewRef.current ??
