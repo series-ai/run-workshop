@@ -159,6 +159,9 @@ export type HudIconName =
   | 'rearm'
   | 'rig'
   | 'seaf'
+  | 'squad'
+  | 'share'
+  | 'copy'
 
 const HUD_PATHS: Record<HudIconName, ReactNode> = {
   'monolith-eye': (
@@ -304,6 +307,26 @@ const HUD_PATHS: Record<HudIconName, ReactNode> = {
     <>
       <path d="M3 13h10M5 13l2-5 5-5 1.5 1.5-5 5" {...S} strokeWidth={1.5} />
       <circle cx="6.5" cy="10.5" r="1.5" fill="currentColor" stroke="none" />
+    </>
+  ),
+  squad: (
+    <>
+      <circle cx="5.5" cy="5.5" r="2" {...S} strokeWidth={1.3} />
+      <path d="M2 13v-1.2c0-1.6 1.5-2.6 3.5-2.6s3.5 1 3.5 2.6V13" {...S} strokeWidth={1.3} />
+      <circle cx="11" cy="6.2" r="1.6" {...S} strokeWidth={1.2} />
+      <path d="M9.6 13v-1c0-1.1 1-1.9 2.4-1.9 1.2 0 2 .8 2 1.9v1" {...S} strokeWidth={1.2} />
+    </>
+  ),
+  share: (
+    <>
+      <path d="M8 2.5v7.5M5 5.5 8 2.5l3 3" {...S} strokeWidth={1.4} />
+      <path d="M3 9.5v3.5h10V9.5" {...S} strokeWidth={1.4} />
+    </>
+  ),
+  copy: (
+    <>
+      <rect x="5.5" y="5.5" width="7.5" height="8" {...S} strokeWidth={1.3} />
+      <path d="M10.5 5.5V3H3v8h2.5" {...S} strokeWidth={1.3} />
     </>
   ),
 }

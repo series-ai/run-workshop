@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LEAF_2D, type HotfCatalog, type PlanetThemeId, type RosterUnitEntry } from '../catalog'
+import type { CareerStats, SavedCheckpoint, SquadInviteParams } from '../persist'
 import { FOG_EXPLORED, FOG_VISIBLE } from '../sim/fogOfWar'
 import { MAP_TILES_H, MAP_TILES_W, WORLD_H, WORLD_W, type GeneratedSector } from '../sim/sectorGen'
 import {
@@ -66,12 +67,18 @@ interface HudOverlayProps {
   readonly dragPreview: DragTargetPreview | null
   /** Active tutorial step (0-based), or null when the guide is closed. */
   readonly tutorialStep: number | null
-  readonly onSelectTheme: (t: PlanetThemeId) => void
-  readonly onSelectChassis: (c: HeroChassisId) => void
-  readonly onSelectPassive: (p: PassiveModId) => void
+  readonly career: CareerStats
+  readonly resumePrompt: SavedCheckpoint | null
+  readonly squadModalOpen: boolean
+  readonly activeSquadCode: string
+  readonly inviteBanner: string | null
+  readonly onClearInviteBanner: () => void
+  readonly onApplyLoadout: (t: PlanetThemeId, c: HeroChassisId, p: PassiveModId) => void
   readonly onTogglePause: () => void
+  readonly onMenuOpenChange: (open: boolean) => void
   readonly onToggleFriendlyFire: () => void
   readonly onCycleZoom: () => void
+  readonly onRetrySector: () => void
   readonly onRestart: () => void
   readonly onArmSlot: (slot: number | null) => void
   readonly onArmSpecial: (stratagemId: StratagemId | null) => void
@@ -89,6 +96,12 @@ interface HudOverlayProps {
   readonly onTutorialNext: () => void
   readonly onTutorialBack: () => void
   readonly onTutorialSkip: () => void
+  readonly onContinueSavedRun: () => void
+  readonly onDiscardSavedRun: () => void
+  readonly onOpenSquadModal: () => void
+  readonly onCloseSquadModal: () => void
+  readonly onJoinSquadCode: (rawCode: string) => SquadInviteParams | null
+  readonly onShareSquad: () => Promise<{ readonly method: 'sdk' | 'clipboard' | 'code'; readonly url: string; readonly code: string }>
 }
 
 const BIOME_BUTTONS: ReadonlyArray<{ readonly id: PlanetThemeId; readonly label: string }> = [
@@ -97,6 +110,13 @@ const BIOME_BUTTONS: ReadonlyArray<{ readonly id: PlanetThemeId; readonly label:
   { id: 'volcanic', label: 'Ashlands' },
   { id: 'desert', label: 'Sun-Dunes' },
 ]
+
+const BIOME_LABEL: Record<PlanetThemeId, string> = {
+  temperate: 'Frontier',
+  tundra: 'Tundra',
+  volcanic: 'Ashlands',
+  desert: 'Sun-Dunes',
+}
 
 const ROLE_LABEL: Record<string, string> = {
   orbital: 'ORBITAL',
@@ -121,6 +141,12 @@ function formatClock(frames: number): string {
   return `${m}:${s < 10 ? '0' : ''}${s}`
 }
 
+function formatSecClock(totalSec: number): string {
+  const m = Math.floor(totalSec / 60)
+  const s = totalSec % 60
+  return `${m}:${s < 10 ? '0' : ''}${s}`
+}
+
 export function HudOverlay({
   catalog,
   state,
@@ -136,12 +162,18 @@ export function HudOverlay({
   armedSpecialId,
   dragPreview,
   tutorialStep,
-  onSelectTheme,
-  onSelectChassis,
-  onSelectPassive,
+  career,
+  resumePrompt,
+  squadModalOpen,
+  activeSquadCode,
+  inviteBanner,
+  onClearInviteBanner,
+  onApplyLoadout,
   onTogglePause,
+  onMenuOpenChange,
   onToggleFriendlyFire,
   onCycleZoom,
+  onRetrySector,
   onRestart,
   onArmSlot,
   onArmSpecial,
@@ -154,6 +186,12 @@ export function HudOverlay({
   onTutorialNext,
   onTutorialBack,
   onTutorialSkip,
+  onContinueSavedRun,
+  onDiscardSavedRun,
+  onOpenSquadModal,
+  onCloseSquadModal,
+  onJoinSquadCode,
+  onShareSquad,
 }: HudOverlayProps) {
   const minimapRef = useRef<HTMLCanvasElement | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
@@ -165,9 +203,41 @@ export function HudOverlay({
   const [hoverSpecialId, setHoverSpecialId] = useState<StratagemId | null>(null)
   const [heroFactionTab, setHeroFactionTab] = useState<HeroFactionId>(() => CHASSIS_BY_ID[chassis].faction)
 
+  // Staged loadout choices in Mission Menu so switching Hero/Biome mid-run never destroys progress unasked
+  const [pendingTheme, setPendingTheme] = useState<PlanetThemeId>(theme)
+  const [pendingChassis, setPendingChassis] = useState<HeroChassisId>(chassis)
+  const [pendingPassive, setPendingPassive] = useState<PassiveModId>(passive)
+
+  // Squad Briefing invite & join-by-code feedback state
+  const [joinInput, setJoinInput] = useState('')
+  const [joinError, setJoinError] = useState<string | null>(null)
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null)
+  const [debriefShareFeedback, setDebriefShareFeedback] = useState<string | null>(null)
+
   useEffect(() => {
+    setPendingTheme(theme)
+    setPendingChassis(chassis)
+    setPendingPassive(passive)
     setHeroFactionTab(CHASSIS_BY_ID[chassis].faction)
-  }, [chassis])
+  }, [theme, chassis, passive])
+
+  // Notify parent when Mission Menu opens/closes so solo simulation pauses & checkpoints cleanly
+  useEffect(() => {
+    onMenuOpenChange(menuOpen)
+    if (menuOpen) {
+      setPendingTheme(theme)
+      setPendingChassis(chassis)
+      setPendingPassive(passive)
+      setHeroFactionTab(CHASSIS_BY_ID[chassis].faction)
+    }
+  }, [menuOpen, onMenuOpenChange, theme, chassis, passive])
+
+  // Auto-dismiss invite toast after 4.5s
+  useEffect(() => {
+    if (!inviteBanner) return
+    const t = window.setTimeout(() => onClearInviteBanner(), 4500)
+    return () => window.clearTimeout(t)
+  }, [inviteBanner, onClearInviteBanner])
 
   // Load crisp pixel-art sprite sheets for the 5 Heroes in the active faction tab (only while drawer is open)
   const tabHeroes = HEROES_BY_FACTION[heroFactionTab]
@@ -200,6 +270,7 @@ export function HudOverlay({
       window.removeEventListener('keydown', onKey)
     }
   }, [menuOpen])
+
   const seat0 = state.seats[0]!
   const prox = getHeroProximityInfo(state, sector)
   const specials = getSpecialStratagems(state, sector)
@@ -207,6 +278,12 @@ export function HudOverlay({
   const affordableUpgrades = FIELD_UPGRADES.filter((u) => !state.upgrades[u.id] && state.salvage >= u.cost).length
   const purged = 3 - state.monolithsRemaining
   const ended = state.phase === 'victory' || state.phase === 'defeat'
+  const isMidRun = state.frame > 90 && !ended && !state.tutorialMode
+  const hasPendingLoadout = pendingTheme !== theme || pendingChassis !== chassis || pendingPassive !== passive
+
+  // Active Rift Breach call-in or live breach portal for top-center warning banner
+  const activeCaller = state.units.find((u) => u.team === 'eldritch' && (u.breachCastTicks ?? 0) > 0)
+  const activeBreach = state.breaches[0] ?? null
 
   useEffect(() => {
     if (!prox.nearRefinery && refineryOpen) setRefineryOpen(false)
@@ -235,11 +312,12 @@ export function HudOverlay({
       window.removeEventListener('keydown', onKey)
     }
   }, [refineryOpen])
+
   const harvestPct = Math.max(0, Math.min(100, (state.totalHarvested / Math.max(1, state.resourceQuota)) * 100))
   const extractTotal = 35 * SIM_TICK_RATE
   const extractPct = Math.max(0, Math.min(100, ((extractTotal - state.extractTicksLeft) / extractTotal) * 100))
 
-  // Render crisp Fog-of-War Minimap (Warcraft II / Dune II inspired)
+  // Render crisp Fog-of-War Minimap + Radar Monolith Heat Blooms + Breach Blips
   useEffect(() => {
     const c = minimapRef.current
     if (!c) return
@@ -275,6 +353,17 @@ export function HudOverlay({
     }
     ctx.putImageData(imgData, 0, 0)
 
+    // Helldivers-style Radar Heat Blooms around live Monolith kill-boxes
+    for (const st of state.structures) {
+      if (st.destroyed || st.kind !== 'monolith') continue
+      const mx = st.x >> 3
+      const my = st.y >> 3
+      ctx.fillStyle = 'rgba(255, 64, 128, 0.16)'
+      ctx.fillRect(mx - 6, my - 6, 13, 13)
+      ctx.fillStyle = 'rgba(218, 86, 255, 0.24)'
+      ctx.fillRect(mx - 3, my - 3, 7, 7)
+    }
+
     for (const st of state.structures) {
       if (st.destroyed) continue
       if (st.kind === 'monolith') {
@@ -294,12 +383,29 @@ export function HudOverlay({
         ctx.fillRect((st.x >> 3) - 1, (st.y >> 3) - 1, 2, 2)
       }
     }
+
+    // Active Rift Breach portals on radar
+    const pulseOn = (state.frame >> 3) % 2 === 0
+    for (const br of state.breaches) {
+      const bx = br.x >> 3
+      const by = br.y >> 3
+      ctx.fillStyle = pulseOn ? '#ff4d88' : '#ffb84a'
+      ctx.fillRect(bx - 2, by - 2, 5, 5)
+      ctx.fillStyle = '#fff5ff'
+      ctx.fillRect(bx, by, 1, 1)
+    }
+
     ctx.fillStyle = '#ffd24c'
     ctx.fillRect((sector.extractionPad.x >> 3) - 1, (sector.extractionPad.y >> 3) - 1, 3, 3)
 
     for (const u of state.units) {
       const tx = (u.xFx >> 8) >> 3
       const ty = (u.yFx >> 8) >> 3
+      if (u.team === 'eldritch' && (u.breachCastTicks ?? 0) > 0) {
+        ctx.fillStyle = pulseOn ? '#ffe066' : '#ff4d88'
+        ctx.fillRect(tx - 1, ty - 1, 3, 3)
+        continue
+      }
       if (u.team === 'eldritch' && state.fogLive[ty * MAP_TILES_W + tx] !== FOG_VISIBLE) continue
       ctx.fillStyle = u.team === 'ally' ? (u.kind === 'hero' ? '#62f2ff' : '#4fe085') : '#ff4d6d'
       ctx.fillRect(tx, ty, u.kind === 'hero' || u.twoLayer ? 2 : 1, u.kind === 'hero' || u.twoLayer ? 2 : 1)
@@ -321,6 +427,58 @@ export function HudOverlay({
     const wx = ((e.clientX - rect.left) / rect.width) * WORLD_W
     const wy = ((e.clientY - rect.top) / rect.height) * WORLD_H
     onPeekMinimap(wx, wy)
+  }
+
+  const handleStageOrApplyTheme = (nextTheme: PlanetThemeId) => {
+    if (!isMidRun) {
+      onApplyLoadout(nextTheme, chassis, passive)
+    } else {
+      setPendingTheme(nextTheme)
+    }
+  }
+
+  const handleStageOrApplyChassis = (nextChassis: HeroChassisId) => {
+    if (!isMidRun) {
+      onApplyLoadout(theme, nextChassis, passive)
+    } else {
+      setPendingChassis(nextChassis)
+    }
+  }
+
+  const handleStageOrApplyPassive = (nextPassive: PassiveModId) => {
+    if (!isMidRun) {
+      onApplyLoadout(theme, chassis, nextPassive)
+    } else {
+      setPendingPassive(nextPassive)
+    }
+  }
+
+  const handleTriggerShare = async (target: 'squad' | 'debrief') => {
+    const res = await onShareSquad()
+    const msg =
+      res.method === 'sdk'
+        ? `Invite sent (${res.code})`
+        : res.method === 'clipboard'
+          ? `Link copied! Code: ${res.code}`
+          : `Share Code: ${res.code}`
+    if (target === 'squad') {
+      setShareFeedback(msg)
+      window.setTimeout(() => setShareFeedback(null), 3200)
+    } else {
+      setDebriefShareFeedback(msg)
+      window.setTimeout(() => setDebriefShareFeedback(null), 3200)
+    }
+  }
+
+  const handleSubmitJoinCode = (e: React.FormEvent) => {
+    e.preventDefault()
+    const parsed = onJoinSquadCode(joinInput)
+    if (!parsed) {
+      setJoinError('Enter a valid code (e.g. FALL-42-TN)')
+      return
+    }
+    setJoinError(null)
+    setJoinInput('')
   }
 
   const objective = (() => {
@@ -356,7 +514,7 @@ export function HudOverlay({
     )
   })()
 
-  // Details strip: shows the full Stratagem balance levers while a Loadout or Special card is hovered/dragged/armed.
+  // Details strip: shows full Stratagem balance levers while a Loadout or Special card is hovered/dragged/armed.
   const focusSlot = dragPreview?.slotIndex ?? armedSlot ?? hoverSlot
   const focusId: StratagemId | undefined =
     dragPreview?.stratagemId ??
@@ -450,6 +608,16 @@ export function HudOverlay({
           <div className="icon-row">
             <button
               type="button"
+              className={`icon-btn squad-btn ${squadModalOpen ? 'active' : ''}`}
+              onClick={onOpenSquadModal}
+              title="Play With Friends — Invite link or join Squad Code"
+              aria-label="Play With Friends"
+            >
+              <HudIcon name="squad" size={15} />
+              <span className="icon-btn-badge">COOP</span>
+            </button>
+            <button
+              type="button"
               className={`icon-btn ff-toggle ${state.friendlyFireEnabled ? 'on' : 'off'}`}
               onClick={onToggleFriendlyFire}
               title={
@@ -481,7 +649,7 @@ export function HudOverlay({
               type="button"
               className={`icon-btn ${menuOpen ? 'active' : ''}`}
               onClick={() => setMenuOpen((o) => !o)}
-              title="Mission menu"
+              title="Mission menu & Loadout"
               aria-label="Mission menu"
               aria-expanded={menuOpen}
             >
@@ -534,9 +702,9 @@ export function HudOverlay({
                   <button
                     key={b.id}
                     type="button"
-                    className={`md-opt ${theme === b.id ? 'active' : ''}`}
-                    onClick={() => onSelectTheme(b.id)}
-                    aria-pressed={theme === b.id}
+                    className={`md-opt ${pendingTheme === b.id ? 'active' : ''}`}
+                    onClick={() => handleStageOrApplyTheme(b.id)}
+                    aria-pressed={pendingTheme === b.id}
                   >
                     <BiomeIcon theme={b.id} size={13} />
                     {b.label}
@@ -571,11 +739,11 @@ export function HudOverlay({
                     <button
                       key={ch.id}
                       type="button"
-                      className={`md-opt md-hero-row ${chassis === ch.id ? 'active' : ''}`}
+                      className={`md-opt md-hero-row ${pendingChassis === ch.id ? 'active' : ''}`}
                       style={{ '--chassis-accent': ch.accent } as React.CSSProperties}
-                      onClick={() => onSelectChassis(ch.id)}
+                      onClick={() => handleStageOrApplyChassis(ch.id)}
                       title={`${ch.name} · ${ch.weaponName} (${ch.damage} dmg) · ${ch.maxHp} HP · ${ch.armor.toUpperCase()} armor`}
-                      aria-pressed={chassis === ch.id}
+                      aria-pressed={pendingChassis === ch.id}
                     >
                       <HeroSpriteThumb entry={unitEntry} img={img} />
                       <span className="md-hero-meta">
@@ -589,8 +757,8 @@ export function HudOverlay({
               </div>
 
               {(() => {
-                const activeHero = CHASSIS_BY_ID[chassis]
-                const activePassive = PASSIVE_BY_ID[passive]
+                const activeHero = CHASSIS_BY_ID[pendingChassis]
+                const activePassive = PASSIVE_BY_ID[pendingPassive]
                 const effDmg = Math.trunc((activeHero.damage * activePassive.damagePct) / 100)
                 const effHp = activeHero.maxHp + activePassive.bonusHp
                 return (
@@ -618,11 +786,11 @@ export function HudOverlay({
                         <button
                           key={pm.id}
                           type="button"
-                          className={`md-opt md-passive ${passive === pm.id ? 'active' : ''}`}
+                          className={`md-opt md-passive ${pendingPassive === pm.id ? 'active' : ''}`}
                           style={{ '--chassis-accent': pm.accent } as React.CSSProperties}
-                          onClick={() => onSelectPassive(pm.id)}
+                          onClick={() => handleStageOrApplyPassive(pm.id)}
                           title={`${pm.name}: ${pm.summary}`}
-                          aria-pressed={passive === pm.id}
+                          aria-pressed={pendingPassive === pm.id}
                         >
                           <PassiveIcon id={pm.id} size={12} />
                           <span>{pm.shortName}</span>
@@ -636,7 +804,45 @@ export function HudOverlay({
                 )
               })()}
 
+              {hasPendingLoadout && isMidRun && (
+                <div className="md-apply-bar">
+                  <button
+                    type="button"
+                    className="md-btn apply-primary"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      onApplyLoadout(pendingTheme, pendingChassis, pendingPassive)
+                    }}
+                  >
+                    <HudIcon name="redeploy" size={13} />
+                    Apply &amp; Redeploy
+                  </button>
+                  <button
+                    type="button"
+                    className="md-btn"
+                    onClick={() => {
+                      setPendingTheme(theme)
+                      setPendingChassis(chassis)
+                      setPendingPassive(passive)
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
+
               <div className="md-actions">
+                <button
+                  type="button"
+                  className="md-btn squad-action"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    onOpenSquadModal()
+                  }}
+                >
+                  <HudIcon name="squad" size={13} />
+                  Play With Friends ({activeSquadCode})
+                </button>
                 <button
                   type="button"
                   className="md-btn"
@@ -646,7 +852,7 @@ export function HudOverlay({
                   }}
                 >
                   <HudIcon name="guide" size={13} />
-                  Replay Tutorial
+                  Replay Drill Drop
                 </button>
                 <button
                   type="button"
@@ -657,7 +863,7 @@ export function HudOverlay({
                   }}
                 >
                   <HudIcon name="redeploy" size={13} />
-                  Redeploy New Sector
+                  Deploy New Sector
                 </button>
               </div>
             </div>
@@ -665,19 +871,181 @@ export function HudOverlay({
         </div>
       </header>
 
-      {/* ---------------- Middle Layer: Minimap + Briefing ---------------- */}
+      {/* ---------------- Middle Layer: Alerts, Tutorial, Return & Squad Modals ---------------- */}
       <div className="hud-mid">
-        {paused && !ended && (
-          <div className="paused-flag">
-            <HudIcon name="pause" size={12} />
-            PAUSED
+        {inviteBanner && (
+          <button type="button" className="invite-toast" onClick={onClearInviteBanner} title="Dismiss">
+            <HudIcon name="squad" size={12} />
+            <span>{inviteBanner}</span>
+            <HudIcon name="close" size={10} />
+          </button>
+        )}
+
+        {!ended && !paused && !resumePrompt && !squadModalOpen && !menuOpen && activeCaller && (
+          <div className="breach-banner calling" role="alert">
+            <HudIcon name="hazard" size={12} />
+            <span className="tnum">
+              BREACH CALL-IN · {((activeCaller.breachCastTicks ?? 0) / SIM_TICK_RATE).toFixed(1)}s — KILL OR EMP!
+            </span>
           </div>
         )}
 
-        {tutorialStep !== null && !ended && (
+        {!ended && !paused && !resumePrompt && !squadModalOpen && !menuOpen && !activeCaller && activeBreach && (
+          <div className="breach-banner active" role="status">
+            <HudIcon name="threat" size={12} />
+            <span className="tnum">
+              RIFT BREACH ACTIVE · WAVE {Math.max(1, activeBreach.totalWaves - activeBreach.wavesRemaining + 1)}/{activeBreach.totalWaves}
+            </span>
+          </div>
+        )}
+
+        {paused && !ended && !resumePrompt && !squadModalOpen && !menuOpen && (
+          <button type="button" className="paused-flag" onClick={onTogglePause}>
+            <HudIcon name="play" size={12} />
+            PAUSED — TAP TO RESUME
+          </button>
+        )}
+
+        {tutorialStep !== null && !ended && !resumePrompt && !squadModalOpen && (
           <TutorialOverlay step={tutorialStep} onNext={onTutorialNext} onBack={onTutorialBack} onSkip={onTutorialSkip} />
         )}
 
+        {/* Returning Player: Continue Saved Run Modal */}
+        {resumePrompt && !squadModalOpen && !ended && (
+          <div className="debrief-backdrop">
+            <div className="debrief resume-modal" role="dialog" aria-label="Continue saved mission">
+              <span className="bracket tl" />
+              <span className="bracket tr" />
+              <span className="bracket bl" />
+              <span className="bracket br" />
+              <span className="debrief-kicker">
+                SAVED DROP DETECTED · {BIOME_LABEL[resumePrompt.theme].toUpperCase()} SECTOR #{resumePrompt.seed}
+              </span>
+              <h2>WELCOME BACK, COMMANDER</h2>
+              <p className="debrief-sub">
+                Resume your active {CHASSIS_BY_ID[resumePrompt.chassis]?.shortName ?? 'Vanguard'} mission right where you left off, or drop into a fresh sector.
+              </p>
+              <div className="debrief-stats">
+                <div className="dstat">
+                  <HudIcon name="crystal" size={14} />
+                  <span className="dstat-value tnum">
+                    {resumePrompt.harvested}/{resumePrompt.quota}
+                  </span>
+                  <span className="dstat-label">Resources</span>
+                </div>
+                <div className="dstat">
+                  <HudIcon name="timer" size={14} />
+                  <span className="dstat-value tnum">{formatClock(resumePrompt.frame)}</span>
+                  <span className="dstat-label">Elapsed</span>
+                </div>
+                <div className="dstat">
+                  <HudIcon name="kills" size={14} />
+                  <span className="dstat-value tnum">{career.missionsCompleted}</span>
+                  <span className="dstat-label">Career Wins</span>
+                </div>
+              </div>
+              <div className="modal-btn-row">
+                <button type="button" className="deploy-btn" onClick={onContinueSavedRun}>
+                  <HudIcon name="play" size={14} />
+                  Continue Sector #{resumePrompt.seed}
+                </button>
+                <div className="modal-sub-row">
+                  <button type="button" className="secondary-btn" onClick={onDiscardSavedRun}>
+                    <HudIcon name="redeploy" size={13} />
+                    New Sector
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary-btn"
+                    onClick={() => {
+                      onOpenSquadModal()
+                    }}
+                  >
+                    <HudIcon name="squad" size={13} />
+                    Play With Friends
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Play With Friends: Squad Briefing Modal */}
+        {squadModalOpen && !ended && (
+          <div className="debrief-backdrop">
+            <div className="debrief squad-modal" role="dialog" aria-label="Squad Briefing">
+              <span className="bracket tl" />
+              <span className="bracket tr" />
+              <span className="bracket bl" />
+              <span className="bracket br" />
+              <span className="debrief-kicker">
+                4-PLAYER CO-OP BRIEFING · {BIOME_LABEL[theme].toUpperCase()} SECTOR #{state.seed}
+              </span>
+              <h2>SQUAD DROP PODS</h2>
+              <p className="debrief-sub">
+                Share your invite link or Squad Code so friends drop into this exact seed &amp; biome with you.
+              </p>
+
+              <div className="squad-seats">
+                <div className="squad-seat you">
+                  <span className="seat-tag">P1 · YOU</span>
+                  <span className="seat-hero">{CHASSIS_BY_ID[chassis].shortName}</span>
+                  <span className="seat-sub">{PASSIVE_BY_ID[passive].shortName}</span>
+                </div>
+                {[2, 3, 4].map((slot) => (
+                  <div key={slot} className="squad-seat bot">
+                    <span className="seat-tag">P{slot} · OPEN</span>
+                    <span className="seat-hero">Squad Bot</span>
+                    <span className="seat-sub">Invite friend</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="squad-code-box">
+                <div className="squad-code-meta">
+                  <span className="squad-code-label">ACTIVE SQUAD CODE</span>
+                  <span className="squad-code-value tnum">{activeSquadCode}</span>
+                </div>
+                <button
+                  type="button"
+                  className="deploy-btn compact"
+                  onClick={() => void handleTriggerShare('squad')}
+                >
+                  <HudIcon name="share" size={13} />
+                  Invite Friends
+                </button>
+              </div>
+              {shareFeedback && <div className="squad-feedback">{shareFeedback}</div>}
+
+              <form className="squad-join-form" onSubmit={handleSubmitJoinCode}>
+                <input
+                  type="text"
+                  className="squad-input tnum"
+                  placeholder="Enter Squad Code (e.g. FALL-42-TN)"
+                  value={joinInput}
+                  onChange={(e) => {
+                    setJoinInput(e.target.value.toUpperCase())
+                    if (joinError) setJoinError(null)
+                  }}
+                  aria-label="Join Squad Code"
+                />
+                <button type="submit" className="secondary-btn join-btn">
+                  Join
+                </button>
+              </form>
+              {joinError && <div className="squad-error">{joinError}</div>}
+
+              <div className="modal-sub-row">
+                <button type="button" className="deploy-btn" onClick={onCloseSquadModal}>
+                  <HudIcon name="play" size={13} />
+                  Drop In
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Mission Debrief Modal */}
         {ended && (
           <div className="debrief-backdrop">
             <div className={`debrief ${state.phase}`} role="dialog" aria-label="Mission debrief">
@@ -688,12 +1056,17 @@ export function HudOverlay({
               <div className="debrief-emblem">
                 <HudIcon name={state.phase === 'victory' ? 'extract' : 'skull'} size={30} />
               </div>
-              <span className="debrief-kicker">MISSION DEBRIEF / SECTOR #{state.seed}</span>
+              <span className="debrief-kicker">
+                MISSION DEBRIEF / SECTOR #{state.seed}
+                {career.bestSecBySeed[String(state.seed)] !== undefined
+                  ? ` · BEST ${formatSecClock(career.bestSecBySeed[String(state.seed)]!)}`
+                  : ''}
+              </span>
               <h2>{state.phase === 'victory' ? 'EXTRACTION SUCCESSFUL' : 'SQUAD LOST IN THE FALL'}</h2>
               <p className="debrief-sub">
                 {state.phase === 'victory'
                   ? 'The Hollow Choir falls silent. Your squad lifts off the golden pad.'
-                  : 'The Rift claims the sector. Recall the fleet and drop again.'}
+                  : 'The Rift claims the sector. Adjust your kit, retry the seed, or rally friends.'}
               </p>
               <div className="debrief-stats">
                 <div className="dstat">
@@ -727,249 +1100,276 @@ export function HudOverlay({
                   <span className="dstat-label">Final Threat</span>
                 </div>
               </div>
-              <button type="button" className="deploy-btn" onClick={onRestart}>
-                <HudIcon name="redeploy" size={14} />
-                Redeploy New Sector
-              </button>
+              {debriefShareFeedback && <div className="squad-feedback">{debriefShareFeedback}</div>}
+              <div className="debrief-actions">
+                <button type="button" className="deploy-btn" onClick={onRestart}>
+                  <HudIcon name="redeploy" size={14} />
+                  Next Sector #{state.seed + 1}
+                </button>
+                <div className="debrief-sub-actions">
+                  <button type="button" className="secondary-btn" onClick={onRetrySector}>
+                    <HudIcon name="play" size={12} />
+                    Retry #{state.seed}
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary-btn"
+                    onClick={() => setMenuOpen(true)}
+                  >
+                    <HudIcon name="menu" size={12} />
+                    Loadout
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary-btn"
+                    onClick={() => void handleTriggerShare('debrief')}
+                  >
+                    <HudIcon name="share" size={12} />
+                    Challenge
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         )}
       </div>
 
       {/* ---------------- Bottom Loadout Dock + Dynamic Special Stratagems Rail ---------------- */}
-      <footer className="dock-stack">
-        {focusDef && tutorialStep === null && (
-          <div
-            className={`card-tip ${focusDef.friendlyFire === 'lethal' ? 'danger' : ''}`}
-            style={{ '--card-accent': focusDef.accentColor } as React.CSSProperties}
-            role="status"
-          >
-            <StratagemIcon id={focusDef.id} size={13} className="card-tip-icon" />
-            <span className="card-tip-name">{focusDef.name}</span>
-            <span className="card-tip-meta tnum">
-              <HudIcon name="timer" size={9} />
-              {(focusDef.calldownTicks / SIM_TICK_RATE).toFixed(1)}s drop
-            </span>
-            <span className="card-tip-meta">{cleanBadge(focusDef.badge) || ROLE_LABEL[focusDef.category]}</span>
-            {focusDef.occupiesPassiveSlot && (
-              <span className="card-tip-rig">
-                <HudIcon name="rig" size={9} />
-                Uses Passive Slot
+      {!ended && (
+        <footer className="dock-stack">
+          {focusDef && (
+            <div
+              className={`card-tip ${focusDef.friendlyFire === 'lethal' ? 'danger' : ''}`}
+              style={{ '--card-accent': focusDef.accentColor } as React.CSSProperties}
+              role="status"
+            >
+              <StratagemIcon id={focusDef.id} size={13} className="card-tip-icon" />
+              <span className="card-tip-name">{focusDef.name}</span>
+              <span className="card-tip-meta tnum">
+                <HudIcon name="timer" size={9} />
+                {(focusDef.calldownTicks / SIM_TICK_RATE).toFixed(1)}s drop
               </span>
-            )}
-            {focusDef.friendlyFire === 'lethal' && state.friendlyFireEnabled && (
-              <span className="card-tip-ff">
-                <HudIcon name="hazard" size={9} />
-                Hits allies
-              </span>
-            )}
-          </div>
-        )}
+              <span className="card-tip-meta">{cleanBadge(focusDef.badge) || ROLE_LABEL[focusDef.category]}</span>
+              {focusDef.occupiesPassiveSlot && (
+                <span className="card-tip-rig">
+                  <HudIcon name="rig" size={9} />
+                  Uses Passive Slot
+                </span>
+              )}
+              {focusDef.friendlyFire === 'lethal' && state.friendlyFireEnabled && (
+                <span className="card-tip-ff">
+                  <HudIcon name="hazard" size={9} />
+                  Hits allies
+                </span>
+              )}
+            </div>
+          )}
 
-        {/* Dedicated Special Stratagems Rail: Mission-granted, Location-only & Stratagem-added calldowns! */}
-        {!ended && specials.length > 0 && (
-          <div className="special-dock" role="region" aria-label="Special Stratagems">
-            <span className="special-rail-label">SPECIAL</span>
-            <div className="special-row">
-              {specials.map((sp: SpecialStratagemSlot) => {
-                if (sp.kind === 'targeted') {
-                  const def = STRATAGEM_BY_ID[sp.stratagemId]
-                  const isDragging = dragPreview?.specialId === sp.id
-                  const isSelected = armedSpecialId === sp.stratagemId || isDragging
-                  const lethal = def.friendlyFire === 'lethal'
-                  const cdPct = sp.cooldownTicks > 0 ? Math.min(100, (sp.cooldownTicks / Math.max(1, sp.cooldownTotal)) * 100) : 0
+          {/* Dedicated Special Stratagems Rail: Mission-granted, Location-only & Stratagem-added calldowns! */}
+          {specials.length > 0 && (
+            <div className="special-dock" role="region" aria-label="Special Stratagems">
+              <span className="special-rail-label">SPECIAL</span>
+              <div className="special-row">
+                {specials.map((sp: SpecialStratagemSlot) => {
+                  if (sp.kind === 'targeted') {
+                    const def = STRATAGEM_BY_ID[sp.stratagemId]
+                    const isDragging = dragPreview?.specialId === sp.id
+                    const isSelected = armedSpecialId === sp.stratagemId || isDragging
+                    const lethal = def.friendlyFire === 'lethal'
+                    const cdPct = sp.cooldownTicks > 0 ? Math.min(100, (sp.cooldownTicks / Math.max(1, sp.cooldownTotal)) * 100) : 0
+                    return (
+                      <button
+                        key={sp.id}
+                        type="button"
+                        className={[
+                          'special-card',
+                          `src-${sp.source}`,
+                          sp.ready ? 'ready' : 'locked',
+                          isSelected ? 'selected' : '',
+                          isDragging ? 'dragging' : '',
+                          lethal ? 'danger-ff' : '',
+                        ].join(' ')}
+                        style={{ '--card-accent': def.accentColor } as React.CSSProperties}
+                        onPointerDown={(e) => {
+                          if (!sp.ready) return
+                          onStartSpecialDrag(sp.id, sp.stratagemId, sp.zoneAnchor, e)
+                        }}
+                        onClick={() => {
+                          if (!sp.ready) return
+                          onArmSpecial(armedSpecialId === sp.stratagemId ? null : sp.stratagemId)
+                        }}
+                        onPointerEnter={(e) => {
+                          if (e.pointerType === 'mouse') setHoverSpecialId(sp.stratagemId)
+                        }}
+                        onPointerLeave={() => setHoverSpecialId((h) => (h === sp.stratagemId ? null : h))}
+                        title={`${def.name}: ${def.summary}`}
+                      >
+                        <span className="special-icon">
+                          <StratagemIcon id={sp.stratagemId} size={18} />
+                        </span>
+                        <span className="special-body">
+                          <span className="special-top">
+                            <span className="special-src">{sp.sourceTag}</span>
+                            {sp.usesLeft !== null && <span className="special-count tnum">x{sp.usesLeft}</span>}
+                            {lethal && state.friendlyFireEnabled && <HudIcon name="hazard" size={9} className="special-ff" />}
+                          </span>
+                          <span className="special-name">{def.shortName}</span>
+                        </span>
+                        <span className="special-key tnum">{sp.hotkey}</span>
+                        {sp.cooldownTicks > 0 && (
+                          <span className="card-cd-curtain" style={{ height: `${cdPct}%` }}>
+                            <span className="card-cd-text tnum">{formatSeconds(sp.cooldownTicks)}s</span>
+                          </span>
+                        )}
+                      </button>
+                    )
+                  }
+
+                  // Instant Special Stratagem (Eagle Rearm, SEAF Uplink, Call Harvester)
+                  const activePct = sp.activeTicks > 0 ? Math.min(100, (sp.activeTicks / Math.max(1, sp.activeTotal)) * 100) : 0
+                  const iconName = sp.id === 'eagle-rearm' ? 'rearm' : sp.id === 'activate-seaf' ? 'seaf' : 'harvester'
                   return (
                     <button
                       key={sp.id}
                       type="button"
                       className={[
                         'special-card',
+                        'instant',
                         `src-${sp.source}`,
-                        sp.ready ? 'ready' : 'locked',
-                        isSelected ? 'selected' : '',
-                        isDragging ? 'dragging' : '',
-                        lethal ? 'danger-ff' : '',
+                        sp.ready ? 'ready' : sp.activeTicks > 0 ? 'rearming' : 'locked',
                       ].join(' ')}
-                      style={{ '--card-accent': def.accentColor } as React.CSSProperties}
-                      onPointerDown={(e) => {
-                        if (!sp.ready) return
-                        onStartSpecialDrag(sp.id, sp.stratagemId, sp.zoneAnchor, e)
-                      }}
+                      style={{ '--card-accent': sp.accentColor } as React.CSSProperties}
+                      disabled={!sp.ready}
                       onClick={() => {
                         if (!sp.ready) return
-                        onArmSpecial(armedSpecialId === sp.stratagemId ? null : sp.stratagemId)
+                        if (sp.action.type === 'rearm') onRearmWing()
+                        else onRedeemAction(sp.action.redeemAction)
                       }}
-                      onPointerEnter={(e) => {
-                        if (e.pointerType === 'mouse') setHoverSpecialId(sp.stratagemId)
-                      }}
-                      onPointerLeave={() => setHoverSpecialId((h) => (h === sp.stratagemId ? null : h))}
-                      title={`${def.name}: ${def.summary}`}
+                      title={`${sp.title}: ${sp.summary}`}
                     >
                       <span className="special-icon">
-                        <StratagemIcon id={sp.stratagemId} size={18} />
+                        <HudIcon name={iconName} size={16} />
                       </span>
                       <span className="special-body">
                         <span className="special-top">
                           <span className="special-src">{sp.sourceTag}</span>
-                          {sp.usesLeft !== null && <span className="special-count tnum">x{sp.usesLeft}</span>}
-                          {lethal && state.friendlyFireEnabled && <HudIcon name="hazard" size={9} className="special-ff" />}
+                          {sp.costLabel && <span className="special-count tnum">{sp.costLabel}</span>}
                         </span>
-                        <span className="special-name">{def.shortName}</span>
+                        <span className="special-name">
+                          {sp.activeTicks > 0 ? `${formatSeconds(sp.activeTicks)}s` : sp.shortName}
+                        </span>
                       </span>
                       <span className="special-key tnum">{sp.hotkey}</span>
-                      {sp.cooldownTicks > 0 && (
-                        <span className="card-cd-curtain" style={{ height: `${cdPct}%` }}>
-                          <span className="card-cd-text tnum">{formatSeconds(sp.cooldownTicks)}s</span>
-                        </span>
+                      {sp.activeTicks > 0 && (
+                        <span className="card-cd-curtain" style={{ height: `${activePct}%` }} />
                       )}
                     </button>
                   )
-                }
+                })}
+              </div>
+            </div>
+          )}
 
-                // Instant Special Stratagem (Eagle Rearm, SEAF Uplink, Call Harvester)
-                const activePct = sp.activeTicks > 0 ? Math.min(100, (sp.activeTicks / Math.max(1, sp.activeTotal)) * 100) : 0
-                const iconName = sp.id === 'eagle-rearm' ? 'rearm' : sp.id === 'activate-seaf' ? 'seaf' : 'harvester'
+          <div className="clash-dock">
+            <div className="card-row">
+              {seat0.loadout.map((sid, idx) => {
+                const def = STRATAGEM_BY_ID[sid]
+                const cdTicks = seat0.cardCooldowns[sid] ?? 0
+                const isWing = Boolean(def.strikeWing)
+                const wingRearming = isWing && seat0.wingRearmTicks > 0
+                const usesRem = def.maxUses !== null ? (seat0.usesLeft[sid] ?? 0) : null
+                const wingRem = def.strikeWing ? (seat0.wingCharges[sid] ?? 0) : null
+                const depleted = usesRem !== null && usesRem <= 0
+                const activeTimerTicks = wingRearming ? seat0.wingRearmTicks : cdTicks
+                const activeTimerTotal = wingRearming
+                  ? Math.max(1, seat0.wingRearmTotal)
+                  : isWing && def.strikeWing
+                    ? def.strikeWing.betweenUseTicks
+                    : def.cooldownTicks
+                const cdPct = activeTimerTicks > 0 ? Math.min(100, (activeTimerTicks / activeTimerTotal) * 100) : 0
+                const ready = !depleted && activeTimerTicks <= 0 && (wingRem === null || wingRem > 0)
+                const isDragging = dragPreview?.slotIndex === idx
+                const isSelected = armedSlot === idx || isDragging
+                const lethal = def.friendlyFire === 'lethal'
+
+                const counterText =
+                  def.strikeWing && wingRem !== null
+                    ? `${wingRem}/${def.strikeWing.maxCharges}`
+                    : usesRem !== null
+                      ? `x${usesRem}`
+                      : null
+
                 return (
                   <button
-                    key={sp.id}
+                    key={`${idx}-${sid}`}
                     type="button"
                     className={[
-                      'special-card',
-                      'instant',
-                      `src-${sp.source}`,
-                      sp.ready ? 'ready' : sp.activeTicks > 0 ? 'rearming' : 'locked',
+                      'strat-card',
+                      ready ? 'ready' : 'locked',
+                      depleted ? 'depleted' : '',
+                      isSelected ? 'selected' : '',
+                      isDragging ? 'dragging' : '',
+                      lethal ? 'danger-ff' : '',
                     ].join(' ')}
-                    style={{ '--card-accent': sp.accentColor } as React.CSSProperties}
-                    disabled={!sp.ready}
-                    onClick={() => {
-                      if (!sp.ready) return
-                      if (sp.action.type === 'rearm') onRearmWing()
-                      else onRedeemAction(sp.action.redeemAction)
+                    style={{ '--card-accent': def.accentColor } as React.CSSProperties}
+                    onPointerDown={(e) => {
+                      if (!ready) return
+                      onStartCardDrag(idx, sid, e)
                     }}
-                    title={`${sp.title}: ${sp.summary}`}
+                    onClick={() => {
+                      if (!ready) return
+                      onArmSlot(armedSlot === idx ? null : idx)
+                    }}
+                    onPointerEnter={(e) => {
+                      if (e.pointerType === 'mouse') setHoverSlot(idx)
+                    }}
+                    onPointerLeave={() => setHoverSlot((h) => (h === idx ? null : h))}
+                    title={`${def.name}: ${def.summary}`}
+                    aria-label={`${def.name}${counterText ? `, ${counterText}` : ''}${lethal ? ', friendly fire hazard' : ''}`}
                   >
-                    <span className="special-icon">
-                      <HudIcon name={iconName} size={16} />
-                    </span>
-                    <span className="special-body">
-                      <span className="special-top">
-                        <span className="special-src">{sp.sourceTag}</span>
-                        {sp.costLabel && <span className="special-count tnum">{sp.costLabel}</span>}
+                    <span className="card-sheen" />
+                    <span className="card-hotkey tnum">{idx + 1}</span>
+                    {counterText && (
+                      <span className={`card-count tnum ${isWing ? 'wing' : 'limited'}`}>{counterText}</span>
+                    )}
+                    {lethal && state.friendlyFireEnabled && (
+                      <span className="card-ff" title="Friendly fire: lethal to allies">
+                        <HudIcon name="hazard" size={10} />
                       </span>
-                      <span className="special-name">
-                        {sp.activeTicks > 0 ? `${formatSeconds(sp.activeTicks)}s` : sp.shortName}
+                    )}
+                    {def.occupiesPassiveSlot && (
+                      <span className="card-rig" title="Occupies Hero Passive Slot while deployed">
+                        <HudIcon name="rig" size={9} />
+                        RIG
                       </span>
+                    )}
+                    <span className="card-emblem">
+                      <StratagemIcon id={def.id} size={24} />
                     </span>
-                    <span className="special-key tnum">{sp.hotkey}</span>
-                    {sp.activeTicks > 0 && (
-                      <span className="card-cd-curtain" style={{ height: `${activePct}%` }} />
+                    <span className="card-title">{def.shortName}</span>
+                    {(activeTimerTicks > 0 || (isWing && wingRem === 0)) && !depleted && (
+                      <span className="card-cd-curtain" style={{ height: `${wingRearming || activeTimerTicks > 0 ? cdPct : 100}%` }}>
+                        <span className="card-cd-text tnum">
+                          {wingRearming
+                            ? `R ${formatSeconds(seat0.wingRearmTicks)}s`
+                            : activeTimerTicks > 0
+                              ? `${formatSeconds(activeTimerTicks)}s`
+                              : 'REARM'}
+                        </span>
+                      </span>
+                    )}
+                    {depleted && (
+                      <span className="card-cd-curtain depleted-curtain" style={{ height: '100%' }}>
+                        <span className="card-cd-text">OUT</span>
+                      </span>
                     )}
                   </button>
                 )
               })}
             </div>
           </div>
-        )}
-
-        <div className="clash-dock">
-          <div className="card-row">
-            {seat0.loadout.map((sid, idx) => {
-              const def = STRATAGEM_BY_ID[sid]
-              const cdTicks = seat0.cardCooldowns[sid] ?? 0
-              const isWing = Boolean(def.strikeWing)
-              const wingRearming = isWing && seat0.wingRearmTicks > 0
-              const usesRem = def.maxUses !== null ? (seat0.usesLeft[sid] ?? 0) : null
-              const wingRem = def.strikeWing ? (seat0.wingCharges[sid] ?? 0) : null
-              const depleted = usesRem !== null && usesRem <= 0
-              const activeTimerTicks = wingRearming ? seat0.wingRearmTicks : cdTicks
-              const activeTimerTotal = wingRearming
-                ? Math.max(1, seat0.wingRearmTotal)
-                : isWing && def.strikeWing
-                  ? def.strikeWing.betweenUseTicks
-                  : def.cooldownTicks
-              const cdPct = activeTimerTicks > 0 ? Math.min(100, (activeTimerTicks / activeTimerTotal) * 100) : 0
-              const ready = !depleted && activeTimerTicks <= 0 && (wingRem === null || wingRem > 0)
-              const isDragging = dragPreview?.slotIndex === idx
-              const isSelected = armedSlot === idx || isDragging
-              const lethal = def.friendlyFire === 'lethal'
-
-              const counterText =
-                def.strikeWing && wingRem !== null
-                  ? `${wingRem}/${def.strikeWing.maxCharges}`
-                  : usesRem !== null
-                    ? `x${usesRem}`
-                    : null
-
-              return (
-                <button
-                  key={`${idx}-${sid}`}
-                  type="button"
-                  className={[
-                    'strat-card',
-                    ready ? 'ready' : 'locked',
-                    depleted ? 'depleted' : '',
-                    isSelected ? 'selected' : '',
-                    isDragging ? 'dragging' : '',
-                    lethal ? 'danger-ff' : '',
-                  ].join(' ')}
-                  style={{ '--card-accent': def.accentColor } as React.CSSProperties}
-                  onPointerDown={(e) => {
-                    if (!ready) return
-                    onStartCardDrag(idx, sid, e)
-                  }}
-                  onClick={() => {
-                    if (!ready) return
-                    onArmSlot(armedSlot === idx ? null : idx)
-                  }}
-                  onPointerEnter={(e) => {
-                    if (e.pointerType === 'mouse') setHoverSlot(idx)
-                  }}
-                  onPointerLeave={() => setHoverSlot((h) => (h === idx ? null : h))}
-                  title={`${def.name}: ${def.summary}`}
-                  aria-label={`${def.name}${counterText ? `, ${counterText}` : ''}${lethal ? ', friendly fire hazard' : ''}`}
-                >
-                  <span className="card-sheen" />
-                  <span className="card-hotkey tnum">{idx + 1}</span>
-                  {counterText && (
-                    <span className={`card-count tnum ${isWing ? 'wing' : 'limited'}`}>{counterText}</span>
-                  )}
-                  {lethal && state.friendlyFireEnabled && (
-                    <span className="card-ff" title="Friendly fire: lethal to allies">
-                      <HudIcon name="hazard" size={10} />
-                    </span>
-                  )}
-                  {def.occupiesPassiveSlot && (
-                    <span className="card-rig" title="Occupies Hero Passive Slot while deployed">
-                      <HudIcon name="rig" size={9} />
-                      RIG
-                    </span>
-                  )}
-                  <span className="card-emblem">
-                    <StratagemIcon id={def.id} size={24} />
-                  </span>
-                  <span className="card-title">{def.shortName}</span>
-                  {(activeTimerTicks > 0 || (isWing && wingRem === 0)) && !depleted && (
-                    <span className="card-cd-curtain" style={{ height: `${wingRearming || activeTimerTicks > 0 ? cdPct : 100}%` }}>
-                      <span className="card-cd-text tnum">
-                        {wingRearming
-                          ? `R ${formatSeconds(seat0.wingRearmTicks)}s`
-                          : activeTimerTicks > 0
-                            ? `${formatSeconds(activeTimerTicks)}s`
-                            : 'REARM'}
-                      </span>
-                    </span>
-                  )}
-                  {depleted && (
-                    <span className="card-cd-curtain depleted-curtain" style={{ height: '100%' }}>
-                      <span className="card-cd-text">OUT</span>
-                    </span>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      </footer>
+        </footer>
+      )}
     </div>
   )
 }

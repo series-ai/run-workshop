@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { EnvObjectEntry, PlanetThemeId } from '../../catalog'
+import { formatSquadCode, parseSquadCode } from '../../persist'
 import { FOG_EXPLORED, FOG_UNEXPLORED, FOG_VISIBLE } from '../fogOfWar'
 import { createHotfSyncplaySession, hydrateGameState, serializeGameState } from '../runtime'
 import { generateSectorMap, isSectorWalkable } from '../sectorGen'
@@ -285,5 +286,92 @@ describe('Heroes of the Fall — Zero-Mana Helldivers Stratagems, Harvesters, SE
     )
     for (let i = 0; i < 45; i++) st = stepHeroesFall(st, [EMPTY_INPUT], sector)
     expect(st.fogLive[farTy * 96 + farTx]).toBe(FOG_VISIBLE)
+  })
+
+  it('telegraphs POIs/kill-boxes, dispatches wandering patrols, and runs interruptible Rift Breach call-ins', () => {
+    const sector = generateSectorMap('temperate', 17, MOCK_OBJECTS)
+    expect(sector.storyMarkers.some((m) => m.kind === 'fallen-trooper')).toBe(true)
+    expect(sector.storyMarkers.some((m) => m.kind === 'seaf-signpost')).toBe(true)
+    expect(sector.storyMarkers.some((m) => m.kind === 'crystal-flecks')).toBe(true)
+    expect(sector.patrolRoutes.length).toBe(3)
+
+    let st = createInitialGameState(sector, 'marshal', 0)
+    // Initial wandering midfield patrol spawns unalerted
+    const patrolUnits = st.units.filter((u) => u.patrolRouteIdx !== undefined)
+    expect(patrolUnits.length).toBeGreaterThanOrEqual(3)
+    expect(patrolUnits.every((u) => u.patrolAlerted === false)).toBe(true)
+
+    // Place an enemy caller right next to our Hero with breachCooldownTicks = 0 -> triggers interruptible 3.0s call-in!
+    const hero = st.units.find((u) => u.kind === 'hero')!
+    const callerIdx = st.units.findIndex((u) => u.team === 'eldritch' && u.kind === 'E04')
+    expect(callerIdx).toBeGreaterThanOrEqual(0)
+    st = {
+      ...st,
+      breachCooldownTicks: 0,
+      units: st.units.map((u, idx) =>
+        idx === callerIdx
+          ? { ...u, xFx: hero.xFx + 52 * 256, yFx: hero.yFx, hp: 999, maxHp: 999, patrolAlerted: true }
+          : u,
+      ),
+    }
+    st = stepHeroesFall(st, [EMPTY_INPUT], sector)
+    const callingUnit = st.units.find((u) => (u.breachCastTicks ?? 0) > 0)
+    expect(callingUnit).toBeDefined()
+
+    // Let the 3.0s sky-flare finish -> opens an ActiveBreach showdown & spawns reinforcement wave!
+    const unitsBefore = st.units.length
+    for (let i = 0; i < 105; i++) {
+      st = stepHeroesFall(st, [EMPTY_INPUT], sector)
+    }
+    expect(st.breaches.length).toBeGreaterThanOrEqual(1)
+    expect(st.units.length).toBeGreaterThan(unitsBefore)
+  })
+
+  it('protects fresh players during Drill Drop tutorialMode and round-trips Squad Codes', () => {
+    const sector = generateSectorMap('temperate', 17, MOCK_OBJECTS)
+    let st = createInitialGameState(sector, 'marshal', 3, 'command-aura', true, true)
+    expect(st.tutorialMode).toBe(true)
+
+    // Drill target pack spawns right inside Hero throw range
+    const hero = st.units.find((u) => u.id === st.seats[0]!.heroUnitId)!
+    const nearbyEldritch = st.units.filter(
+      (u) => u.team === 'eldritch' && Math.hypot((u.xFx - hero.xFx) >> 8, (u.yFx - hero.yFx) >> 8) < 120,
+    )
+    expect(nearbyEldritch.length).toBeGreaterThanOrEqual(3)
+
+    // Simulate 15 seconds idle in tutorialMode -> Harvesters held, no defeat, zero friendly fire deaths
+    for (let i = 0; i < 450; i++) {
+      st = stepHeroesFall(st, [EMPTY_INPUT], sector)
+    }
+    expect(st.phase).toBe('active')
+    expect(st.totalHarvested).toBe(0)
+    expect(st.breaches.length).toBe(0)
+
+    // Exit Drill Drop via endTutorialMode -> resumes normal live sector
+    st = stepHeroesFall(st, [{ ...EMPTY_INPUT, endTutorialMode: true }], sector)
+    expect(st.tutorialMode).toBe(false)
+
+    // Squad Code format & parse round-trip
+    const c1 = formatSquadCode(17, 'temperate', true)
+    expect(c1).toBe('FALL-17-FR')
+    expect(parseSquadCode(c1)).toEqual({ squadCode: 'FALL-17-FR', seed: 17, theme: 'temperate', friendlyFire: true })
+
+    const c2 = formatSquadCode(42, 'tundra', false)
+    expect(c2).toBe('FALL-42-TN-SAFE')
+    expect(parseSquadCode(' fall-42-tn-safe ')).toEqual({
+      squadCode: 'FALL-42-TN-SAFE',
+      seed: 42,
+      theme: 'tundra',
+      friendlyFire: false,
+    })
+    expect(parseSquadCode('INVALID-CODE')).toBeNull()
+
+    // Checkpoint resume via createHotfSyncplaySession with non-zero initialState.frame
+    const hydrated = hydrateGameState(serializeGameState(st))
+    expect(hydrated.frame).toBeGreaterThan(400)
+    const resumed = createHotfSyncplaySession(sector, 'marshal', 3, 'command-aura', true, false, hydrated)
+    expect(resumed.getState().frame).toBe(hydrated.frame)
+    const nextTick = resumed.stepWithLocalInput(EMPTY_INPUT)
+    expect(nextTick.frame).toBe(hydrated.frame + 1)
   })
 })

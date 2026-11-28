@@ -73,6 +73,14 @@ export interface SectorLandmark {
   readonly y: number
 }
 
+export interface StoryMarker {
+  readonly kind: 'fallen-trooper' | 'wreck-scorch' | 'ichor-trail' | 'seaf-signpost' | 'crystal-flecks'
+  readonly x: number
+  readonly y: number
+  /** Optional 8-way hint direction pointing toward the telegraphed POI/base */
+  readonly dir8?: number
+}
+
 export interface GeneratedSector {
   readonly seed: number
   readonly theme: PlanetThemeId
@@ -99,6 +107,10 @@ export interface GeneratedSector {
   readonly watchtowers: readonly SectorLandmark[]
   readonly medpads: readonly SectorLandmark[]
   readonly props: readonly SectorPropPlacement[]
+  /** Environmental storytelling breadcrumbs telegraphing kill-boxes, POIs & resource veins */
+  readonly storyMarkers: readonly StoryMarker[]
+  /** Deterministic walkable midfield patrol circuits for wandering Eldritch patrols */
+  readonly patrolRoutes: readonly (readonly SectorPoint[])[]
   readonly patchStats: {
     readonly waterRegions: number
     readonly plateauRegions: number
@@ -1010,6 +1022,105 @@ export function generateSectorMap(
     }
   }
 
+  // Environmental Storytelling & POI Telegraphing (Helldivers-2 battlefield breadcrumbs!)
+  const storyMarkers: StoryMarker[] = []
+  const pushMarkerIfWalkable = (kind: StoryMarker['kind'], mx: number, my: number, dir8?: number) => {
+    const cx = Math.max(16, Math.min(WORLD_W - 16, mx | 0))
+    const cy = Math.max(16, Math.min(WORLD_H - 16, my | 0))
+    const tx = cx >> 3
+    const ty = cy >> 3
+    if (walkable[ty * MAP_TILES_W + tx]) {
+      storyMarkers.push({ kind, x: cx, y: cy, dir8 })
+    }
+  }
+
+  // 1. Monolith Kill-Box Telegraphing: fallen Vanguard bodies, scorched wrecks & ichor trails leading into each base!
+  for (let mi = 0; mi < monolithSpawns.length; mi++) {
+    const mp = monolithSpawns[mi]!
+    const vx = dropzone.x - mp.x
+    const vy = dropzone.y - mp.y
+    const len = Math.max(1, Math.abs(vx) + Math.abs(vy))
+    for (const [stepDist, offY, kind] of [
+      [44, -8, 'ichor-trail'],
+      [54, 10, 'fallen-trooper'],
+      [72, -6, 'wreck-scorch'],
+      [88, 8, 'fallen-trooper'],
+      [104, -10, 'ichor-trail'],
+    ] as const) {
+      const mx = mp.x + Math.trunc((vx * stepDist) / len)
+      const my = mp.y + Math.trunc((vy * stepDist) / len) + offY
+      pushMarkerIfWalkable(kind, mx, my)
+    }
+    // Try placing a dramatic destroyed tank wreck prop on the outer kill-box approach!
+    const wreckObj = objById.get('wreck-tank')
+    if (wreckObj) {
+      const wx = mp.x + Math.trunc((vx * 78) / len)
+      const wy = mp.y + Math.trunc((vy * 78) / len) + (mi === 1 ? -10 : 10)
+      if (canPlace(wreckObj, wx, wy, 'road-flank', 14)) {
+        addProp('wreck-tank', wx, wy, 'road-flank')
+      }
+    }
+  }
+
+  // 2. SEAF Artillery POI Telegraphing: amber Vanguard road signposts leading from central crossing to SEAF site!
+  for (const [fracNum, fracDen] of [[1, 3], [2, 3]] as const) {
+    const sx = dropzone.x + 180 + Math.trunc(((seafBattery.x - (dropzone.x + 180)) * fracNum) / fracDen)
+    const sy = dropzone.y + Math.trunc(((seafBattery.y - dropzone.y) * fracNum) / fracDen)
+    pushMarkerIfWalkable('seaf-signpost', sx, sy, 0)
+  }
+
+  // 3. Crystal Resource Vein Flecks radiating around each mineral deposit
+  for (const rn of resourceNodes) {
+    for (const [ox, oy] of [[-18, -10], [18, -8], [-16, 12], [20, 10]] as const) {
+      pushMarkerIfWalkable('crystal-flecks', rn.x + ox, rn.y + oy)
+    }
+  }
+
+  // 4. Deterministic Walkable Midfield Patrol Circuits (Helldivers-2 wandering patrols!)
+  const snapWalkablePt = (px: number, py: number): SectorPoint => {
+    const baseTx = Math.max(4, Math.min(MAP_TILES_W - 5, px >> 3))
+    const baseTy = Math.max(4, Math.min(MAP_TILES_H - 5, py >> 3))
+    if (walkable[baseTy * MAP_TILES_W + baseTx]) {
+      return { tx: baseTx, ty: baseTy, x: baseTx * 8 + 4, y: baseTy * 8 + 4 }
+    }
+    for (let r = 1; r <= 10; r++) {
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          const tx = baseTx + dx
+          const ty = baseTy + dy
+          if (tx >= 4 && tx < MAP_TILES_W - 4 && ty >= 4 && ty < MAP_TILES_H - 4 && walkable[ty * MAP_TILES_W + tx]) {
+            return { tx, ty, x: tx * 8 + 4, y: ty * 8 + 4 }
+          }
+        }
+      }
+    }
+    return { tx: baseTx, ty: baseTy, x: baseTx * 8 + 4, y: baseTy * 8 + 4 }
+  }
+
+  const patrolRoutes: readonly (readonly SectorPoint[])[] = [
+    // Route 0: Northern SEAF & Bridge Sweep
+    [
+      snapWalkablePt(530, 118),
+      snapWalkablePt(seafBattery.x + 26, seafBattery.y + 16),
+      snapWalkablePt(270, 110),
+      snapWalkablePt(360, 224),
+    ],
+    // Route 1: Central Spine & Extraction Approach
+    [
+      snapWalkablePt(560, 256),
+      snapWalkablePt(430, 256),
+      snapWalkablePt(280, 256),
+      snapWalkablePt(420, 340),
+    ],
+    // Route 2: Southern Flank & Resource Approach
+    [
+      snapWalkablePt(540, 392),
+      snapWalkablePt(370, 388),
+      snapWalkablePt(240, 382),
+      snapWalkablePt(390, 286),
+    ],
+  ]
+
   return {
     seed,
     theme,
@@ -1036,6 +1147,8 @@ export function generateSectorMap(
     watchtowers,
     medpads,
     props,
+    storyMarkers,
+    patrolRoutes,
     patchStats: {
       waterRegions: getComponents(sectors, 'WATER', 'BRIDGE_H').length,
       plateauRegions: getComponents(sectors, 'PLATEAU').length,

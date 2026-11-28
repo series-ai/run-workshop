@@ -69,8 +69,12 @@ export function createHeroesFallRuntime(
   coopBotCount = 3,
   playerPassive: PassiveModId = 'command-aura',
   friendlyFireEnabled = true,
+  tutorialMode = false,
+  initialState?: HeroesFallState,
 ) {
-  let current: HeroesFallState = createInitialGameState(sector, playerChassis, coopBotCount, playerPassive, friendlyFireEnabled)
+  let current: HeroesFallState =
+    initialState ?? createInitialGameState(sector, playerChassis, coopBotCount, playerPassive, friendlyFireEnabled, tutorialMode)
+  const frameOffset = current.frame
   const configBytes = encodeUtf8(
     JSON.stringify({
       game: 'heroes-of-the-fall',
@@ -104,7 +108,7 @@ export function createHeroesFallRuntime(
       current = state
     },
     frameOf(state) {
-      return state.frame
+      return state.frame - frameOffset
     },
     inspectState(state) {
       return state
@@ -136,8 +140,10 @@ export function createHotfSyncplaySession(
   coopBotCount = 3,
   playerPassive: PassiveModId = 'command-aura',
   friendlyFireEnabled = true,
+  tutorialMode = false,
+  initialState?: HeroesFallState,
 ): HotfSyncplaySession {
-  const runtime = createHeroesFallRuntime(sector, playerChassis, coopBotCount, playerPassive, friendlyFireEnabled)
+  const runtime = createHeroesFallRuntime(sector, playerChassis, coopBotCount, playerPassive, friendlyFireEnabled, tutorialMode, initialState)
   const session = createSyncplaySession<HeroesFallState, HeroesFallInput, unknown, HeroesFallState>(runtime, {
     playerCount: 1 + coopBotCount,
     defaultInput: EMPTY_INPUT,

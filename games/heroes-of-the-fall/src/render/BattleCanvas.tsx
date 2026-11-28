@@ -390,7 +390,47 @@ export function BattleCanvas({
         }
       }
 
-      // 3. Persistent Battlefield Decals (Dune II scorch craters & Eldritch ichor!)
+      // 3. Persistent Battlefield Decals + Environmental Storytelling Breadcrumbs (HD2 POI & Kill-Box Telegraphing!)
+      for (const sm of sector.storyMarkers) {
+        if (sm.x + 12 < ox || sm.x - 12 > ox + viewW || sm.y + 12 < oy || sm.y - 12 > oy + viewH) continue
+        if (sm.kind === 'fallen-trooper') {
+          // Fallen Vanguard trooper silhouette + dark scorch (telegraphs Monolith kill-box ahead!)
+          ctx.fillStyle = 'rgba(18, 12, 16, 0.65)'
+          ctx.fillRect(sm.x - 5, sm.y - 1, 10, 4)
+          ctx.fillStyle = '#48607e'
+          ctx.fillRect(sm.x - 4, sm.y - 2, 6, 3)
+          ctx.fillStyle = '#82b6e6'
+          ctx.fillRect(sm.x - 2, sm.y - 2, 3, 2)
+          ctx.fillStyle = '#d8e8ff'
+          ctx.fillRect(sm.x + 2, sm.y - 1, 2, 2)
+        } else if (sm.kind === 'wreck-scorch') {
+          ctx.fillStyle = 'rgba(16, 12, 14, 0.72)'
+          ctx.fillRect(sm.x - 7, sm.y - 4, 14, 8)
+          ctx.fillStyle = '#383e4a'
+          ctx.fillRect(sm.x - 4, sm.y - 2, 6, 4)
+          ctx.fillStyle = 'rgba(255, 118, 42, 0.36)'
+          ctx.fillRect(sm.x - 1, sm.y - 1, 3, 2)
+        } else if (sm.kind === 'ichor-trail') {
+          ctx.fillStyle = 'rgba(180, 77, 255, 0.38)'
+          ctx.fillRect(sm.x - 4, sm.y - 2, 8, 4)
+          ctx.fillStyle = 'rgba(45, 240, 184, 0.34)'
+          ctx.fillRect(sm.x - 2, sm.y - 1, 4, 2)
+        } else if (sm.kind === 'seaf-signpost') {
+          // Amber Vanguard stencil arrow pointing toward SEAF Artillery Site!
+          ctx.fillStyle = 'rgba(12, 14, 22, 0.78)'
+          ctx.fillRect(sm.x - 4, sm.y - 4, 8, 7)
+          ctx.fillStyle = (Math.floor(now / 450) & 1) === 0 ? '#ffd24c' : '#b8861e'
+          ctx.fillRect(sm.x - 1, sm.y - 3, 2, 5)
+          ctx.fillRect(sm.x - 3, sm.y - 1, 6, 1)
+          ctx.fillRect(sm.x - 2, sm.y - 2, 4, 1)
+        } else if (sm.kind === 'crystal-flecks') {
+          ctx.fillStyle = 'rgba(255, 212, 76, 0.72)'
+          ctx.fillRect(sm.x - 2, sm.y - 1, 2, 2)
+          ctx.fillStyle = '#fff3b0'
+          ctx.fillRect(sm.x + 1, sm.y, 1, 1)
+        }
+      }
+
       for (const d of st.decals) {
         if (d.x + 20 < ox || d.x - 20 > ox + viewW || d.y + 20 < oy || d.y - 20 > oy + viewH) continue
         if (d.kind === 'crater-lg') {
@@ -694,6 +734,26 @@ export function BattleCanvas({
           ctx.fillRect(Math.round(ux - 2), dy - 6, 4, 2)
         }
 
+        // Unalerted Wandering Patrol Leader recon chevron
+        if (u.team === 'eldritch' && u.patrolRouteIdx !== undefined && !u.patrolAlerted && u.kind === 'E04') {
+          ctx.fillStyle = '#ff9c42'
+          ctx.fillRect(Math.round(ux - 2), dy - 6, 4, 1)
+          ctx.fillRect(Math.round(ux - 1), dy - 7, 2, 1)
+        }
+
+        // Urgent Interruptible Rift Breach Sky-Flare Call-In!
+        if ((u.breachCastTicks ?? 0) > 0) {
+          const castTicks = u.breachCastTicks ?? 0
+          const flareBlink = (Math.floor(now / 90) & 1) === 0
+          ctx.fillStyle = flareBlink ? '#ff4d88' : '#c85cff'
+          ctx.fillRect(Math.round(ux - 1), Math.round(uy - 210), 2, 210)
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(Math.round(ux), Math.round(uy - 210), 1, 210)
+          const shrinkR = Math.max(5, Math.round((castTicks / 90) * 18))
+          drawPixelCircle(ctx, ux, uy, shrinkR, '#ff4d88', { dashOn: 2, dashOff: 2, shadowColor: 'rgba(6,8,14,0.85)' })
+          drawPixelTag(ctx, ux, dy - 7, `BREACH ${(castTicks / 30).toFixed(1)}s!`, '#ff9ab8', '#ff4d88', 'rgba(48, 6, 20, 0.94)')
+        }
+
         // HP bar for Heroes, Harvesters, damaged units, and bosses
         if (u.kind === 'hero' || u.kind === 'harvester' || u.hp < u.maxHp || u.twoLayer) {
           const bw = u.kind === 'hero' ? 16 : u.kind === 'harvester' ? 16 : u.twoLayer ? 18 : 10
@@ -779,6 +839,29 @@ export function BattleCanvas({
       for (const fl of st.flares) {
         const pulseR = 7 + (Math.floor(now / 180) % 4)
         drawPixelCircle(ctx, fl.x, fl.y, pulseR, 'rgba(168, 255, 96, 0.45)', { dashOn: 2, dashOff: 2 })
+      }
+
+      // Active Escalated-Combat Rift Breach Portals (pulsing pixel-art vortex!)
+      for (const br of st.breaches) {
+        drawPixelDitherDisc(ctx, br.x, br.y, 18, 'rgba(200, 72, 255, 0.42)', 2, 1)
+        drawPixelDitherDisc(ctx, br.x, br.y, 9, 'rgba(255, 64, 120, 0.65)', 2, 1)
+        drawPixelCircle(ctx, br.x, br.y, 20, '#ff4d88', {
+          dashOn: 4,
+          dashOff: 2,
+          phase: marchPhase,
+          shadowColor: 'rgba(6, 8, 14, 0.85)',
+        })
+        drawPixelCircle(ctx, br.x, br.y, 12, '#d882ff', {
+          dashOn: 3,
+          dashOff: 2,
+          phase: -marchPhase,
+        })
+        ctx.fillStyle = 'rgba(255, 77, 136, 0.75)'
+        ctx.fillRect(br.x - 1, br.y - 36, 2, 36)
+        ctx.fillStyle = '#ffe0f0'
+        ctx.fillRect(br.x, br.y - 26, 1, 26)
+        const waveDone = br.totalWaves - br.wavesRemaining + 1
+        drawPixelTag(ctx, br.x, br.y - 22, `BREACH ${waveDone}/${br.totalWaves}`, '#ffb3d0', '#ff4d88', 'rgba(42, 6, 24, 0.92)')
       }
 
       // 7. Chunky Bayer-Dithered 3-State Fog of War Shroud (Bos Wars / Warcraft II!)

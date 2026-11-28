@@ -73,6 +73,8 @@ export interface HeroesFallInput {
   readonly redeemAction?: RedeemActionId
   /** Toggle Helldivers-2 friendly fire chaos mid-match (deterministic SyncPlay input) */
   readonly toggleFriendlyFire?: boolean
+  /** Exit the safe Drill Drop FTUE and unleash live combat, bots & patrols */
+  readonly endTutorialMode?: boolean
 }
 
 export const EMPTY_INPUT: HeroesFallInput = {
@@ -85,6 +87,7 @@ export const EMPTY_INPUT: HeroesFallInput = {
   rearmWing: false,
   redeemAction: '',
   toggleFriendlyFire: false,
+  endTutorialMode: false,
 }
 
 export interface SeatState {
@@ -157,6 +160,21 @@ export interface SimUnit {
   readonly homeNodeIndex?: number
   readonly carryResources?: number
   readonly miningTicks?: number
+  /** Helldivers-2 Wandering Patrol & Interruptible Rift Breach Call-In fields */
+  readonly patrolRouteIdx?: number
+  readonly patrolWpIdx?: number
+  readonly patrolAlerted?: boolean
+  /** >0 while an Eldritch unit is channeling a 3.0s sky-flare Rift Breach call-in (kill or EMP to interrupt!) */
+  readonly breachCastTicks?: number
+}
+
+export interface ActiveBreach {
+  readonly id: number
+  readonly x: number
+  readonly y: number
+  readonly wavesRemaining: number
+  readonly totalWaves: number
+  readonly nextWaveTicks: number
 }
 
 export interface SimStructure {
@@ -250,6 +268,8 @@ export interface HeroesFallState {
   readonly reinforceCharges: number
   /** Helldivers-2 Friendly Fire Chaos toggle (enabled by default: bombs, pods, turrets, tank shells & Tesla hit allies!) */
   readonly friendlyFireEnabled: boolean
+  /** Safe FTUE Drill Drop mode: holds bot chaos, FF & monolith waves while player learns drag-to-drop & march */
+  readonly tutorialMode: boolean
   /** Primary Mission Objective: Gather resourceQuota (300) resources via protected Harvesters */
   readonly resourceQuota: number
   readonly totalHarvested: number
@@ -267,6 +287,10 @@ export interface HeroesFallState {
   readonly husks: readonly RisenHusk[]
   readonly beacons: readonly StratagemBeacon[]
   readonly flares: readonly ReconFlare[]
+  /** Active escalated-combat Rift Breaches pouring reinforcement waves */
+  readonly breaches: readonly ActiveBreach[]
+  readonly breachCooldownTicks: number
+  readonly nextPatrolFrame: number
   readonly projectiles: readonly SimProjectile[]
   readonly decals: readonly BattlefieldDecal[]
   readonly fogExplored: Uint8Array
@@ -593,7 +617,7 @@ function computeStateChecksum(state: Omit<HeroesFallState, 'runningChecksum'>): 
     0x01000193,
   ) >>> 0
   h = Math.imul(
-    h ^ state.units.length ^ (state.husks.length << 8) ^ (state.beacons.length << 12) ^ (state.seafUnlocked ? 0x55 : 0) ^ (state.friendlyFireEnabled ? 0xaa00 : 0),
+    h ^ state.units.length ^ (state.husks.length << 8) ^ (state.beacons.length << 12) ^ (state.breaches.length << 16) ^ (state.seafUnlocked ? 0x55 : 0) ^ (state.friendlyFireEnabled ? 0xaa00 : 0),
     0x01000193,
   ) >>> 0
   for (const s of state.seats) {
@@ -639,6 +663,7 @@ export function createInitialGameState(
   coopBotCount = 3,
   playerPassive: PassiveModId = 'command-aura',
   friendlyFireEnabled = true,
+  tutorialMode = false,
 ): HeroesFallState {
   let nextId = 1
   // Pick 3 Co-Op bot allies from other factions using deterministic seed rotation so squads stay diverse!
@@ -826,7 +851,7 @@ export function createInitialGameState(
     }
   }
 
-  // Forward scouting pack near midfield bridges so action starts within seconds!
+  // Forward scouting pack near midfield bridges + 1 Wandering Midfield Patrol + Outer Monolith Picket Callers!
   const scoutCoords: ReadonlyArray<readonly ['E01' | 'E02' | 'E03', number, number]> = [
     ['E01', 210, 240],
     ['E01', 222, 256],
@@ -862,6 +887,120 @@ export function createInitialGameState(
       orderXFx: -1,
       orderYFx: -1,
     })
+  }
+
+  // Outer Monolith Picket Callers (telegraphing each Monolith kill-box approach!)
+  for (let m = 0; m < sector.monolithSpawns.length; m++) {
+    const mp = sector.monolithSpawns[m]!
+    const px = Math.max(40, mp.x - 62)
+    const py = mp.y + (m === 1 ? -12 : 12)
+    const k: 'E04' | 'E02' = m % 2 === 0 ? 'E04' : 'E02'
+    const spec = ELDRITCH_SPECS[k]
+    units.push({
+      id: nextId++,
+      team: 'eldritch',
+      seatIndex: -1,
+      kind: k,
+      spriteId: k,
+      twoLayer: spec.twoLayer,
+      isAir: spec.isAir,
+      armor: spec.armor,
+      xFx: px * FX,
+      yFx: py * FX,
+      hp: spec.hp,
+      maxHp: spec.hp,
+      hullDir: 6,
+      turretDir: 6,
+      atkCd: 12,
+      atkAnim: 0,
+      hitFlash: 0,
+      lastDamagedFrame: -999,
+      empStunTicks: 0,
+      markedTicks: 0,
+      lifespanTicks: -1,
+      orderXFx: -1,
+      orderYFx: -1,
+    })
+  }
+
+  // Initial Wandering Midfield Patrol (E04 Herald Caller + 2 escorts sweeping Route 1)
+  const initRoute = sector.patrolRoutes[1] ?? sector.patrolRoutes[0]
+  if (initRoute && initRoute.length > 0) {
+    const wp0 = initRoute[0]!
+    const patrolPack: ReadonlyArray<readonly ['E04' | 'E01' | 'E02', number, number]> = [
+      ['E04', 0, 0],
+      ['E01', -10, 8],
+      ['E02', 10, -8],
+    ]
+    for (const [k, ox, oy] of patrolPack) {
+      const spec = ELDRITCH_SPECS[k]
+      units.push({
+        id: nextId++,
+        team: 'eldritch',
+        seatIndex: -1,
+        kind: k,
+        spriteId: k,
+        twoLayer: spec.twoLayer,
+        isAir: spec.isAir,
+        armor: spec.armor,
+        xFx: (wp0.x + ox) * FX,
+        yFx: (wp0.y + oy) * FX,
+        hp: spec.hp,
+        maxHp: spec.hp,
+        hullDir: 6,
+        turretDir: 6,
+        atkCd: 14,
+        atkAnim: 0,
+        hitFlash: 0,
+        lastDamagedFrame: -999,
+        empStunTicks: 0,
+        markedTicks: 0,
+        lifespanTicks: -1,
+        orderXFx: -1,
+        orderYFx: -1,
+        patrolRouteIdx: 1,
+        patrolWpIdx: 1 % initRoute.length,
+        patrolAlerted: false,
+      })
+    }
+  }
+
+  // In Drill Drop FTUE mode, place a crisp Eldritch target pack right inside the Hero's throw range so players get their first explosion in <5s!
+  if (tutorialMode) {
+    const drillTargetX = Math.min(WORLD_W - 60, dz.x + 88)
+    const drillTargetY = dz.y
+    for (const [k, ox, oy] of [
+      ['E01', 0, -6],
+      ['E01', 10, 6],
+      ['E02', -8, 8],
+    ] as const) {
+      const spec = ELDRITCH_SPECS[k]
+      units.push({
+        id: nextId++,
+        team: 'eldritch',
+        seatIndex: -1,
+        kind: k,
+        spriteId: k,
+        twoLayer: spec.twoLayer,
+        isAir: spec.isAir,
+        armor: spec.armor,
+        xFx: (drillTargetX + ox) * FX,
+        yFx: (drillTargetY + oy) * FX,
+        hp: spec.hp,
+        maxHp: spec.hp,
+        hullDir: 6,
+        turretDir: 6,
+        atkCd: 30,
+        atkAnim: 0,
+        hitFlash: 0,
+        lastDamagedFrame: -999,
+        empStunTicks: 0,
+        markedTicks: 0,
+        lifespanTicks: -1,
+        orderXFx: -1,
+        orderYFx: -1,
+      })
+    }
   }
 
   // Dropzone Field Refinery / Armory + Mid-Map SEAF Artillery Battery + Crystal Resource Deposits & Harvesters!
@@ -1001,6 +1140,7 @@ export function createInitialGameState(
     extractTicksLeft: 35 * SIM_TICK_RATE,
     reinforceCharges: 6,
     friendlyFireEnabled,
+    tutorialMode,
     resourceQuota: MISSION_RESOURCE_QUOTA,
     totalHarvested: 0,
     salvage: 20,
@@ -1019,6 +1159,9 @@ export function createInitialGameState(
     husks: [],
     beacons: [],
     flares: [],
+    breaches: [],
+    breachCooldownTicks: 15 * SIM_TICK_RATE,
+    nextPatrolFrame: 22 * SIM_TICK_RATE,
     projectiles: [],
     decals,
     fogExplored: initFog.explored,
@@ -1101,10 +1244,22 @@ function computeBotInput(
       }
       if (def.category === 'reinforce' || def.category === 'defense') {
         if (bestEnemy && def.friendlyFire !== 'lethal') {
-          playCardSlot = (slot + 1) as 1 | 2 | 3 | 4 | 5
-          targetX = Math.max(24, Math.min(WORLD_W - 24, hx + 28))
-          targetY = hy
-          break
+          const dropX = Math.max(24, Math.min(WORLD_W - 24, hx + 44))
+          const dropY = hy
+          const podSafe =
+            !state.friendlyFireEnabled ||
+            !state.units.some(
+              (u) =>
+                u.team === 'ally' &&
+                ((u.xFx >> 8) - dropX) * ((u.xFx >> 8) - dropX) + ((u.yFx >> 8) - dropY) * ((u.yFx >> 8) - dropY) <=
+                  20 * 20,
+            )
+          if (podSafe) {
+            playCardSlot = (slot + 1) as 1 | 2 | 3 | 4 | 5
+            targetX = dropX
+            targetY = dropY
+            break
+          }
         }
       }
       if (def.category === 'orbital' && bestEnemy) {
@@ -1176,6 +1331,7 @@ export function stepHeroesFall(
   const husks = prev.husks.map((h) => ({ ...h }))
   const beacons = prev.beacons.map((b) => ({ ...b }))
   const flares = prev.flares.map((f) => ({ ...f }))
+  const breaches = prev.breaches.map((br) => ({ ...br }))
   const projectiles = prev.projectiles.map((p) => ({ ...p }))
   const decals = prev.decals.map((d) => ({ ...d }))
   const upgrades: Record<FieldUpgradeId, boolean> = { ...prev.upgrades }
@@ -1186,6 +1342,21 @@ export function stepHeroesFall(
   let seafUnlocked = prev.seafUnlocked
   let seafProgress = prev.seafProgress
   let friendlyFireEnabled = prev.friendlyFireEnabled
+  let tutorialMode = prev.tutorialMode
+  let breachCooldownTicks = Math.max(0, prev.breachCooldownTicks - 1)
+  let nextPatrolFrame = prev.nextPatrolFrame
+
+  if (inputsBySeat[0]?.endTutorialMode && tutorialMode) {
+    tutorialMode = false
+    const h0 = units.find((u) => u.id === seats[0]?.heroUnitId)
+    events.push({
+      kind: 'pod-land',
+      x: h0 ? h0.xFx >> 8 : sector.dropzone.x,
+      y: h0 ? (h0.yFx >> 8) - 10 : sector.dropzone.y,
+      text: 'LIVE DROP ENGAGED!',
+    })
+  }
+  const effectiveFriendlyFire = friendlyFireEnabled && !tutorialMode
 
   if (inputsBySeat[0]?.toggleFriendlyFire) {
     friendlyFireEnabled = !friendlyFireEnabled
@@ -1344,7 +1515,11 @@ export function stepHeroesFall(
       }
     }
 
-    const inp = seat.isBot ? computeBotInput(prev, seat, sector) : (inputsBySeat[sIdx] ?? EMPTY_INPUT)
+    const inp = seat.isBot
+      ? tutorialMode
+        ? EMPTY_INPUT
+        : computeBotInput(prev, seat, sector)
+      : (inputsBySeat[sIdx] ?? EMPTY_INPUT)
 
     // Manual Strike Wing (Eagle) Rearm during a quiet moment!
     if (inp.rearmWing && canManualRearmWing(seat)) {
@@ -1587,7 +1762,7 @@ export function stepHeroesFall(
         const mult = armorDamagePercent(def.armorPen, u.armor)
         const dmg = Math.floor((def.damage * mult) / 100)
         if (u.team === 'ally') {
-          if (friendlyFireEnabled && def.friendlyFire === 'lethal') {
+          if (effectiveFriendlyFire && def.friendlyFire === 'lethal') {
             u.hp -= Math.floor((dmg * 65) / 100)
             u.hitFlash = 8
             u.lastDamagedFrame = prev.frame
@@ -1673,7 +1848,7 @@ export function stepHeroesFall(
       // Drop-pod crush damage directly underneath (crushes allies too when Friendly Fire is ON!)
       for (const u of units) {
         if (u.hp <= 0) continue
-        if (u.team === 'ally' && !friendlyFireEnabled) continue
+        if (u.team === 'ally' && !effectiveFriendlyFire) continue
         const dx = (u.xFx >> 8) - b.x
         const dy = (u.yFx >> 8) - b.y
         if (dx * dx + dy * dy <= 12 * 12) {
@@ -1717,7 +1892,7 @@ export function stepHeroesFall(
       // Incoming drop pod crushes anyone standing directly on the beacon!
       for (const u of units) {
         if (u.hp <= 0) continue
-        if (u.team === 'ally' && !friendlyFireEnabled) continue
+        if (u.team === 'ally' && !effectiveFriendlyFire) continue
         const dx = (u.xFx >> 8) - b.x
         const dy = (u.yFx >> 8) - b.y
         if (dx * dx + dy * dy <= 11 * 11) {
@@ -1830,6 +2005,7 @@ export function stepHeroesFall(
 
     if (st.kind === 'monolith') {
       monolithsAlive++
+      if (tutorialMode) continue
       st.spawnCd--
       if (st.spawnCd <= 0) {
         const threat = prev.threatLevel
@@ -1936,6 +2112,87 @@ export function stepHeroesFall(
   const threatLevel: 1 | 2 | 3 =
     purged >= 2 || totalHarvested >= 200 ? 3 : purged === 1 || totalHarvested >= 100 ? 2 : 1
 
+  // 3b. Helldivers-2 Wandering Midfield Patrols & Active Rift Breach Showdown Waves!
+  if (!tutorialMode && prev.phase === 'active' && monolithsAlive > 0 && prev.frame >= nextPatrolFrame && sector.patrolRoutes.length > 0) {
+    const patrolInterval = threatLevel === 3 ? 16 * SIM_TICK_RATE : threatLevel === 2 ? 20 * SIM_TICK_RATE : 24 * SIM_TICK_RATE
+    nextPatrolFrame = prev.frame + patrolInterval
+    const livePatrolUnits = units.filter((u) => u.team === 'eldritch' && u.hp > 0 && u.patrolRouteIdx !== undefined).length
+    if (livePatrolUnits < 6 && units.length < MAX_UNITS - 6) {
+      const routeIdx = (Math.floor(prev.frame / 180) + (rand() % sector.patrolRoutes.length)) % sector.patrolRoutes.length
+      const route = sector.patrolRoutes[routeIdx]!
+      const wp0 = route[0]!
+      const comp: ReadonlyArray<'E04' | 'E01' | 'E02' | 'E03'> =
+        threatLevel >= 2 ? ['E04', 'E03', 'E01', 'E02'] : ['E04', 'E01', 'E02']
+      for (let pi = 0; pi < comp.length; pi++) {
+        const k = comp[pi]!
+        const spec = ELDRITCH_SPECS[k]
+        const ox = ((pi % 2) * 14) - 7
+        const oy = (pi >> 1) * 12 - 6
+        units.push({
+          id: nextId++,
+          team: 'eldritch',
+          seatIndex: -1,
+          kind: k,
+          spriteId: k,
+          twoLayer: spec.twoLayer,
+          isAir: spec.isAir,
+          armor: spec.armor,
+          xFx: Math.max(20, Math.min(WORLD_W - 20, wp0.x + ox)) * FX,
+          yFx: Math.max(20, Math.min(WORLD_H - 20, wp0.y + oy)) * FX,
+          hp: spec.hp,
+          maxHp: spec.hp,
+          hullDir: 6,
+          turretDir: 6,
+          atkCd: 14,
+          atkAnim: 0,
+          hitFlash: 0,
+          lastDamagedFrame: -999,
+          empStunTicks: 0,
+          markedTicks: 0,
+          lifespanTicks: -1,
+          orderXFx: -1,
+          orderYFx: -1,
+          patrolRouteIdx: routeIdx,
+          patrolWpIdx: 1 % route.length,
+          patrolAlerted: false,
+        })
+      }
+    }
+  }
+
+  // Step active Rift Breaches (escalated combat showdown waves!)
+  const remainingBreaches: ActiveBreach[] = []
+  for (const br of breaches) {
+    const nextT = br.nextWaveTicks - 1
+    if (nextT > 0) {
+      remainingBreaches.push({ ...br, nextWaveTicks: nextT })
+      continue
+    }
+    const waveNum = br.totalWaves - br.wavesRemaining + 1
+    const waveKinds: ReadonlyArray<'E01' | 'E02' | 'E03' | 'E04' | 'E05' | 'E07' | 'E08'> =
+      waveNum === 1
+        ? ['E01', 'E01', 'E02', 'E02']
+        : waveNum === 2
+          ? threatLevel >= 2
+            ? ['E03', 'E03', 'E04', 'E05']
+            : ['E01', 'E03', 'E03', 'E02']
+          : threatLevel === 3
+            ? ['E08', 'E03', 'E01']
+            : ['E07', 'E01', 'E02']
+    for (let wi = 0; wi < waveKinds.length; wi++) {
+      const ox = ((rand() % 28) | 0) - 14
+      const oy = ((rand() % 24) | 0) - 12
+      spawnEldritch(waveKinds[wi]!, br.x + ox, br.y + oy)
+    }
+    events.push({ kind: 'explosion-lg', x: br.x, y: br.y })
+    const leftWaves = br.wavesRemaining - 1
+    if (leftWaves > 0) {
+      remainingBreaches.push({ ...br, wavesRemaining: leftWaves, nextWaveTicks: 4 * SIM_TICK_RATE })
+    } else {
+      events.push({ kind: 'pod-land', x: br.x, y: br.y, text: 'BREACH SEALED!' })
+    }
+  }
+
   // Extraction phase unlocks once Resource Quota (300) is gathered (or all 3 Monoliths purged)!
   let phase: MatchPhase = prev.phase
   let extractTicksLeft = prev.extractTicksLeft
@@ -1982,13 +2239,38 @@ export function stepHeroesFall(
       }
     }
     if (u.empStunTicks > 0) {
+      if ((u.breachCastTicks ?? 0) > 0) {
+        u.breachCastTicks = 0
+        breachCooldownTicks = Math.max(breachCooldownTicks, 10 * SIM_TICK_RATE)
+        events.push({ kind: 'pod-land', x: u.xFx >> 8, y: (u.yFx >> 8) - 10, text: 'BREACH INTERRUPTED!' })
+      }
       u.empStunTicks--
       continue
     }
 
     const ux = u.xFx >> 8
     const uy = u.yFx >> 8
+
+    // Interruptible 3.0s Rift Breach Sky-Flare Call-In!
+    if ((u.breachCastTicks ?? 0) > 0) {
+      u.breachCastTicks = (u.breachCastTicks ?? 0) - 1
+      if (u.breachCastTicks <= 0) {
+        const totalWaves = threatLevel >= 2 ? 3 : 2
+        remainingBreaches.push({
+          id: nextId++,
+          x: ux,
+          y: uy,
+          wavesRemaining: totalWaves,
+          totalWaves,
+          nextWaveTicks: 10,
+        })
+        breachCooldownTicks = (threatLevel === 3 ? 18 : threatLevel === 2 ? 22 : 28) * SIM_TICK_RATE
+        events.push({ kind: 'monolith-down', x: ux, y: uy, text: 'RIFT BREACH DETECTED!' })
+      }
+      continue
+    }
     if (u.kind === 'harvester') {
+      if (tutorialMode) continue
       // Automated Hover-Mule Harvester: mines assigned Crystal Deposit -> ferries to Refinery!
       const node = sector.resourceNodes[u.homeNodeIndex ?? 0] ?? sector.resourceNodes[0]!
       const ref = sector.refineryPad
@@ -2039,10 +2321,11 @@ export function stepHeroesFall(
 
     const isStatic = u.kind === 'turret' || u.kind === 'tesla'
 
-    // Find nearest enemy unit or structure
+    // Find nearest enemy unit or structure (unalerted wandering patrols use tight 68px stealth sight!)
     let targetU: (typeof units)[number] | null = null
     let targetSt: (typeof structures)[number] | null = null
-    let bestD2 = u.team === 'ally' ? 145 * 145 : 220 * 220
+    const isUnalertedPatrol = u.team === 'eldritch' && u.patrolRouteIdx !== undefined && !u.patrolAlerted
+    let bestD2 = u.team === 'ally' ? 145 * 145 : isUnalertedPatrol ? 68 * 68 : 220 * 220
 
     for (const other of units) {
       if (other.hp <= 0 || other.team === u.team) continue
@@ -2053,6 +2336,33 @@ export function stepHeroesFall(
         bestD2 = d2
         targetU = other
       }
+    }
+
+    // Alert entire patrol squad if any member spots an ally or takes fire!
+    if (isUnalertedPatrol && (targetU !== null || u.hitFlash > 0)) {
+      const rIdx = u.patrolRouteIdx
+      for (const mate of units) {
+        if (mate.team === 'eldritch' && mate.patrolRouteIdx === rIdx) {
+          mate.patrolAlerted = true
+        }
+      }
+    }
+
+    // Trigger interruptible Rift Breach call-in when an Eldritch caller engages allies!
+    if (
+      !tutorialMode &&
+      u.team === 'eldritch' &&
+      phase === 'active' &&
+      targetU !== null &&
+      bestD2 <= 108 * 108 &&
+      breachCooldownTicks <= 0 &&
+      remainingBreaches.length === 0 &&
+      (u.kind === 'E04' || u.kind === 'E01' || u.kind === 'E03') &&
+      !units.some((other) => other.hp > 0 && (other.breachCastTicks ?? 0) > 0)
+    ) {
+      u.breachCastTicks = 90 // 3.0s telegraph window to focus-fire or EMP!
+      events.push({ kind: 'ff-warn', x: ux, y: uy - 12, text: 'CALLING BREACH!' })
+      continue
     }
     if (u.team === 'ally') {
       for (const st of structures) {
@@ -2186,6 +2496,18 @@ export function stepHeroesFall(
             destX = targetU.xFx >> 8
             destY = targetU.yFx >> 8
           }
+        } else if (u.patrolRouteIdx !== undefined && !u.patrolAlerted && phase === 'active') {
+          const route = sector.patrolRoutes[u.patrolRouteIdx]
+          if (route && route.length > 0) {
+            const wpIdx = (u.patrolWpIdx ?? 0) % route.length
+            const wp = route[wpIdx]!
+            if ((wp.x - ux) * (wp.x - ux) + (wp.y - uy) * (wp.y - uy) <= 18 * 18) {
+              u.patrolWpIdx = (wpIdx + 1) % route.length
+            }
+            const nextWp = route[(u.patrolWpIdx ?? wpIdx) % route.length]!
+            destX = nextWp.x
+            destY = nextWp.y
+          }
         } else {
           // Patrol toward nearest Hero or Extraction Pad during extraction
           const pTarget =
@@ -2254,7 +2576,7 @@ export function stepHeroesFall(
             let arcs = 0
             for (const cand of units) {
               if (cand.id === u.id || cand.hp <= 0 || arcs >= 3) continue
-              if (cand.team === 'ally' && !friendlyFireEnabled) continue
+              if (cand.team === 'ally' && !effectiveFriendlyFire) continue
               const cx = cand.xFx >> 8
               const cy = cand.yFx >> 8
               if ((cx - ux) * (cx - ux) + (cy - uy) * (cy - uy) <= rangePx * rangePx) {
@@ -2372,7 +2694,7 @@ export function stepHeroesFall(
     if (p.ticksLeft > 0) {
       // Classic Helldivers-2 Autocannon Sentry line-of-fire friendly fire!
       let interceptedAlly = false
-      if (friendlyFireEnabled && p.canHitAllies && p.kind === 'bullet' && p.damage > 0) {
+      if (effectiveFriendlyFire && p.canHitAllies && p.kind === 'bullet' && p.damage > 0) {
         const bx = p.xFx >> 8
         const by = p.yFx >> 8
         for (const u of units) {
@@ -2401,7 +2723,7 @@ export function stepHeroesFall(
     for (const u of units) {
       if (u.hp <= 0) continue
       const isFriendlyShellSplash =
-        friendlyFireEnabled && p.canHitAllies && p.kind === 'shell' && u.team === p.team && u.id !== p.sourceUnitId
+        effectiveFriendlyFire && p.canHitAllies && p.kind === 'shell' && u.team === p.team && u.id !== p.sourceUnitId
       if (u.team === p.team && !isFriendlyShellSplash) continue
       const dx = (u.xFx >> 8) - px
       const dy = (u.yFx >> 8) - py
@@ -2457,7 +2779,12 @@ export function stepHeroesFall(
     } else if (u.team === 'eldritch') {
       totalEldritchSlain++
       pushDecal('ichor', ux, uy)
-      events.push({ kind: u.twoLayer ? 'explosion-lg' : 'explosion-sm', x: ux, y: uy })
+      if ((u.breachCastTicks ?? 0) > 0) {
+        breachCooldownTicks = Math.max(breachCooldownTicks, 10 * SIM_TICK_RATE)
+        events.push({ kind: 'explosion-lg', x: ux, y: uy, text: 'BREACH INTERRUPTED!' })
+      } else {
+        events.push({ kind: u.twoLayer ? 'explosion-lg' : 'explosion-sm', x: ux, y: uy })
+      }
       // Risen Protocol for undead infantry unless overkilled below -45 HP!
       if ((u.kind === 'E01' || u.kind === 'E03' || u.kind === 'E04') && u.hp > -45 && husks.length < 28) {
         husks.push({
@@ -2570,6 +2897,7 @@ export function stepHeroesFall(
     extractTicksLeft,
     reinforceCharges,
     friendlyFireEnabled,
+    tutorialMode,
     resourceQuota: prev.resourceQuota,
     totalHarvested,
     salvage,
@@ -2584,6 +2912,9 @@ export function stepHeroesFall(
     husks: liveHusks,
     beacons: remainingBeacons,
     flares: liveFlares,
+    breaches: remainingBreaches,
+    breachCooldownTicks,
+    nextPatrolFrame,
     projectiles: liveProj,
     decals,
     fogExplored,

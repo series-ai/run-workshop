@@ -1,5 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { loadHotfCatalog, type HotfCatalog, type PlanetThemeId } from './catalog'
+import {
+  clearRunCheckpoint,
+  consumeLaunchInvite,
+  DEFAULT_CAREER,
+  DEFAULT_PREFS,
+  formatSquadCode,
+  loadCareerStats,
+  loadPlayerPrefs,
+  loadRunCheckpoint,
+  loadTutorialProgress,
+  parseSquadCode,
+  recordMissionOutcome,
+  savePlayerPrefs,
+  saveRunCheckpoint,
+  saveTutorialProgress,
+  shareSquadInvite,
+  type CareerStats,
+  type SavedCheckpoint,
+  type SquadInviteParams,
+} from './persist'
 import { BattleCanvas, type DragTargetPreview } from './render/BattleCanvas'
 import { createHotfSyncplaySession, type HotfSyncplaySession } from './sim/runtime'
 import { generateSectorMap } from './sim/sectorGen'
@@ -12,63 +32,46 @@ import {
 } from './sim/step'
 import { SIM_TICK_RATE, type HeroChassisId, type PassiveModId, type StratagemId } from './sim/stratagems'
 import { HudOverlay } from './ui/HudOverlay'
-import { hasSeenTutorial, markTutorialSeen, TUTORIAL_STEP_COUNT } from './ui/TutorialOverlay'
+import { TUTORIAL_STEP_COUNT } from './ui/TutorialOverlay'
 
 export function App() {
   const [catalog, setCatalog] = useState<HotfCatalog | null>(null)
+  const [catalogAttempt, setCatalogAttempt] = useState(0)
   const [error, setError] = useState<string | null>(null)
-  const [theme, setTheme] = useState<PlanetThemeId>('temperate')
-  const [chassis, setChassis] = useState<HeroChassisId>('marshal')
-  const [passive, setPassive] = useState<PassiveModId>('command-aura')
-  const [seed, setSeed] = useState<number>(17)
+  const [bootReady, setBootReady] = useState(false)
+
+  const [theme, setTheme] = useState<PlanetThemeId>(DEFAULT_PREFS.theme)
+  const [chassis, setChassis] = useState<HeroChassisId>(DEFAULT_PREFS.chassis)
+  const [passive, setPassive] = useState<PassiveModId>(DEFAULT_PREFS.passive)
+  const [seed, setSeed] = useState<number>(DEFAULT_PREFS.lastSeed)
+  const [sessionNonce, setSessionNonce] = useState<number>(0)
+  const [squadCode, setSquadCode] = useState<string | null>(null)
+
   const [paused, setPaused] = useState(false)
-  const friendlyFirePrefRef = useRef<boolean>(true)
+  const [overlayPaused, setOverlayPaused] = useState(false)
   const [zoom, setZoom] = useState<number>(() => (typeof window !== 'undefined' && window.innerWidth < 640 ? 1.5 : 2))
   const [armedSlot, setArmedSlot] = useState<number | null>(null)
   const [armedSpecialId, setArmedSpecialId] = useState<StratagemId | null>(null)
   const [dragPreview, setDragPreview] = useState<DragTargetPreview | null>(null)
   const [hudState, setHudState] = useState<HeroesFallState | null>(null)
   const [tutorialStep, setTutorialStep] = useState<number | null>(null)
+  const [career, setCareer] = useState<CareerStats>(DEFAULT_CAREER)
+  const [resumePrompt, setResumePrompt] = useState<{ readonly meta: SavedCheckpoint; readonly state: HeroesFallState } | null>(null)
+  const [squadModalOpen, setSquadModalOpen] = useState(false)
+  const [inviteBanner, setInviteBanner] = useState<string | null>(null)
+
+  const friendlyFirePrefRef = useRef<boolean>(DEFAULT_PREFS.friendlyFire)
+  const startInTutorialRef = useRef<boolean>(false)
+  const pendingResumeStateRef = useRef<HeroesFallState | null>(null)
+  const recordedOutcomeFrameRef = useRef<number>(-1)
   const tutorialStepRef = useRef(tutorialStep)
   tutorialStepRef.current = tutorialStep
-
-  // Auto-open the guided briefing on the first visit (flag "hotf_tutorial_seen_v1").
-  useEffect(() => {
-    let live = true
-    void hasSeenTutorial().then((seen) => {
-      if (live && !seen) setTutorialStep((s) => (s === null ? 0 : s))
-    })
-    return () => {
-      live = false
-    }
-  }, [])
-
-  const closeTutorial = useCallback(() => {
-    markTutorialSeen()
-    setTutorialStep(null)
-  }, [])
-
-  const advanceTutorial = useCallback(() => {
-    setTutorialStep((s) => {
-      if (s === null) return null
-      if (s + 1 >= TUTORIAL_STEP_COUNT) {
-        markTutorialSeen()
-        return null
-      }
-      return s + 1
-    })
-  }, [])
-
-  /** Reactive step completion: advance only when the player performs the action of the current step. */
-  const completeTutorialAction = useCallback((step: number) => {
-    if (tutorialStepRef.current === step) advanceTutorial()
-  }, [advanceTutorial])
 
   const sessionRef = useRef<HotfSyncplaySession | null>(null)
   const stateRef = useRef<HeroesFallState | null>(null)
   const pendingInputRef = useRef<HeroesFallInput>(EMPTY_INPUT)
-  const pausedRef = useRef(paused)
-  pausedRef.current = paused
+  const pausedRef = useRef(false)
+  pausedRef.current = paused || overlayPaused || Boolean(resumePrompt) || squadModalOpen
 
   const cameraRef = useRef({ x: 84, y: 256, zoom, shake: 0, manualUntil: 0 })
   cameraRef.current.zoom = zoom
@@ -76,11 +79,110 @@ export function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const screenToWorldRef = useRef<(clientX: number, clientY: number) => { x: number; y: number } | null>(() => null)
 
+  // Load RUN Micro-RTS catalog with retry support
   useEffect(() => {
+    let live = true
+    setError(null)
     loadHotfCatalog()
-      .then(setCatalog)
-      .catch((err) => setError(err instanceof Error ? err.message : String(err)))
+      .then((c) => {
+        if (live) setCatalog(c)
+      })
+      .catch((err) => {
+        if (live) setError(err instanceof Error ? err.message : String(err))
+      })
+    return () => {
+      live = false
+    }
+  }, [catalogAttempt])
+
+  // Hydrate persistent prefs, tutorial step, career stats, resumable checkpoint, and friend invite intent!
+  useEffect(() => {
+    let live = true
+    void Promise.all([
+      consumeLaunchInvite(),
+      loadPlayerPrefs(),
+      loadTutorialProgress(),
+      loadCareerStats(),
+      loadRunCheckpoint(),
+    ]).then(([invite, prefs, tut, stats, saved]) => {
+      if (!live) return
+      setCareer(stats)
+      setChassis(prefs.chassis)
+      setPassive(prefs.passive)
+
+      if (invite) {
+        // Arriving via friend invite link: jump straight to their exact sector & open Squad Briefing!
+        setTheme(invite.theme)
+        setSeed(invite.seed)
+        setSquadCode(invite.squadCode)
+        friendlyFirePrefRef.current = invite.friendlyFire
+        startInTutorialRef.current = false
+        setTutorialStep(null)
+        saveTutorialProgress({ seen: true, step: TUTORIAL_STEP_COUNT - 1 })
+        setSquadModalOpen(true)
+        setInviteBanner(`Joined Squad ${invite.squadCode} — Sector #${invite.seed}`)
+      } else {
+        setTheme(prefs.theme)
+        setSeed(prefs.lastSeed)
+        friendlyFirePrefRef.current = prefs.friendlyFire
+        if (!tut.seen) {
+          startInTutorialRef.current = true
+          setTutorialStep(Math.min(TUTORIAL_STEP_COUNT - 1, tut.step))
+        } else {
+          startInTutorialRef.current = false
+          setTutorialStep(null)
+          if (saved) {
+            setResumePrompt(saved)
+          }
+        }
+      }
+      setBootReady(true)
+    })
+    return () => {
+      live = false
+    }
   }, [])
+
+  // Persist player preferences whenever loadout/biome/seed changes after boot
+  useEffect(() => {
+    if (!bootReady) return
+    savePlayerPrefs({
+      chassis,
+      passive,
+      theme,
+      friendlyFire: friendlyFirePrefRef.current,
+      lastSeed: seed,
+    })
+  }, [bootReady, chassis, passive, theme, seed])
+
+  const finishDrillDrop = useCallback(() => {
+    saveTutorialProgress({ seen: true, step: TUTORIAL_STEP_COUNT - 1 })
+    setTutorialStep(null)
+    startInTutorialRef.current = false
+    pendingInputRef.current = { ...pendingInputRef.current, endTutorialMode: true }
+  }, [])
+
+  const advanceTutorial = useCallback(() => {
+    setTutorialStep((s) => {
+      if (s === null) return null
+      if (s + 1 >= TUTORIAL_STEP_COUNT) {
+        saveTutorialProgress({ seen: true, step: TUTORIAL_STEP_COUNT - 1 })
+        startInTutorialRef.current = false
+        pendingInputRef.current = { ...pendingInputRef.current, endTutorialMode: true }
+        return null
+      }
+      const next = s + 1
+      saveTutorialProgress({ seen: false, step: next })
+      return next
+    })
+  }, [])
+
+  const completeTutorialAction = useCallback(
+    (step: number) => {
+      if (tutorialStepRef.current === step) advanceTutorial()
+    },
+    [advanceTutorial],
+  )
 
   const biome = useMemo(
     () => catalog?.biomes.find((b) => b.theme === theme) ?? catalog?.biomes[0] ?? null,
@@ -88,15 +190,26 @@ export function App() {
   )
 
   const sector = useMemo(
-    () => (catalog ? generateSectorMap(theme, seed, catalog.objects) : null),
-    [catalog, theme, seed],
+    () => (catalog && bootReady ? generateSectorMap(theme, seed, catalog.objects) : null),
+    [catalog, bootReady, theme, seed],
   )
 
-  // Initialize deterministic SyncPlay session whenever sector/chassis/passive changes
+  // Initialize deterministic SyncPlay session whenever sector/chassis/passive/nonce changes
   useEffect(() => {
     if (!sector) return
     pendingInputRef.current = EMPTY_INPUT
-    const sess = createHotfSyncplaySession(sector, chassis, 3, passive, friendlyFirePrefRef.current)
+    recordedOutcomeFrameRef.current = -1
+    const hydrated = pendingResumeStateRef.current
+    pendingResumeStateRef.current = null
+    const sess = createHotfSyncplaySession(
+      sector,
+      chassis,
+      3,
+      passive,
+      friendlyFirePrefRef.current,
+      hydrated ? false : startInTutorialRef.current,
+      hydrated ?? undefined,
+    )
     sessionRef.current = sess
     const init = sess.getState()
     stateRef.current = init
@@ -104,12 +217,13 @@ export function App() {
     setArmedSlot(null)
     setArmedSpecialId(null)
     setDragPreview(null)
-    cameraRef.current.x = sector.dropzone.x + 28
-    cameraRef.current.y = sector.dropzone.y
+    const p0Hero = init.units.find((u) => u.id === init.seats[0]?.heroUnitId)
+    cameraRef.current.x = p0Hero ? p0Hero.xFx >> 8 : sector.dropzone.x + 28
+    cameraRef.current.y = p0Hero ? p0Hero.yFx >> 8 : sector.dropzone.y
     cameraRef.current.manualUntil = 0
-  }, [sector, chassis, passive])
+  }, [sector, chassis, passive, sessionNonce])
 
-  // Auto-disarm any armed Special Stratagem if it disappears or becomes unavailable (e.g. leaving Monolith zone)
+  // Auto-disarm any armed Special Stratagem if it disappears or becomes unavailable
   useEffect(() => {
     if (armedSpecialId === null || !hudState || !sector) return
     const stillReady = getSpecialStratagems(hudState, sector).some(
@@ -118,7 +232,21 @@ export function App() {
     if (!stillReady) setArmedSpecialId(null)
   }, [armedSpecialId, hudState, sector])
 
-  // Fixed 30 Hz SyncPlay simulation tick loop
+  // Auto-pause & write checkpoint when the browser tab backgrounds!
+  useEffect(() => {
+    const onVis = () => {
+      if (document.hidden) {
+        setPaused(true)
+        if (stateRef.current) {
+          saveRunCheckpoint(stateRef.current, chassis, passive, squadCode)
+        }
+      }
+    }
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [chassis, passive, squadCode])
+
+  // Fixed 30 Hz SyncPlay simulation tick loop + periodic checkpoint & career recording
   useEffect(() => {
     const iv = window.setInterval(() => {
       if (pausedRef.current || !sessionRef.current) return
@@ -126,16 +254,26 @@ export function App() {
       pendingInputRef.current = EMPTY_INPUT
       const next = sessionRef.current.stepWithLocalInput(inp)
       stateRef.current = next
+      if (next.frame % 150 === 0 && (next.phase === 'active' || next.phase === 'extracting')) {
+        saveRunCheckpoint(next, chassis, passive, squadCode)
+      }
+      if ((next.phase === 'victory' || next.phase === 'defeat') && recordedOutcomeFrameRef.current !== next.frame) {
+        recordedOutcomeFrameRef.current = next.frame
+        clearRunCheckpoint()
+        const elapsedSec = Math.floor(next.frame / SIM_TICK_RATE)
+        void recordMissionOutcome(next.phase === 'victory', next.seed, elapsedSec, next.totalEldritchSlain).then(setCareer)
+      }
       if (next.frame % 3 === 0 || next.events.length > 0 || next.phase !== 'active') {
         setHudState(next)
       }
     }, Math.round(1000 / SIM_TICK_RATE))
     return () => window.clearInterval(iv)
-  }, [])
+  }, [chassis, passive, squadCode])
 
-  // Keyboard 1-4 loadout shortcuts + Special Stratagem hotkeys (5 = SEAF, R = Eagle Rearm, F/G = Zone Specials)
+  // Keyboard shortcuts: 1-4 loadout, 5/F/G/R Special Stratagems, Escape, Space
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
       if (e.key >= '1' && e.key <= '4') {
         const idx = Number(e.key) - 1
         const loadoutLen = stateRef.current?.seats[0]?.loadout.length ?? 4
@@ -152,6 +290,7 @@ export function App() {
         if (match.kind === 'instant') {
           if (match.action.type === 'rearm') {
             pendingInputRef.current = { ...pendingInputRef.current, rearmWing: true }
+            completeTutorialAction(2)
           } else {
             pendingInputRef.current = { ...pendingInputRef.current, redeemAction: match.action.redeemAction }
           }
@@ -163,6 +302,7 @@ export function App() {
         setArmedSlot(null)
         setArmedSpecialId(null)
         setDragPreview(null)
+        setSquadModalOpen(false)
       } else if (e.key === ' ') {
         e.preventDefault()
         setPaused((p) => !p)
@@ -170,11 +310,12 @@ export function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [sector])
+  }, [sector, completeTutorialAction])
 
   const handleRearmWing = useCallback(() => {
     pendingInputRef.current = { ...pendingInputRef.current, rearmWing: true }
-  }, [])
+    completeTutorialAction(2)
+  }, [completeTutorialAction])
 
   const handleRedeemAction = useCallback((action: RedeemActionId) => {
     pendingInputRef.current = { ...pendingInputRef.current, redeemAction: action }
@@ -186,38 +327,52 @@ export function App() {
       ...pendingInputRef.current,
       toggleFriendlyFire: !pendingInputRef.current.toggleFriendlyFire,
     }
-  }, [])
+    savePlayerPrefs({
+      chassis,
+      passive,
+      theme,
+      friendlyFire: friendlyFirePrefRef.current,
+      lastSeed: seed,
+    })
+  }, [chassis, passive, theme, seed])
 
-  const issueCardPlay = useCallback((slotIdx: number, wx: number, wy: number) => {
-    pendingInputRef.current = {
-      ...pendingInputRef.current,
-      playCardSlot: (slotIdx + 1) as 1 | 2 | 3 | 4 | 5,
-      playSpecialId: '',
-      targetX: Math.round(wx),
-      targetY: Math.round(wy),
-    }
-    setArmedSlot(null)
-    setArmedSpecialId(null)
-    setDragPreview(null)
-    completeTutorialAction(1)
-  }, [completeTutorialAction])
+  const issueCardPlay = useCallback(
+    (slotIdx: number, wx: number, wy: number) => {
+      pendingInputRef.current = {
+        ...pendingInputRef.current,
+        playCardSlot: (slotIdx + 1) as 1 | 2 | 3 | 4 | 5,
+        playSpecialId: '',
+        targetX: Math.round(wx),
+        targetY: Math.round(wy),
+      }
+      setArmedSlot(null)
+      setArmedSpecialId(null)
+      setDragPreview(null)
+      completeTutorialAction(0)
+    },
+    [completeTutorialAction],
+  )
 
-  const issueSpecialPlay = useCallback((stratagemId: StratagemId, wx: number, wy: number) => {
-    pendingInputRef.current = {
-      ...pendingInputRef.current,
-      playCardSlot: 0,
-      playSpecialId: stratagemId,
-      targetX: Math.round(wx),
-      targetY: Math.round(wy),
-    }
-    setArmedSlot(null)
-    setArmedSpecialId(null)
-    setDragPreview(null)
-    completeTutorialAction(1)
-  }, [completeTutorialAction])
+  const issueSpecialPlay = useCallback(
+    (stratagemId: StratagemId, wx: number, wy: number) => {
+      pendingInputRef.current = {
+        ...pendingInputRef.current,
+        playCardSlot: 0,
+        playSpecialId: stratagemId,
+        targetX: Math.round(wx),
+        targetY: Math.round(wy),
+      }
+      setArmedSlot(null)
+      setArmedSpecialId(null)
+      setDragPreview(null)
+      completeTutorialAction(0)
+    },
+    [completeTutorialAction],
+  )
 
   const handleTapWorld = useCallback(
     (wx: number, wy: number) => {
+      if (pausedRef.current) return
       if (armedSpecialId !== null) {
         issueSpecialPlay(armedSpecialId, wx, wy)
         return
@@ -231,12 +386,19 @@ export function App() {
         moveX: Math.round(wx),
         moveY: Math.round(wy),
       }
-      completeTutorialAction(0)
+      completeTutorialAction(1)
     },
     [armedSpecialId, armedSlot, issueSpecialPlay, issueCardPlay, completeTutorialAction],
   )
 
-  // Drag-and-Drop directly from a Loadout Card onto the Battlefield!
+  const isReleasedOverDock = (clientX: number, clientY: number): boolean => {
+    const dock = document.querySelector('.dock-stack')
+    if (!dock) return false
+    const r = dock.getBoundingClientRect()
+    return clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom
+  }
+
+  // Drag-and-Drop directly from a Loadout Card onto the Battlefield (cancels cleanly if released over dock!)
   const handleStartCardDrag = useCallback(
     (slotIdx: number, stratagemId: StratagemId, startEvt: React.PointerEvent) => {
       const startX = startEvt.clientX
@@ -251,7 +413,7 @@ export function App() {
         }
         if (!dragged) return
         const pt = screenToWorldRef.current(e.clientX, e.clientY)
-        if (pt) {
+        if (pt && !isReleasedOverDock(e.clientX, e.clientY)) {
           setDragPreview({ slotIndex: slotIdx, stratagemId, worldX: pt.x, worldY: pt.y })
         } else {
           setDragPreview(null)
@@ -273,7 +435,7 @@ export function App() {
         cleanup()
         if (dragged) {
           const pt = screenToWorldRef.current(e.clientX, e.clientY)
-          if (pt) {
+          if (pt && !isReleasedOverDock(e.clientX, e.clientY)) {
             issueCardPlay(slotIdx, pt.x, pt.y)
           } else {
             setDragPreview(null)
@@ -288,7 +450,6 @@ export function App() {
     [issueCardPlay],
   )
 
-  // Drag-and-Drop directly from a Targeted Special Stratagem (e.g. Monolith Hellbomb, SEAF Shell) onto the Battlefield!
   const handleStartSpecialDrag = useCallback(
     (
       specialId: string,
@@ -308,7 +469,7 @@ export function App() {
         }
         if (!dragged) return
         const pt = screenToWorldRef.current(e.clientX, e.clientY)
-        if (pt) {
+        if (pt && !isReleasedOverDock(e.clientX, e.clientY)) {
           setDragPreview({ slotIndex: null, specialId, stratagemId, worldX: pt.x, worldY: pt.y, zoneAnchor })
         } else {
           setDragPreview(null)
@@ -330,7 +491,7 @@ export function App() {
         cleanup()
         if (dragged) {
           const pt = screenToWorldRef.current(e.clientX, e.clientY)
-          if (pt) {
+          if (pt && !isReleasedOverDock(e.clientX, e.clientY)) {
             issueSpecialPlay(stratagemId, pt.x, pt.y)
           } else {
             setDragPreview(null)
@@ -351,20 +512,120 @@ export function App() {
     cameraRef.current.manualUntil = performance.now() + 3500
   }, [])
 
+  const handleContinueSavedRun = useCallback(() => {
+    if (!resumePrompt) return
+    const { meta, state } = resumePrompt
+    pendingResumeStateRef.current = state
+    startInTutorialRef.current = false
+    setTutorialStep(null)
+    setTheme(meta.theme)
+    setSeed(meta.seed)
+    setChassis(meta.chassis)
+    setPassive(meta.passive)
+    setSquadCode(meta.squadCode)
+    friendlyFirePrefRef.current = state.friendlyFireEnabled
+    setResumePrompt(null)
+    setPaused(false)
+    setSessionNonce((n) => n + 1)
+  }, [resumePrompt])
+
+  const handleDiscardSavedRun = useCallback(() => {
+    clearRunCheckpoint()
+    setResumePrompt(null)
+    setPaused(false)
+    setSeed((s) => s + 1)
+  }, [])
+
+  const handleApplyLoadoutAndDeploy = useCallback(
+    (nextTheme: PlanetThemeId, nextChassis: HeroChassisId, nextPassive: PassiveModId) => {
+      clearRunCheckpoint()
+      setResumePrompt(null)
+      setTheme(nextTheme)
+      setChassis(nextChassis)
+      setPassive(nextPassive)
+      setPaused(false)
+      setSessionNonce((n) => n + 1)
+    },
+    [],
+  )
+
+  const handleRetrySameSector = useCallback(() => {
+    clearRunCheckpoint()
+    startInTutorialRef.current = false
+    setPaused(false)
+    setSessionNonce((n) => n + 1)
+  }, [])
+
+  const handleNextSector = useCallback(() => {
+    clearRunCheckpoint()
+    startInTutorialRef.current = false
+    setSquadCode(null)
+    setPaused(false)
+    setSeed((s) => s + 1)
+  }, [])
+
+  const handleReplayTutorial = useCallback(() => {
+    clearRunCheckpoint()
+    setResumePrompt(null)
+    startInTutorialRef.current = true
+    setTutorialStep(0)
+    saveTutorialProgress({ seen: false, step: 0 })
+    setPaused(false)
+    setSessionNonce((n) => n + 1)
+  }, [])
+
+  const handleJoinSquadCode = useCallback((rawCode: string): SquadInviteParams | null => {
+    const parsed = parseSquadCode(rawCode)
+    if (!parsed) return null
+    clearRunCheckpoint()
+    setResumePrompt(null)
+    startInTutorialRef.current = false
+    setTutorialStep(null)
+    saveTutorialProgress({ seen: true, step: TUTORIAL_STEP_COUNT - 1 })
+    friendlyFirePrefRef.current = parsed.friendlyFire
+    setTheme(parsed.theme)
+    setSeed(parsed.seed)
+    setSquadCode(parsed.squadCode)
+    setSquadModalOpen(false)
+    setPaused(false)
+    setInviteBanner(`Dropped into Squad ${parsed.squadCode}`)
+    setSessionNonce((n) => n + 1)
+    return parsed
+  }, [])
+
+  const activeSquadCode = useMemo(
+    () => squadCode ?? formatSquadCode(seed, theme, hudState?.friendlyFireEnabled ?? friendlyFirePrefRef.current),
+    [squadCode, seed, theme, hudState?.friendlyFireEnabled],
+  )
+
+  const handleShareSquad = useCallback(async () => {
+    const params: SquadInviteParams = {
+      squadCode: activeSquadCode,
+      seed,
+      theme,
+      friendlyFire: hudState?.friendlyFireEnabled ?? friendlyFirePrefRef.current,
+    }
+    setSquadCode(params.squadCode)
+    return shareSquadInvite(params)
+  }, [activeSquadCode, seed, theme, hudState?.friendlyFireEnabled])
+
   if (error) {
     return (
       <div className="loading-screen">
-        <h2>Failed to load RUN Micro-RTS assets</h2>
+        <h2>Drop Pod Link Interrupted</h2>
         <p>{error}</p>
+        <button type="button" className="deploy-btn" onClick={() => setCatalogAttempt((n) => n + 1)}>
+          Retry Drop
+        </button>
       </div>
     )
   }
 
-  if (!catalog || !biome || !sector || !hudState || !stateRef.current) {
+  if (!catalog || !biome || !sector || !hudState || !stateRef.current || !bootReady) {
     return (
       <div className="loading-screen">
         <h1>HEROES OF THE FALL</h1>
-        <p>Dropping orbital pods &amp; baking 96x64 WFC sector...</p>
+        <p>Preparing drop pods &amp; scanning sector...</p>
       </div>
     )
   }
@@ -397,13 +658,22 @@ export function App() {
         armedSpecialId={armedSpecialId}
         dragPreview={dragPreview}
         tutorialStep={tutorialStep}
-        onSelectTheme={setTheme}
-        onSelectChassis={setChassis}
-        onSelectPassive={setPassive}
+        career={career}
+        resumePrompt={resumePrompt?.meta ?? null}
+        squadModalOpen={squadModalOpen}
+        activeSquadCode={activeSquadCode}
+        inviteBanner={inviteBanner}
+        onClearInviteBanner={() => setInviteBanner(null)}
+        onApplyLoadout={handleApplyLoadoutAndDeploy}
         onTogglePause={() => setPaused((p) => !p)}
+        onMenuOpenChange={(open) => {
+          setOverlayPaused(open)
+          if (open && stateRef.current) saveRunCheckpoint(stateRef.current, chassis, passive, squadCode)
+        }}
         onToggleFriendlyFire={handleToggleFriendlyFire}
         onCycleZoom={() => setZoom((z) => (z === 1.5 ? 2 : z === 2 ? 3 : 1.5))}
-        onRestart={() => setSeed((s) => s + 1)}
+        onRetrySector={handleRetrySameSector}
+        onRestart={handleNextSector}
         onArmSlot={(slot) => {
           setArmedSpecialId(null)
           setArmedSlot(slot)
@@ -417,10 +687,26 @@ export function App() {
         onRearmWing={handleRearmWing}
         onRedeemAction={handleRedeemAction}
         onPeekMinimap={handlePeekMinimap}
-        onOpenTutorial={() => setTutorialStep(0)}
+        onOpenTutorial={handleReplayTutorial}
         onTutorialNext={advanceTutorial}
-        onTutorialBack={() => setTutorialStep((s) => (s === null ? null : Math.max(0, s - 1)))}
-        onTutorialSkip={closeTutorial}
+        onTutorialBack={() =>
+          setTutorialStep((s) => {
+            if (s === null) return null
+            const prev = Math.max(0, s - 1)
+            saveTutorialProgress({ seen: false, step: prev })
+            return prev
+          })
+        }
+        onTutorialSkip={finishDrillDrop}
+        onContinueSavedRun={handleContinueSavedRun}
+        onDiscardSavedRun={handleDiscardSavedRun}
+        onOpenSquadModal={() => {
+          if (stateRef.current) saveRunCheckpoint(stateRef.current, chassis, passive, squadCode)
+          setSquadModalOpen(true)
+        }}
+        onCloseSquadModal={() => setSquadModalOpen(false)}
+        onJoinSquadCode={handleJoinSquadCode}
+        onShareSquad={handleShareSquad}
       />
     </main>
   )
