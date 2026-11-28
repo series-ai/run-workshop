@@ -276,6 +276,167 @@ export type HeroChassisId =
   | 'plague-cantor'
   | 'grave-knight'
 
+export type PassiveModId =
+  | 'command-aura'
+  | 'fast-uplink'
+  | 'servo-arm'
+  | 'nano-plating'
+  | 'overcharge-core'
+  | 'thruster-pack'
+
+export interface PassiveModDef {
+  readonly id: PassiveModId
+  readonly name: string
+  readonly shortName: string
+  readonly summary: string
+  readonly accent: string
+  readonly bonusHp: number
+  readonly regenPerHalfSec: number
+  readonly throwBonusPx: number
+  readonly sightBonusTiles: number
+  readonly calldownPct: number
+  readonly extraChargeOnOddTick: number
+  readonly damagePct: number
+  readonly penStepUp: boolean
+  readonly overkillsHusk: boolean
+  readonly speedPct: number
+  readonly startChargeBonus: number
+  readonly squadAura: boolean
+}
+
+/**
+ * 6 Universal Passives — equippable in the Passive Slot of ANY of the 25 Heroes!
+ * While each Hero Chassis determines its intrinsic passive attack, HP, and armor,
+ * this universal slot lets players customize any Hero into a support, siege, scout,
+ * bruiser, or rapid-drop build.
+ */
+export const PASSIVE_MODS: readonly PassiveModDef[] = [
+  {
+    id: 'command-aura',
+    name: 'Tactical Cadence',
+    shortName: 'Cadence',
+    summary: 'Nearby allied squads fire +25% faster',
+    accent: '#4db8ff',
+    bonusHp: 0,
+    regenPerHalfSec: 0,
+    throwBonusPx: 0,
+    sightBonusTiles: 0,
+    calldownPct: 100,
+    extraChargeOnOddTick: 0,
+    damagePct: 100,
+    penStepUp: false,
+    overkillsHusk: false,
+    speedPct: 100,
+    startChargeBonus: 0,
+    squadAura: true,
+  },
+  {
+    id: 'fast-uplink',
+    name: 'Orbital Relay',
+    shortName: 'Relay',
+    summary: '−20% Stratagem calldown & +15% Charge regen',
+    accent: '#ffd24c',
+    bonusHp: 0,
+    regenPerHalfSec: 0,
+    throwBonusPx: 0,
+    sightBonusTiles: 0,
+    calldownPct: 80,
+    extraChargeOnOddTick: 3,
+    damagePct: 100,
+    penStepUp: false,
+    overkillsHusk: false,
+    speedPct: 100,
+    startChargeBonus: 0,
+    squadAura: false,
+  },
+  {
+    id: 'servo-arm',
+    name: 'Servo-Thrower',
+    shortName: 'Thrower',
+    summary: '+28px Stratagem summon range & +2 Fog sight',
+    accent: '#a8ff60',
+    bonusHp: 0,
+    regenPerHalfSec: 0,
+    throwBonusPx: 28,
+    sightBonusTiles: 2,
+    calldownPct: 100,
+    extraChargeOnOddTick: 0,
+    damagePct: 100,
+    penStepUp: false,
+    overkillsHusk: false,
+    speedPct: 100,
+    startChargeBonus: 0,
+    squadAura: false,
+  },
+  {
+    id: 'nano-plating',
+    name: 'Reactive Plating',
+    shortName: 'Plating',
+    summary: '+80 Max HP & regenerates +6 HP/s out of combat',
+    accent: '#4df5b4',
+    bonusHp: 80,
+    regenPerHalfSec: 3,
+    throwBonusPx: 0,
+    sightBonusTiles: 0,
+    calldownPct: 100,
+    extraChargeOnOddTick: 0,
+    damagePct: 100,
+    penStepUp: false,
+    overkillsHusk: false,
+    speedPct: 100,
+    startChargeBonus: 0,
+    squadAura: false,
+  },
+  {
+    id: 'overcharge-core',
+    name: 'Overcharge Rounds',
+    shortName: 'Overcharge',
+    summary: '+25% attack dmg, +1 armor pen & purges Husks',
+    accent: '#ff6b6b',
+    bonusHp: 0,
+    regenPerHalfSec: 0,
+    throwBonusPx: 0,
+    sightBonusTiles: 0,
+    calldownPct: 100,
+    extraChargeOnOddTick: 0,
+    damagePct: 125,
+    penStepUp: true,
+    overkillsHusk: true,
+    speedPct: 100,
+    startChargeBonus: 0,
+    squadAura: false,
+  },
+  {
+    id: 'thruster-pack',
+    name: 'Kinetic Stride',
+    shortName: 'Stride',
+    summary: '+18% Hero speed & starts with +2.0 Charge',
+    accent: '#c87dff',
+    bonusHp: 0,
+    regenPerHalfSec: 0,
+    throwBonusPx: 0,
+    sightBonusTiles: 0,
+    calldownPct: 100,
+    extraChargeOnOddTick: 0,
+    damagePct: 100,
+    penStepUp: false,
+    overkillsHusk: false,
+    speedPct: 118,
+    startChargeBonus: 200,
+    squadAura: false,
+  },
+]
+
+export const PASSIVE_BY_ID: Readonly<Record<PassiveModId, PassiveModDef>> = Object.fromEntries(
+  PASSIVE_MODS.map((p) => [p.id, p]),
+) as Record<PassiveModId, PassiveModDef>
+
+export function stepUpArmorPen(pen: ArmorTier): ArmorTier {
+  if (pen === 'light') return 'medium'
+  if (pen === 'medium') return 'heavy'
+  return 'siege'
+}
+
 export interface HeroChassisDef {
   readonly id: HeroChassisId
   readonly faction: HeroFactionId
@@ -286,23 +447,23 @@ export interface HeroChassisDef {
   readonly spriteId: string
   readonly twoLayer: boolean
   readonly isAir: boolean
+  /** Intrinsic Hero defense */
   readonly armor: ArmorTier
-  readonly armorPen: ArmorTier
   readonly maxHp: number
-  readonly speedFx: number
+  /** Intrinsic Hero passive attack */
+  readonly weaponName: string
+  readonly armorPen: ArmorTier
   readonly rangePx: number
   readonly damage: number
   readonly atkPeriod: number
-  readonly sightTiles: number
-  /** Base Stratagem beacon throw / summon radius around Hero Commander in world px */
-  readonly throwRangePx: number
   readonly projectileKind: 'bullet' | 'shell' | 'void-lance' | 'tesla-arc'
   readonly projectileColor: string
   readonly overkillsHusk: boolean
-  /** Optional calldown speed multiplier in percent (85 = 15% faster calldown) */
-  readonly calldownPct: number
-  /** Optional nearby allied squad fire-rate aura */
-  readonly squadAura: boolean
+  /** Intrinsic mobility & vision */
+  readonly speedFx: number
+  readonly sightTiles: number
+  /** Base Stratagem beacon throw / summon radius around Hero Commander in world px */
+  readonly throwRangePx: number
   readonly accent: string
   readonly perk: string
   /** 6-card Clash Royale cycling deck (4 in hand + 2 queued) */
@@ -325,8 +486,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: false,
     isAir: false,
     armor: 'medium',
-    armorPen: 'medium',
     maxHp: 325,
+    weaponName: 'Twin-Rail Carbine',
+    armorPen: 'medium',
     speedFx: 465,
     rangePx: 70,
     damage: 22,
@@ -336,10 +498,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'bullet',
     projectileColor: '#ffe17a',
     overkillsHusk: false,
-    calldownPct: 100,
-    squadAura: true,
     accent: '#4db8ff',
-    perk: '+20% nearby squad fire rate & balanced orbital kit',
+    perk: 'Balanced mid-range carbine & medium power armor',
     defaultDeck: ['cluster-airburst', 'marine-pod', 'micro-nova', 'recon-flare', 'autocannon-pod', 'nano-repair'],
   },
   {
@@ -353,8 +513,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: false,
     isAir: true,
     armor: 'light',
-    armorPen: 'medium',
     maxHp: 270,
+    weaponName: 'Twin Plasma SMGs',
+    armorPen: 'medium',
     speedFx: 560,
     rangePx: 66,
     damage: 19,
@@ -364,10 +525,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'bullet',
     projectileColor: '#72d8ff',
     overkillsHusk: false,
-    calldownPct: 95,
-    squadAura: false,
     accent: '#4db8ff',
-    perk: 'Flies over water/cliffs with twin rapid SMGs',
+    perk: 'Flies over water/cliffs with rapid twin SMGs',
     defaultDeck: ['cluster-airburst', 'recon-flare', 'emp-dome', 'marine-pod', 'micro-nova', 'nano-repair'],
   },
   {
@@ -381,8 +540,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: false,
     isAir: false,
     armor: 'light',
-    armorPen: 'siege',
     maxHp: 255,
+    weaponName: 'Coil Anti-Materiel Rail',
+    armorPen: 'siege',
     speedFx: 495,
     rangePx: 102,
     damage: 46,
@@ -392,10 +552,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'void-lance',
     projectileColor: '#62f2ff',
     overkillsHusk: true,
-    calldownPct: 100,
-    squadAura: false,
     accent: '#4db8ff',
-    perk: 'Extreme 102px sniper railgun & +3 FoW sight',
+    perk: '102px siege railgun punches heavy bosses & Husks',
     defaultDeck: ['railcannon', 'recon-flare', 'emp-dome', 'micro-nova', 'autocannon-pod', 'nano-repair'],
   },
   {
@@ -409,8 +567,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: true,
     isAir: false,
     armor: 'heavy',
-    armorPen: 'heavy',
     maxHp: 440,
+    weaponName: 'Rotary Siege Gatling',
+    armorPen: 'heavy',
     speedFx: 390,
     rangePx: 74,
     damage: 28,
@@ -420,10 +579,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'shell',
     projectileColor: '#ffbe55',
     overkillsHusk: true,
-    calldownPct: 90,
-    squadAura: false,
     accent: '#4db8ff',
-    perk: 'Heaviest Vanguard armor & rotating gatling turret',
+    perk: 'Heavy 440 HP armor & 360° rotary gatling turret',
     defaultDeck: ['autocannon-pod', 'tank-airlift', 'marine-pod', 'nano-repair', 'micro-nova', 'railcannon'],
   },
   {
@@ -437,8 +594,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: false,
     isAir: false,
     armor: 'medium',
-    armorPen: 'medium',
     maxHp: 340,
+    weaponName: 'Incendiary Splash Lance',
+    armorPen: 'medium',
     speedFx: 455,
     rangePx: 54,
     damage: 26,
@@ -448,10 +606,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'shell',
     projectileColor: '#ff7b3b',
     overkillsHusk: true,
-    calldownPct: 100,
-    squadAura: true,
     accent: '#4db8ff',
-    perk: 'Incendiary lance purges husks & buffs squad cadence',
+    perk: 'Close-range splash flame lance vaporizes Husks',
     defaultDeck: ['nano-repair', 'marine-pod', 'cluster-airburst', 'autocannon-pod', 'emp-dome', 'micro-nova'],
   },
 
@@ -467,8 +623,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: false,
     isAir: false,
     armor: 'medium',
-    armorPen: 'heavy',
     maxHp: 295,
+    weaponName: 'Dual Psi-Lances',
+    armorPen: 'heavy',
     speedFx: 510,
     rangePx: 68,
     damage: 27,
@@ -478,10 +635,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'bullet',
     projectileColor: '#56f2ff',
     overkillsHusk: false,
-    calldownPct: 100,
-    squadAura: false,
     accent: '#ffd24c',
-    perk: '+3 Fog sight, 134px throw range & anti-armor kit',
+    perk: 'Armor-piercing psi-lances & 13-tile Fog vision',
     defaultDeck: ['railcannon', 'tesla-spire', 'emp-dome', 'recon-flare', 'marine-pod', 'nano-repair'],
   },
   {
@@ -495,8 +650,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: true,
     isAir: false,
     armor: 'heavy',
-    armorPen: 'siege',
     maxHp: 390,
+    weaponName: 'Solar Prism Cannon',
+    armorPen: 'siege',
     speedFx: 430,
     rangePx: 84,
     damage: 34,
@@ -506,10 +662,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'void-lance',
     projectileColor: '#4be4ff',
     overkillsHusk: true,
-    calldownPct: 92,
-    squadAura: false,
     accent: '#ffd24c',
-    perk: '4-legged 2-layer walker with siege prism-lance turret',
+    perk: 'Heavy 2-layer strider with siege prism-lance turret',
     defaultDeck: ['railcannon', 'tank-airlift', 'tesla-spire', 'emp-dome', 'micro-nova', 'nano-repair'],
   },
   {
@@ -523,8 +677,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: false,
     isAir: false,
     armor: 'light',
-    armorPen: 'heavy',
     maxHp: 280,
+    weaponName: 'Crescent Psi-Blades',
+    armorPen: 'heavy',
     speedFx: 565,
     rangePx: 44,
     damage: 36,
@@ -534,10 +689,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'tesla-arc',
     projectileColor: '#2ce8f5',
     overkillsHusk: true,
-    calldownPct: 100,
-    squadAura: false,
     accent: '#ffd24c',
-    perk: 'Blistering speed & lethal crescent psi-strikes',
+    perk: 'Blistering speed & lethal close crescent strikes',
     defaultDeck: ['emp-dome', 'railcannon', 'cluster-airburst', 'recon-flare', 'tesla-spire', 'nano-repair'],
   },
   {
@@ -551,8 +704,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: false,
     isAir: true,
     armor: 'light',
-    armorPen: 'medium',
     maxHp: 265,
+    weaponName: 'Resonance Prism Arc',
+    armorPen: 'medium',
     speedFx: 525,
     rangePx: 78,
     damage: 25,
@@ -562,10 +716,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'tesla-arc',
     projectileColor: '#9ef6ff',
     overkillsHusk: false,
-    calldownPct: 90,
-    squadAura: true,
     accent: '#ffd24c',
-    perk: 'Longest 142px throw range, 15-tile sight & flight',
+    perk: 'Flying mystic with 15-tile sight & 142px throw reach',
     defaultDeck: ['recon-flare', 'emp-dome', 'tesla-spire', 'railcannon', 'nano-repair', 'micro-nova'],
   },
   {
@@ -579,8 +731,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: false,
     isAir: false,
     armor: 'heavy',
-    armorPen: 'heavy',
     maxHp: 425,
+    weaponName: 'Solar Halberd Beam',
+    armorPen: 'heavy',
     speedFx: 420,
     rangePx: 52,
     damage: 34,
@@ -590,10 +743,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'void-lance',
     projectileColor: '#ffe074',
     overkillsHusk: true,
-    calldownPct: 100,
-    squadAura: true,
     accent: '#ffd24c',
-    perk: 'Tower-shield frontline tank with solar halberd aura',
+    perk: 'Heavy 425 HP tower-shield paladin w/ solar halberd',
     defaultDeck: ['marine-pod', 'nano-repair', 'tesla-spire', 'emp-dome', 'railcannon', 'tank-airlift'],
   },
 
@@ -609,8 +760,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: false,
     isAir: false,
     armor: 'medium',
-    armorPen: 'medium',
     maxHp: 350,
+    weaponName: 'Acid-Spine Burst',
+    armorPen: 'medium',
     speedFx: 540,
     rangePx: 58,
     damage: 30,
@@ -620,10 +772,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'bullet',
     projectileColor: '#9dff3b',
     overkillsHusk: false,
-    calldownPct: 100,
-    squadAura: true,
     accent: '#ff66c4',
-    perk: 'Fastest sprint speed & rapid acid-spine burst',
+    perk: 'High-HP fast predator firing rapid acid spines',
     defaultDeck: ['cluster-airburst', 'emp-dome', 'marine-pod', 'tesla-spire', 'micro-nova', 'nano-repair'],
   },
   {
@@ -637,8 +787,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: false,
     isAir: true,
     armor: 'medium',
-    armorPen: 'heavy',
     maxHp: 330,
+    weaponName: 'Corrosive Globules',
+    armorPen: 'heavy',
     speedFx: 500,
     rangePx: 74,
     damage: 29,
@@ -648,10 +799,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'shell',
     projectileColor: '#9dff3b',
     overkillsHusk: true,
-    calldownPct: 95,
-    squadAura: true,
     accent: '#ff66c4',
-    perk: 'Winged bio-queen lobbing corrosive splash venom',
+    perk: 'Winged bio-queen lobbing splash corrosive venom',
     defaultDeck: ['marine-pod', 'cluster-airburst', 'recon-flare', 'micro-nova', 'nano-repair', 'emp-dome'],
   },
   {
@@ -665,8 +814,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: true,
     isAir: false,
     armor: 'heavy',
-    armorPen: 'siege',
     maxHp: 460,
+    weaponName: 'Acid Mortar Cyst',
+    armorPen: 'siege',
     speedFx: 385,
     rangePx: 78,
     damage: 38,
@@ -676,10 +826,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'shell',
     projectileColor: '#b5ff4d',
     overkillsHusk: true,
-    calldownPct: 100,
-    squadAura: false,
     accent: '#ff66c4',
-    perk: 'Highest HP (460) 6-leg siege beetle w/ acid mortar',
+    perk: 'Highest 460 HP heavy beetle with siege acid mortar',
     defaultDeck: ['tank-airlift', 'micro-nova', 'cluster-airburst', 'nano-repair', 'autocannon-pod', 'railcannon'],
   },
   {
@@ -693,8 +841,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: false,
     isAir: false,
     armor: 'light',
-    armorPen: 'heavy',
     maxHp: 285,
+    weaponName: 'Venom Stinger Barb',
+    armorPen: 'heavy',
     speedFx: 555,
     rangePx: 64,
     damage: 35,
@@ -704,10 +853,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'bullet',
     projectileColor: '#ebffb3',
     overkillsHusk: true,
-    calldownPct: 100,
-    squadAura: false,
     accent: '#ff66c4',
-    perk: 'High-velocity venom stinger bolts & ambush speed',
+    perk: 'High-velocity heavy-pen stinger bolts & ambush speed',
     defaultDeck: ['railcannon', 'cluster-airburst', 'emp-dome', 'recon-flare', 'micro-nova', 'nano-repair'],
   },
   {
@@ -721,8 +868,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: false,
     isAir: false,
     armor: 'medium',
-    armorPen: 'medium',
     maxHp: 315,
+    weaponName: 'Spore-Siphon Arc',
+    armorPen: 'medium',
     speedFx: 460,
     rangePx: 76,
     damage: 24,
@@ -732,10 +880,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'tesla-arc',
     projectileColor: '#9dff3b',
     overkillsHusk: false,
-    calldownPct: 90,
-    squadAura: true,
     accent: '#ff66c4',
-    perk: 'Bio-arc spore siphon & −10% Stratagem calldown',
+    perk: 'Long 76px bio-arc siphon & 128px throw reach',
     defaultDeck: ['emp-dome', 'nano-repair', 'tesla-spire', 'recon-flare', 'cluster-airburst', 'marine-pod'],
   },
 
@@ -751,8 +897,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: true,
     isAir: false,
     armor: 'heavy',
-    armorPen: 'heavy',
     maxHp: 410,
+    weaponName: 'Twin Rotary Autocannon',
+    armorPen: 'heavy',
     speedFx: 415,
     rangePx: 78,
     damage: 32,
@@ -762,10 +909,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'shell',
     projectileColor: '#ff9d3b',
     overkillsHusk: true,
-    calldownPct: 85,
-    squadAura: false,
     accent: '#ff9642',
-    perk: 'Heavy 2-layer forge mech, −15% calldown & Tank kit',
+    perk: 'Heavy 2-layer forge mech firing explosive shells',
     defaultDeck: ['autocannon-pod', 'tank-airlift', 'micro-nova', 'nano-repair', 'cluster-airburst', 'railcannon'],
   },
   {
@@ -779,8 +924,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: false,
     isAir: false,
     armor: 'light',
-    armorPen: 'medium',
     maxHp: 290,
+    weaponName: 'Twin Side-Blasters',
+    armorPen: 'medium',
     speedFx: 585,
     rangePx: 68,
     damage: 21,
@@ -790,10 +936,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'bullet',
     projectileColor: '#ffbe55',
     overkillsHusk: false,
-    calldownPct: 95,
-    squadAura: false,
     accent: '#ff9642',
-    perk: 'Fastest ground bike (585) with twin side-blasters',
+    perk: 'Fastest ground bike (585) w/ rapid twin blasters',
     defaultDeck: ['cluster-airburst', 'recon-flare', 'autocannon-pod', 'micro-nova', 'marine-pod', 'nano-repair'],
   },
   {
@@ -807,8 +951,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: false,
     isAir: false,
     armor: 'heavy',
-    armorPen: 'siege',
     maxHp: 430,
+    weaponName: 'Thermal Forge-Hammer',
+    armorPen: 'siege',
     speedFx: 430,
     rangePx: 46,
     damage: 44,
@@ -818,10 +963,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'shell',
     projectileColor: '#ff782b',
     overkillsHusk: true,
-    calldownPct: 90,
-    squadAura: false,
     accent: '#ff9642',
-    perk: 'Thermal forge-hammer shockwaves crush heavy armor',
+    perk: '430 HP heavy brawler with siege shockwave slams',
     defaultDeck: ['micro-nova', 'autocannon-pod', 'nano-repair', 'emp-dome', 'tank-airlift', 'cluster-airburst'],
   },
   {
@@ -835,8 +978,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: false,
     isAir: false,
     armor: 'medium',
-    armorPen: 'medium',
     maxHp: 310,
+    weaponName: 'Twin Drone Arc-Rifle',
+    armorPen: 'medium',
     speedFx: 465,
     rangePx: 74,
     damage: 23,
@@ -846,10 +990,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'tesla-arc',
     projectileColor: '#8eeeff',
     overkillsHusk: false,
-    calldownPct: 80,
-    squadAura: true,
     accent: '#ff9642',
-    perk: 'Fastest −20% Stratagem calldown & twin arc drones',
+    perk: 'Instant twin-drone arc fire & 126px throw reach',
     defaultDeck: ['autocannon-pod', 'tesla-spire', 'emp-dome', 'nano-repair', 'tank-airlift', 'recon-flare'],
   },
   {
@@ -863,8 +1005,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: false,
     isAir: false,
     armor: 'light',
-    armorPen: 'heavy',
     maxHp: 280,
+    weaponName: 'Scoped Rail-Carbine',
+    armorPen: 'heavy',
     speedFx: 505,
     rangePx: 92,
     damage: 34,
@@ -874,10 +1017,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'bullet',
     projectileColor: '#ffd666',
     overkillsHusk: true,
-    calldownPct: 100,
-    squadAura: false,
     accent: '#ff9642',
-    perk: 'Cyber-falcon grants 14-tile sight & 136px throw reach',
+    perk: '92px scoped carbine, 14-tile sight & 136px throw',
     defaultDeck: ['recon-flare', 'railcannon', 'cluster-airburst', 'marine-pod', 'autocannon-pod', 'nano-repair'],
   },
 
@@ -893,8 +1034,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: false,
     isAir: false,
     armor: 'medium',
-    armorPen: 'heavy',
     maxHp: 305,
+    weaponName: 'Void-Reaper Scythe',
+    armorPen: 'heavy',
     speedFx: 485,
     rangePx: 74,
     damage: 28,
@@ -904,10 +1046,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'void-lance',
     projectileColor: '#c87dff',
     overkillsHusk: true,
-    calldownPct: 100,
-    squadAura: false,
     accent: '#c87dff',
-    perk: 'Void-lance vaporizes Risen Husks & orbital kit',
+    perk: 'Heavy-pen void-lance vaporizes Risen Husks',
     defaultDeck: ['micro-nova', 'railcannon', 'emp-dome', 'tesla-spire', 'recon-flare', 'nano-repair'],
   },
   {
@@ -921,8 +1061,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: true,
     isAir: false,
     armor: 'heavy',
-    armorPen: 'siege',
     maxHp: 420,
+    weaponName: 'Void Soul-Cannon',
+    armorPen: 'siege',
     speedFx: 400,
     rangePx: 86,
     damage: 36,
@@ -932,10 +1073,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'void-lance',
     projectileColor: '#2df0b8',
     overkillsHusk: true,
-    calldownPct: 92,
-    squadAura: false,
     accent: '#c87dff',
-    perk: '4-leg 2-layer bone throne with siege soul-cannon',
+    perk: '420 HP 2-layer bone throne w/ 86px siege soul-beam',
     defaultDeck: ['railcannon', 'micro-nova', 'tank-airlift', 'tesla-spire', 'emp-dome', 'nano-repair'],
   },
   {
@@ -949,8 +1088,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: false,
     isAir: true,
     armor: 'light',
-    armorPen: 'heavy',
     maxHp: 275,
+    weaponName: 'Watcher Gaze Beam',
+    armorPen: 'heavy',
     speedFx: 530,
     rangePx: 84,
     damage: 31,
@@ -960,10 +1100,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'void-lance',
     projectileColor: '#2df0b8',
     overkillsHusk: true,
-    calldownPct: 95,
-    squadAura: false,
     accent: '#c87dff',
-    perk: 'Flying 4-winged Watcher eye with 138px throw reach',
+    perk: 'Flying 4-winged Watcher eye with 84px gaze beam',
     defaultDeck: ['recon-flare', 'railcannon', 'emp-dome', 'micro-nova', 'tesla-spire', 'nano-repair'],
   },
   {
@@ -977,8 +1115,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: false,
     isAir: false,
     armor: 'medium',
-    armorPen: 'medium',
     maxHp: 320,
+    weaponName: 'Soulfire Censer Bell',
+    armorPen: 'medium',
     speedFx: 455,
     rangePx: 72,
     damage: 25,
@@ -988,10 +1127,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'tesla-arc',
     projectileColor: '#d470ff',
     overkillsHusk: true,
-    calldownPct: 88,
-    squadAura: true,
     accent: '#c87dff',
-    perk: 'Swinging censer chains soulfire & −12% calldown',
+    perk: 'Fast soulfire arc bell purges Husks at 72px',
     defaultDeck: ['emp-dome', 'tesla-spire', 'cluster-airburst', 'nano-repair', 'micro-nova', 'recon-flare'],
   },
   {
@@ -1005,8 +1142,9 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     twoLayer: false,
     isAir: false,
     armor: 'heavy',
-    armorPen: 'siege',
     maxHp: 415,
+    weaponName: 'Runic Greatsword',
+    armorPen: 'siege',
     speedFx: 445,
     rangePx: 50,
     damage: 42,
@@ -1016,10 +1154,8 @@ export const HERO_CHASSIS: readonly HeroChassisDef[] = [
     projectileKind: 'void-lance',
     projectileColor: '#2df0b8',
     overkillsHusk: true,
-    calldownPct: 100,
-    squadAura: true,
     accent: '#c87dff',
-    perk: 'Runic greatsword cleaves bosses & inspires squad',
+    perk: '415 HP heavy champion cleaving bosses for 42 dmg',
     defaultDeck: ['micro-nova', 'marine-pod', 'emp-dome', 'railcannon', 'nano-repair', 'cluster-airburst'],
   },
 ]
@@ -1048,16 +1184,18 @@ export function isqrtInt(n: number): number {
   return x
 }
 
-/** Effective Stratagem throw/summon radius in world px (includes High Ground & Recon Flare orbital loft). */
+/** Effective Stratagem throw/summon radius in world px (includes Universal Passive, High Ground & Recon Flare orbital loft). */
 export function getEffectiveThrowRangePx(
   chassisId: HeroChassisId,
   onHighGround: boolean,
   stratagemId: StratagemId,
+  passiveId: PassiveModId = 'command-aura',
 ): number {
   const ch = CHASSIS_BY_ID[chassisId]
+  const passive = PASSIVE_BY_ID[passiveId]
   const highGroundBonus = onHighGround ? HIGH_GROUND_THROW_BONUS_PX : 0
   const flareBonus = stratagemId === 'recon-flare' ? RECON_FLARE_RANGE_BONUS_PX : 0
-  return ch.throwRangePx + highGroundBonus + flareBonus
+  return ch.throwRangePx + passive.throwBonusPx + highGroundBonus + flareBonus
 }
 
 /** Deterministic integer clamp of a Stratagem drop target onto the Hero's summon/throw circle. */

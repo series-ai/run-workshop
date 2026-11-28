@@ -4,7 +4,7 @@ import { BattleCanvas, type DragTargetPreview } from './render/BattleCanvas'
 import { createHotfSyncplaySession, type HotfSyncplaySession } from './sim/runtime'
 import { generateSectorMap } from './sim/sectorGen'
 import { EMPTY_INPUT, type HeroesFallInput, type HeroesFallState } from './sim/step'
-import { SIM_TICK_RATE, type HeroChassisId, type StratagemId } from './sim/stratagems'
+import { SIM_TICK_RATE, type HeroChassisId, type PassiveModId, type StratagemId } from './sim/stratagems'
 import { HudOverlay } from './ui/HudOverlay'
 import { hasSeenTutorial, markTutorialSeen, TUTORIAL_STEP_COUNT } from './ui/TutorialOverlay'
 
@@ -13,6 +13,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null)
   const [theme, setTheme] = useState<PlanetThemeId>('temperate')
   const [chassis, setChassis] = useState<HeroChassisId>('marshal')
+  const [passive, setPassive] = useState<PassiveModId>('command-aura')
   const [seed, setSeed] = useState<number>(17)
   const [paused, setPaused] = useState(false)
   const [zoom, setZoom] = useState<number>(() => (typeof window !== 'undefined' && window.innerWidth < 640 ? 1.5 : 2))
@@ -83,10 +84,10 @@ export function App() {
     [catalog, theme, seed],
   )
 
-  // Initialize deterministic SyncPlay session whenever sector/chassis changes
+  // Initialize deterministic SyncPlay session whenever sector/chassis/passive changes
   useEffect(() => {
     if (!sector) return
-    const sess = createHotfSyncplaySession(sector, chassis, 3)
+    const sess = createHotfSyncplaySession(sector, chassis, 3, passive)
     sessionRef.current = sess
     const init = sess.getState()
     stateRef.current = init
@@ -96,7 +97,7 @@ export function App() {
     cameraRef.current.x = sector.dropzone.x + 28
     cameraRef.current.y = sector.dropzone.y
     cameraRef.current.manualUntil = 0
-  }, [sector, chassis])
+  }, [sector, chassis, passive])
 
   // Fixed 30 Hz SyncPlay simulation tick loop
   useEffect(() => {
@@ -246,6 +247,7 @@ export function App() {
         canvasRef={canvasRef}
         theme={theme}
         chassis={chassis}
+        passive={passive}
         paused={paused}
         zoom={zoom}
         armedSlot={armedSlot}
@@ -253,6 +255,7 @@ export function App() {
         tutorialStep={tutorialStep}
         onSelectTheme={setTheme}
         onSelectChassis={setChassis}
+        onSelectPassive={setPassive}
         onTogglePause={() => setPaused((p) => !p)}
         onCycleZoom={() => setZoom((z) => (z === 1.5 ? 2 : z === 2 ? 3 : 1.5))}
         onRestart={() => setSeed((s) => s + 1)}

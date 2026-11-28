@@ -12,6 +12,8 @@ import {
   HERO_FACTIONS,
   HEROES_BY_FACTION,
   HIGH_GROUND_THROW_BONUS_PX,
+  PASSIVE_BY_ID,
+  PASSIVE_MODS,
   RECON_FLARE_RANGE_BONUS_PX,
   STRATAGEM_BY_ID,
 } from '../stratagems'
@@ -173,5 +175,45 @@ describe('Heroes of the Fall — 96x64 Cohesive WFC, Stratagems, Fog of War & Sy
     expect(novaBeacon.y).toBe(expected.y)
     const dist = Math.hypot(novaBeacon.x - throwInfo.originX, novaBeacon.y - throwInfo.originY)
     expect(dist).toBeLessThanOrEqual(throwInfo.rangePx + 1)
+  })
+
+  it('separates Hero intrinsic attack/HP/armor from the universal Passive Slot equippable on any Hero', () => {
+    const sector = generateSectorMap('tundra', 19, MOCK_OBJECTS)
+    expect(PASSIVE_MODS.length).toBe(6)
+
+    // 1. Reactive Plating (+80 HP & out-of-combat regen) works on a fragile Ghost Sniper
+    const ghostBase = CHASSIS_BY_ID['ghost-sniper']
+    let stPlate = createInitialGameState(sector, 'ghost-sniper', 0, 'nano-plating')
+    const ghostHero = stPlate.units.find((u) => u.kind === 'hero')!
+    expect(ghostHero.maxHp).toBe(ghostBase.maxHp + PASSIVE_BY_ID['nano-plating'].bonusHp)
+    expect(ghostHero.armor).toBe(ghostBase.armor)
+
+    // 2. Servo-Thrower (+28px throw range) stacks on any Hero
+    const baseThrow = getEffectiveThrowRangePx('ravager-beetle', false, 'micro-nova', 'command-aura')
+    const boostedThrow = getEffectiveThrowRangePx('ravager-beetle', false, 'micro-nova', 'servo-arm')
+    expect(boostedThrow).toBe(baseThrow + PASSIVE_BY_ID['servo-arm'].throwBonusPx)
+
+    // 3. Kinetic Stride (+2.0 starting charge) & Orbital Relay (-20% calldown) apply cleanly
+    const stStride = createInitialGameState(sector, 'abyssal-seraph', 0, 'thruster-pack')
+    expect(stStride.seats[0]!.charge).toBe(750)
+
+    let stRelay = createInitialGameState(sector, 'marshal', 0, 'fast-uplink')
+    stRelay = { ...stRelay, seats: [{ ...stRelay.seats[0]!, charge: 1000 }] }
+    stRelay = stepHeroesFall(
+      stRelay,
+      [{ moveX: -1, moveY: -1, playCardSlot: 3, targetX: sector.dropzone.x + 20, targetY: sector.dropzone.y }],
+      sector,
+    )
+    const nova = stRelay.beacons.find((b) => b.stratagemId === 'micro-nova')!
+    expect(nova.totalTicks).toBe(Math.trunc((STRATAGEM_BY_ID['micro-nova'].calldownTicks * 80) / 100))
+
+    // 4. SyncPlay determinism holds with any Hero + Universal Passive combination
+    const sessA = createHotfSyncplaySession(sector, 'ravager-beetle', 2, 'overcharge-core')
+    const sessB = createHotfSyncplaySession(sector, 'ravager-beetle', 2, 'overcharge-core')
+    for (let f = 0; f < 60; f++) {
+      sessA.stepWithLocalInput(EMPTY_INPUT)
+      sessB.stepWithLocalInput(EMPTY_INPUT)
+    }
+    expect(sessA.getState().runningChecksum).toBe(sessB.getState().runningChecksum)
   })
 })

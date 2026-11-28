@@ -8,15 +8,18 @@ import {
   HERO_FACTIONS,
   HEROES_BY_FACTION,
   MAX_CHARGE,
+  PASSIVE_BY_ID,
+  PASSIVE_MODS,
   SIM_TICK_RATE,
   STRATAGEM_BY_ID,
   type HeroChassisId,
   type HeroFactionId,
+  type PassiveModId,
   type StratagemId,
 } from '../sim/stratagems'
 import type { DragTargetPreview } from '../render/BattleCanvas'
 import { useSpriteBatch } from '../spriteCache'
-import { BiomeIcon, BrandMark, FactionIcon, HudIcon, StratagemIcon } from './Icons'
+import { BiomeIcon, BrandMark, FactionIcon, HudIcon, PassiveIcon, StratagemIcon } from './Icons'
 import { TutorialOverlay } from './TutorialOverlay'
 
 /** Crisp nearest-neighbor 2x pixel-art preview of a Hero Commander's SE idle frame. */
@@ -48,6 +51,7 @@ interface HudOverlayProps {
   readonly canvasRef: React.MutableRefObject<HTMLCanvasElement | null>
   readonly theme: PlanetThemeId
   readonly chassis: HeroChassisId
+  readonly passive: PassiveModId
   readonly paused: boolean
   readonly zoom: number
   readonly armedSlot: number | null
@@ -56,6 +60,7 @@ interface HudOverlayProps {
   readonly tutorialStep: number | null
   readonly onSelectTheme: (t: PlanetThemeId) => void
   readonly onSelectChassis: (c: HeroChassisId) => void
+  readonly onSelectPassive: (p: PassiveModId) => void
   readonly onTogglePause: () => void
   readonly onCycleZoom: () => void
   readonly onRestart: () => void
@@ -106,6 +111,7 @@ export function HudOverlay({
   canvasRef,
   theme,
   chassis,
+  passive,
   paused,
   zoom,
   armedSlot,
@@ -113,6 +119,7 @@ export function HudOverlay({
   tutorialStep,
   onSelectTheme,
   onSelectChassis,
+  onSelectPassive,
   onTogglePause,
   onCycleZoom,
   onRestart,
@@ -419,22 +426,65 @@ export function HudOverlay({
                       className={`md-opt md-hero-row ${chassis === ch.id ? 'active' : ''}`}
                       style={{ '--chassis-accent': ch.accent } as React.CSSProperties}
                       onClick={() => onSelectChassis(ch.id)}
-                      title={`${ch.name} (${ch.factionName}) · Throw ${ch.throwRangePx}px · ${ch.perk}`}
+                      title={`${ch.name} · ${ch.weaponName} (${ch.damage} dmg) · ${ch.maxHp} HP · ${ch.armor.toUpperCase()} armor`}
                       aria-pressed={chassis === ch.id}
                     >
                       <HeroSpriteThumb entry={unitEntry} img={img} />
                       <span className="md-hero-meta">
                         <span className="md-hero-name">{ch.shortName}</span>
-                        <span className="md-hero-faction">{ch.roleTag}</span>
+                        <span className="md-hero-faction">{ch.weaponName}</span>
                       </span>
-                      <span className="md-hero-range tnum">{ch.throwRangePx}px</span>
+                      <span className="md-hero-range tnum">{ch.maxHp}hp</span>
                     </button>
                   )
                 })}
               </div>
-              <p className="md-hero-perk">
-                <b>{CHASSIS_BY_ID[chassis].name}</b> · {CHASSIS_BY_ID[chassis].perk}
-              </p>
+
+              {(() => {
+                const activeHero = CHASSIS_BY_ID[chassis]
+                const activePassive = PASSIVE_BY_ID[passive]
+                const effDmg = Math.trunc((activeHero.damage * activePassive.damagePct) / 100)
+                const effHp = activeHero.maxHp + activePassive.bonusHp
+                return (
+                  <>
+                    <div className="md-hero-kit">
+                      <div className="md-kit-cell">
+                        <span className="md-kit-k">Attack</span>
+                        <span className="md-kit-v tnum">{effDmg} dmg</span>
+                      </div>
+                      <div className="md-kit-cell">
+                        <span className="md-kit-k">HP</span>
+                        <span className="md-kit-v tnum">{effHp}</span>
+                      </div>
+                      <div className="md-kit-cell">
+                        <span className="md-kit-k">Armor</span>
+                        <span className="md-kit-v">{activeHero.armor.toUpperCase()}</span>
+                      </div>
+                    </div>
+
+                    <span className="md-label">Passive slot (universal)</span>
+                    <div className="md-grid passive-grid">
+                      {PASSIVE_MODS.map((pm) => (
+                        <button
+                          key={pm.id}
+                          type="button"
+                          className={`md-opt md-passive ${passive === pm.id ? 'active' : ''}`}
+                          style={{ '--chassis-accent': pm.accent } as React.CSSProperties}
+                          onClick={() => onSelectPassive(pm.id)}
+                          title={`${pm.name}: ${pm.summary}`}
+                          aria-pressed={passive === pm.id}
+                        >
+                          <PassiveIcon id={pm.id} size={12} />
+                          <span>{pm.shortName}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <p className="md-hero-perk">
+                      <b>{activePassive.name}</b> · {activePassive.summary}
+                    </p>
+                  </>
+                )
+              })()}
 
               <div className="md-actions">
                 <button

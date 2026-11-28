@@ -25,15 +25,18 @@ import {
   CHASSIS_BY_ID,
   clampStratagemTarget,
   getEffectiveThrowRangePx,
-  HERO_CHASSIS,
   HERO_FACTIONS,
   HEROES_BY_FACTION,
   isqrtInt,
   MAX_CHARGE,
+  PASSIVE_BY_ID,
+  PASSIVE_MODS,
   SIM_TICK_RATE,
+  stepUpArmorPen,
   STRATAGEM_BY_ID,
   type ArmorTier,
   type HeroChassisId,
+  type PassiveModId,
   type StratagemId,
 } from './stratagems'
 
@@ -65,6 +68,8 @@ export interface SeatState {
   readonly seatIndex: number
   readonly isBot: boolean
   readonly chassis: HeroChassisId
+  /** Universal passive slot equippable on ANY Hero */
+  readonly passive: PassiveModId
   readonly heroUnitId: number
   readonly respawnTicks: number
   /** Orbital Charge in fixed-point hundredths (0..1000 = 0.0..10.0) */
@@ -114,6 +119,7 @@ export interface SimUnit {
   readonly atkCd: number
   readonly atkAnim: number
   readonly hitFlash: number
+  readonly lastDamagedFrame: number
   readonly empStunTicks: number
   readonly markedTicks: number
   readonly lifespanTicks: number // -1 = permanent
@@ -248,6 +254,7 @@ export function resolveHeroThrowInfo(
 ): HeroThrowInfo {
   const seat = state.seats[seatIndex]
   const chassisId: HeroChassisId = seat?.chassis ?? 'marshal'
+  const passiveId: PassiveModId = seat?.passive ?? 'command-aura'
   const ownHero = seat ? state.units.find((u) => u.id === seat.heroUnitId && u.hp > 0) : undefined
   const fallbackHero = ownHero ?? state.units.find((u) => u.team === 'ally' && u.kind === 'hero' && u.hp > 0)
   const originX = fallbackHero ? fallbackHero.xFx >> 8 : (seat?.rallyX ?? sector.dropzone.x)
@@ -258,7 +265,7 @@ export function resolveHeroThrowInfo(
   return {
     originX,
     originY,
-    rangePx: getEffectiveThrowRangePx(chassisId, onHighGround, stratagemId),
+    rangePx: getEffectiveThrowRangePx(chassisId, onHighGround, stratagemId, passiveId),
     onHighGround,
     isOrbitalLoft: stratagemId === 'recon-flare',
     heroAlive: Boolean(ownHero),
@@ -290,7 +297,8 @@ function computeStateChecksum(state: Omit<HeroesFallState, 'runningChecksum'>): 
   h = Math.imul(h ^ state.monolithsRemaining ^ (state.extractTicksLeft << 4), 0x01000193) >>> 0
   h = Math.imul(h ^ state.units.length ^ (state.husks.length << 8) ^ (state.beacons.length << 12), 0x01000193) >>> 0
   for (const s of state.seats) {
-    h = Math.imul(h ^ s.charge ^ (s.kills << 10) ^ s.heroUnitId, 0x01000193) >>> 0
+    const pIdx = PASSIVE_MODS.findIndex((p) => p.id === s.passive)
+    h = Math.imul(h ^ s.charge ^ (s.kills << 10) ^ s.heroUnitId ^ ((pIdx + 1) << 20), 0x01000193) >>> 0
   }
   for (const u of state.units) {
     h = Math.imul(h ^ u.id ^ (u.xFx >> 4) ^ (u.yFx >> 4) ^ (u.hp << 1), 0x01000193) >>> 0
@@ -329,6 +337,7 @@ export function createInitialGameState(
   sector: GeneratedSector,
   playerChassis: HeroChassisId = 'marshal',
   coopBotCount = 3,
+  playerPassive: PassiveModId = 'command-aura',
 ): HeroesFallState {
   let nextId = 1
   // Pick 3 Co-Op bot allies from other factions using deterministic seed rotation so squads stay diverse!
@@ -349,19 +358,23 @@ export function createInitialGameState(
   const dz = sector.dropzone
   for (let s = 0; s < seatCount; s++) {
     const ch = CHASSIS_BY_ID[chassisOrder[s]!]
+    const passiveId: PassiveModId = s === 0 ? playerPassive : PASSIVE_MODS[(sector.seed + s) % PASSIVE_MODS.length]!.id
+    const passive = PASSIVE_BY_ID[passiveId]
     const ox = (s % 2) * 20 - 10
     const oy = ((s >> 1) * 20) - 10
     const hx = dz.x + ox
     const hy = dz.y + oy
     const heroId = nextId++
+    const heroMaxHp = ch.maxHp + passive.bonusHp
 
     seats.push({
       seatIndex: s,
       isBot: s > 0,
       chassis: ch.id,
+      passive: passiveId,
       heroUnitId: heroId,
       respawnTicks: 0,
-      charge: 550, // Start with 5.5 Orbital Charge so players can drop a Stratagem right away!
+      charge: Math.min(MAX_CHARGE, 550 + passive.startChargeBonus),
       hand: [ch.defaultDeck[0], ch.defaultDeck[1], ch.defaultDeck[2], ch.defaultDeck[3]],
       cycle: [ch.defaultDeck[4], ch.defaultDeck[5]],
       cardCooldowns: {},
@@ -383,13 +396,14 @@ export function createInitialGameState(
       armor: ch.armor,
       xFx: hx * FX,
       yFx: hy * FX,
-      hp: ch.maxHp,
-      maxHp: ch.maxHp,
+      hp: heroMaxHp,
+      maxHp: heroMaxHp,
       hullDir: 2,
       turretDir: 2,
       atkCd: 5,
       atkAnim: 0,
       hitFlash: 0,
+      lastDamagedFrame: -999,
       empStunTicks: 0,
       markedTicks: 0,
       lifespanTicks: -1,
@@ -420,6 +434,7 @@ export function createInitialGameState(
         atkCd: 6 + t * 3,
         atkAnim: 0,
         hitFlash: 0,
+        lastDamagedFrame: -999,
         empStunTicks: 0,
         markedTicks: 0,
         lifespanTicks: -1,
@@ -489,6 +504,7 @@ export function createInitialGameState(
         atkCd: 15,
         atkAnim: 0,
         hitFlash: 0,
+        lastDamagedFrame: -999,
         empStunTicks: 0,
         markedTicks: 0,
         lifespanTicks: -1,
@@ -527,6 +543,7 @@ export function createInitialGameState(
       atkCd: 12,
       atkAnim: 0,
       hitFlash: 0,
+      lastDamagedFrame: -999,
       empStunTicks: 0,
       markedTicks: 0,
       lifespanTicks: -1,
@@ -575,7 +592,10 @@ export function createInitialGameState(
     .map((u) => ({
       tx: (u.xFx >> 8) >> 3,
       ty: (u.yFx >> 8) >> 3,
-      radiusTiles: u.kind === 'hero' ? CHASSIS_BY_ID[seats[u.seatIndex]!.chassis].sightTiles : 7,
+      radiusTiles:
+        u.kind === 'hero'
+          ? CHASSIS_BY_ID[seats[u.seatIndex]!.chassis].sightTiles + PASSIVE_BY_ID[seats[u.seatIndex]!.passive].sightBonusTiles
+          : 7,
     }))
   const initFog = computeCoopFog(sector, new Uint8Array((MAP_TILES_W * MAP_TILES_H) >> 3), emitters)
 
@@ -774,6 +794,7 @@ export function stepHeroesFall(
       atkCd: 10,
       atkAnim: 0,
       hitFlash: 0,
+      lastDamagedFrame: -999,
       empStunTicks: 0,
       markedTicks: 0,
       lifespanTicks: -1,
@@ -785,7 +806,9 @@ export function stepHeroesFall(
   // 1. Process Seat Regeneration, Respawns, and Clash Royale Card Inputs
   for (let sIdx = 0; sIdx < seats.length; sIdx++) {
     const seat = seats[sIdx]!
-    seat.charge = Math.min(MAX_CHARGE, seat.charge + CHARGE_PER_TICK)
+    const seatPassive = PASSIVE_BY_ID[seat.passive]
+    const chargeGain = CHARGE_PER_TICK + ((prev.frame & 1) === 1 ? seatPassive.extraChargeOnOddTick : 0)
+    seat.charge = Math.min(MAX_CHARGE, seat.charge + chargeGain)
     for (const key of Object.keys(seat.cardCooldowns)) {
       const rem = (seat.cardCooldowns[key] ?? 0) - 1
       if (rem <= 0) delete seat.cardCooldowns[key]
@@ -800,6 +823,7 @@ export function stepHeroesFall(
       } else if (reinforceCharges > 0) {
         reinforceCharges--
         const ch = CHASSIS_BY_ID[seat.chassis]
+        const heroMaxHp = ch.maxHp + seatPassive.bonusHp
         const anchor = units.find((u) => u.team === 'ally' && u.kind === 'hero')
         const rx = anchor ? (anchor.xFx >> 8) - 16 : sector.dropzone.x
         const ry = anchor ? (anchor.yFx >> 8) : sector.dropzone.y
@@ -816,13 +840,14 @@ export function stepHeroesFall(
           armor: ch.armor,
           xFx: Math.max(20, Math.min(WORLD_W - 20, rx)) * FX,
           yFx: Math.max(20, Math.min(WORLD_H - 20, ry)) * FX,
-          hp: ch.maxHp,
-          maxHp: ch.maxHp,
+          hp: heroMaxHp,
+          maxHp: heroMaxHp,
           hullDir: 2,
           turretDir: 2,
           atkCd: 6,
           atkAnim: 0,
           hitFlash: 0,
+          lastDamagedFrame: prev.frame,
           empStunTicks: 0,
           markedTicks: 0,
           lifespanTicks: -1,
@@ -880,7 +905,7 @@ export function stepHeroesFall(
         )
         const tx = clamped.x
         const ty = clamped.y
-        const calldown = ((def.calldownTicks * CHASSIS_BY_ID[seat.chassis].calldownPct) / 100) | 0
+        const calldown = ((def.calldownTicks * seatPassive.calldownPct) / 100) | 0
         beacons.push({
           id: nextId++,
           seatIndex: sIdx,
@@ -927,6 +952,7 @@ export function stepHeroesFall(
           if (def.friendlyFire === 'lethal') {
             u.hp -= Math.floor((dmg * 65) / 100)
             u.hitFlash = 8
+            u.lastDamagedFrame = prev.frame
             if (seat) seat.friendlyFireHits++
             events.push({ kind: 'ff-warn', x: u.xFx >> 8, y: (u.yFx >> 8) - 10, text: 'FRIENDLY FIRE!' })
           }
@@ -1033,6 +1059,7 @@ export function stepHeroesFall(
         atkCd: 6,
         atkAnim: 0,
         hitFlash: 0,
+        lastDamagedFrame: -999,
         empStunTicks: 0,
         markedTicks: 0,
         lifespanTicks: 35 * SIM_TICK_RATE,
@@ -1062,6 +1089,7 @@ export function stepHeroesFall(
             atkCd: 5,
             atkAnim: 0,
             hitFlash: 0,
+            lastDamagedFrame: -999,
             empStunTicks: 0,
             markedTicks: 0,
             lifespanTicks: -1,
@@ -1091,6 +1119,7 @@ export function stepHeroesFall(
         atkCd: 8,
         atkAnim: 0,
         hitFlash: 0,
+        lastDamagedFrame: -999,
         empStunTicks: 0,
         markedTicks: 0,
         lifespanTicks: 45 * SIM_TICK_RATE,
@@ -1178,6 +1207,7 @@ export function stepHeroesFall(
           st.atkCd = 36
           target.hp -= 16
           target.hitFlash = 6
+          target.lastDamagedFrame = prev.frame
           projectiles.push({
             id: nextId++,
             team: 'eldritch',
@@ -1327,27 +1357,33 @@ export function stepHeroesFall(
     let armorPen: ArmorTier = 'light'
 
     if (u.kind === 'hero') {
-      const ch = CHASSIS_BY_ID[seats[u.seatIndex]!.chassis]
+      const seat = seats[u.seatIndex]!
+      const ch = CHASSIS_BY_ID[seat.chassis]
+      const passive = PASSIVE_BY_ID[seat.passive]
       rangePx = ch.rangePx
-      speedFx = ch.speedFx
-      damage = ch.damage
+      speedFx = Math.trunc((ch.speedFx * passive.speedPct) / 100)
+      damage = Math.trunc((ch.damage * passive.damagePct) / 100)
       atkPeriod = ch.atkPeriod
-      armorPen = ch.armorPen
+      armorPen = passive.penStepUp ? stepUpArmorPen(ch.armorPen) : ch.armorPen
+      // Reactive Plating universal passive: +6 HP/s out of combat (3s without taking damage)
+      if (passive.regenPerHalfSec > 0 && prev.frame % 15 === 0 && u.hp < u.maxHp && prev.frame - u.lastDamagedFrame >= 90) {
+        u.hp = Math.min(u.maxHp, u.hp + passive.regenPerHalfSec)
+      }
     } else if (u.kind === 'trooper') {
       rangePx = 58
       speedFx = 390
       damage = 11
-      // Command Aura perk: +20% fire rate for nearby allied troopers!
+      // Tactical Cadence universal passive: +25% fire rate for nearby allied troopers!
       const nearCommander =
         u.seatIndex >= 0 &&
-        CHASSIS_BY_ID[seats[u.seatIndex]!.chassis].squadAura &&
+        PASSIVE_BY_ID[seats[u.seatIndex]!.passive].squadAura &&
         units.some(
           (h) =>
             h.id === seats[u.seatIndex]!.heroUnitId &&
             h.hp > 0 &&
-            ((h.xFx >> 8) - ux) * ((h.xFx >> 8) - ux) + ((h.yFx >> 8) - uy) * ((h.yFx >> 8) - uy) <= 64 * 64,
+            ((h.xFx >> 8) - ux) * ((h.xFx >> 8) - ux) + ((h.yFx >> 8) - uy) * ((h.yFx >> 8) - uy) <= 68 * 68,
         )
-      atkPeriod = nearCommander ? 15 : 19
+      atkPeriod = nearCommander ? 14 : 19
       armorPen = 'light'
     } else if (u.kind === 'tank') {
       rangePx = 88
@@ -1506,6 +1542,7 @@ export function stepHeroesFall(
           } else if (rangePx <= 16 && targetU) {
             targetU.hp -= damage
             targetU.hitFlash = 6
+            targetU.lastDamagedFrame = prev.frame
           } else if (targetHusk) {
             targetHusk.hp -= damage
             projectiles.push({
@@ -1549,6 +1586,7 @@ export function stepHeroesFall(
                   : u.kind === 'tank'
                     ? '#ff9d3b'
                     : '#ffe17a'
+            const heroPassive = u.kind === 'hero' && u.seatIndex >= 0 ? PASSIVE_BY_ID[seats[u.seatIndex]!.passive] : null
             const isInstantBeam = projKind === 'void-lance' || projKind === 'tesla-arc'
             projectiles.push({
               id: nextId++,
@@ -1564,7 +1602,7 @@ export function stepHeroesFall(
               damage,
               armorPen,
               color: projColor,
-              overkillsHusk: u.kind === 'tank' || Boolean(heroDef?.overkillsHusk),
+              overkillsHusk: u.kind === 'tank' || Boolean(heroDef?.overkillsHusk) || Boolean(heroPassive?.overkillsHusk),
             })
           }
         }
@@ -1602,6 +1640,7 @@ export function stepHeroesFall(
           u.hp = Math.min(u.hp, -60) // Vaporizes Risen Protocol husk!
         }
         u.hitFlash = 5
+        u.lastDamagedFrame = prev.frame
         hit = true
         if (p.kind !== 'shell') break
       }
@@ -1684,6 +1723,7 @@ export function stepHeroesFall(
           atkCd: 15,
           atkAnim: 0,
           hitFlash: 8,
+          lastDamagedFrame: prev.frame,
           empStunTicks: 0,
           markedTicks: 0,
           lifespanTicks: -1,
@@ -1717,7 +1757,10 @@ export function stepHeroesFall(
       emitters.push({
         tx: (u.xFx >> 8) >> 3,
         ty: (u.yFx >> 8) >> 3,
-        radiusTiles: u.kind === 'hero' ? CHASSIS_BY_ID[seats[u.seatIndex]!.chassis].sightTiles : 7,
+        radiusTiles:
+        u.kind === 'hero'
+          ? CHASSIS_BY_ID[seats[u.seatIndex]!.chassis].sightTiles + PASSIVE_BY_ID[seats[u.seatIndex]!.passive].sightBonusTiles
+          : 7,
       })
     }
     for (const st of structures) {

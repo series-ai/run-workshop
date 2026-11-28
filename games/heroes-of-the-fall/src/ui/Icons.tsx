@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { PlanetThemeId } from '../catalog'
-import type { HeroFactionId, StratagemId } from '../sim/stratagems'
+import type { HeroFactionId, PassiveModId, StratagemId } from '../sim/stratagems'
 
 /**
  * Custom geometric inline SVG icon set for the Heroes of the Fall tactical console.
@@ -354,6 +354,63 @@ export function FactionIcon({ id, size = 14, className }: { readonly id: HeroFac
   return (
     <svg className={className} width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
       {FACTION_PATHS[id]}
+    </svg>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Universal Passive Mod icons (16x16 viewBox)                        */
+/* ------------------------------------------------------------------ */
+
+const PASSIVE_PATHS: Record<PassiveModId, ReactNode> = {
+  // Tactical Cadence: twin forward chevron pulse
+  'command-aura': (
+    <>
+      <path d="M2.5 4.5 7 8l-4.5 3.5M8.5 4.5 13 8l-4.5 3.5" {...S} strokeWidth={1.7} />
+    </>
+  ),
+  // Orbital Relay: satellite dish + downlink waves
+  'fast-uplink': (
+    <>
+      <path d="M8 2v9M5 8l3 3 3-3" {...S} strokeWidth={1.6} />
+      <path d="M3 13.5h10M4.5 3.5a5 5 0 0 1 7 0" {...S} strokeWidth={1.2} />
+    </>
+  ),
+  // Servo-Thrower: parabolic throw arc + target ring
+  'servo-arm': (
+    <>
+      <path d="M2 12.5Q8 2.5 13.5 9.5" {...S} strokeWidth={1.5} />
+      <circle cx="13.5" cy="11" r="2" fill="currentColor" stroke="none" />
+      <path d="M1.5 14h4" {...S} strokeWidth={1.4} />
+    </>
+  ),
+  // Reactive Plating: armored hex shield + repair cross
+  'nano-plating': (
+    <>
+      <path d="M8 1.5 14 4.5v5c0 2.6-2.5 4.5-6 5.5-3.5-1-6-2.9-6-5.5v-5z" {...S} strokeWidth={1.3} />
+      <path d="M8 5.2v5.6M5.2 8h5.6" {...S} strokeWidth={1.6} />
+    </>
+  ),
+  // Overcharge Rounds: jagged piercing bolt
+  'overcharge-core': (
+    <>
+      <path d="M1.5 8h9M7.5 4.5 11.5 8l-4 3.5" {...S} strokeWidth={1.7} />
+      <path d="M13 3.5v9" {...S} strokeWidth={1.6} />
+    </>
+  ),
+  // Kinetic Stride: winged boot / speed streak
+  'thruster-pack': (
+    <>
+      <path d="M1.5 5h6M3 8h7M1.5 11h5" {...S} strokeWidth={1.4} />
+      <path d="M9.5 3.5 14.5 8l-5 4.5z" fill="currentColor" stroke="none" />
+    </>
+  ),
+}
+
+export function PassiveIcon({ id, size = 13, className }: { readonly id: PassiveModId; readonly size?: number; readonly className?: string }) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      {PASSIVE_PATHS[id]}
     </svg>
   )
 }

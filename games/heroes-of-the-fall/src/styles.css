@@ -655,6 +655,63 @@ svg {
   color: #fff;
 }
 
+.md-hero-kit {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.md-kit-cell {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.md-kit-k {
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.md-kit-v {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #f4f8ff;
+}
+
+.md-grid.passive-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.md-opt.md-passive {
+  flex-direction: column;
+  gap: 2px;
+  height: 36px;
+  padding: 3px 4px;
+  font-size: 9px;
+}
+
+.md-opt.md-passive svg {
+  color: var(--chassis-accent, var(--cyan));
+  opacity: 0.82;
+}
+
+.md-opt.md-passive.active {
+  border-color: color-mix(in srgb, var(--chassis-accent, var(--cyan)) 55%, transparent);
+  background: color-mix(in srgb, var(--chassis-accent, var(--cyan)) 14%, transparent);
+}
+
+.md-opt.md-passive.active svg {
+  opacity: 1;
+}
+
 .md-opt,
 .md-btn {
   display: flex;

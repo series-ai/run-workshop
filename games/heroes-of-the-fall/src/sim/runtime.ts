@@ -27,7 +27,7 @@ import {
   type HeroesFallInput,
   type HeroesFallState,
 } from './step'
-import { SIM_TICK_RATE, type HeroChassisId } from './stratagems'
+import { SIM_TICK_RATE, type HeroChassisId, type PassiveModId } from './stratagems'
 
 interface SerializedHeroesFallState extends Omit<HeroesFallState, 'fogExplored' | 'fogLive'> {
   readonly fogExploredB64: string
@@ -67,14 +67,16 @@ export function createHeroesFallRuntime(
   sector: GeneratedSector,
   playerChassis: HeroChassisId = 'marshal',
   coopBotCount = 3,
+  playerPassive: PassiveModId = 'command-aura',
 ) {
-  let current: HeroesFallState = createInitialGameState(sector, playerChassis, coopBotCount)
+  let current: HeroesFallState = createInitialGameState(sector, playerChassis, coopBotCount, playerPassive)
   const configBytes = encodeUtf8(
     JSON.stringify({
       game: 'heroes-of-the-fall',
       seed: sector.seed,
       theme: sector.theme,
       playerChassis,
+      playerPassive,
       coopBotCount,
     }),
   )
@@ -130,8 +132,9 @@ export function createHotfSyncplaySession(
   sector: GeneratedSector,
   playerChassis: HeroChassisId = 'marshal',
   coopBotCount = 3,
+  playerPassive: PassiveModId = 'command-aura',
 ): HotfSyncplaySession {
-  const runtime = createHeroesFallRuntime(sector, playerChassis, coopBotCount)
+  const runtime = createHeroesFallRuntime(sector, playerChassis, coopBotCount, playerPassive)
   const session = createSyncplaySession<HeroesFallState, HeroesFallInput, unknown, HeroesFallState>(runtime, {
     playerCount: 1 + coopBotCount,
     defaultInput: EMPTY_INPUT,
