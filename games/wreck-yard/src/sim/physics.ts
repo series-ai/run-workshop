@@ -200,9 +200,11 @@ export const LAVA_FLUID_CONFIG: PhysicsFluidInput3D = {
     maxX: meters(LAVA_BOUNDS.max[0]), maxY: meters(LAVA_BOUNDS.max[1]), maxZ: meters(LAVA_BOUNDS.max[2]),
   },
   surfacePlane: { normal: { x: 0, y: 1, z: 0 }, offset: meters(LAVA.surfaceY) },
-  density: kilogramsPerCubicMeter(1.15),
-  linearDragPerSecond: perSecond(8),
-  angularDragPerSecond: perSecond(6),
+  // Molten basalt is ~2.7x denser than water and very viscous, so crates, tires, and concrete
+  // sit high on top of the surface and melt down into it rather than sinking to the basin floor.
+  density: kilogramsPerCubicMeter(2.7),
+  linearDragPerSecond: perSecond(14),
+  angularDragPerSecond: perSecond(10),
 };
 
 const STATS_CACHE = new WeakMap<Uint8Array, VoxelStats>();

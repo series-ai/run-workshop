@@ -387,4 +387,44 @@ describe('lava with native physics', () => {
     expect(sim.state.players[0]!.grab?.bodyId).toBe(source.id);
     expectValidMotion(sim, source);
   });
+
+  it('buoys crates and concrete high on top of dense lava while melting them from underneath', () => {
+    const sim = fixtureSim();
+    const dims = { x: 10, y: 10, z: 10 };
+    const halfH = dims.y * VOXEL_SIZE / 2;
+    const crate: YardBody = {
+      id: 'lava-float-crate', label: 'Crate', material: 'wood', dims,
+      voxels: new Uint8Array(dims.x * dims.y * dims.z).fill(2),
+      motion: 'dynamic', buoyancy: 0.2, anchorFaces: [], impactCooldownUntil: 0, heat: null,
+    };
+    const concrete: YardBody = {
+      id: 'lava-float-concrete', label: 'Concrete', material: 'concrete', dims,
+      voxels: new Uint8Array(dims.x * dims.y * dims.z).fill(1),
+      motion: 'dynamic', buoyancy: 0.05, anchorFaces: [], impactCooldownUntil: 0, heat: null,
+    };
+    sim.edit((physics) => addPhysicsBodies(physics, [
+      makePhysicsBody(crate, {
+        position: [LAVA.center[0] - 0.65, LAVA.surfaceY + halfH + 0.1, LAVA.center[2]],
+        rotation: IDENTITY, linearVelocity: [0, 0, 0], angularVelocity: [0, 0, 0],
+      }),
+      makePhysicsBody(concrete, {
+        position: [LAVA.center[0] + 0.65, LAVA.surfaceY + halfH + 0.1, LAVA.center[2]],
+        rotation: IDENTITY, linearVelocity: [0, 0, 0], angularVelocity: [0, 0, 0],
+      }),
+    ]));
+    patchState(sim, (state) => ({ ...state, bodies: [...state.bodies, crate, concrete] }));
+
+    // Let both drop onto the lava, settle on top, and take erosion pulses.
+    step(sim, LAVA.pulseTicks * 4);
+    for (const body of [crate, concrete]) {
+      const pose = physicsStateBodyById(sim.state.world, body.id)!;
+      expect(pose, body.id).toBeDefined();
+      // Majority of the body sits above the lava surface, well clear of the basin floor.
+      expect(pose.y, body.id).toBeGreaterThan(LAVA.surfaceY);
+      expect(pose.y - halfH, body.id).toBeGreaterThan(LAVA.bottomY + 0.05);
+      expect(Math.abs(pose.vy), body.id).toBeLessThan(0.5);
+      expect(count(sim, body), body.id).toBeLessThan(occupied(body));
+      expectValidMotion(sim, body);
+    }
+  });
 });
