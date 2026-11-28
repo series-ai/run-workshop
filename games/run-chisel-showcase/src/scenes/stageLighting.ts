@@ -194,26 +194,94 @@ export const PACK_LOOKS: Readonly<Record<ContextPackKey, PackLook>> = parsePackL
     base: {
       lighting: {
         ...dayLighting(pack('ww2')),
-        hemisphere: { sky: pack('ww2').fill, ground: '#6e6452', intensity: 0.95 },
-        key: { position: [-6, 7, 5], color: pack('ww2').key, intensity: 3.65 },
+        hemisphere: { sky: '#9cb2c4', ground: '#514a40', intensity: 0.90 },
+        key: { position: [8.5, 7.0, -8.5], color: '#ffdaa4', intensity: 3.95 },
         directionals: [
-          { position: [...FILL], color: pack('ww2').fill, intensity: 0.56 },
-          { position: [...RIM], color: pack('ww2').rim, intensity: 1.05 },
+          { position: [-8, 4.5, 5], color: '#a8bfd4', intensity: 0.48 },
+          { position: [...RIM], color: '#e6d8be', intensity: 0.92 },
         ],
-        specular: 0.48,
+        exposure: 1.02,
+        specular: 0.36,
         metalRoughness: 0.28,
       },
       route: {
-        sky: { horizon: '#c6d0d2', zenith: '#6790b6' },
-        clouds: { ...DAY_CLOUDS, count: 11, light: '#f4efe4', shade: '#9fadb8', seed: 23 },
+        sky: { horizon: '#c0c9cb', zenith: '#547796' },
+        clouds: { count: 14, light: '#ebe6da', shade: '#83919c', elevation: [10, 24], seed: 23 },
       },
     },
     layouts: {
       'kestrel-head-front': {
-        route: { fog: { color: '#c6d0d2', near: 42, far: 118 } },
+        lighting: {
+          hemisphere: { sky: '#92a8be', ground: '#453e37', intensity: 0.88 },
+          key: { position: [9.5, 6.2, -9.5], color: '#ffd39c', intensity: 4.25 },
+          directionals: [
+            { position: [-8, 4.2, 6], color: '#9ab2c8', intensity: 0.45 },
+            { position: [-4, 6.5, 10], color: '#f0cfa4', intensity: 0.96 },
+          ],
+          exposure: 1.03,
+          specular: 0.34,
+        },
+        route: {
+          sky: { horizon: '#b6bec2', zenith: '#4a6a88' },
+          clouds: { count: 16, light: '#e4ddd0', shade: '#798794', elevation: [9, 23], seed: 29 },
+          fog: { color: '#b2b9bc', near: 24, far: 86 },
+        },
+      },
+      'alderwick-exchange': {
+        lighting: {
+          hemisphere: { sky: '#9cb2c6', ground: '#4e463d', intensity: 0.92 },
+          key: { position: [8.5, 6.8, -8.5], color: '#ffd8a2', intensity: 4.1 },
+          exposure: 1.04,
+          specular: 0.35,
+        },
+        route: {
+          sky: { horizon: '#c4c8c2', zenith: '#547898' },
+          clouds: { count: 15, light: '#eee8dc', shade: '#86939e', elevation: [11, 24], seed: 21 },
+          fog: { color: '#bfc3be', near: 26, far: 94 },
+        },
       },
       'terncombe-strand': {
-        route: { fog: { color: '#c6d0d2', near: 36, far: 105 } },
+        lighting: {
+          hemisphere: { sky: '#a2b2ba', ground: '#4e504c', intensity: 1.05 },
+          key: { position: [7.5, 8.0, -6.5], color: '#e6e0d2', intensity: 3.05 },
+          directionals: [
+            { position: [-7, 4.5, 6], color: '#9cb0bc', intensity: 0.52 },
+            { position: [3, 6.0, 9], color: '#d4dce0', intensity: 0.82 },
+          ],
+          exposure: 1.0,
+          specular: 0.32,
+        },
+        route: {
+          sky: { horizon: '#b4bec2', zenith: '#687c8a' },
+          clouds: { count: 18, light: '#d6dcde', shade: '#788690', elevation: [8, 22], seed: 41 },
+          fog: { color: '#b0bac0', near: 18, far: 74 },
+        },
+      },
+      'bramley-parcel-yard': {
+        lighting: {
+          hemisphere: { sky: '#9ec4be', ground: '#564b3c', intensity: 0.94 },
+          key: { position: [8.5, 6.5, -8.0], color: '#ffdca4', intensity: 4.15 },
+          exposure: 1.05,
+          specular: 0.35,
+        },
+        route: {
+          sky: { horizon: '#c8dcd4', zenith: '#3e7d8a' },
+          clouds: { count: 14, light: '#f4efe2', shade: '#8ea8a6', elevation: [11, 25], seed: 31 },
+          fog: { color: '#c4d4cc', near: 24, far: 94 },
+        },
+      },
+      'ashfold-mail-field': {
+        lighting: {
+          hemisphere: { sky: '#a2bac4', ground: '#524b42', intensity: 0.96 },
+          key: { position: [8.0, 7.2, -7.5], color: '#ffdfb0', intensity: 3.95 },
+          exposure: 1.04,
+          specular: 0.36,
+        },
+        route: {
+          sky: { horizon: '#c4d2d6', zenith: '#4e7e98' },
+          clouds: { count: 13, light: '#f0ece2', shade: '#889aa6', elevation: [10, 24], seed: 19 },
+          fog: { color: '#becbce', near: 24, far: 92 },
+        },
       },
     },
   },

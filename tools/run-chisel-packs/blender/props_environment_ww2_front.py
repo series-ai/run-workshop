@@ -330,13 +330,32 @@ def trench_mg_post(p):
         bag(p, 2.0 * sin(t), 1.38, -0.55 - 2.0 * cos(t), length=0.54, yaw=-t, ao=0.05)
     for x in (-1.5, 1.5):
         lip_bags(p, x, 0.5, 3.0)
-    # The gun rests on a tripod behind the parapet.
+    # Heavy tripod MG emplacement: splayed tripod, gun shield, receiver, cooling shroud, spade grips & brass ammo belt.
     for a in (0, 2.1, 4.2):
-        rod(p, (0, 1.08, -1.9), (0.42 * sin(a), 0.24, -1.6 - 0.42 * cos(a)), 0.03, 'metal', n=3)
-    p.box((0, 1.16, -2.0), (0.16, 0.18, 0.82), 'metal', ao=0.06)
-    rod(p, (0, 1.18, -2.4), (0, 1.18, -3.05), 0.03, 'metal', n=4)
-    p.box((0.32, 0.36, -1.5), (0.30, 0.24, 0.22), 'primary', ao=0.05)
-    p.box((-0.34, 0.36, -1.62), (0.30, 0.24, 0.22), 'primary', ao=-0.05)
+        rod(p, (0, 1.08, -1.9), (0.46 * sin(a), 0.24, -1.6 - 0.46 * cos(a)), 0.036, 'metal', n=4)
+    p.box((0, 1.08, -1.92), (0.14, 0.10, 0.16), 'metal', ao=-0.04)
+    p.box((0, 1.22, -1.98), (0.18, 0.20, 0.86), 'metal', bevel=0.02, ao=0.06)
+    p.box((0, 1.33, -1.96), (0.14, 0.05, 0.52), 'secondary', ao=0.08)
+    # Perforated barrel jacket + extended barrel + conical flash hider
+    p.prism(V(0, 1.24, -2.38), V(0, 1.24, -2.96), 0.068, 0.062, 6, 'metal', ao=0.04)
+    rod(p, (0, 1.24, -2.94), (0, 1.24, -3.22), 0.032, 'metal', n=5)
+    p.prism(V(0, 1.24, -3.16), V(0, 1.24, -3.28), 0.034, 0.055, 6, 'metal', ao=0.08)
+    # Sloped armoured gun shield flanking the barrel
+    for side in (-1, 1):
+        p.box((side * 0.22, 1.28, -2.34), (0.28, 0.36, 0.035), 'primary',
+              right=V(1, 0, side * 0.18).normalized(), up=V(0, 0.96, 0.24).normalized(), ao=0.04)
+    # Dual rear spade grips
+    for side in (-1, 1):
+        rod(p, (side * 0.075, 1.15, -1.52), (side * 0.075, 1.31, -1.52), 0.022, 'secondary', n=4)
+    # Draped brass-striped ammo belt from feed tray down to side ammo crate
+    for k in range(5):
+        t = k / 4.0
+        p.box((0.12 + t * 0.26, 1.22 - t * 0.62, -1.92 + t * 0.22), (0.11, 0.04, 0.08),
+              'accent' if k % 2 == 0 else 'metal', ao=0.1)
+    p.box((0.40, 0.42, -1.62), (0.36, 0.30, 0.24), 'primary', bevel=0.015, ao=0.05)
+    p.box((0.40, 0.59, -1.62), (0.34, 0.05, 0.22), 'secondary', ao=0.08)
+    p.box((-0.42, 0.38, -1.68), (0.34, 0.26, 0.24), 'primary', bevel=0.015, ao=-0.04)
+    p.box((-0.44, 0.64, -1.68), (0.30, 0.22, 0.20), 'secondary', bevel=0.015, ao=0.04)
     duckboards(p, -1.3, 3)
 
 

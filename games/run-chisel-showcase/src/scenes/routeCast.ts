@@ -25,6 +25,9 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
     { presetId: 'ww2_paratrooper', position: [-15.2, 0.24, -22.4], rotationY: 1.38, clip: 'Pistol_Idle_Loop', holdPhase: 0.5 },
     { presetId: 'ww2_medic', position: [-13.6, 0.24, -19.9], rotationY: 1.72, clip: 'Idle_Loop', holdPhase: 0.4 },
     { presetId: 'ww2_radioman', position: [-11.8, 0.24, -21.4], rotationY: 1.52, clip: 'Idle_Loop', holdPhase: 0.55 },
+    // Coastal trench MG post crew overlooking the misty battleship channel at route end.
+    { presetId: 'ww2_rifleman', position: [-16.35, 1.14, 3.85], rotationY: 0.22, clip: 'Ranged_2H_Aiming', holdPhase: 0.28 },
+    { presetId: 'ww2_commando', position: [-13.65, 1.14, 4.15], rotationY: -0.28, clip: 'Pistol_Idle_Loop', holdPhase: 0.42 },
   ],
   'ww2/alderwick-exchange': [
     // Checkpoint & rail hub garrison (officer, Commonwealth tommy, British commando, field nurse, resistance partisan).
@@ -33,6 +36,31 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
     { presetId: 'ww2_commando', position: [-27.8, 0.24, -1.45], rotationY: -1.55, clip: 'Pistol_Idle_Loop', holdPhase: 0.35 },
     { presetId: 'ww2_field_nurse', position: [-26.1, 0.24, 1.15], rotationY: -1.85, clip: 'Idle_Loop', holdPhase: 0.2 },
     { presetId: 'ww2_resistance', position: [-25.2, 0.24, -1.2], rotationY: -1.6, clip: 'Pistol_Idle_Loop', holdPhase: 0.3 },
+    // Market square / church patrol visible at route end.
+    { presetId: 'ww2_paratrooper', position: [25.6, 0.24, 4.2], rotationY: -0.95, clip: 'Pistol_Idle_Loop', holdPhase: 0.35 },
+    { presetId: 'ww2_medic', position: [27.2, 0.24, 5.4], rotationY: -1.45, clip: 'Idle_Loop', holdPhase: 0.5 },
+  ],
+  'ww2/terncombe-strand': [
+    // Coastal battery garrison along the misty beach approach and cliff casemate.
+    { presetId: 'ww2_tommy', position: [7.6, 1.14, -9.4], rotationY: 0.35, clip: 'Ranged_2H_Aiming', holdPhase: 0.32 },
+    { presetId: 'ww2_officer', position: [10.4, 1.14, -9.8], rotationY: -0.35, clip: 'Pistol_Idle_Loop', holdPhase: 0.25 },
+    { presetId: 'ww2_sapper', position: [20.1, 0.24, -1.6], rotationY: 0.18, clip: 'Walk_Loop', holdPhase: 0.35 },
+    { presetId: 'ww2_radioman', position: [22.1, 0.24, -0.8], rotationY: -0.22, clip: 'Idle_Loop', holdPhase: 0.48 },
+  ],
+  'ww2/bramley-parcel-yard': [
+    // Autumn field camp & orchard supply depot crew (field nurse, officer, medic, rifleman).
+    { presetId: 'ww2_officer', position: [10.4, 0.24, 8.8], rotationY: 0.48, clip: 'Pistol_Idle_Loop', holdPhase: 0.22 },
+    { presetId: 'ww2_field_nurse', position: [13.2, 0.24, 5.6], rotationY: -0.65, clip: 'Idle_Loop', holdPhase: 0.35 },
+    { presetId: 'ww2_medic', position: [10.8, 0.24, 4.2], rotationY: 0.28, clip: 'Idle_Loop', holdPhase: 0.5 },
+    // Command barn war-room briefing at route end.
+    { presetId: 'ww2_officer', position: [-12.6, 0.24, -0.5], rotationY: 1.4, clip: 'Idle_Loop', holdPhase: 0.25 },
+    { presetId: 'ww2_radioman', position: [-11.4, 0.24, 0.85], rotationY: 2.2, clip: 'Idle_Loop', holdPhase: 0.42 },
+  ],
+  'ww2/ashfold-mail-field': [
+    // Forward airstrip pilots and ground crew near the dispersal and briefing billet.
+    { presetId: 'ww2_pilot', position: [-10.9, 0.24, -2.6], rotationY: -0.5, clip: 'Pistol_Idle_Loop', holdPhase: 0.25 },
+    { presetId: 'ww2_radioman', position: [-13.1, 0.24, -1.8], rotationY: 0.65, clip: 'Idle_Loop', holdPhase: 0.4 },
+    { presetId: 'ww2_pilot', position: [-5.1, 1.14, 11.4], rotationY: -2.4, clip: 'Idle_Loop', holdPhase: 0.3 },
   ],
   'sim/kestrel_cross': [
     // Park jogger, courier, gardener, barista & neighbors standing cleanly past the pergola posts.

@@ -15,7 +15,7 @@ Signs face +Z.
 from math import atan2, cos, pi, sin, sqrt
 
 from mathutils import Matrix
-from polykit import V, X, Y, Z
+from polykit import V, X, Y, Z, faceted_foliage_cluster
 from props_environment_ww2 import block, entry, wob
 from props_environment_ww2_front import jitter, rod
 
@@ -582,7 +582,7 @@ def grass_tuft(p, x, y, z, w, region='hair', seed=0):
 # ---- Trees ----------------------------------------------------------------------------
 
 def broadleaf(p, lobes, trunk_top, trunk_r, regions, seed, fork=True):
-    """A forked trunk with an asymmetric crown of irregular lobes. Each lobe has a dark base and a lit top."""
+    """A forked trunk with an asymmetric Synty-grade displaced geodesic crown."""
     base = V(0, 0, 0)
     top = V(*trunk_top)
     p.prism(base - V(0, 0.15, 0), top, trunk_r, trunk_r * 0.62, 6, 'secondary', up=X, cap_start=True, cap_end=False)
@@ -590,8 +590,12 @@ def broadleaf(p, lobes, trunk_top, trunk_r, regions, seed, fork=True):
         c = V(x, y, z)
         if fork and i < 4:
             rod(p, top - V(0, 0.2, 0), c - V(0, r * 0.4, 0), trunk_r * 0.42, 'secondary', n=4)
-        blob(p, c, r, regions[i % len(regions)], seed + i * 3, squash=0.78, n=7, ao=0.02 * (y - 4))
     p.lathe([(trunk_r * 1.9, 0.0), (trunk_r * 1.05, 0.28)], 6, 'secondary', ao=-0.06, cap_end=False)
+    geo_lobes = [(x, y, z, r * 1.06, 0.84) for (x, y, z, r) in lobes]
+    under_reg, crown_reg = regions[0]
+    mid_reg = regions[1][1] if len(regions) > 1 else crown_reg
+    faceted_foliage_cluster(p, geo_lobes, region=mid_reg, crown_region=crown_reg, under_region=under_reg,
+                            jitter=0.18, seed=seed)
 
 
 def tree_oak(p):
@@ -875,27 +879,30 @@ def ringy(c, r, n, seed):
 
 
 def wreck_fire(p):
-    """Flames 2.4 m tall rising from charred timbers on a scorched ember bed. Seat it on a wreck deck or a heap."""
-    # A scorched ring and a bed of glowing coals.
-    p.lathe([(1.15, 0.0), (0.95, 0.05), (0.55, 0.1)], 8, 'hair', ao=-0.08, cap_end=True, scale_z=0.85)
+    """Sharp angular licking flames rising from charred timbers with dark curling smoke puffs above."""
+    p.lathe([(1.12, 0.0), (0.92, 0.05), (0.52, 0.1)], 8, 'hair', ao=-0.08, cap_end=True, scale_z=0.85)
     for i in range(4):
         a = i * pi / 2 + 0.4
         d = V(cos(a), 0, sin(a))
-        c = d * 0.35 + V(0, 0.16, 0)
-        p.box(c, (1.3, 0.14, 0.16), 'hair', right=(d + V(0, 0.22, 0)).normalized(), ao=-0.04 + 0.02 * i)
+        c = d * 0.36 + V(0, 0.16, 0)
+        p.box(c, (1.28, 0.13, 0.15), 'hair', right=(d + V(0, 0.24, 0)).normalized(), ao=-0.04 + 0.02 * i)
     for i in range(9):
         a = i * 2.35
-        r = 0.35 + 0.55 * ((i * 4) % 9) / 8
-        p.prism(V(r * cos(a), 0.06, r * 0.85 * sin(a)), V(r * cos(a), 0.2, r * 0.85 * sin(a)), 0.09, 0.02, 3,
-                'accent' if i % 2 else 'eye', up=X, ao=0.12)
-    outer = ((0.0, 0.0, 2.4, 0.58, (0.25, 0.05)), (-0.45, 0.25, 1.55, 0.46, (0.35, -0.12)),
-             (0.48, -0.2, 1.8, 0.48, (0.0, 0.18)), (0.15, 0.48, 1.25, 0.4, (0.1, -0.2)),
-             (-0.3, -0.42, 1.4, 0.44, (0.28, 0.25)), (0.62, 0.34, 0.95, 0.32, (-0.15, -0.1)),
-             (-0.65, -0.05, 1.0, 0.34, (0.35, 0.0)))
+        r = 0.32 + 0.52 * ((i * 4) % 9) / 8
+        p.prism(V(r * cos(a), 0.06, r * 0.85 * sin(a)), V(r * cos(a), 0.22, r * 0.85 * sin(a)), 0.08, 0.02, 3,
+                'accent' if i % 2 else 'eye', up=X, ao=0.14)
+    # Sleek, jagged multi-blade flames instead of a single wide orange cone.
+    outer = ((0.0, 0.0, 1.55, 0.28, (0.28, 0.06)), (-0.42, 0.22, 1.15, 0.22, (0.32, -0.14)),
+             (0.42, -0.18, 1.28, 0.24, (-0.06, 0.20)), (0.14, 0.42, 0.92, 0.19, (0.14, -0.22)),
+             (-0.28, -0.36, 1.05, 0.20, (0.24, 0.22)), (0.56, 0.28, 0.72, 0.16, (-0.18, -0.12)),
+             (-0.56, -0.06, 0.78, 0.17, (0.34, 0.04)))
     for i, (x, z, h, r, lean) in enumerate(outer):
-        flame_tongue(p, (x, 0.08, z), h, r, lean, i * 7 + 1, ('skin', 'accent'), 0.1 - 0.02 * i)
-    for i, (x, z, h, r) in enumerate(((0.05, 0.05, 1.3, 0.42), (-0.2, -0.12, 0.85, 0.3), (0.3, 0.18, 0.8, 0.3))):
-        flame_tongue(p, (x, 0.1, z), h, r, (0.12, 0.02), i * 5 + 40, ('accent', 'eye'), 0.2)
+        flame_tongue(p, (x, 0.08, z), h, r, lean, i * 7 + 1, ('skin', 'accent'), 0.12 - 0.02 * i)
+    for i, (x, z, h, r) in enumerate(((0.04, 0.04, 0.95, 0.18), (-0.18, -0.10, 0.68, 0.14), (0.24, 0.16, 0.62, 0.14))):
+        flame_tongue(p, (x, 0.10, z), h, r, (0.14, 0.04), i * 5 + 40, ('accent', 'eye'), 0.22)
+    # Dark soot puffs curling above the flame tips.
+    for i, (x, y, z, r) in enumerate(((0.18, 1.75, 0.06, 0.42), (0.48, 2.25, -0.08, 0.54), (0.85, 2.85, 0.12, 0.64))):
+        blob(p, V(x, y, z), r, ('hair', 'metal'), 90 + i * 7, squash=0.86, n=6, ao=-0.04 + 0.04 * i)
 
 
 # ---- Vehicles -----------------------------------------------------------------------------

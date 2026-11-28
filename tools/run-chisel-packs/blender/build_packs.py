@@ -701,13 +701,13 @@ def torso_ww2_trenchcoat(part, body):
 
 def legs_ww2_field_trousers(part, body):
     part.covers = ['pelvis', 'thigh', 'shin', 'foot']
-    pelvis_shell(part, body, 'primary', ao=-0.05)
+    pelvis_shell(part, body, 'secondary', ao=-0.05)
     with part.mirrored():
         leg_stack(part, body, [(0, 0.009), (1, 0.011), (2, 0.010), (3.45, 0.012), (3.45, 0.021),
                                (5, 0.017), (6, 0.015), (7, 0.011)],
-                  'primary', band_regions=['primary', 'primary', 'primary', 'secondary', 'secondary', 'secondary', 'secondary'],
-                  band_ao=[-0.05, -0.05, -0.05, -0.2, 0, 0, -0.08])
-        pk.build_foot(part, body, 'secondary', grow=0.012, sole=0.014, sole_region='metal', ao=-0.1)
+                  'secondary', band_regions=['secondary', 'secondary', 'secondary', 'hair', 'hair', 'hair', 'hair'],
+                  band_ao=[-0.05, -0.05, -0.05, -0.16, -0.04, -0.04, -0.08])
+        pk.build_foot(part, body, 'hair', grow=0.012, sole=0.014, sole_region='metal', ao=-0.08)
 
 
 def legs_ww2_officer_breeches(part, body):
@@ -1719,9 +1719,9 @@ PACK_TABLE = {
             preset('ww2', 'ww2_sapper', 'Assault Sapper', 'Walk_Loop',
                    {'skin': '#945d3b', 'hair': '#25262b', 'primary': '#545e43', 'secondary': '#8c7d5b', 'accent': '#d4a24c',
                     'metal': '#3a4046', 'eye': '#3c2a21'},
-                   body='body_heavy', head='head_trimmed_beard', hair='hair_short_part', torso='torso_ww2_field_jacket',
+                   body='body_athletic', head='head_trimmed_beard', hair='hair_short_part', torso='torso_ww2_field_jacket',
                    legs='legs_ww2_field_trousers', headwear='headwear_m1_helmet', right='held_smg', left='held_ammo_can',
-                   legRatio=0.95, armLength=1.02, torsoBulk=1.06, limbThickness=1.06,
+                   legRatio=0.93, armLength=1.02, shoulderWidth=1.12, torsoBulk=1.06, limbThickness=1.04,
                    faceJaw=0.50, faceNose=0.35, faceBrow=-0.20, faceSmile=0.30),
             preset('ww2', 'ww2_rail_worker', 'Civilian Rail Worker', 'Walk_Loop',
                    dict(pk.COLOR_DIRECTION['packs']['ww2']['avatar'], primary='#3c5265', secondary='#ac9f83', accent='#716444'),

@@ -1620,32 +1620,58 @@
       "lights": [
         {
           "position": [
-            -29.4,
+            -29.8,
             1.9,
             -3.2
           ],
-          "color": "#ff7a22",
-          "intensity": 18,
-          "distance": 14
+          "color": "#ff7d24",
+          "intensity": 16,
+          "distance": 15
+        },
+        {
+          "position": [
+            -21,
+            2.6,
+            1.8
+          ],
+          "color": "#ffad54",
+          "intensity": 7,
+          "distance": 12
         }
       ],
       "particles": {
         "center": [
-          -29.4,
-          2.4,
-          -3.2
+          -28.8,
+          2.3,
+          -2.8
         ],
         "spread": [
-          1.5,
-          2.2,
-          1.5
+          4.2,
+          2.6,
+          3.6
         ],
-        "count": 32,
-        "color": "#8f8b84",
-        "size": 42,
-        "opacity": 0.2,
-        "riseSpeed": 0.65,
-        "additive": false
+        "count": 48,
+        "color": "#ffaa54",
+        "size": 11,
+        "opacity": 0.45,
+        "riseSpeed": 0.72,
+        "additive": true
+      },
+      "volumetrics": {
+        "center": [
+          -29.8,
+          2.35,
+          -3.3
+        ],
+        "spread": [
+          2.4,
+          2.6,
+          2.2
+        ],
+        "count": 44,
+        "color": "#5c5852",
+        "baseSize": 120,
+        "opacity": 0.165
       },
       "decals": [
         {
@@ -1665,27 +1691,101 @@
           "text": "ALDERWICK",
           "subtext": "SECTOR CHECKPOINT",
           "fg": "#231e18"
+        },
+        {
+          "id": "alderwick-shop",
+          "position": [
+            -22.4,
+            2.85,
+            -3.65
+          ],
+          "rotationY": 0,
+          "size": [
+            1.9,
+            0.46
+          ],
+          "bg": "#c8a852",
+          "border": "#3e2d1a",
+          "text": "BOULANGERIE",
+          "subtext": "PAIN · EPICERIE",
+          "fg": "#1e2024"
+        },
+        {
+          "id": "alderwick-hq",
+          "position": [
+            25.2,
+            2.8,
+            4.4
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            1.85,
+            0.45
+          ],
+          "bg": "#323c34",
+          "border": "#d8ccb2",
+          "text": "FIELD HQ",
+          "subtext": "SECTOR 4 COMMAND",
+          "fg": "#eee6d4"
         }
       ]
     },
     "ww2/kestrel-head-front": {
+      "lights": [
+        {
+          "position": [
+            -8.3,
+            1.6,
+            -24.5
+          ],
+          "color": "#ff8028",
+          "intensity": 12,
+          "distance": 14
+        },
+        {
+          "position": [
+            2.5,
+            2,
+            -19.3
+          ],
+          "color": "#ff7a22",
+          "intensity": 14,
+          "distance": 16
+        }
+      ],
       "particles": {
         "center": [
-          -16,
+          -14,
           2.2,
           -21
         ],
         "spread": [
-          14,
-          2.8,
+          16,
+          3.2,
+          6
+        ],
+        "count": 64,
+        "color": "#e6c496",
+        "size": 8,
+        "opacity": 0.36,
+        "riseSpeed": 0.34,
+        "additive": true
+      },
+      "volumetrics": {
+        "center": [
+          -11.5,
+          2.6,
+          -21
+        ],
+        "spread": [
+          12,
+          2.4,
           5
         ],
-        "count": 55,
-        "color": "#d8cbb8",
-        "size": 7,
-        "opacity": 0.3,
-        "riseSpeed": 0.22,
-        "additive": false
+        "count": 36,
+        "color": "#7a7670",
+        "baseSize": 125,
+        "opacity": 0.11
       },
       "decals": [
         {
@@ -1722,6 +1822,24 @@
           "border": "#d8ccb2",
           "text": "CAFÉ DU PORT",
           "fg": "#f2ead8"
+        },
+        {
+          "id": "pharmacie",
+          "position": [
+            -9.2,
+            3.1,
+            -23.68
+          ],
+          "rotationY": 0,
+          "size": [
+            2,
+            0.46
+          ],
+          "bg": "#d4ccb8",
+          "border": "#38463e",
+          "text": "PHARMACIE",
+          "subtext": "DROGUERIE",
+          "fg": "#24302a"
         }
       ]
     },
@@ -1800,6 +1918,203 @@
           "text": "WALK",
           "fg": "#68ff96",
           "emissive": true
+        }
+      ]
+    },
+    "ww2/terncombe-strand": {
+      "particles": {
+        "center": [
+          14,
+          2,
+          4
+        ],
+        "spread": [
+          18,
+          2.8,
+          14
+        ],
+        "count": 50,
+        "color": "#d4dce0",
+        "size": 10,
+        "opacity": 0.26,
+        "riseSpeed": 0.18,
+        "additive": false
+      },
+      "volumetrics": {
+        "center": [
+          16,
+          2.2,
+          6
+        ],
+        "spread": [
+          16,
+          2.5,
+          10
+        ],
+        "count": 34,
+        "color": "#9ca8ae",
+        "baseSize": 135,
+        "opacity": 0.11
+      },
+      "decals": [
+        {
+          "id": "battery-sign",
+          "position": [
+            9,
+            2.75,
+            -7.65
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            1.85,
+            0.42
+          ],
+          "bg": "#323a38",
+          "border": "#cfc5aa",
+          "text": "BATTERY 4",
+          "subtext": "COASTAL SECTOR",
+          "fg": "#ebe4d4"
+        }
+      ]
+    },
+    "ww2/bramley-parcel-yard": {
+      "lights": [
+        {
+          "position": [
+            -12.8,
+            2.4,
+            -0.3
+          ],
+          "color": "#ffbe6c",
+          "intensity": 5.5,
+          "distance": 10
+        },
+        {
+          "position": [
+            -10,
+            2.2,
+            0.3
+          ],
+          "color": "#ffae52",
+          "intensity": 4.5,
+          "distance": 9
+        }
+      ],
+      "sunbeams": {
+        "center": [
+          12,
+          4.2,
+          4.5
+        ],
+        "spread": [
+          9,
+          2.2,
+          10
+        ],
+        "count": 8,
+        "color": "#ffe4b4",
+        "baseSize": 190,
+        "opacity": 0.085,
+        "angleDeg": -26
+      },
+      "particles": {
+        "center": [
+          12,
+          2,
+          6
+        ],
+        "spread": [
+          12,
+          2.8,
+          12
+        ],
+        "count": 44,
+        "color": "#e6c88a",
+        "size": 7,
+        "opacity": 0.3,
+        "riseSpeed": 0.14,
+        "additive": false
+      },
+      "decals": [
+        {
+          "id": "field-depot",
+          "position": [
+            14.1,
+            2.25,
+            8.6
+          ],
+          "rotationY": 0.18,
+          "size": [
+            1.75,
+            0.42
+          ],
+          "bg": "#dcd4be",
+          "border": "#4a3d2d",
+          "text": "FIELD DEPOT",
+          "subtext": "SUPPLY & AID POST",
+          "fg": "#262018"
+        }
+      ]
+    },
+    "ww2/ashfold-mail-field": {
+      "lights": [
+        {
+          "position": [
+            -6,
+            2.2,
+            11.4
+          ],
+          "color": "#ffc272",
+          "intensity": 8,
+          "distance": 9
+        },
+        {
+          "position": [
+            -12,
+            2.45,
+            -0.4
+          ],
+          "color": "#ffd28e",
+          "intensity": 5,
+          "distance": 8
+        }
+      ],
+      "particles": {
+        "center": [
+          -10,
+          2,
+          2
+        ],
+        "spread": [
+          14,
+          2.4,
+          14
+        ],
+        "count": 40,
+        "color": "#ddd4be",
+        "size": 7,
+        "opacity": 0.25,
+        "riseSpeed": 0.16,
+        "additive": false
+      },
+      "decals": [
+        {
+          "id": "squadron",
+          "position": [
+            -12,
+            2.4,
+            0.9
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            1.9,
+            0.44
+          ],
+          "bg": "#2e383c",
+          "border": "#d8ccb0",
+          "text": "NO. 42 SQN",
+          "subtext": "FORWARD AIRSTRIP",
+          "fg": "#f0e8d4"
         }
       ]
     }
