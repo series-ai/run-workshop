@@ -4,6 +4,7 @@ import { FOG_EXPLORED, FOG_VISIBLE } from '../sim/fogOfWar'
 import { MAP_TILES_H, MAP_TILES_W, WORLD_H, WORLD_W, type GeneratedSector } from '../sim/sectorGen'
 import type { HeroesFallState } from '../sim/step'
 import {
+  CHASSIS_BY_ID,
   HERO_CHASSIS,
   MAX_CHARGE,
   SIM_TICK_RATE,
@@ -344,23 +345,27 @@ export function HudOverlay({
                 ))}
               </div>
 
-              <span className="md-label">Hero chassis</span>
-              <div className="md-grid three">
+              <span className="md-label">Faction hero</span>
+              <div className="md-grid heroes">
                 {HERO_CHASSIS.map((ch) => (
                   <button
                     key={ch.id}
                     type="button"
-                    className={`md-opt ${chassis === ch.id ? 'active' : ''}`}
+                    className={`md-opt md-hero ${chassis === ch.id ? 'active' : ''}`}
                     style={{ '--chassis-accent': ch.accent } as React.CSSProperties}
                     onClick={() => onSelectChassis(ch.id)}
-                    title={`${ch.name}: ${ch.perk}`}
+                    title={`${ch.name} (${ch.factionName}) · Throw ${ch.throwRangePx}px · ${ch.perk}`}
                     aria-pressed={chassis === ch.id}
                   >
                     <ChassisIcon id={ch.id} size={13} />
-                    {ch.name.split(' ')[1]}
+                    <span className="md-hero-name">{ch.shortName}</span>
+                    <span className="md-hero-faction">{ch.factionName}</span>
                   </button>
                 ))}
               </div>
+              <p className="md-hero-perk">
+                <b>{CHASSIS_BY_ID[chassis].name}</b> · {CHASSIS_BY_ID[chassis].perk}
+              </p>
 
               <div className="md-actions">
                 <button

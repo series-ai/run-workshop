@@ -317,19 +317,35 @@ const CHASSIS_PATHS: Record<HeroChassisId, ReactNode> = {
       <path d="M4.5 6.5 8 9l3.5-2.5M4.5 9.5 8 12l3.5-2.5" {...S} strokeWidth={1.3} />
     </>
   ),
-  // Solaris Templar: halo cross
+  // Solaris Archon: radiant halo cross
   templar: (
     <>
       <circle cx="8" cy="8" r="5.6" {...S} strokeWidth={1.1} />
       <path d="M6.6 1h2.8v5.6H15v2.8H9.4V15H6.6V9.4H1V6.6h5.6z" fill="currentColor" stroke="none" />
     </>
   ),
-  // Iron Siege-Tech: armored gear hexagon
+  // Kraxen Brood-Alpha: horned mantis claw crest
+  'brood-alpha': (
+    <>
+      <path d="M2 13 4.5 5 8 8.5 11.5 5 14 13 11 10.5 8 14 5 10.5z" fill="currentColor" stroke="none" />
+      <path d="M3 3 6.2 6.2M13 3 9.8 6.2M8 1.5v4" {...S} strokeWidth={1.4} />
+    </>
+  ),
+  // Frontier Iron-Warden: armored forge hexagon
   'siege-tech': (
     <>
       <path d="M8 1 14 4.5v7L8 15l-6-3.5v-7z" fill="currentColor" stroke="none" />
       <circle cx="8" cy="8" r="2.6" fill="#05060c" stroke="none" />
       <path d="M8 5.4v5.2M5.4 8h5.2" stroke="currentColor" strokeWidth={1} />
+    </>
+  ),
+  // Hollow Rift-Exorcist: fractured rift halo & void scythe
+  'rift-exorcist': (
+    <>
+      <path d="M3.5 12.5A6 6 0 1 1 12.5 12.5" {...S} strokeWidth={1.2} />
+      <path d="M8 2.5v11.5" {...S} strokeWidth={1.4} />
+      <path d="M8 3.5Q13 3 14.5 7.5 11.5 6 8 6.5z" fill="currentColor" stroke="none" />
+      <circle cx="8" cy="9.5" r="1.4" fill="currentColor" stroke="none" />
     </>
   ),
 }

@@ -9,6 +9,6 @@ export const LEAF_UI = 'run-micro-rts/ui' as const
 export const REQUIRED_LEAVES = [LEAF_2D, LEAF_UI] as const
 
 export const PINS: Readonly<Record<string, string>> = {
-  'run-micro-rts/2D/space-scifi': 'a8beebfa2b03',
+  'run-micro-rts/2D/space-scifi': 'd10b77f0b053',
   'run-micro-rts/ui': '9a46097abccc',
 }

@@ -30,6 +30,7 @@ import {
 } from './pixel.ts';
 import { KRAXEN_RIGS } from './roster-kraxen.ts';
 import { ELDRITCH_RIGS } from './roster-eldritch.ts';
+import { HERO_RIGS } from './roster-heroes.ts';
 import { SOLARIS_RIGS } from './roster-solaris.ts';
 import { VANGUARD_RIGS } from './roster-vanguard.ts';
 import {
@@ -48,6 +49,7 @@ import {
   bakeRigUnit,
   buildWorkerMineralCarryOverlay,
   composeBakedTwoLayer,
+  type RigFactionId,
   type UnitRigSpec,
 } from './voxel-baker.ts';
 
@@ -57,7 +59,7 @@ const OUT_DIR = resolve(HERE, '../output/roster');
 interface RosterManifestEntry {
   readonly id: string;
   readonly name: string;
-  readonly faction: FactionId;
+  readonly faction: RigFactionId;
   readonly role: string;
   readonly layer: 'ground' | 'air';
   readonly twoLayer: boolean;
@@ -94,6 +96,9 @@ const FONT: Readonly<Record<string, readonly string[]>> = {
   K: ['101', '101', '110', '101', '101'],
   E: ['111', '100', '110', '100', '111'],
   S: ['111', '100', '111', '001', '111'],
+  H: ['101', '101', '111', '101', '101'],
+  N: ['101', '111', '111', '111', '101'],
+  A: ['010', '101', '111', '101', '101'],
 };
 
 function drawBadgeText(dst: PixelSurface, text: string, x0: number, y0: number, scale: number, col: number): void {
@@ -259,8 +264,8 @@ function main(): void {
     });
   }
 
-  // 2. Bake all 68 articulated 3D micro-pixel rigs across Vanguard, Kraxen, and Solaris
-  const allRigs: readonly UnitRigSpec[] = [...VANGUARD_RIGS, ...KRAXEN_RIGS, ...SOLARIS_RIGS, ...ELDRITCH_RIGS];
+  // 2. Bake all articulated 3D micro-pixel rigs across Vanguard, Kraxen, Solaris, Eldritch, and the 5 Faction Heroes
+  const allRigs: readonly UnitRigSpec[] = [...VANGUARD_RIGS, ...KRAXEN_RIGS, ...SOLARIS_RIGS, ...ELDRITCH_RIGS, ...HERO_RIGS];
   for (const spec of allRigs) {
     rigById.set(spec.id, spec);
     const baked = bakeRigUnit(spec, 'default');
@@ -305,7 +310,7 @@ function main(): void {
     manifest.push({
       id: spec.id,
       name: spec.name,
-      faction: spec.faction as FactionId,
+      faction: spec.faction,
       role: spec.role,
       layer: spec.layer,
       twoLayer: baked.twoLayer,
@@ -323,17 +328,18 @@ function main(): void {
     });
   }
 
-  // Sort manifest cleanly by faction & numeric ID (V01..V24, K01..K24, S01..S24)
-  const fOrder: Record<FactionId, number> = { vanguard: 0, kraxen: 1, solaris: 2, eldritch: 3 };
+  // Sort manifest cleanly by faction & ID (regular units + heroes)
+  const fOrder: Record<RigFactionId, number> = { vanguard: 0, kraxen: 1, solaris: 2, eldritch: 3, neutral: 4 };
   manifest.sort((a, b) => fOrder[a.faction] - fOrder[b.faction] || a.id.localeCompare(b.id));
   writeFileSync(resolve(OUT_DIR, 'roster-manifest.json'), JSON.stringify(manifest, null, 2));
 
-  // 3. Render 3 faction 8-way turntable proof sheets (24 rows x 8 headings at 2x!)
-  const bgMap: Record<FactionId, readonly [number, number, number]> = {
+  // 3. Render faction 8-way turntable proof sheets (at 2x!) + dedicated 5-Hero Commanders proof sheet
+  const bgMap: Record<RigFactionId, readonly [number, number, number]> = {
     vanguard: [hexToU32('#2f4d31'), hexToU32('#375a38'), hexToU32('#7cc4ff')],
     kraxen: [hexToU32('#34193c'), hexToU32('#42214c'), hexToU32('#ff8ad4')],
     eldritch: [hexToU32('#393842'), hexToU32('#43414c'), hexToU32('#b8ffea')],
     solaris: [hexToU32('#77654a'), hexToU32('#867355'), hexToU32('#ffe074')],
+    neutral: [hexToU32('#4a4338'), hexToU32('#564e41'), hexToU32('#ffad5a')],
   };
 
   for (const f of ['vanguard', 'kraxen', 'solaris', 'eldritch'] as const) {
@@ -378,6 +384,47 @@ function main(): void {
       }
     }
     writeFileSync(resolve(OUT_DIR, `proof-8way-${f}.png`), encodePNG(proof));
+  }
+
+  // 3b. Dedicated 5-Faction Hero Commanders proof sheet (Idle + Attack A1 rows at 3x zoom!)
+  {
+    const heroEntries = HERO_RIGS.map((r) => manifest.find((m) => m.id === r.id)!);
+    const cellW = 72;
+    const cellH = 66;
+    const pad = 2;
+    const labelW = 46;
+    const totalRows = heroEntries.length * 2;
+    const proof = createSurface(
+      labelW + 8 * cellW + 9 * pad,
+      totalRows * cellH + (totalRows + 1) * pad,
+      hexToU32('#0d1018'),
+    );
+    for (let i = 0; i < heroEntries.length; i++) {
+      const ent = heroEntries[i]!;
+      const info = sheetsById.get(ent.id)!;
+      const [cA, cB, badgeCol] = bgMap[ent.faction];
+      for (const [subRow, colIdx] of [[0, 0], [1, 6]] as const) {
+        const r = i * 2 + subRow;
+        const cy = pad + r * (cellH + pad);
+        fillRect(proof, pad, cy, labelW - pad, cellH, hexToU32('#141925'));
+        drawBadgeText(proof, subRow === 0 ? ent.id : 'A1', pad + 5, cy + Math.floor((cellH - 10) / 2), 2, badgeCol);
+        for (let d = 0; d < 8; d++) {
+          const cx = labelW + pad + d * (cellW + pad);
+          for (let py = 0; py < cellH; py += 8) {
+            for (let px = 0; px < cellW; px += 8) {
+              fillRect(proof, cx + px, cy + py, Math.min(8, cellW - px), Math.min(8, cellH - py), (((px >> 3) + (py >> 3)) & 1) ? cB : cA);
+            }
+          }
+          const frame = cropCell(info.sheet, colIdx, d, info.cellW, info.cellH);
+          const z = 3;
+          const ox = cx + Math.floor((cellW - frame.width * z) / 2);
+          const oy = cy + Math.floor((cellH - frame.height * z) / 2);
+          drawEllipse(proof, cx + Math.floor(cellW / 2), oy + frame.height * z - 6, Math.floor(frame.width * 1.1), 5, SHADOW_GROUND);
+          blitScaled(proof, frame, ox, oy, z);
+        }
+      }
+    }
+    writeFileSync(resolve(OUT_DIR, 'proof-8way-heroes.png'), encodePNG(proof));
   }
 
   // 4. Render dedicated 2-Layer Independent Turret Rotation Proof (12 rows x 8 turret headings on fixed SE hull!)

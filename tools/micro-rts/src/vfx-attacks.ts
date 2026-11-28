@@ -542,6 +542,13 @@ export const UNIT_ATTACK_CATALOG: readonly UnitAttackProfile[] = [
   { id: 'E07', archetype: 'hitscan_burst', colorTheme: 'plasma', burstCount: 3 },
   { id: 'E08', archetype: 'beam_ramp', colorTheme: 'plasma', rampTiers: [1, 2, 4] },
 
+  // FACTION HERO COMMANDERS (5)
+  { id: 'HV1', archetype: 'hitscan_burst', colorTheme: 'kinetic', burstCount: 3 },
+  { id: 'HS1', archetype: 'rail_pierce', colorTheme: 'plasma' },
+  { id: 'HK1', archetype: 'projectile_dot', colorTheme: 'acid', aoeRadiusPx: 8 },
+  { id: 'HN1', archetype: 'explosive_aoe', colorTheme: 'flame', aoeRadiusPx: 12, leavesHazard: 'scorch' },
+  { id: 'HE1', archetype: 'beam_ramp', colorTheme: 'emp', rampTiers: [1, 1.8, 3.0] },
+
   // NEUTRALS (12)
   { id: 'N01', archetype: 'melee', colorTheme: 'earth' },
   { id: 'N02', archetype: 'melee', colorTheme: 'earth' },

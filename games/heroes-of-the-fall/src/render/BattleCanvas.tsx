@@ -9,8 +9,8 @@ import {
 } from '../catalog'
 import { FOG_EXPLORED, FOG_UNEXPLORED, FOG_VISIBLE } from '../sim/fogOfWar'
 import { MAP_TILES_H, MAP_TILES_W, TILE_PX, WORLD_H, WORLD_W, type GeneratedSector } from '../sim/sectorGen'
-import type { HeroesFallState, SimUnit } from '../sim/step'
-import { CHASSIS_BY_ID, STRATAGEM_BY_ID, type StratagemId } from '../sim/stratagems'
+import { resolveHeroThrowInfo, type HeroesFallState, type SimUnit } from '../sim/step'
+import { CHASSIS_BY_ID, clampStratagemTarget, STRATAGEM_BY_ID, type StratagemId } from '../sim/stratagems'
 import { drawPixelLine, useSpriteBatch } from '../spriteCache'
 import { bakeSectorTerrain } from './terrainBaker'
 
@@ -177,6 +177,7 @@ export function BattleCanvas({
       if (b?.stateSheet) paths.add(b.stateSheet)
     }
     const neededUnits = [
+      'HV1', 'HS1', 'HK1', 'HN1', 'HE1',
       'V04', 'V12', 'V16', 'V17', 'S12', 'S16',
       'E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08',
       'K01', 'K04', 'K05', 'K10', 'K14', 'K17', 'K19', 'K20',
@@ -274,6 +275,13 @@ export function BattleCanvas({
       const cam = cameraRef.current
       const m2 = imgs2dRef.current
       const mui = imgsUiRef.current
+
+      // Clear render-only FX when a new sector/hero session starts at frame 0
+      if (st.frame < lastEventFrameRef.current) {
+        fxRef.current = []
+        pingsRef.current = []
+        lastEventFrameRef.current = -1
+      }
 
       // Ingest new sim events for explosions, screen shake, and floating callouts
       if (st.frame !== lastEventFrameRef.current) {
@@ -788,48 +796,148 @@ export function BattleCanvas({
         }
       }
 
-      // 9. Clash Royale Drag-and-Drop / Armed Card Live Target Ring!
+      // 9. Hero Commander Summon/Throw Range Ring + Clamped Clash Royale Drag-Arc Preview!
+      const activeSlot = dragPreviewRef.current?.slotIndex ?? armedSlotRef.current
+      const activeStratId: StratagemId | null =
+        dragPreviewRef.current?.stratagemId ??
+        (activeSlot !== null && p0Seat ? p0Seat.hand[activeSlot] ?? null : null)
+
       const preview =
         dragPreviewRef.current ??
-        (armedSlotRef.current !== null && hoverWorldRef.current && p0Seat
+        (armedSlotRef.current !== null && hoverWorldRef.current && p0Seat && activeStratId
           ? {
               slotIndex: armedSlotRef.current,
-              stratagemId: p0Seat.hand[armedSlotRef.current]!,
+              stratagemId: activeStratId,
               worldX: hoverWorldRef.current.x,
               worldY: hoverWorldRef.current.y,
             }
           : null)
 
-      if (preview) {
-        const def = STRATAGEM_BY_ID[preview.stratagemId]
-        const isLethal = def.friendlyFire === 'lethal'
-        const allyInBlast =
-          isLethal &&
-          st.units.some(
-            (u) =>
-              u.team === 'ally' &&
-              Math.hypot(u.xFx / 256 - preview.worldX, u.yFx / 256 - preview.worldY) <= def.radiusPx + 4,
-          )
-        ctx.fillStyle = isLethal ? 'rgba(255, 70, 85, 0.22)' : 'rgba(86, 224, 255, 0.18)'
+      if (activeStratId && p0Seat) {
+        const throwInfo = resolveHeroThrowInfo(st, 0, sector, activeStratId)
+        const ch = CHASSIS_BY_ID[p0Seat.chassis]
+        const ringColor = throwInfo.isOrbitalLoft
+          ? '#a8ff60'
+          : throwInfo.onHighGround
+            ? '#ffd24c'
+            : ch.accent
+
+        // Subtle filled throw-range aura around the Hero Commander
+        ctx.fillStyle = throwInfo.isOrbitalLoft
+          ? 'rgba(168, 255, 96, 0.045)'
+          : throwInfo.onHighGround
+            ? 'rgba(255, 210, 76, 0.055)'
+            : 'rgba(95, 231, 255, 0.045)'
         ctx.beginPath()
-        ctx.arc(preview.worldX, preview.worldY, def.radiusPx, 0, Math.PI * 2)
+        ctx.arc(throwInfo.originX, throwInfo.originY, throwInfo.rangePx, 0, Math.PI * 2)
         ctx.fill()
-        ctx.strokeStyle = isLethal ? '#ff5464' : def.accentColor
-        ctx.lineWidth = 1.5
-        ctx.setLineDash([4, 3])
+
+        // Crisp dashed Hero throw/summon perimeter ring
+        ctx.strokeStyle = ringColor
+        ctx.globalAlpha = 0.72
+        ctx.lineWidth = 1.25
+        ctx.setLineDash([5, 4])
         ctx.beginPath()
-        ctx.arc(preview.worldX, preview.worldY, def.radiusPx, 0, Math.PI * 2)
+        ctx.arc(throwInfo.originX, throwInfo.originY, throwInfo.rangePx, 0, Math.PI * 2)
         ctx.stroke()
         ctx.setLineDash([])
-        // Center reticle
-        ctx.fillStyle = '#ffffff'
-        ctx.fillRect(preview.worldX - 3, preview.worldY, 7, 1)
-        ctx.fillRect(preview.worldX, preview.worldY - 3, 1, 7)
+        ctx.globalAlpha = 1
 
-        if (allyInBlast) {
-          ctx.font = 'bold 7px monospace'
-          ctx.fillStyle = '#ff606e'
-          ctx.fillText('! ALLY IN BLAST !', preview.worldX - 32, preview.worldY - def.radiusPx - 4)
+        // Compact range modifier tag along top rim of Hero's summon ring
+        const rimTag = throwInfo.isOrbitalLoft
+          ? throwInfo.onHighGround
+            ? 'ORBITAL LOFT + HIGH GROUND'
+            : 'ORBITAL LOFT'
+          : throwInfo.onHighGround
+            ? 'HIGH GROUND +32'
+            : null
+        if (rimTag) {
+          ctx.font = 'bold 6px monospace'
+          const tw = Math.ceil(ctx.measureText(rimTag).width) + 6
+          const tx = Math.round(throwInfo.originX - tw / 2)
+          const ty = Math.round(throwInfo.originY - throwInfo.rangePx - 11)
+          ctx.fillStyle = 'rgba(6, 8, 14, 0.84)'
+          ctx.beginPath()
+          ctx.roundRect(tx, ty, tw, 9, 3)
+          ctx.fill()
+          ctx.fillStyle = ringColor
+          ctx.textBaseline = 'middle'
+          ctx.fillText(rimTag, tx + 3, ty + 5)
+          ctx.textBaseline = 'alphabetic'
+        }
+
+        if (preview) {
+          const def = STRATAGEM_BY_ID[preview.stratagemId]
+          const isLethal = def.friendlyFire === 'lethal'
+          const clamped = clampStratagemTarget(
+            throwInfo.originX,
+            throwInfo.originY,
+            preview.worldX,
+            preview.worldY,
+            throwInfo.rangePx,
+            WORLD_W,
+            WORLD_H,
+          )
+          const targetX = clamped.x
+          const targetY = clamped.y
+
+          // Parabolic beacon-throw arc from Hero Commander -> Clamped drop point
+          const midX = (throwInfo.originX + targetX) / 2
+          const arcLift = Math.min(34, 10 + Math.hypot(targetX - throwInfo.originX, targetY - throwInfo.originY) * 0.16)
+          const midY = (throwInfo.originY + targetY) / 2 - arcLift
+          ctx.strokeStyle = isLethal ? 'rgba(255, 96, 110, 0.82)' : ringColor
+          ctx.lineWidth = 1.25
+          ctx.setLineDash([3, 3])
+          ctx.beginPath()
+          ctx.moveTo(throwInfo.originX, throwInfo.originY - 4)
+          ctx.quadraticCurveTo(midX, midY, targetX, targetY)
+          ctx.stroke()
+          ctx.setLineDash([])
+
+          // Faint overflow tether when dragging past the Hero's throw ring
+          if (clamped.clamped) {
+            ctx.strokeStyle = 'rgba(255, 196, 86, 0.45)'
+            ctx.lineWidth = 1
+            ctx.setLineDash([2, 3])
+            ctx.beginPath()
+            ctx.moveTo(targetX, targetY)
+            ctx.lineTo(preview.worldX, preview.worldY)
+            ctx.stroke()
+            ctx.setLineDash([])
+          }
+
+          const allyInBlast =
+            isLethal &&
+            st.units.some(
+              (u) =>
+                u.team === 'ally' &&
+                Math.hypot(u.xFx / 256 - targetX, u.yFx / 256 - targetY) <= def.radiusPx + 4,
+            )
+          ctx.fillStyle = isLethal ? 'rgba(255, 70, 85, 0.22)' : 'rgba(86, 224, 255, 0.18)'
+          ctx.beginPath()
+          ctx.arc(targetX, targetY, def.radiusPx, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.strokeStyle = isLethal ? '#ff5464' : def.accentColor
+          ctx.lineWidth = 1.5
+          ctx.setLineDash([4, 3])
+          ctx.beginPath()
+          ctx.arc(targetX, targetY, def.radiusPx, 0, Math.PI * 2)
+          ctx.stroke()
+          ctx.setLineDash([])
+          // Center reticle
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(targetX - 3, targetY, 7, 1)
+          ctx.fillRect(targetX, targetY - 3, 1, 7)
+
+          if (allyInBlast) {
+            ctx.font = 'bold 7px monospace'
+            ctx.fillStyle = '#ff606e'
+            ctx.fillText('! ALLY IN BLAST !', targetX - 32, targetY - def.radiusPx - 4)
+          } else if (clamped.clamped) {
+            ctx.font = 'bold 6px monospace'
+            ctx.fillStyle = '#ffd24c'
+            ctx.fillText('MAX RANGE', targetX - 18, targetY - def.radiusPx - 4)
+          }
         }
       }
 

@@ -23,6 +23,10 @@ import {
   armorDamagePercent,
   CHARGE_PER_TICK,
   CHASSIS_BY_ID,
+  clampStratagemTarget,
+  getEffectiveThrowRangePx,
+  HERO_CHASSIS,
+  isqrtInt,
   MAX_CHARGE,
   SIM_TICK_RATE,
   STRATAGEM_BY_ID,
@@ -218,14 +222,45 @@ export interface HeroesFallState {
 
 // Pure integer square root (no Math.sqrt!)
 export function isqrt(n: number): number {
-  if (n <= 0) return 0
-  let x = n
-  let y = (x + 1) >>> 1
-  while (y < x) {
-    x = y
-    y = (x + Math.floor(n / x)) >>> 1
+  return isqrtInt(n)
+}
+
+export interface HeroThrowInfo {
+  readonly originX: number
+  readonly originY: number
+  readonly rangePx: number
+  readonly onHighGround: boolean
+  readonly isOrbitalLoft: boolean
+  readonly heroAlive: boolean
+}
+
+/**
+ * Shared deterministic Hero Stratagem throw-range origin & effective radius.
+ * Used identically by both the 30 Hz SyncPlay sim and BattleCanvas targeting preview.
+ */
+export function resolveHeroThrowInfo(
+  state: Pick<HeroesFallState, 'seats' | 'units'>,
+  seatIndex: number,
+  sector: GeneratedSector,
+  stratagemId: StratagemId,
+): HeroThrowInfo {
+  const seat = state.seats[seatIndex]
+  const chassisId: HeroChassisId = seat?.chassis ?? 'marshal'
+  const ownHero = seat ? state.units.find((u) => u.id === seat.heroUnitId && u.hp > 0) : undefined
+  const fallbackHero = ownHero ?? state.units.find((u) => u.team === 'ally' && u.kind === 'hero' && u.hp > 0)
+  const originX = fallbackHero ? fallbackHero.xFx >> 8 : (seat?.rallyX ?? sector.dropzone.x)
+  const originY = fallbackHero ? fallbackHero.yFx >> 8 : (seat?.rallyY ?? sector.dropzone.y)
+  const tx = Math.max(0, Math.min(MAP_TILES_W - 1, originX >> 3))
+  const ty = Math.max(0, Math.min(MAP_TILES_H - 1, originY >> 3))
+  const onHighGround = (sector.elevation[ty * MAP_TILES_W + tx] ?? 0) > 0
+  return {
+    originX,
+    originY,
+    rangePx: getEffectiveThrowRangePx(chassisId, onHighGround, stratagemId),
+    onHighGround,
+    isOrbitalLoft: stratagemId === 'recon-flare',
+    heroAlive: Boolean(ownHero),
   }
-  return x
 }
 
 // Pure integer 8-way compass direction (0=N, 1=NE, 2=E, 3=SE, 4=S, 5=SW, 6=W, 7=NW)
@@ -294,7 +329,8 @@ export function createInitialGameState(
   coopBotCount = 3,
 ): HeroesFallState {
   let nextId = 1
-  const chassisOrder: HeroChassisId[] = [playerChassis, 'templar', 'siege-tech', 'marshal']
+  const otherChassis = HERO_CHASSIS.map((c) => c.id).filter((id) => id !== playerChassis)
+  const chassisOrder: HeroChassisId[] = [playerChassis, ...otherChassis]
   const seatCount = Math.max(1, Math.min(4, 1 + coopBotCount))
 
   const seats: SeatState[] = []
@@ -334,9 +370,9 @@ export function createInitialGameState(
       seatIndex: s,
       kind: 'hero',
       spriteId: ch.spriteId,
-      twoLayer: ch.spriteId === 'V17',
+      twoLayer: ch.twoLayer,
       isAir: false,
-      armor: ch.id === 'siege-tech' ? 'heavy' : 'medium',
+      armor: ch.armor,
       xFx: hx * FX,
       yFx: hy * FX,
       hp: ch.maxHp,
@@ -642,13 +678,12 @@ function computeBotInput(
       if (def.category === 'orbital' && bestEnemy) {
         const ex = bestEnemy.xFx >> 8
         const ey = bestEnemy.yFx >> 8
-        // Bot respects friendly fire — don't drop lethal Nova right on an ally Hero!
+        // Bot respects friendly fire — don't drop lethal ordnance onto any ally Hero or squad!
         const unsafe =
           def.friendlyFire === 'lethal' &&
           state.units.some(
             (u) =>
               u.team === 'ally' &&
-              u.kind === 'hero' &&
               ((u.xFx >> 8) - ex) * ((u.xFx >> 8) - ex) + ((u.yFx >> 8) - ey) * ((u.yFx >> 8) - ey) <
                 (def.radiusPx + 14) * (def.radiusPx + 14),
           )
@@ -768,9 +803,9 @@ export function stepHeroesFall(
           seatIndex: sIdx,
           kind: 'hero',
           spriteId: ch.spriteId,
-          twoLayer: ch.spriteId === 'V17',
+          twoLayer: ch.twoLayer,
           isAir: false,
-          armor: ch.id === 'siege-tech' ? 'heavy' : 'medium',
+          armor: ch.armor,
           xFx: Math.max(20, Math.min(WORLD_W - 20, rx)) * FX,
           yFx: Math.max(20, Math.min(WORLD_H - 20, ry)) * FX,
           hp: ch.maxHp,
@@ -824,8 +859,19 @@ export function stepHeroesFall(
         seat.hand = nextHand
         seat.cycle = [seat.cycle[1], sid]
 
-        const tx = Math.max(16, Math.min(WORLD_W - 16, inp.targetX | 0))
-        const ty = Math.max(16, Math.min(WORLD_H - 16, inp.targetY | 0))
+        // Clamp target deterministically inside Hero Commander's live Stratagem throw/summon range!
+        const throwInfo = resolveHeroThrowInfo({ seats, units }, sIdx, sector, sid)
+        const clamped = clampStratagemTarget(
+          throwInfo.originX,
+          throwInfo.originY,
+          inp.targetX,
+          inp.targetY,
+          throwInfo.rangePx,
+          WORLD_W,
+          WORLD_H,
+        )
+        const tx = clamped.x
+        const ty = clamped.y
         const calldown = seat.chassis === 'siege-tech' ? ((def.calldownTicks * 85) / 100) | 0 : def.calldownTicks
         beacons.push({
           id: nextId++,
@@ -1277,13 +1323,23 @@ export function stepHeroesFall(
       rangePx = ch.rangePx
       speedFx = ch.speedFx
       damage = ch.damage
-      atkPeriod = 18
-      armorPen = ch.id === 'siege-tech' ? 'heavy' : 'medium'
+      atkPeriod = ch.atkPeriod
+      armorPen = ch.armorPen
     } else if (u.kind === 'trooper') {
       rangePx = 58
       speedFx = 390
       damage = 11
-      atkPeriod = 19
+      // Vanguard Marshal perk: +20% fire rate for nearby allied troopers!
+      const nearMarshal =
+        u.seatIndex >= 0 &&
+        seats[u.seatIndex]?.chassis === 'marshal' &&
+        units.some(
+          (h) =>
+            h.id === seats[u.seatIndex]!.heroUnitId &&
+            h.hp > 0 &&
+            ((h.xFx >> 8) - ux) * ((h.xFx >> 8) - ux) + ((h.yFx >> 8) - uy) * ((h.yFx >> 8) - uy) <= 64 * 64,
+        )
+      atkPeriod = nearMarshal ? 15 : 19
       armorPen = 'light'
     } else if (u.kind === 'tank') {
       rangePx = 88
@@ -1462,23 +1518,44 @@ export function stepHeroesFall(
             })
           } else {
             const d = isqrt(ad2) || 1
-            const pSpdFx = u.kind === 'tank' ? 1100 : 1450
+            const heroDef = u.kind === 'hero' && u.seatIndex >= 0 ? CHASSIS_BY_ID[seats[u.seatIndex]!.chassis] : null
+            const pSpdFx = u.kind === 'tank' || heroDef?.id === 'siege-tech' ? 1100 : 1450
             const flight = Math.max(3, Math.min(18, Math.trunc((d * FX) / pSpdFx)))
+            const projKind: SimProjectile['kind'] =
+              u.team === 'eldritch'
+                ? u.kind === 'E08'
+                  ? 'void-lance'
+                  : 'eldritch-bolt'
+                : heroDef?.id === 'rift-exorcist'
+                  ? 'void-lance'
+                  : u.kind === 'tank' || heroDef?.id === 'siege-tech'
+                    ? 'shell'
+                    : 'bullet'
+            const projColor =
+              u.team === 'eldritch'
+                ? u.kind === 'E04' || u.kind === 'E06'
+                  ? '#d470ff'
+                  : '#2df0b8'
+                : heroDef
+                  ? heroDef.projectileColor
+                  : u.kind === 'tank'
+                    ? '#ff9d3b'
+                    : '#ffe17a'
             projectiles.push({
               id: nextId++,
               team: u.team,
-              kind: u.team === 'eldritch' ? (u.kind === 'E08' ? 'void-lance' : 'eldritch-bolt') : u.kind === 'tank' ? 'shell' : 'bullet',
+              kind: projKind,
               xFx: u.xFx,
               yFx: u.yFx - 5 * FX,
               txFx: tx * FX,
               tyFx: ty * FX,
               vxFx: Math.trunc(((tx * FX) - u.xFx) / flight),
               vyFx: Math.trunc(((ty * FX) - u.yFx) / flight),
-              ticksLeft: flight,
+              ticksLeft: projKind === 'void-lance' && u.team === 'ally' ? 5 : flight,
               damage,
               armorPen,
-              color: u.team === 'eldritch' ? (u.kind === 'E04' || u.kind === 'E06' ? '#d470ff' : '#2df0b8') : u.kind === 'tank' ? '#ff9d3b' : '#ffe17a',
-              overkillsHusk: u.kind === 'tank',
+              color: projColor,
+              overkillsHusk: u.kind === 'tank' || Boolean(heroDef?.overkillsHusk),
             })
           }
         }
@@ -1499,8 +1576,8 @@ export function stepHeroesFall(
       continue
     }
     if (p.damage <= 0) continue
-    const px = p.xFx >> 8
-    const py = p.yFx >> 8
+    const px = (p.kind === 'void-lance' ? p.txFx : p.xFx) >> 8
+    const py = (p.kind === 'void-lance' ? p.tyFx : p.yFx) >> 8
 
     let hit = false
     for (const u of units) {
@@ -1512,6 +1589,9 @@ export function stepHeroesFall(
         const mult = armorDamagePercent(p.armorPen, u.armor)
         const markBoost = u.markedTicks > 0 ? 125 : 100
         u.hp -= Math.max(2, Math.floor((p.damage * mult * markBoost) / 10000))
+        if (p.overkillsHusk && u.hp <= 0) {
+          u.hp = Math.min(u.hp, -60) // Vaporizes Risen Protocol husk!
+        }
         u.hitFlash = 5
         hit = true
         if (p.kind !== 'shell') break

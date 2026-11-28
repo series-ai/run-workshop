@@ -3,8 +3,16 @@ import type { EnvObjectEntry, PlanetThemeId } from '../../catalog'
 import { FOG_EXPLORED, FOG_UNEXPLORED, FOG_VISIBLE } from '../fogOfWar'
 import { createHotfSyncplaySession, hydrateGameState, serializeGameState } from '../runtime'
 import { generateSectorMap, isSectorWalkable } from '../sectorGen'
-import { createInitialGameState, EMPTY_INPUT, stepHeroesFall } from '../step'
-import { STRATAGEM_BY_ID } from '../stratagems'
+import { createInitialGameState, EMPTY_INPUT, resolveHeroThrowInfo, stepHeroesFall } from '../step'
+import {
+  CHASSIS_BY_ID,
+  clampStratagemTarget,
+  getEffectiveThrowRangePx,
+  HERO_CHASSIS,
+  HIGH_GROUND_THROW_BONUS_PX,
+  RECON_FLARE_RANGE_BONUS_PX,
+  STRATAGEM_BY_ID,
+} from '../stratagems'
 
 const MOCK_OBJECTS: EnvObjectEntry[] = [
   { id: 'tree-pine', name: 'Pine', category: 'flora', biome: 'temperate', stateMode: 'static', blocksMovement: true, blocksVision: false, cellW: 13, cellH: 16, frames: 1, sheet: 'environment/objects/obj-tree-pine.png' },
@@ -115,5 +123,49 @@ describe('Heroes of the Fall — 96x64 Cohesive WFC, Stratagems, Fog of War & Sy
     expect(hydrated.fogExplored).toEqual(stA.fogExplored)
     // Verify explored state stays >= FOG_EXPLORED where units started
     expect(hydrated.fogLive[sector.dropzone.ty * 96 + sector.dropzone.tx]).toBeGreaterThanOrEqual(FOG_EXPLORED)
+  })
+
+  it('spawns all 5 unique faction Heroes with distinct sprites and enforces Hero throw/summon range clamping', () => {
+    const sector = generateSectorMap('temperate', 17, MOCK_OBJECTS)
+    expect(HERO_CHASSIS.length).toBe(5)
+    const uniqueFactions = new Set(HERO_CHASSIS.map((h) => h.faction))
+    const uniqueSprites = new Set(HERO_CHASSIS.map((h) => h.spriteId))
+    expect(uniqueFactions.size).toBe(5)
+    expect(uniqueSprites.size).toBe(5)
+
+    for (const ch of HERO_CHASSIS) {
+      const st = createInitialGameState(sector, ch.id, 3)
+      const p0Hero = st.units.find((u) => u.id === st.seats[0]!.heroUnitId)!
+      expect(p0Hero.spriteId).toBe(ch.spriteId)
+      expect(p0Hero.twoLayer).toBe(ch.twoLayer)
+      // All 4 Co-Op squad seats get distinct Hero Commanders
+      expect(new Set(st.seats.map((s) => s.chassis)).size).toBe(4)
+    }
+
+    // Verify Hero Throw/Summon Range clamping (normal throw + High Ground bonus + Recon Flare orbital loft)
+    const baseRange = getEffectiveThrowRangePx('marshal', false, 'micro-nova')
+    const highRange = getEffectiveThrowRangePx('marshal', true, 'micro-nova')
+    const flareRange = getEffectiveThrowRangePx('marshal', false, 'recon-flare')
+    expect(baseRange).toBe(CHASSIS_BY_ID.marshal.throwRangePx)
+    expect(highRange).toBe(baseRange + HIGH_GROUND_THROW_BONUS_PX)
+    expect(flareRange).toBe(baseRange + RECON_FLARE_RANGE_BONUS_PX)
+
+    // Throwing 500kg Nova far across the map clamps deterministically to the Hero's throw perimeter
+    let st = createInitialGameState(sector, 'marshal', 0)
+    st = { ...st, seats: [{ ...st.seats[0]!, charge: 1000 }] }
+    const throwInfo = resolveHeroThrowInfo(st, 0, sector, 'micro-nova')
+    const expected = clampStratagemTarget(throwInfo.originX, throwInfo.originY, 700, 480, throwInfo.rangePx, 768, 512)
+    expect(expected.clamped).toBe(true)
+
+    st = stepHeroesFall(
+      st,
+      [{ moveX: -1, moveY: -1, playCardSlot: 3, targetX: 700, targetY: 480 }],
+      sector,
+    )
+    const novaBeacon = st.beacons.find((b) => b.stratagemId === 'micro-nova')!
+    expect(novaBeacon.x).toBe(expected.x)
+    expect(novaBeacon.y).toBe(expected.y)
+    const dist = Math.hypot(novaBeacon.x - throwInfo.originX, novaBeacon.y - throwInfo.originY)
+    expect(dist).toBeLessThanOrEqual(throwInfo.rangePx + 1)
   })
 })

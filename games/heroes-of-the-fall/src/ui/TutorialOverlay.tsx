@@ -62,7 +62,7 @@ const STEPS: readonly TutorialStep[] = [
     tone: 'lime',
     text: (
       <>
-        <b>Drag a card</b> onto the field to call it down.
+        <b>Drag a card</b> inside your Hero&apos;s summon ring.
       </>
     ),
   },
