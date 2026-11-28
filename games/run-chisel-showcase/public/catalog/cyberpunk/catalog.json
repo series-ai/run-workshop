@@ -7897,7 +7897,7 @@
       "relativePath": "props/prop_cyberpunk_env_hover_taxi.glb",
       "nodeName": "prop_cyberpunk_env_hover_taxi",
       "label": "Hover Cab with Roof Light",
-      "triangles": 1290,
+      "triangles": 1310,
       "bounds": {
         "min": [
           -1.01,
@@ -42329,9 +42329,9 @@
           {
             "id": "prop_cyberpunk_env_sky_food_truck",
             "position": [
-              1.75,
-              2.55,
-              11.2
+              1.65,
+              2.95,
+              10.6
             ],
             "rotationY": -2.45
           },

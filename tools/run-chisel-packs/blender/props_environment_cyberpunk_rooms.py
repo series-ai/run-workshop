@@ -1025,10 +1025,13 @@ def taxi(p):
     # Recessed lower armored undertray & raked front chin splitter.
     box(p, (0, .18, 0), (W * .78, .10, L * .86), 'secondary')
     box(p, (0, .22, 1.92), (W * .84, .06, .34), 'metal', corner=.05)
-    # Sculpted twin hood vents + center ridge crest.
-    box(p, (0, .60, 1.18), (.42, .05, .96), 'secondary', up=V(0, 1, .16).normalized(), corner=.03)
-    for k in range(4):
-        box(p, (0, .61 - k * .02, 1.00 + k * .14), (.94 - k * .06, .025, .05), 'metal')
+    # Sleek flush twin hood louvers + recessed glowing cyber nose-vent strip (replaces chunky center hood block).
+    for sx in (-1, 1):
+        for k in range(3):
+            box(p, (sx * .38, .585 - k * .022, 1.02 + k * .16), (.34, .016, .055), 'secondary',
+                up=V(0, 1, .16).normalized())
+    box(p, (0, .575, 1.24), (.12, .018, .66), 'metal', up=V(0, 1, .16).normalized())
+    box(p, (0, .545, 1.62), (.42, .022, .05), 'eye', up=V(0, 1, .16).normalized())
     # Raked wrap-around faceted canopy with structural A/B/C pillars.
     rings = []
     for y, scale, z in ((.66, 1.0, -.12), (.96, .82, -.18), (1.20, .64, -.24)):

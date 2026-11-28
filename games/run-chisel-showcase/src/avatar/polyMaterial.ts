@@ -11,7 +11,7 @@ import { getSharedArchitecturalDetailTexture } from './proceduralDetail'
  * The material draws front faces only. Open cloth has a modelled inner lining (see polykit.py).
  */
 
-const PROGRAM_KEY = 'run-chisel-atlas-v13'
+const PROGRAM_KEY = 'run-chisel-atlas-v14'
 const LIGHTWEIGHT_LIGHTING = new URLSearchParams(globalThis.location?.search).get('lighting') === 'fast'
 
 export const MAX_INTERIOR_VOLUMES = 8
@@ -157,6 +157,7 @@ const PROCEDURAL_GRAIN_SNIPPET = /* glsl */ `
   float polyBumpStrength = 0.0;
   float polyWallMask = 0.0;
   float polyCyberWall = 0.0;
+  vec3 polyCyberEmit = vec3(0.0);
   if (uPolyGrain > 0.001) {
     float polyGrainFade = 1.0 - smoothstep(36.0, 92.0, length(vViewPosition));
     vec3 polyWN = abs(normalize(vPolyWorldNormal));
@@ -194,6 +195,35 @@ const PROCEDURAL_GRAIN_SNIPPET = /* glsl */ `
       * smoothstep(0.14, 0.20, polyPanelCell.x) * (1.0 - smoothstep(0.80, 0.86, polyPanelCell.x));
     float polyVentLouver = polyVentBand * (0.5 + 0.5 * sin(polyPanelCoord.y * 54.0));
     float polyCyberWallH = 0.52 + polyPanelTone * 0.6 - polyPanelSeam * 0.42 - polyVentLouver * 0.22;
+
+    // Procedural lit skyscraper/loft window grid on upper dark composite facades (y > 4.2m) + micro status LEDs.
+    float polyDarkWall = polyCyberWall * (1.0 - smoothstep(0.16, 0.32, polyLuma));
+    if (polyDarkWall > 0.01) {
+      float polyUpperMask = smoothstep(4.2, 5.6, vPolyWorldPos.y);
+      vec2 polyWinUv = polyPanelCoord * vec2(0.76, 0.72);
+      vec2 polyWinCell = fract(polyWinUv);
+      vec2 polyWinId = floor(polyWinUv);
+      float polyWinSeed = polyHash3(vec3(polyWinId, 5.13));
+      float polyWinHue = polyHash3(vec3(polyWinId, 11.7));
+      float polyWinBox = smoothstep(0.16, 0.20, polyWinCell.x) * (1.0 - smoothstep(0.80, 0.84, polyWinCell.x))
+        * smoothstep(0.22, 0.26, polyWinCell.y) * (1.0 - smoothstep(0.74, 0.78, polyWinCell.y));
+      float polyMullion = 1.0 - smoothstep(0.46, 0.50, abs(polyWinCell.x - 0.5)) * 0.0
+        - (1.0 - smoothstep(0.025, 0.045, abs(polyWinCell.x - 0.5))) * 0.75;
+      float polyWinLit = step(0.74, polyWinSeed) * polyWinBox * clamp(polyMullion, 0.2, 1.0) * polyUpperMask;
+      vec3 polyWinCol = polyWinHue < 0.46
+        ? vec3(1.15, 0.74, 0.28)
+        : (polyWinHue < 0.78 ? vec3(0.24, 0.92, 1.12) : vec3(1.08, 0.28, 0.82));
+      float polyWinGrad = mix(0.65, 1.15, polyWinCell.y);
+      polyCyberEmit += polyWinCol * polyWinLit * polyWinGrad * 0.72 * polyDarkWall;
+
+      // Subtle street-level tech panel micro-LED indicators along composite rib seams.
+      float polyStreetBand = smoothstep(0.5, 1.0, vPolyWorldPos.y) * (1.0 - smoothstep(3.4, 4.2, vPolyWorldPos.y));
+      float polyPipSeed = polyHash3(vec3(polyPanelId, 9.31));
+      float polyPipBox = smoothstep(0.07, 0.085, polyPanelCell.x) * (1.0 - smoothstep(0.125, 0.14, polyPanelCell.x))
+        * smoothstep(0.45, 0.47, polyPanelCell.y) * (1.0 - smoothstep(0.53, 0.55, polyPanelCell.y));
+      vec3 polyPipCol = polyPipSeed > 0.92 ? vec3(0.28, 0.96, 1.10) : vec3(1.05, 0.44, 0.18);
+      polyCyberEmit += polyPipCol * step(0.84, polyPipSeed) * polyPipBox * polyStreetBand * 0.85 * polyDarkWall * polyGrainFade;
+    }
 
     vec2 polyTileCell = fract(vPolyWorldPos.xz * 0.5);
     float polyTileSeam = 1.0 - smoothstep(0.0, 0.028, polyTileCell.x) * smoothstep(0.0, 0.028, 1.0 - polyTileCell.x)
@@ -496,7 +526,7 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
           vec3(0.18, 0.28, 0.36) * (0.14 + polyGlassSky * (0.48 + 0.52 * polyGlassEdge * polyGlassEdge))
           + vec3(0.95, 0.97, 1.0) * polyGlassGlint
         );
-        outgoingLight += polyBase * polyEmits * polyGlowStrength;
+        outgoingLight += polyBase * polyEmits * polyGlowStrength + polyCyberEmit;
         #include <opaque_fragment>`,
     )
     shader.fragmentShader = fragment
@@ -702,7 +732,7 @@ export function createMergedPolyMaterial(): MeshStandardMaterial {
           vec3(0.18, 0.28, 0.36) * (0.14 + polyGlassSky * (0.48 + 0.52 * polyGlassEdge * polyGlassEdge))
           + vec3(0.95, 0.97, 1.0) * polyGlassGlint
         );
-        outgoingLight += polyBase * polyEmits * polyGlowStrength;
+        outgoingLight += polyBase * polyEmits * polyGlowStrength + polyCyberEmit;
         #include <opaque_fragment>`,
     )
     shader.fragmentShader = fragment

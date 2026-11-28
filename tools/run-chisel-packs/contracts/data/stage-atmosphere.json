@@ -239,13 +239,13 @@
           "id": "vend-cat-face",
           "position": [
             -8.6,
-            1.88,
+            1.8,
             10.21
           ],
           "rotationY": 3.14159,
           "size": [
-            0.64,
-            0.32
+            0.62,
+            0.25
           ],
           "bg": "#091224",
           "border": "#ff44cc",
@@ -317,14 +317,14 @@
         {
           "id": "mercy-holo-koi",
           "position": [
-            -0.8,
-            2.55,
-            7.85
+            2.2,
+            2.35,
+            8
           ],
           "rotationY": -1.5708,
           "size": [
-            1.45,
-            1.45
+            1.75,
+            1.75
           ],
           "bg": "#081c2c",
           "border": "#ff4ad8",
@@ -332,6 +332,26 @@
           "fg": "#5cf6ff",
           "emissive": true,
           "style": "holo-koi"
+        },
+        {
+          "id": "mercy-blade-right",
+          "position": [
+            -2.4,
+            2.35,
+            9.35
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            0.42,
+            1.28
+          ],
+          "bg": "#180828",
+          "border": "#ffaa28",
+          "text": "拉麺酒場",
+          "subtext": "OPEN",
+          "fg": "#ffe868",
+          "emissive": true,
+          "style": "blade-vertical"
         },
         {
           "id": "mercy-poster-left",
@@ -533,14 +553,14 @@
         {
           "id": "truck-sign",
           "position": [
-            1.55,
-            4.82,
-            11.25
+            1.35,
+            5.15,
+            10.65
           ],
           "rotationY": -0.35,
           "size": [
-            2.15,
-            0.62
+            2.05,
+            0.58
           ],
           "bg": "#2e0814",
           "border": "#ffaa28",
@@ -954,6 +974,46 @@
           "fg": "#5cf6ff",
           "emissive": true,
           "style": "holo-koi"
+        },
+        {
+          "id": "kettle-underpass-ramen",
+          "position": [
+            -8.5,
+            2.22,
+            1.98
+          ],
+          "rotationY": 0,
+          "size": [
+            1.55,
+            0.48
+          ],
+          "bg": "#2a0814",
+          "border": "#ff9e38",
+          "text": "NOODLE 24H",
+          "subtext": "ラーメン · KETTLE ROW",
+          "fg": "#ffe868",
+          "emissive": true,
+          "style": "ad-ramen"
+        },
+        {
+          "id": "kettle-underpass-poster",
+          "position": [
+            -8.1,
+            1.72,
+            5.75
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            0.64,
+            0.88
+          ],
+          "bg": "#120c2c",
+          "border": "#ff42c8",
+          "text": "SYN-TEK",
+          "subtext": "CYBER DECKS",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "poster-cyber"
         }
       ]
     },
