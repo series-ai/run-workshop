@@ -190,7 +190,6 @@ export class MatchController {
   private lastPumpMs: number | null = null;
   /** Solo only: the pause menu holds the yard still (src/game/playGate.ts soloPaused). */
   private paused = false;
-  private switching = false;
   private request: MatchRequest | null = null;
   private sessionRevision = 0;
   private readonly listeners = new Set<() => void>();
@@ -236,9 +235,8 @@ export class MatchController {
     });
     let previousNetStats: NetStats = null;
     this.runner.subscribe((snapshot) => {
-      if (!this.switching && perfActive()) recordNetworkWork(snapshot.netStats, previousNetStats);
+      if (perfActive()) recordNetworkWork(snapshot.netStats, previousNetStats);
       previousNetStats = snapshot.netStats;
-      if (this.switching) return;
       const previous = this.view;
       const status = matchStatus(snapshot, previous.status);
       const selected = snapshot.interpolatedRenderState ?? snapshot.renderState;
@@ -288,12 +286,9 @@ export class MatchController {
 
   async start(request: MatchRequest): Promise<void> {
     this.resetControls();
-    // A room switch does not return the player to the start screen.
-    this.switching = true;
-    try { this.runner.stop(); }
-    finally { this.switching = false; }
     this.request = request;
-    await this.runner.start(this.startOptions(request)).catch(() => {
+    // restart() replaces any active or in-flight run without emitting intermediate 'idle'/'stopped' states.
+    await this.runner.restart(this.startOptions(request)).catch(() => {
       // The runner publishes failures and closes cancelled transports.
     });
   }
