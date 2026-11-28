@@ -964,6 +964,7 @@ export function BattleCanvas({
         }
 
         const allyInBlast =
+          st.friendlyFireEnabled &&
           isLethal &&
           st.units.some(
             (u) =>

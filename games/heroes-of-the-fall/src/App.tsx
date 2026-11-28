@@ -22,6 +22,7 @@ export function App() {
   const [passive, setPassive] = useState<PassiveModId>('command-aura')
   const [seed, setSeed] = useState<number>(17)
   const [paused, setPaused] = useState(false)
+  const friendlyFirePrefRef = useRef<boolean>(true)
   const [zoom, setZoom] = useState<number>(() => (typeof window !== 'undefined' && window.innerWidth < 640 ? 1.5 : 2))
   const [armedSlot, setArmedSlot] = useState<number | null>(null)
   const [armedSpecialId, setArmedSpecialId] = useState<StratagemId | null>(null)
@@ -94,7 +95,7 @@ export function App() {
   // Initialize deterministic SyncPlay session whenever sector/chassis/passive changes
   useEffect(() => {
     if (!sector) return
-    const sess = createHotfSyncplaySession(sector, chassis, 3, passive)
+    const sess = createHotfSyncplaySession(sector, chassis, 3, passive, friendlyFirePrefRef.current)
     sessionRef.current = sess
     const init = sess.getState()
     stateRef.current = init
@@ -167,6 +168,11 @@ export function App() {
 
   const handleRedeemAction = useCallback((action: RedeemActionId) => {
     pendingInputRef.current = { ...pendingInputRef.current, redeemAction: action }
+  }, [])
+
+  const handleToggleFriendlyFire = useCallback(() => {
+    friendlyFirePrefRef.current = !(stateRef.current?.friendlyFireEnabled ?? friendlyFirePrefRef.current)
+    pendingInputRef.current = { ...pendingInputRef.current, toggleFriendlyFire: true }
   }, [])
 
   const issueCardPlay = useCallback((slotIdx: number, wx: number, wy: number) => {
@@ -364,6 +370,7 @@ export function App() {
         onSelectChassis={setChassis}
         onSelectPassive={setPassive}
         onTogglePause={() => setPaused((p) => !p)}
+        onToggleFriendlyFire={handleToggleFriendlyFire}
         onCycleZoom={() => setZoom((z) => (z === 1.5 ? 2 : z === 2 ? 3 : 1.5))}
         onRestart={() => setSeed((s) => s + 1)}
         onArmSlot={(slot) => {

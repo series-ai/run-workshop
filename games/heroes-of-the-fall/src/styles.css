@@ -716,6 +716,23 @@ svg {
    Helldivers Stratagem Economy: Harvest Pills, Proximity Redemption,
    Rig/Uses/Wing Badges & Eagle Rearm Button
    --------------------------------------------------------------------- */
+.icon-btn.ff-toggle.on {
+  color: #ff6b78;
+  border-color: rgba(255, 79, 94, 0.55);
+  background: rgba(64, 14, 22, 0.82);
+  box-shadow: 0 0 12px rgba(255, 79, 94, 0.25);
+}
+
+.icon-btn.ff-toggle.on:hover {
+  background: rgba(96, 18, 30, 0.92);
+  border-color: rgba(255, 107, 120, 0.85);
+}
+
+.icon-btn.ff-toggle.off {
+  color: #79e5b4;
+  border-color: rgba(94, 232, 141, 0.34);
+}
+
 .pill.objective.harvest .obj-icon {
   color: #ffd24c;
 }

@@ -170,15 +170,17 @@ describe('Heroes of the Fall — Zero-Mana Helldivers Stratagems, Harvesters, SE
     expect(st.salvage).toBe(60)
   })
 
-  it('enforces Helldivers-2 friendly fire on 500kg Micro-Nova and Risen Protocol overkill purge', () => {
+  it('enforces Helldivers-2 friendly fire by default & respects the live Friendly Fire toggle', () => {
     const sector = generateSectorMap('volcanic', 17, MOCK_OBJECTS)
     let st = createInitialGameState(sector, 'marshal', 0)
+    expect(st.friendlyFireEnabled).toBe(true)
     const hero = st.units.find((u) => u.kind === 'hero')!
     const hx = hero.xFx >> 8
     const hy = hero.yFx >> 8
     const novaDef = STRATAGEM_BY_ID['micro-nova']
     expect(novaDef.friendlyFire).toBe('lethal')
 
+    // With FF ON (default): 500kg Micro-Nova blasts own squad!
     st = stepHeroesFall(
       st,
       [{ moveX: -1, moveY: -1, playCardSlot: 3, targetX: hx + 6, targetY: hy }],
@@ -191,6 +193,21 @@ describe('Heroes of the Fall — Zero-Mana Helldivers Stratagems, Harvesters, SE
     }
     expect(st.seats[0]!.friendlyFireHits).toBeGreaterThanOrEqual(1)
     expect(st.decals.some((d) => d.kind === 'crater-lg')).toBe(true)
+
+    // Toggle Friendly Fire OFF live -> 500kg Micro-Nova deals ZERO friendly fire!
+    let stSafe = createInitialGameState(sector, 'marshal', 0)
+    stSafe = stepHeroesFall(stSafe, [{ ...EMPTY_INPUT, toggleFriendlyFire: true }], sector)
+    expect(stSafe.friendlyFireEnabled).toBe(false)
+    const safeHero = stSafe.units.find((u) => u.kind === 'hero')!
+    stSafe = stepHeroesFall(
+      stSafe,
+      [{ ...EMPTY_INPUT, playCardSlot: 3, targetX: (safeHero.xFx >> 8) + 4, targetY: safeHero.yFx >> 8 }],
+      sector,
+    )
+    for (let i = 0; i < novaDef.calldownTicks + 2; i++) {
+      stSafe = stepHeroesFall(stSafe, [EMPTY_INPUT], sector)
+    }
+    expect(stSafe.seats[0]!.friendlyFireHits).toBe(0)
   })
 
   it('maintains bit-identical SyncPlay checksums & serialize/hydrate parity across 300 ticks', () => {

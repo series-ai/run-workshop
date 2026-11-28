@@ -70,6 +70,7 @@ interface HudOverlayProps {
   readonly onSelectChassis: (c: HeroChassisId) => void
   readonly onSelectPassive: (p: PassiveModId) => void
   readonly onTogglePause: () => void
+  readonly onToggleFriendlyFire: () => void
   readonly onCycleZoom: () => void
   readonly onRestart: () => void
   readonly onArmSlot: (slot: number | null) => void
@@ -139,6 +140,7 @@ export function HudOverlay({
   onSelectChassis,
   onSelectPassive,
   onTogglePause,
+  onToggleFriendlyFire,
   onCycleZoom,
   onRestart,
   onArmSlot,
@@ -439,6 +441,21 @@ export function HudOverlay({
 
         <div className="hud-right">
           <div className="icon-row">
+            <button
+              type="button"
+              className={`icon-btn ff-toggle ${state.friendlyFireEnabled ? 'on' : 'off'}`}
+              onClick={onToggleFriendlyFire}
+              title={
+                state.friendlyFireEnabled
+                  ? 'Friendly Fire ON (Helldivers Chaos: bombs, pods, sentries & Tesla hit allies) — click to disable'
+                  : 'Friendly Fire OFF (allies immune to friendly ordnance & turrets) — click to enable'
+              }
+              aria-label={`Friendly Fire ${state.friendlyFireEnabled ? 'On' : 'Off'}`}
+              aria-pressed={state.friendlyFireEnabled}
+            >
+              <HudIcon name="hazard" size={14} />
+              <span className="icon-btn-badge">{state.friendlyFireEnabled ? 'FF' : 'SAFE'}</span>
+            </button>
             <button type="button" className="icon-btn" onClick={onCycleZoom} title={`Zoom ${zoom}x (tap to cycle)`} aria-label={`Zoom ${zoom}x`}>
               <HudIcon name="zoom" size={15} />
               <span className="icon-btn-badge tnum">{zoom}x</span>
@@ -733,7 +750,7 @@ export function HudOverlay({
                 Uses Passive Slot
               </span>
             )}
-            {focusDef.friendlyFire === 'lethal' && (
+            {focusDef.friendlyFire === 'lethal' && state.friendlyFireEnabled && (
               <span className="card-tip-ff">
                 <HudIcon name="hazard" size={9} />
                 Hits allies
@@ -788,7 +805,7 @@ export function HudOverlay({
                         <span className="special-top">
                           <span className="special-src">{sp.sourceTag}</span>
                           {sp.usesLeft !== null && <span className="special-count tnum">x{sp.usesLeft}</span>}
-                          {lethal && <HudIcon name="hazard" size={9} className="special-ff" />}
+                          {lethal && state.friendlyFireEnabled && <HudIcon name="hazard" size={9} className="special-ff" />}
                         </span>
                         <span className="special-name">{def.shortName}</span>
                       </span>
@@ -909,7 +926,7 @@ export function HudOverlay({
                   {counterText && (
                     <span className={`card-count tnum ${isWing ? 'wing' : 'limited'}`}>{counterText}</span>
                   )}
-                  {lethal && (
+                  {lethal && state.friendlyFireEnabled && (
                     <span className="card-ff" title="Friendly fire: lethal to allies">
                       <HudIcon name="hazard" size={10} />
                     </span>

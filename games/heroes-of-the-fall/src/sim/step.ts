@@ -71,6 +71,8 @@ export interface HeroesFallInput {
   readonly rearmWing?: boolean
   /** Contextual map-site redemption or Field Refinery upgrade */
   readonly redeemAction?: RedeemActionId
+  /** Toggle Helldivers-2 friendly fire chaos mid-match (deterministic SyncPlay input) */
+  readonly toggleFriendlyFire?: boolean
 }
 
 export const EMPTY_INPUT: HeroesFallInput = {
@@ -82,6 +84,7 @@ export const EMPTY_INPUT: HeroesFallInput = {
   targetY: 0,
   rearmWing: false,
   redeemAction: '',
+  toggleFriendlyFire: false,
 }
 
 export interface SeatState {
@@ -214,6 +217,10 @@ export interface SimProjectile {
   readonly armorPen: ArmorTier
   readonly color: string
   readonly overkillsHusk: boolean
+  /** True for sentry line-of-fire bursts & heavy shells that can hit allies when friendlyFireEnabled is ON */
+  readonly canHitAllies?: boolean
+  readonly sourceUnitId?: number
+  readonly sourceSeat?: number
 }
 
 export interface BattlefieldDecal {
@@ -241,6 +248,8 @@ export interface HeroesFallState {
   readonly threatLevel: 1 | 2 | 3
   readonly extractTicksLeft: number
   readonly reinforceCharges: number
+  /** Helldivers-2 Friendly Fire Chaos toggle (enabled by default: bombs, pods, turrets, tank shells & Tesla hit allies!) */
+  readonly friendlyFireEnabled: boolean
   /** Primary Mission Objective: Gather resourceQuota (300) resources via protected Harvesters */
   readonly resourceQuota: number
   readonly totalHarvested: number
@@ -584,7 +593,7 @@ function computeStateChecksum(state: Omit<HeroesFallState, 'runningChecksum'>): 
     0x01000193,
   ) >>> 0
   h = Math.imul(
-    h ^ state.units.length ^ (state.husks.length << 8) ^ (state.beacons.length << 12) ^ (state.seafUnlocked ? 0x55 : 0),
+    h ^ state.units.length ^ (state.husks.length << 8) ^ (state.beacons.length << 12) ^ (state.seafUnlocked ? 0x55 : 0) ^ (state.friendlyFireEnabled ? 0xaa00 : 0),
     0x01000193,
   ) >>> 0
   for (const s of state.seats) {
@@ -629,6 +638,7 @@ export function createInitialGameState(
   playerChassis: HeroChassisId = 'marshal',
   coopBotCount = 3,
   playerPassive: PassiveModId = 'command-aura',
+  friendlyFireEnabled = true,
 ): HeroesFallState {
   let nextId = 1
   // Pick 3 Co-Op bot allies from other factions using deterministic seed rotation so squads stay diverse!
@@ -990,6 +1000,7 @@ export function createInitialGameState(
     threatLevel: 1,
     extractTicksLeft: 35 * SIM_TICK_RATE,
     reinforceCharges: 6,
+    friendlyFireEnabled,
     resourceQuota: MISSION_RESOURCE_QUOTA,
     totalHarvested: 0,
     salvage: 20,
@@ -1168,6 +1179,18 @@ export function stepHeroesFall(
   let salvage = prev.salvage
   let seafUnlocked = prev.seafUnlocked
   let seafProgress = prev.seafProgress
+  let friendlyFireEnabled = prev.friendlyFireEnabled
+
+  if (inputsBySeat[0]?.toggleFriendlyFire) {
+    friendlyFireEnabled = !friendlyFireEnabled
+    const h0 = units.find((u) => u.id === seats[0]?.heroUnitId)
+    events.push({
+      kind: friendlyFireEnabled ? 'ff-warn' : 'pod-land',
+      x: h0 ? h0.xFx >> 8 : sector.dropzone.x,
+      y: h0 ? (h0.yFx >> 8) - 10 : sector.dropzone.y,
+      text: friendlyFireEnabled ? 'FRIENDLY FIRE: ON' : 'FRIENDLY FIRE: OFF',
+    })
+  }
 
   const grantSeafToSquad = () => {
     if (seafUnlocked) return
@@ -1539,7 +1562,7 @@ export function stepHeroesFall(
         const mult = armorDamagePercent(def.armorPen, u.armor)
         const dmg = Math.floor((def.damage * mult) / 100)
         if (u.team === 'ally') {
-          if (def.friendlyFire === 'lethal') {
+          if (friendlyFireEnabled && def.friendlyFire === 'lethal') {
             u.hp -= Math.floor((dmg * 65) / 100)
             u.hitFlash = 8
             u.lastDamagedFrame = prev.frame
@@ -1622,13 +1645,20 @@ export function stepHeroesFall(
     } else if (b.stratagemId === 'autocannon-pod' || b.stratagemId === 'tesla-spire') {
       pushDecal('crater-sm', b.x, b.y)
       events.push({ kind: 'pod-land', x: b.x, y: b.y })
-      // Drop-pod crush damage directly underneath!
+      // Drop-pod crush damage directly underneath (crushes allies too when Friendly Fire is ON!)
       for (const u of units) {
+        if (u.hp <= 0) continue
+        if (u.team === 'ally' && !friendlyFireEnabled) continue
         const dx = (u.xFx >> 8) - b.x
         const dy = (u.yFx >> 8) - b.y
         if (dx * dx + dy * dy <= 12 * 12) {
-          u.hp -= def.damage
+          u.hp -= u.team === 'ally' ? 95 : def.damage
           u.hitFlash = 8
+          u.lastDamagedFrame = prev.frame
+          if (u.team === 'ally') {
+            if (seat) seat.friendlyFireHits++
+            events.push({ kind: 'ff-warn', x: u.xFx >> 8, y: (u.yFx >> 8) - 10, text: 'POD CRUSH!' })
+          }
         }
       }
       units.push({
@@ -1659,6 +1689,22 @@ export function stepHeroesFall(
     } else if (b.stratagemId === 'marine-pod') {
       pushDecal('crater-sm', b.x, b.y)
       events.push({ kind: 'pod-land', x: b.x, y: b.y, text: '+3 TROOPERS' })
+      // Incoming drop pod crushes anyone standing directly on the beacon!
+      for (const u of units) {
+        if (u.hp <= 0) continue
+        if (u.team === 'ally' && !friendlyFireEnabled) continue
+        const dx = (u.xFx >> 8) - b.x
+        const dy = (u.yFx >> 8) - b.y
+        if (dx * dx + dy * dy <= 11 * 11) {
+          u.hp -= 85
+          u.hitFlash = 8
+          u.lastDamagedFrame = prev.frame
+          if (u.team === 'ally') {
+            if (seat) seat.friendlyFireHits++
+            events.push({ kind: 'ff-warn', x: u.xFx >> 8, y: (u.yFx >> 8) - 10, text: 'POD CRUSH!' })
+          }
+        }
+      }
       for (const [ox, oy] of [[-8, -6], [8, -6], [0, 8]] as const) {
         if (units.length < MAX_UNITS) {
           units.push({
@@ -2179,17 +2225,22 @@ export function stepHeroesFall(
           u.atkAnim = 8
 
           if (u.kind === 'tesla') {
-            // Chains to up to 3 nearby targets — INCLUDING careless allies!
+            // Chains to up to 3 nearby targets — INCLUDING careless allies when Friendly Fire is ON!
             let arcs = 0
             for (const cand of units) {
               if (cand.id === u.id || cand.hp <= 0 || arcs >= 3) continue
+              if (cand.team === 'ally' && !friendlyFireEnabled) continue
               const cx = cand.xFx >> 8
               const cy = cand.yFx >> 8
               if ((cx - ux) * (cx - ux) + (cy - uy) * (cy - uy) <= rangePx * rangePx) {
                 arcs++
-                cand.hp -= cand.team === 'ally' ? 14 : damage
+                cand.hp -= cand.team === 'ally' ? 16 : damage
                 cand.hitFlash = 6
-                if (cand.team === 'ally' && u.seatIndex >= 0) seats[u.seatIndex]!.friendlyFireHits++
+                cand.lastDamagedFrame = prev.frame
+                if (cand.team === 'ally') {
+                  if (u.seatIndex >= 0) seats[u.seatIndex]!.friendlyFireHits++
+                  events.push({ kind: 'ff-warn', x: cx, y: cy - 10, text: 'TESLA ZAP!' })
+                }
                 projectiles.push({
                   id: nextId++,
                   team: 'ally',
@@ -2272,6 +2323,9 @@ export function stepHeroesFall(
               armorPen,
               color: projColor,
               overkillsHusk: u.kind === 'tank' || Boolean(heroDef?.overkillsHusk) || Boolean(heroPassive?.overkillsHusk),
+              canHitAllies: u.team === 'ally' && (u.kind === 'turret' || u.kind === 'tank'),
+              sourceUnitId: u.id,
+              sourceSeat: u.seatIndex,
             })
           }
         }
@@ -2288,7 +2342,27 @@ export function stepHeroesFall(
       p.yFx += p.vyFx
     }
     if (p.ticksLeft > 0) {
-      liveProj.push(p)
+      // Classic Helldivers-2 Autocannon Sentry line-of-fire friendly fire!
+      let interceptedAlly = false
+      if (friendlyFireEnabled && p.canHitAllies && p.kind === 'bullet' && p.damage > 0) {
+        const bx = p.xFx >> 8
+        const by = p.yFx >> 8
+        for (const u of units) {
+          if (u.hp <= 0 || u.team !== 'ally' || u.id === p.sourceUnitId) continue
+          const dx = (u.xFx >> 8) - bx
+          const dy = (u.yFx >> 8) - by
+          if (dx * dx + dy * dy <= 7 * 7) {
+            u.hp -= Math.max(4, Math.floor((p.damage * 60) / 100))
+            u.hitFlash = 6
+            u.lastDamagedFrame = prev.frame
+            if (p.sourceSeat !== undefined && p.sourceSeat >= 0) seats[p.sourceSeat]!.friendlyFireHits++
+            events.push({ kind: 'ff-warn', x: u.xFx >> 8, y: (u.yFx >> 8) - 10, text: 'SENTRY FF!' })
+            interceptedAlly = true
+            break
+          }
+        }
+      }
+      if (!interceptedAlly) liveProj.push(p)
       continue
     }
     if (p.damage <= 0) continue
@@ -2297,19 +2371,27 @@ export function stepHeroesFall(
 
     let hit = false
     for (const u of units) {
-      if (u.hp <= 0 || u.team === p.team) continue
+      if (u.hp <= 0) continue
+      const isFriendlyShellSplash =
+        friendlyFireEnabled && p.canHitAllies && p.kind === 'shell' && u.team === p.team && u.id !== p.sourceUnitId
+      if (u.team === p.team && !isFriendlyShellSplash) continue
       const dx = (u.xFx >> 8) - px
       const dy = (u.yFx >> 8) - py
       const hitR = p.kind === 'shell' ? 18 : 13
       if (dx * dx + dy * dy <= hitR * hitR) {
         const mult = armorDamagePercent(p.armorPen, u.armor)
         const markBoost = u.markedTicks > 0 ? 125 : 100
-        u.hp -= Math.max(2, Math.floor((p.damage * mult * markBoost) / 10000))
-        if (p.overkillsHusk && u.hp <= 0) {
+        const rawDmg = Math.max(2, Math.floor((p.damage * mult * markBoost) / 10000))
+        u.hp -= isFriendlyShellSplash ? Math.max(4, Math.floor((rawDmg * 55) / 100)) : rawDmg
+        if (!isFriendlyShellSplash && p.overkillsHusk && u.hp <= 0) {
           u.hp = Math.min(u.hp, -60) // Vaporizes Risen Protocol husk!
         }
         u.hitFlash = 5
         u.lastDamagedFrame = prev.frame
+        if (isFriendlyShellSplash) {
+          if (p.sourceSeat !== undefined && p.sourceSeat >= 0) seats[p.sourceSeat]!.friendlyFireHits++
+          events.push({ kind: 'ff-warn', x: u.xFx >> 8, y: (u.yFx >> 8) - 10, text: 'FRIENDLY FIRE!' })
+        }
         hit = true
         if (p.kind !== 'shell') break
       }
@@ -2455,6 +2537,7 @@ export function stepHeroesFall(
     threatLevel,
     extractTicksLeft,
     reinforceCharges,
+    friendlyFireEnabled,
     resourceQuota: prev.resourceQuota,
     totalHarvested,
     salvage,
