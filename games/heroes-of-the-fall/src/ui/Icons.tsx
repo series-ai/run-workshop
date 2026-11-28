@@ -1,0 +1,344 @@
+import type { ReactNode } from 'react'
+import type { PlanetThemeId } from '../catalog'
+import type { HeroChassisId, StratagemId } from '../sim/stratagems'
+
+/**
+ * Custom geometric inline SVG icon set for the Heroes of the Fall tactical console.
+ * All icons use currentColor, so CSS sets the color. No emoji or font glyphs are used.
+ */
+
+const S = {
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.5,
+  strokeLinecap: 'square' as const,
+  strokeLinejoin: 'miter' as const,
+}
+
+/* ------------------------------------------------------------------ */
+/* Stratagem emblems (20x20 viewBox)                                   */
+/* ------------------------------------------------------------------ */
+
+const STRATAGEM_PATHS: Record<StratagemId, ReactNode> = {
+  'micro-nova': (
+    <>
+      <circle cx="10" cy="10" r="3.2" fill="currentColor" stroke="none" />
+      <circle cx="10" cy="10" r="7.6" {...S} strokeDasharray="2.4 1.6" />
+      <path d="M10 1v3M10 16v3M1 10h3M16 10h3M3.6 3.6l2.1 2.1M14.3 14.3l2.1 2.1M3.6 16.4l2.1-2.1M14.3 5.7l2.1-2.1" {...S} />
+    </>
+  ),
+  railcannon: (
+    <>
+      <path d="M8.5 1h3v10h-3z" fill="currentColor" stroke="none" />
+      <path d="M6 1v7M14 1v7" {...S} strokeWidth={1} />
+      <ellipse cx="10" cy="15" rx="7" ry="3" {...S} />
+      <path d="M10 12.5v5M5.5 15h9" {...S} strokeWidth={1} />
+    </>
+  ),
+  'cluster-airburst': (
+    <>
+      <circle cx="10" cy="5" r="2.4" fill="currentColor" stroke="none" />
+      <circle cx="5" cy="13" r="2.4" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="13" r="2.4" fill="currentColor" stroke="none" />
+      <path d="M10 9.5v1.5M7.6 7.6l1 1M12.4 7.6l-1 1M8 17.5h4M1.5 9l1.5 1M18.5 9 17 10" {...S} />
+    </>
+  ),
+  'emp-dome': (
+    <>
+      <path d="M2 16a8 8 0 0 1 16 0" {...S} />
+      <path d="M1 17.5h18" {...S} />
+      <path d="M11 5 7.5 11h4L9 15.5" {...S} strokeWidth={1.6} />
+      <path d="M4.5 12.5a6 6 0 0 1 1-2.5M15.5 12.5a6 6 0 0 0-1-2.5" {...S} strokeWidth={1} />
+    </>
+  ),
+  'autocannon-pod': (
+    <>
+      <path d="M4 18 6 13h8l2 5z" fill="currentColor" stroke="none" />
+      <rect x="5.5" y="7" width="8" height="6" {...S} />
+      <path d="M13.5 9h5.5M13.5 11h5.5" {...S} strokeWidth={1.2} />
+      <path d="M8 4.5h3v2.5H8z" fill="currentColor" stroke="none" />
+    </>
+  ),
+  'tesla-spire': (
+    <>
+      <path d="M10 2 7 18h6z" {...S} />
+      <circle cx="10" cy="3.5" r="1.8" fill="currentColor" stroke="none" />
+      <path d="M8.5 9h3M8 13h4" {...S} strokeWidth={1} />
+      <path d="M6 4 3.5 6.5l2 1L2 11M14 4l2.5 2.5-2 1L18 11" {...S} strokeWidth={1.2} />
+    </>
+  ),
+  'marine-pod': (
+    <>
+      <path d="M6 6h8v7l-4 5-4-5z" {...S} />
+      <path d="M6 9 3 12v2M14 9l3 3v2" {...S} strokeWidth={1.2} />
+      <path d="M8 9h4" {...S} strokeWidth={1.2} />
+      <path d="M7 1v3M10 1v3M13 1v3" {...S} strokeWidth={1} />
+    </>
+  ),
+  'tank-airlift': (
+    <>
+      <path d="M10 1v3M6 4h8" {...S} strokeWidth={1.2} />
+      <path d="M6 4 4 8M14 4l2 4" {...S} strokeWidth={1} />
+      <rect x="7" y="9" width="6" height="3.5" fill="currentColor" stroke="none" />
+      <path d="M13 10.5h5.5" {...S} strokeWidth={1.4} />
+      <path d="M2.5 13h15l-1.5 4.5H4z" {...S} />
+    </>
+  ),
+  'recon-flare': (
+    <>
+      <path d="M10 1.5 11.6 8.4 18.5 10 11.6 11.6 10 18.5 8.4 11.6 1.5 10 8.4 8.4z" fill="currentColor" stroke="none" />
+      <circle cx="10" cy="10" r="5.6" {...S} strokeWidth={1} strokeDasharray="1.6 2" />
+    </>
+  ),
+  'nano-repair': (
+    <>
+      <path d="M10 1.5 17.4 5.75v8.5L10 18.5 2.6 14.25v-8.5z" {...S} />
+      <path d="M8.5 6h3v2.5H14v3h-2.5V14h-3v-2.5H6v-3h2.5z" fill="currentColor" stroke="none" />
+    </>
+  ),
+}
+
+export function StratagemIcon({ id, size = 20, className }: { readonly id: StratagemId; readonly size?: number; readonly className?: string }) {
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 20 20"
+      aria-hidden="true"
+      focusable="false"
+      shapeRendering="geometricPrecision"
+    >
+      {STRATAGEM_PATHS[id]}
+    </svg>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Tactical HUD icons (16x16 viewBox)                                  */
+/* ------------------------------------------------------------------ */
+
+export type HudIconName =
+  | 'monolith-eye'
+  | 'threat'
+  | 'reinforce'
+  | 'kills'
+  | 'hazard'
+  | 'charge'
+  | 'zoom'
+  | 'pause'
+  | 'play'
+  | 'redeploy'
+  | 'guide'
+  | 'close'
+  | 'arrow-right'
+  | 'check'
+  | 'extract'
+  | 'hero'
+  | 'skull'
+  | 'timer'
+  | 'drop'
+
+const HUD_PATHS: Record<HudIconName, ReactNode> = {
+  'monolith-eye': (
+    <>
+      <path d="M5 15 6 3l2-2 2 2 1 12z" {...S} strokeWidth={1.2} />
+      <path d="M5.8 8.5Q8 6 10.2 8.5 8 11 5.8 8.5z" fill="currentColor" stroke="none" />
+      <circle cx="8" cy="8.5" r="0.9" fill="#05060c" stroke="none" />
+      <path d="M2 15h12" {...S} strokeWidth={1.2} />
+    </>
+  ),
+  threat: (
+    <>
+      <path d="M3 9.5 8 4.5l5 5" {...S} strokeWidth={1.8} />
+      <path d="M3 14 8 9l5 5" {...S} strokeWidth={1.8} />
+    </>
+  ),
+  reinforce: (
+    <>
+      <path d="M5 5h6v5l-3 4-3-4z" fill="currentColor" stroke="none" />
+      <path d="M5.5 1v2.5M8 1v2.5M10.5 1v2.5" {...S} strokeWidth={1} />
+      <path d="M5 7 3 9M11 7l2 2" {...S} strokeWidth={1} />
+    </>
+  ),
+  kills: (
+    <>
+      <circle cx="8" cy="8" r="5" {...S} />
+      <path d="M8 1v4M8 11v4M1 8h4M11 8h4" {...S} />
+      <rect x="7" y="7" width="2" height="2" fill="currentColor" stroke="none" />
+    </>
+  ),
+  hazard: (
+    <>
+      <path d="M8 1.5 15 14.5H1z" fill="currentColor" stroke="none" />
+      <path d="M7.1 5.5h1.8l-.4 5h-1z" fill="#14060a" stroke="none" />
+      <rect x="7.1" y="11.5" width="1.8" height="1.8" fill="#14060a" stroke="none" />
+    </>
+  ),
+  charge: <path d="M9.5 1 3 9h4l-1 6 7-8.5H9z" fill="currentColor" stroke="none" />,
+  zoom: (
+    <>
+      <circle cx="6.5" cy="6.5" r="4.5" {...S} />
+      <path d="M10 10l4.5 4.5" {...S} strokeWidth={2} />
+      <path d="M4.5 6.5h4M6.5 4.5v4" {...S} strokeWidth={1.2} />
+    </>
+  ),
+  pause: (
+    <>
+      <rect x="3.5" y="2.5" width="3" height="11" fill="currentColor" stroke="none" />
+      <rect x="9.5" y="2.5" width="3" height="11" fill="currentColor" stroke="none" />
+    </>
+  ),
+  play: <path d="M4 2.5v11L13.5 8z" fill="currentColor" stroke="none" />,
+  redeploy: (
+    <>
+      <path d="M13 8a5 5 0 1 1-1.5-3.6" {...S} />
+      <path d="M12.5 1.5v3.5H9" {...S} />
+      <path d="M8 6v3.5M6.5 8.2 8 9.8l1.5-1.6" {...S} strokeWidth={1.2} />
+    </>
+  ),
+  guide: (
+    <>
+      <path d="M1.5 4.5Q5 3.5 8 5.5v9Q5 12.5 1.5 13.5z" {...S} strokeWidth={1.2} />
+      <path d="M14.5 4.5Q11 3.5 8 5.5v9q3-2 6.5-1z" {...S} strokeWidth={1.2} />
+      <circle cx="8" cy="1.8" r="1.2" fill="currentColor" stroke="none" />
+    </>
+  ),
+  close: <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" {...S} strokeWidth={1.8} />,
+  'arrow-right': <path d="M2.5 8h10M8.5 3.5 13 8l-4.5 4.5" {...S} strokeWidth={1.8} />,
+  check: <path d="M2.5 8.5 6 12l7.5-8" {...S} strokeWidth={2} />,
+  extract: (
+    <>
+      <path d="M8 1.5 14.5 8 8 14.5 1.5 8z" {...S} strokeWidth={1.3} />
+      <path d="M5.5 8.5 8 6l2.5 2.5M5.5 11 8 8.5l2.5 2.5" {...S} strokeWidth={1.3} />
+    </>
+  ),
+  hero: (
+    <>
+      <path d="M8 1.5 13 4v4.5c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z" fill="currentColor" stroke="none" />
+      <path d="M5.5 7 8 9.5 10.5 7" fill="none" stroke="#05060c" strokeWidth={1.4} />
+    </>
+  ),
+  skull: (
+    <>
+      <path d="M2.5 7a5.5 5.5 0 0 1 11 0v3l-2 1v3h-7v-3l-2-1z" fill="currentColor" stroke="none" />
+      <rect x="4.6" y="6.6" width="2.4" height="2.4" fill="#05060c" stroke="none" />
+      <rect x="9" y="6.6" width="2.4" height="2.4" fill="#05060c" stroke="none" />
+      <path d="M6.5 12v2M9.5 12v2" stroke="#05060c" strokeWidth={1} />
+    </>
+  ),
+  timer: (
+    <>
+      <circle cx="8" cy="9" r="5.5" {...S} />
+      <path d="M8 6v3.5h2.5M6 1.5h4" {...S} strokeWidth={1.3} />
+    </>
+  ),
+  drop: (
+    <>
+      <path d="M8 1.5v9M4.5 7.5 8 11l3.5-3.5" {...S} strokeWidth={1.6} />
+      <path d="M2 14.5h12" {...S} strokeWidth={1.4} />
+    </>
+  ),
+}
+
+export function HudIcon({ name, size = 16, className }: { readonly name: HudIconName; readonly size?: number; readonly className?: string }) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      {HUD_PATHS[name]}
+    </svg>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Biome icons (16x16 viewBox)                                         */
+/* ------------------------------------------------------------------ */
+
+const BIOME_PATHS: Record<PlanetThemeId, ReactNode> = {
+  // Frontier: twin pines on a ridge line
+  temperate: (
+    <>
+      <path d="M5 2 1.5 9H3.5L1 13h8L6.5 9h2z" fill="currentColor" stroke="none" />
+      <path d="M11.5 5 9.5 9.5h1.3L9 13h5l-1.8-3.5h1.3z" fill="currentColor" stroke="none" opacity="0.72" />
+      <path d="M0.5 14.5h15" {...S} strokeWidth={1.2} />
+    </>
+  ),
+  // Tundra: six-arm ice crystal
+  tundra: (
+    <>
+      <path d="M8 1v14M1.9 4.5l12.2 7M1.9 11.5l12.2-7" {...S} strokeWidth={1.3} />
+      <path d="M6.3 2.4 8 4l1.7-1.6M6.3 13.6 8 12l1.7 1.6" {...S} strokeWidth={1.1} />
+    </>
+  ),
+  // Ashlands: volcano with ash plume
+  volcanic: (
+    <>
+      <path d="M1 14.5 6 6.5h4l5 8z" fill="currentColor" stroke="none" />
+      <path d="M7 6.5 8 9l1-2.5" fill="#05060c" stroke="none" />
+      <path d="M8 5V3.5M6 4 4.5 2.5M10 4l1.5-1.5" {...S} strokeWidth={1.2} />
+    </>
+  ),
+  // Sun-Dunes: low sun over dune waves
+  desert: (
+    <>
+      <path d="M4 9a4 4 0 0 1 8 0z" fill="currentColor" stroke="none" />
+      <path d="M8 1.5v2M2.7 3.7l1.4 1.4M13.3 3.7l-1.4 1.4" {...S} strokeWidth={1.2} />
+      <path d="M0.5 11.5q3.75-2 7.5 0t7.5 0M0.5 14.5q3.75-2 7.5 0t7.5 0" {...S} strokeWidth={1.2} />
+    </>
+  ),
+}
+
+export function BiomeIcon({ theme, size = 16, className }: { readonly theme: PlanetThemeId; readonly size?: number; readonly className?: string }) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      {BIOME_PATHS[theme]}
+    </svg>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Hero Chassis emblems (16x16 viewBox)                                */
+/* ------------------------------------------------------------------ */
+
+const CHASSIS_PATHS: Record<HeroChassisId, ReactNode> = {
+  // Vanguard Marshal: rank shield with double chevron
+  marshal: (
+    <>
+      <path d="M8 1 14 3.5V8c0 3.5-2.6 5.8-6 7-3.4-1.2-6-3.5-6-7V3.5z" {...S} strokeWidth={1.3} />
+      <path d="M4.5 6.5 8 9l3.5-2.5M4.5 9.5 8 12l3.5-2.5" {...S} strokeWidth={1.3} />
+    </>
+  ),
+  // Solaris Templar: halo cross
+  templar: (
+    <>
+      <circle cx="8" cy="8" r="5.6" {...S} strokeWidth={1.1} />
+      <path d="M6.6 1h2.8v5.6H15v2.8H9.4V15H6.6V9.4H1V6.6h5.6z" fill="currentColor" stroke="none" />
+    </>
+  ),
+  // Iron Siege-Tech: armored gear hexagon
+  'siege-tech': (
+    <>
+      <path d="M8 1 14 4.5v7L8 15l-6-3.5v-7z" fill="currentColor" stroke="none" />
+      <circle cx="8" cy="8" r="2.6" fill="#05060c" stroke="none" />
+      <path d="M8 5.4v5.2M5.4 8h5.2" stroke="currentColor" strokeWidth={1} />
+    </>
+  ),
+}
+
+export function ChassisIcon({ id, size = 16, className }: { readonly id: HeroChassisId; readonly size?: number; readonly className?: string }) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      {CHASSIS_PATHS[id]}
+    </svg>
+  )
+}
+
+/** Sharp brand mark: falling star piercing a broken ring. */
+export function BrandMark({ size = 22 }: { readonly size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+      <path d="M3.5 6.5A8 8 0 0 1 16.5 6.5M16.5 13.5A8 8 0 0 1 3.5 13.5" fill="none" stroke="currentColor" strokeWidth={1.4} />
+      <path d="M10 1 12 8 10 19 8 8z" fill="currentColor" />
+      <path d="M1 10h4M15 10h4" stroke="currentColor" strokeWidth={1.4} />
+    </svg>
+  )
+}

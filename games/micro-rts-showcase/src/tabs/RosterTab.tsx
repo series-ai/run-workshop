@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
+import { FactionCrest, Icon } from '../components/Icons'
 import { SpriteCellCanvas } from '../components/SpriteCanvas'
-import { DIRS_8, type FactionId, type MicroRtsCatalog, type RosterUnitEntry } from '../catalog'
+import {
+  DIRS_8,
+  FACTION_ORDER,
+  factionLabel,
+  type FactionId,
+  type MicroRtsCatalog,
+  type RosterUnitEntry,
+} from '../catalog'
 import { LEAF_2D } from '../pins'
 
 type AnimClip = 'idle' | 'move' | 'attack' | 'death'
@@ -10,6 +18,40 @@ const CLIP_RANGES: Record<AnimClip, readonly [number, number]> = {
   move: [2, 4],
   attack: [6, 4],
   death: [10, 2],
+}
+
+const COMPASS = [7, 0, 1, 6, -1, 2, 5, 4, 3] as const
+
+function cap(s: string): string {
+  return s[0]!.toUpperCase() + s.slice(1)
+}
+
+function DirPad({
+  value,
+  onChange,
+  accent,
+  idPrefix,
+}: {
+  value: number
+  onChange: (d: number) => void
+  accent?: boolean
+  idPrefix: string
+}) {
+  return (
+    <div className={`dir-grid ${accent ? 'accent' : ''}`}>
+      {COMPASS.map((d) =>
+        d === -1 ? (
+          <div key={`${idPrefix}-c`} className="dir-center">
+            {DIRS_8[value]}
+          </div>
+        ) : (
+          <button key={`${idPrefix}-${d}`} className={`dir-btn ${value === d ? 'active' : ''}`} onClick={() => onChange(d)}>
+            {DIRS_8[d]}
+          </button>
+        ),
+      )}
+    </div>
+  )
 }
 
 export function RosterTab({ catalog }: { catalog: MicroRtsCatalog }) {
@@ -27,13 +69,29 @@ export function RosterTab({ catalog }: { catalog: MicroRtsCatalog }) {
   const [showMuzzle, setShowMuzzle] = useState(true)
   const [tick, setTick] = useState(0)
 
+  const factionCounts = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const u of catalog.allUnits) m.set(u.faction, (m.get(u.faction) ?? 0) + 1)
+    return m
+  }, [catalog])
+
+  const factions = useMemo(
+    () => FACTION_ORDER.filter((f) => (factionCounts.get(f) ?? 0) > 0),
+    [factionCounts],
+  )
+
+  const twoLayerCount = useMemo(
+    () => catalog.allUnits.filter((u) => u.twoLayer && (faction === 'all' || u.faction === faction)).length,
+    [catalog, faction],
+  )
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     return catalog.allUnits.filter((u) => {
       if (faction !== 'all' && u.faction !== faction) return false
       if (layer !== 'all' && u.layer !== layer) return false
       if (twoLayerOnly && !u.twoLayer) return false
-      if (q && !`${u.id} ${u.name} ${u.role} ${u.faction}`.toLowerCase().includes(q)) return false
+      if (q && !`${u.id} ${u.name} ${u.role} ${u.faction} ${factionLabel(u.faction)}`.toLowerCase().includes(q)) return false
       return true
     })
   }, [catalog, faction, layer, twoLayerOnly, query])
@@ -46,12 +104,10 @@ export function RosterTab({ catalog }: { catalog: MicroRtsCatalog }) {
   const attack = catalog.attackByUnitId.get(selected.id)
 
   useEffect(() => {
-    if (!playing && !autoRotate) return
-    const iv = window.setInterval(() => {
-      if (playing) setTick((t) => t + 1)
-    }, 150)
+    if (!playing) return
+    const iv = window.setInterval(() => setTick((t) => t + 1), 150)
     return () => window.clearInterval(iv)
-  }, [playing, autoRotate])
+  }, [playing])
 
   useEffect(() => {
     if (!autoRotate) return
@@ -66,49 +122,54 @@ export function RosterTab({ catalog }: { catalog: MicroRtsCatalog }) {
   const frameCol = clipStart + (tick % clipLen)
   const activeAimDir = DIRS_8[selected.twoLayer ? turretDir : hullDir]!
   const muzzlePt = showMuzzle ? (selected.muzzleCell8?.[activeAimDir] ?? null) : null
+  const baseSheet = selected.twoLayer && selected.hullSheet ? selected.hullSheet : selected.sheet
+  const bodyCol = selected.twoLayer ? (clip === 'move' ? tick % 4 : 0) : frameCol
 
   return (
     <div className="split-view">
       <aside className="sidebar">
-        <div>
-          <h2 className="section-title">84-Unit 8-Way Roster ({filtered.length})</h2>
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search ID, name, role (e.g. V16, tank, air)..."
-            style={{
-              width: '100%',
-              padding: '7px 10px',
-              borderRadius: 7,
-              border: '1px solid var(--border)',
-              background: '#0b111c',
-              color: 'var(--text)',
-              fontSize: 12.5,
-            }}
-          />
+        <div className="sidebar-head">
+          <h2 className="section-title">
+            <Icon name="tab-roster" size={12} />
+            8-Way Unit Roster
+            <span className="count-chip">
+              {filtered.length}/{catalog.allUnits.length}
+            </span>
+          </h2>
+          <label className="search-field">
+            <Icon name="search" size={13} />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search ID, name, role (V16, tank, lich)"
+            />
+          </label>
         </div>
 
         <div className="pill-row">
-          {(['all', 'vanguard', 'kraxen', 'solaris', 'neutral'] as const).map((f) => (
-            <button
-              key={f}
-              className={`pill ${f} ${faction === f ? 'active' : ''}`}
-              onClick={() => setFaction(f)}
-            >
-              {f === 'all' ? 'All (84)' : f[0]!.toUpperCase() + f.slice(1)}
+          {(['all', ...factions] as const).map((f) => (
+            <button key={f} className={`pill faction-pill ${f} ${faction === f ? 'active' : ''}`} onClick={() => setFaction(f)}>
+              <FactionCrest faction={f} size={12} />
+              {f === 'all' ? 'All' : factionLabel(f)}
+              <span className="pill-count">{f === 'all' ? catalog.allUnits.length : (factionCounts.get(f) ?? 0)}</span>
             </button>
           ))}
         </div>
 
         <div className="pill-row">
-          {(['all', 'ground', 'air'] as const).map((l) => (
-            <button key={l} className={`pill ${layer === l ? 'active' : ''}`} onClick={() => setLayer(l)}>
-              {l[0]!.toUpperCase() + l.slice(1)}
-            </button>
-          ))}
-          <button className={`pill ${twoLayerOnly ? 'active' : ''}`} onClick={() => setTwoLayerOnly((v) => !v)}>
-            2-Layer Split (14)
+          <div className="segmented">
+            {(['all', 'ground', 'air'] as const).map((l) => (
+              <button key={l} className={`seg-btn ${layer === l ? 'active' : ''}`} onClick={() => setLayer(l)}>
+                {l !== 'all' && <Icon name={l} size={12} />}
+                {cap(l)}
+              </button>
+            ))}
+          </div>
+          <button className={`pill ${twoLayerOnly ? 'active gold' : ''}`} onClick={() => setTwoLayerOnly((v) => !v)}>
+            <Icon name="stat-twolayer" size={12} />
+            2-Layer
+            <span className="pill-count">{twoLayerCount}</span>
           </button>
         </div>
 
@@ -116,7 +177,7 @@ export function RosterTab({ catalog }: { catalog: MicroRtsCatalog }) {
           {filtered.map((u) => (
             <button
               key={u.id}
-              className={`unit-card ${u.id === selected.id ? 'selected' : ''}`}
+              className={`unit-card f-${u.faction} ${u.id === selected.id ? 'selected' : ''}`}
               onClick={() => setSelectedId(u.id)}
             >
               <div className="unit-thumb">
@@ -129,66 +190,101 @@ export function RosterTab({ catalog }: { catalog: MicroRtsCatalog }) {
                   row={3}
                   scale={Math.max(2, Math.min(3, Math.floor(54 / Math.max(u.cellW, u.cellH))))}
                 />
+                {u.twoLayer && <span className="thumb-badge">2L</span>}
               </div>
               <span className="unit-id">
-                {u.id} {u.twoLayer ? '· 2L' : ''}
+                <span className={`faction-dot ${u.faction}`} />
+                {u.id}
               </span>
               <span className="unit-name">{u.name}</span>
             </button>
           ))}
+          {filtered.length === 0 && <div className="empty-note">No units match these filters.</div>}
         </div>
       </aside>
 
       <section className="stage-pane">
-        <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-          <div>
-            <div className="pill-row" style={{ marginBottom: 6 }}>
-              <span className="tag accent">{selected.id}</span>
-              <span className="tag">{selected.faction.toUpperCase()}</span>
-              <span className="tag">{selected.role}</span>
-              <span className="tag">{selected.layer.toUpperCase()}</span>
-              <span className="tag">
-                {selected.cellW}×{selected.cellH}px
-              </span>
-              {selected.twoLayer && <span className="tag gold">2-Layer Independent Turret</span>}
-              {attack && (
-                <span className="tag good">
-                  {attack.archetype} · {attack.colorTheme}
+        <div className="card inspector-head">
+          <div className="inspector-title">
+            <FactionCrest faction={selected.faction} size={18} />
+            <div>
+              <div className="pill-row tight">
+                <span className="tag accent mono">{selected.id}</span>
+                <span className={`tag faction-tag ${selected.faction}`}>{factionLabel(selected.faction)}</span>
+                <span className="tag">{selected.role}</span>
+                <span className="tag">
+                  <Icon name={selected.layer} size={11} />
+                  {cap(selected.layer)}
                 </span>
-              )}
+                <span className="tag mono">
+                  {selected.cellW}×{selected.cellH}px
+                </span>
+                {selected.twoLayer && (
+                  <span className="tag gold">
+                    <Icon name="stat-twolayer" size={11} />
+                    2-Layer Turret
+                  </span>
+                )}
+                {attack && (
+                  <span className="tag good">
+                    <Icon name="stat-attacks" size={11} />
+                    {attack.archetype} / {attack.colorTheme}
+                  </span>
+                )}
+              </div>
+              <h2 className="inspector-name">{selected.name}</h2>
             </div>
-            <h2 style={{ margin: 0, fontSize: 20 }}>{selected.name}</h2>
           </div>
 
-          <div className="pill-row">
-            {(['idle', 'move', 'attack', 'death'] as const).map((c) => (
-              <button key={c} className={`pill ${clip === c ? 'active' : ''}`} onClick={() => setClip(c)}>
-                {c[0]!.toUpperCase() + c.slice(1)} ({CLIP_RANGES[c][1]}f)
+          <div className="toolbar-cluster">
+            <div className="segmented">
+              {(['idle', 'move', 'attack', 'death'] as const).map((c) => (
+                <button key={c} className={`seg-btn ${clip === c ? 'active' : ''}`} onClick={() => setClip(c)}>
+                  {cap(c)}
+                  <span className="seg-sub">{CLIP_RANGES[c][1]}f</span>
+                </button>
+              ))}
+            </div>
+            <div className="btn-group">
+              <button
+                className={`icon-btn ${playing ? 'active' : ''}`}
+                onClick={() => setPlaying((p) => !p)}
+                title={playing ? 'Pause' : 'Play'}
+                aria-label={playing ? 'Pause' : 'Play'}
+              >
+                <Icon name={playing ? 'pause' : 'play'} size={13} />
               </button>
-            ))}
-            <button className={`pill ${playing ? 'active' : ''}`} onClick={() => setPlaying((p) => !p)}>
-              {playing ? 'Pause' : 'Play'}
-            </button>
-            <button className={`pill ${autoRotate ? 'active' : ''}`} onClick={() => setAutoRotate((r) => !r)}>
-              Turntable
-            </button>
-            <button className={`pill ${showMuzzle ? 'active' : ''}`} onClick={() => setShowMuzzle((m) => !m)}>
-              Muzzle Pin
-            </button>
+              <button
+                className={`icon-btn ${autoRotate ? 'active' : ''}`}
+                onClick={() => setAutoRotate((r) => !r)}
+                title="Turntable"
+                aria-label="Turntable"
+              >
+                <Icon name="turntable" size={14} />
+              </button>
+              <button
+                className={`icon-btn ${showMuzzle ? 'active' : ''}`}
+                onClick={() => setShowMuzzle((m) => !m)}
+                title="Muzzle pin"
+                aria-label="Muzzle pin"
+              >
+                <Icon name="muzzle" size={14} />
+              </button>
+            </div>
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 1fr) 280px', gap: 14 }}>
-          <div className="checker-stage" style={{ minHeight: 280, padding: 20, flexDirection: 'column', gap: 14 }}>
+        <div className="inspector-grid">
+          <div className="checker-stage stage-lg">
             <SpriteCellCanvas
               leafId={LEAF_2D}
-              path={selected.twoLayer && selected.hullSheet ? selected.hullSheet : selected.sheet}
+              path={baseSheet}
               shadowPath={selected.twoLayer ? selected.shadowSheet : undefined}
               turretPath={selected.twoLayer ? selected.turretSheet : undefined}
               overlayPath={selected.overlaySheet}
               cellW={selected.cellW}
               cellH={selected.cellH}
-              col={selected.twoLayer ? (clip === 'move' ? tick % 4 : 0) : frameCol}
+              col={bodyCol}
               row={hullDir}
               shadowRow={hullDir}
               turretCol={clip === 'attack' ? tick % 4 : 0}
@@ -198,19 +294,17 @@ export function RosterTab({ catalog }: { catalog: MicroRtsCatalog }) {
               muzzlePoint={muzzlePt}
             />
 
-            <div className="pill-row" style={{ gap: 12 }}>
-              <div className="card-subtle" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span className="section-title" style={{ margin: 0 }}>
-                  1× Native
-                </span>
+            <div className="stage-footer">
+              <div className="native-chip">
+                <span className="micro-label">1× Native</span>
                 <SpriteCellCanvas
                   leafId={LEAF_2D}
-                  path={selected.twoLayer && selected.hullSheet ? selected.hullSheet : selected.sheet}
+                  path={baseSheet}
                   shadowPath={selected.twoLayer ? selected.shadowSheet : undefined}
                   turretPath={selected.twoLayer ? selected.turretSheet : undefined}
                   cellW={selected.cellW}
                   cellH={selected.cellH}
-                  col={selected.twoLayer ? (clip === 'move' ? tick % 4 : 0) : frameCol}
+                  col={bodyCol}
                   row={hullDir}
                   shadowRow={hullDir}
                   turretCol={clip === 'attack' ? tick % 4 : 0}
@@ -219,71 +313,38 @@ export function RosterTab({ catalog }: { catalog: MicroRtsCatalog }) {
                 />
               </div>
               {muzzlePt && (
-                <span className="tag">
+                <span className="tag mono">
+                  <Icon name="muzzle" size={11} />
                   muzzleCell8[{activeAimDir}] = [{muzzlePt[0]}, {muzzlePt[1]}]
                 </span>
               )}
             </div>
           </div>
 
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="card heading-card">
             <div>
               <h3 className="section-title">{selected.twoLayer ? 'Hull Heading' : '8-Way Heading'}</h3>
-              <div className="dir-grid">
-                {[7, 0, 1, 6, -1, 2, 5, 4, 3].map((d) =>
-                  d === -1 ? (
-                    <div key="hull-center" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, color: 'var(--muted)' }}>
-                      {DIRS_8[hullDir]}
-                    </div>
-                  ) : (
-                    <button key={`hull-${d}`} className={`dir-btn ${hullDir === d ? 'active' : ''}`} onClick={() => setHullDir(d)}>
-                      {DIRS_8[d]}
-                    </button>
-                  ),
-                )}
-              </div>
+              <DirPad value={hullDir} onChange={setHullDir} idPrefix="hull" />
             </div>
-
             {selected.twoLayer && (
               <div>
                 <h3 className="section-title">Independent Turret Aim</h3>
-                <div className="dir-grid">
-                  {[7, 0, 1, 6, -1, 2, 5, 4, 3].map((d) =>
-                    d === -1 ? (
-                      <div key="turret-center" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, color: 'var(--accent-2)' }}>
-                        {DIRS_8[turretDir]}
-                      </div>
-                    ) : (
-                      <button key={`turret-${d}`} className={`dir-btn ${turretDir === d ? 'active' : ''}`} onClick={() => setTurretDir(d)}>
-                        {DIRS_8[d]}
-                      </button>
-                    ),
-                  )}
-                </div>
+                <DirPad value={turretDir} onChange={setTurretDir} idPrefix="turret" accent />
               </div>
             )}
           </div>
         </div>
 
         <div className="card">
-          <h3 className="section-title">All 8 Headings Strip ({clip.toUpperCase()} Frame {tick % clipLen})</h3>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <h3 className="section-title">
+            All 8 Headings
+            <span className="count-chip">
+              {clip.toUpperCase()} f{tick % clipLen}
+            </span>
+          </h3>
+          <div className="frame-strip">
             {DIRS_8.map((d, idx) => (
-              <div
-                key={d}
-                onClick={() => setHullDir(idx)}
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: 8,
-                  borderRadius: 8,
-                  cursor: 'pointer',
-                  background: idx === hullDir ? '#172a42' : '#0f1623',
-                  border: `1px solid ${idx === hullDir ? 'var(--accent)' : 'var(--border)'}`,
-                }}
-              >
+              <button key={d} className={`frame-cell ${idx === hullDir ? 'active' : ''}`} onClick={() => setHullDir(idx)}>
                 <SpriteCellCanvas
                   leafId={LEAF_2D}
                   path={selected.sheet}
@@ -294,7 +355,7 @@ export function RosterTab({ catalog }: { catalog: MicroRtsCatalog }) {
                   scale={3}
                 />
                 <span className="unit-id">{d}</span>
-              </div>
+              </button>
             ))}
           </div>
         </div>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { SpriteCellCanvas } from '../components/SpriteCanvas'
+import { BIOME_EMBLEM, Icon, PixelIcon } from '../components/Icons'
 import type { BiomeEntry, Dir8, MicroRtsCatalog, RosterUnitEntry } from '../catalog'
 import { DIRS_8 } from '../catalog'
 import { LEAF_2D, LEAF_UI } from '../pins'
@@ -335,7 +335,7 @@ export function SkirmishTab({ catalog }: { catalog: MicroRtsCatalog }) {
 
     const add = (id: string, rawX: number, rawY: number, selected = false) => {
       const def = unitDefs.get(id)
-      if (!def || def.faction === 'neutral') return
+      if (!def || def.faction === 'neutral' || def.faction === 'eldritch') return
       const [x, y] = def.layer === 'air' ? [rawX, rawY] : findNearestWalkable(curMap, rawX, rawY)
       const isHeavy = Math.max(def.cellW, def.cellH) >= 18
       sim.units.push({
@@ -1007,59 +1007,129 @@ export function SkirmishTab({ catalog }: { catalog: MicroRtsCatalog }) {
     setSelectedCount(sim.units.filter((u) => u.selected).length)
   }
 
+  const stopSelected = () => {
+    for (const u of simRef.current.units) {
+      if (u.selected) {
+        u.orderX = null
+        u.orderY = null
+        u.orderType = null
+      }
+    }
+  }
+
+  const toggleCmd = (mode: CmdMode) => setCmdMode((m) => (m === mode ? 'select' : mode))
+
+  // RTS hotkeys matching the HUD key hints (M / A / B / S, Esc to cancel)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
+      const k = e.key.toLowerCase()
+      if (k === 'm') setCmdMode((m) => (m === 'move' ? 'select' : 'move'))
+      else if (k === 'a') setCmdMode((m) => (m === 'attack' ? 'select' : 'attack'))
+      else if (k === 'b') setCmdMode((m) => (m === 'build' ? 'select' : 'build'))
+      else if (k === 'escape') setCmdMode('select')
+      else if (k === 's') {
+        for (const u of simRef.current.units) {
+          if (u.selected) {
+            u.orderX = null
+            u.orderY = null
+            u.orderType = null
+          }
+        }
+      } else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   return (
     <div className="skirmish-wrap">
       <div className="skirmish-toolbar">
-        <div className="pill-row">
-          <span className="section-title" style={{ margin: '0 4px 0 0' }}>
-            Biome
-          </span>
-          {catalog.environment.biomes.map((b) => (
+        <div className="toolbar-group">
+          <span className="micro-label">Biome</span>
+          <div className="segmented">
+            {catalog.environment.biomes.map((b) => (
+              <button
+                key={b.theme}
+                className={`seg-btn ${biomeTheme === b.theme ? 'active' : ''}`}
+                onClick={() => setBiomeTheme(b.theme)}
+                title={b.label}
+              >
+                <Icon name={BIOME_EMBLEM[b.theme]} size={12} />
+                <span className="seg-label">{b.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="toolbar-group">
+          <span className="micro-label">WFC Map</span>
+          <div className="segmented">
+            {MAP_PRESETS.map((p) => (
+              <button key={p.id} className={`seg-btn ${mapPreset === p.id ? 'active' : ''}`} onClick={() => setMapPreset(p.id)}>
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <button className="pill" onClick={() => setMapSeed((s) => s + 1)} title="Roll a new map seed">
+            <Icon name="dice" size={12} />
+            Seed <span className="pill-count">#{mapSeed}</span>
+          </button>
+          <button
+            className={`icon-btn ${showWfcGrid ? 'active' : ''}`}
+            onClick={() => setShowWfcGrid((v) => !v)}
+            title="WFC sector grid"
+            aria-label="WFC sector grid"
+          >
+            <Icon name="grid" size={14} />
+          </button>
+        </div>
+
+        <div className="toolbar-group">
+          <div className="segmented">
+            {([1, 2, 3] as const).map((z) => (
+              <button key={z} className={`seg-btn ${zoom === z ? 'active' : ''}`} onClick={() => setZoom(z)}>
+                {z === 1 && <Icon name="zoom" size={12} />}
+                {z}×
+              </button>
+            ))}
+          </div>
+          <div className="btn-group">
             <button
-              key={b.theme}
-              className={`pill ${biomeTheme === b.theme ? 'active' : ''}`}
-              onClick={() => setBiomeTheme(b.theme)}
+              className={`icon-btn ${paused ? 'active' : ''}`}
+              onClick={() => setPaused((p) => !p)}
+              title={paused ? 'Resume' : 'Pause'}
+              aria-label={paused ? 'Resume' : 'Pause'}
             >
-              {b.label}
+              <Icon name={paused ? 'play' : 'pause'} size={13} />
             </button>
-          ))}
-        </div>
-
-        <div className="pill-row">
-          <span className="section-title" style={{ margin: '0 4px 0 0' }}>
-            WFC Map
-          </span>
-          {MAP_PRESETS.map((p) => (
-            <button key={p.id} className={`pill ${mapPreset === p.id ? 'active' : ''}`} onClick={() => setMapPreset(p.id)}>
-              {p.label}
+            <button className="icon-btn" onClick={() => spawnWave(false)} title="Reinforce" aria-label="Reinforce">
+              <Icon name="reinforce" size={14} />
             </button>
-          ))}
-          <button className="pill" onClick={() => setMapSeed((s) => s + 1)}>
-            New Seed (#{mapSeed})
-          </button>
-          <button className={`pill ${showWfcGrid ? 'active' : ''}`} onClick={() => setShowWfcGrid((v) => !v)}>
-            WFC Grid
-          </button>
-        </div>
-
-        <div className="pill-row">
-          {([1, 2, 3] as const).map((z) => (
-            <button key={z} className={`pill ${zoom === z ? 'active' : ''}`} onClick={() => setZoom(z)}>
-              {z}×
+            <button className="icon-btn" onClick={() => spawnWave(true)} title="Reset battle" aria-label="Reset battle">
+              <Icon name="reset" size={14} />
             </button>
-          ))}
-          <button className="pill" onClick={() => setPaused((p) => !p)}>
-            {paused ? 'Resume' : 'Pause'}
-          </button>
-          <button className="pill" onClick={() => spawnWave(false)}>
-            + Reinforce
-          </button>
-          <button className="pill" onClick={() => spawnWave(true)}>
-            Reset
-          </button>
-          <span className="tag good">{stats.fps} FPS</span>
-          <span className="tag accent">{stats.units} Units</span>
-          <span className="tag gold">{selectedCount} Sel</span>
+          </div>
+          <div className="telemetry">
+            <span className="metric good">
+              <Icon name="stat-fps" size={11} />
+              {stats.fps}
+              <span className="metric-unit">FPS</span>
+            </span>
+            <span className="metric accent">
+              <Icon name="stat-units" size={11} />
+              {stats.units}
+              <span className="metric-unit">units</span>
+            </span>
+            <span className="metric gold">
+              <Icon name="stat-select" size={11} />
+              {selectedCount}
+              <span className="metric-unit">sel</span>
+            </span>
+          </div>
         </div>
       </div>
 
@@ -1072,75 +1142,62 @@ export function SkirmishTab({ catalog }: { catalog: MicroRtsCatalog }) {
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onContextMenu={(e) => e.preventDefault()}
+          className="battle-canvas"
           style={{
             width: WORLD_W * zoom,
             height: WORLD_H * zoom,
-            maxWidth: '100%',
-            maxHeight: '100%',
-            objectFit: 'contain',
-            imageRendering: 'pixelated',
-            border: '1px solid #263650',
-            borderRadius: 6,
             cursor: cmdMode === 'build' ? 'cell' : cmdMode === 'attack' ? 'crosshair' : 'default',
           }}
         />
+        {paused && (
+          <div className="canvas-badge">
+            <Icon name="pause" size={11} />
+            Paused
+          </div>
+        )}
       </div>
 
       <div className="hud-bar">
         <div className="hud-resources">
           <span className="hud-res-chip">
-            <SpriteCellCanvas leafId={LEAF_UI} path="icons/icon-mineral.png" cellW={12} cellH={9} scale={2} />
+            <PixelIcon id="mineral" />
             {stats.minerals}
           </span>
           <span className="hud-res-chip">
-            <SpriteCellCanvas leafId={LEAF_UI} path="icons/icon-gas.png" cellW={12} cellH={9} scale={2} />
+            <PixelIcon id="gas" />
             {stats.gas}
           </span>
           <span className="hud-res-chip">
-            <SpriteCellCanvas leafId={LEAF_UI} path="icons/icon-supply.png" cellW={12} cellH={9} scale={2} />
-            {stats.supply}/60
+            <PixelIcon id="supply" />
+            {stats.supply}
+            <span className="metric-unit">/60</span>
           </span>
-          <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-            WFC + Dual-Grid Wang-16 Terrain · {battleMap.ramps.length} Ramps · {battleMap.bridges.length} Bridges · {battleMap.props.length} Biome Props
+          <span className="hud-meta">
+            <Icon name="grid" size={11} />
+            WFC Wang-16 / {battleMap.ramps.length} ramps / {battleMap.bridges.length} bridges / {battleMap.props.length} props
           </span>
         </div>
 
         <div className="hud-commands">
-          <button
-            className={`hud-cmd-btn ${cmdMode === 'move' ? 'active' : ''}`}
-            onClick={() => setCmdMode((m) => (m === 'move' ? 'select' : 'move'))}
-          >
-            <SpriteCellCanvas leafId={LEAF_UI} path="icons/icon-move.png" cellW={12} cellH={9} scale={2} />
+          <button className={`hud-cmd-btn ${cmdMode === 'move' ? 'active' : ''}`} onClick={() => toggleCmd('move')}>
+            <PixelIcon id="move" />
             Move
+            <kbd>M</kbd>
           </button>
-          <button
-            className={`hud-cmd-btn ${cmdMode === 'attack' ? 'active' : ''}`}
-            onClick={() => setCmdMode((m) => (m === 'attack' ? 'select' : 'attack'))}
-          >
-            <SpriteCellCanvas leafId={LEAF_UI} path="icons/icon-attack.png" cellW={12} cellH={9} scale={2} />
+          <button className={`hud-cmd-btn ${cmdMode === 'attack' ? 'active' : ''}`} onClick={() => toggleCmd('attack')}>
+            <PixelIcon id="attack" />
             Attack
+            <kbd>A</kbd>
           </button>
-          <button
-            className={`hud-cmd-btn ${cmdMode === 'build' ? 'active' : ''}`}
-            onClick={() => setCmdMode((m) => (m === 'build' ? 'select' : 'build'))}
-          >
-            <SpriteCellCanvas leafId={LEAF_UI} path="icons/icon-build.png" cellW={12} cellH={9} scale={2} />
+          <button className={`hud-cmd-btn ${cmdMode === 'build' ? 'active' : ''}`} onClick={() => toggleCmd('build')}>
+            <PixelIcon id="build" />
             Build Turret
+            <kbd>B</kbd>
           </button>
-          <button
-            className="hud-cmd-btn"
-            onClick={() => {
-              for (const u of simRef.current.units) {
-                if (u.selected) {
-                  u.orderX = null
-                  u.orderY = null
-                  u.orderType = null
-                }
-              }
-            }}
-          >
-            <SpriteCellCanvas leafId={LEAF_UI} path="icons/icon-stop.png" cellW={12} cellH={9} scale={2} />
+          <button className="hud-cmd-btn" onClick={stopSelected}>
+            <PixelIcon id="stop" />
             Stop
+            <kbd>S</kbd>
           </button>
         </div>
       </div>

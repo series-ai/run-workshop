@@ -4,7 +4,22 @@ import { LEAF_2D, LEAF_UI } from './pins'
 export type Dir8 = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW'
 export const DIRS_8: readonly Dir8[] = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
 
-export type FactionId = 'vanguard' | 'kraxen' | 'solaris' | 'neutral'
+export type FactionId = 'vanguard' | 'kraxen' | 'solaris' | 'eldritch' | 'neutral'
+
+/** Display order for faction filters (playable factions, AI-only Hollow Choir, then neutral). */
+export const FACTION_ORDER: readonly FactionId[] = ['vanguard', 'kraxen', 'solaris', 'eldritch', 'neutral']
+
+export const FACTION_LABEL: Record<FactionId, string> = {
+  vanguard: 'Vanguard',
+  kraxen: 'Kraxen',
+  solaris: 'Solaris',
+  eldritch: 'Hollow Choir',
+  neutral: 'Neutral',
+}
+
+export function factionLabel(id: string): string {
+  return (FACTION_LABEL as Record<string, string>)[id] ?? id[0]!.toUpperCase() + id.slice(1)
+}
 
 export interface RosterUnitEntry {
   readonly id: string
@@ -138,6 +153,7 @@ export interface PackSummaryManifest {
   readonly version: string
   readonly pixelGrid: string
   readonly factions: readonly string[]
+  readonly factionInfo?: Record<string, { readonly name: string; readonly aiOnly?: boolean }>
   readonly counts: Record<string, number>
   readonly manifests: Record<string, string>
 }

@@ -6,6 +6,7 @@ import { generateSectorMap } from './sim/sectorGen'
 import { EMPTY_INPUT, type HeroesFallInput, type HeroesFallState } from './sim/step'
 import { SIM_TICK_RATE, type HeroChassisId, type StratagemId } from './sim/stratagems'
 import { HudOverlay } from './ui/HudOverlay'
+import { hasSeenTutorial, markTutorialSeen, TUTORIAL_STEP_COUNT } from './ui/TutorialOverlay'
 
 export function App() {
   const [catalog, setCatalog] = useState<HotfCatalog | null>(null)
@@ -18,6 +19,41 @@ export function App() {
   const [armedSlot, setArmedSlot] = useState<number | null>(null)
   const [dragPreview, setDragPreview] = useState<DragTargetPreview | null>(null)
   const [hudState, setHudState] = useState<HeroesFallState | null>(null)
+  const [tutorialStep, setTutorialStep] = useState<number | null>(null)
+  const tutorialStepRef = useRef(tutorialStep)
+  tutorialStepRef.current = tutorialStep
+
+  // Auto-open the guided briefing on the first visit (flag "hotf_tutorial_seen_v1").
+  useEffect(() => {
+    let live = true
+    void hasSeenTutorial().then((seen) => {
+      if (live && !seen) setTutorialStep((s) => (s === null ? 0 : s))
+    })
+    return () => {
+      live = false
+    }
+  }, [])
+
+  const closeTutorial = useCallback(() => {
+    markTutorialSeen()
+    setTutorialStep(null)
+  }, [])
+
+  const advanceTutorial = useCallback(() => {
+    setTutorialStep((s) => {
+      if (s === null) return null
+      if (s + 1 >= TUTORIAL_STEP_COUNT) {
+        markTutorialSeen()
+        return null
+      }
+      return s + 1
+    })
+  }, [])
+
+  /** Reactive step completion: advance only when the player performs the action of the current step. */
+  const completeTutorialAction = useCallback((step: number) => {
+    if (tutorialStepRef.current === step) advanceTutorial()
+  }, [advanceTutorial])
 
   const sessionRef = useRef<HotfSyncplaySession | null>(null)
   const stateRef = useRef<HeroesFallState | null>(null)
@@ -104,7 +140,8 @@ export function App() {
     }
     setArmedSlot(null)
     setDragPreview(null)
-  }, [])
+    completeTutorialAction(1)
+  }, [completeTutorialAction])
 
   const handleTapWorld = useCallback(
     (wx: number, wy: number) => {
@@ -117,8 +154,9 @@ export function App() {
         moveX: Math.round(wx),
         moveY: Math.round(wy),
       }
+      completeTutorialAction(0)
     },
-    [armedSlot, issueCardPlay],
+    [armedSlot, issueCardPlay, completeTutorialAction],
   )
 
   // Clash Royale-style Drag-and-Drop directly from a Stratagem Card onto the Battlefield!
@@ -181,7 +219,7 @@ export function App() {
     return (
       <div className="loading-screen">
         <h1>HEROES OF THE FALL</h1>
-        <p>Dropping orbital pods &amp; baking 96×64 WFC sector...</p>
+        <p>Dropping orbital pods &amp; baking 96x64 WFC sector...</p>
       </div>
     )
   }
@@ -211,6 +249,7 @@ export function App() {
         zoom={zoom}
         armedSlot={armedSlot}
         dragPreview={dragPreview}
+        tutorialStep={tutorialStep}
         onSelectTheme={setTheme}
         onSelectChassis={setChassis}
         onTogglePause={() => setPaused((p) => !p)}
@@ -219,6 +258,10 @@ export function App() {
         onArmSlot={setArmedSlot}
         onStartCardDrag={handleStartCardDrag}
         onPeekMinimap={handlePeekMinimap}
+        onOpenTutorial={() => setTutorialStep(0)}
+        onTutorialNext={advanceTutorial}
+        onTutorialBack={() => setTutorialStep((s) => (s === null ? null : Math.max(0, s - 1)))}
+        onTutorialSkip={closeTutorial}
       />
     </main>
   )

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { FactionCrest, Icon } from '../components/Icons'
 import { SpriteCellCanvas } from '../components/SpriteCanvas'
 import type { MicroRtsCatalog, RosterUnitEntry } from '../catalog'
 import { LEAF_2D } from '../pins'
@@ -19,7 +20,7 @@ const ARCHETYPES: readonly ArchetypeDemo[] = [
   { key: 'cone_flame', label: 'Volumetric Flame', unitId: 'V08', targetId: 'K01', desc: 'Expanding turbulent fire droplets cooling white -> amber -> smoke' },
   { key: 'rail_pierce', label: 'Railgun Pierce', unitId: 'V14', targetId: 'K15', desc: 'Instant cyan-white penetrator slug across target' },
   { key: 'ballistic_arc', label: 'Mortar Arc', unitId: 'V15', targetId: 'K14', desc: 'Lobbed parabolic shell with ground blast' },
-  { key: 'beam_ramp', label: 'Beam Ramp T1→T3', unitId: 'S15', targetId: 'V16', desc: 'Discrete pixel beam escalating 1px -> 2px -> 3px core' },
+  { key: 'beam_ramp', label: 'Beam Ramp T1-T3', unitId: 'S15', targetId: 'V16', desc: 'Discrete pixel beam escalating 1px -> 2px -> 3px core' },
   { key: 'chain_arc', label: 'Chain Lightning', unitId: 'S16', targetId: 'V04', desc: 'Jagged discrete-pixel electric arc' },
   { key: 'projectile_dot', label: 'Acid Glob', unitId: 'K07', targetId: 'V04', desc: 'Bio-plasma glob with acid splash burst' },
   { key: 'swarm_launch', label: 'Interceptor Swarm', unitId: 'S24', targetId: 'V19', desc: 'Micro-interceptor darting volley' },
@@ -235,48 +236,72 @@ export function VfxTab({ catalog }: { catalog: MicroRtsCatalog }) {
   }, [catalog])
 
   return (
-    <div className="page-pad" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="page-pad stack">
       <div className="card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
-          <div>
-            <h2 style={{ margin: 0, fontSize: 18 }}>12 Combat Attack Archetypes — Live Barrel-Locked Firing Range</h2>
-            <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--muted)' }}>
-              {demo.desc} ({attacker.id} {attacker.name} → {target.id} {target.name})
-            </p>
+        <div className="card-head">
+          <div className="inspector-title">
+            <span className="emblem">
+              <Icon name="tab-vfx" size={18} />
+            </span>
+            <div>
+              <h2 className="inspector-name">{ARCHETYPES.length} Attack Archetypes / Barrel-Locked Firing Range</h2>
+              <p className="lede">{demo.desc}</p>
+            </div>
           </div>
-          <span className="tag good">{catalog.attacks.length} Units Mapped in unit-attacks.json</span>
+          <span className="tag good">
+            <Icon name="stat-attacks" size={11} />
+            {catalog.attacks.length} units mapped in unit-attacks.json
+          </span>
         </div>
 
-        <div className="pill-row" style={{ marginBottom: 14 }}>
+        <div className="pill-row" style={{ marginBottom: 12 }}>
           {ARCHETYPES.map((a) => (
             <button
               key={a.key}
               className={`pill ${selectedArch === a.key ? 'active' : ''}`}
               onClick={() => setSelectedArch(a.key)}
             >
-              {a.label} ({countsByArch.get(a.key) ?? 0})
+              {a.label}
+              <span className="pill-count">{countsByArch.get(a.key) ?? 0}</span>
             </button>
           ))}
         </div>
 
-        <div className="checker-stage" style={{ padding: 14 }}>
+        <div className="matchup">
+          <span className={`matchup-side f-${attacker.faction}`}>
+            <FactionCrest faction={attacker.faction} size={12} />
+            <span className="mono">{attacker.id}</span> {attacker.name}
+          </span>
+          <Icon name="arrow-right" size={14} className="matchup-arrow" />
+          <span className={`matchup-side f-${target.faction}`}>
+            <FactionCrest faction={target.faction} size={12} />
+            <span className="mono">{target.id}</span> {target.name}
+          </span>
+        </div>
+
+        <div className="checker-stage scroll-stage">
           <canvas
             ref={canvasRef}
             width={220}
             height={88}
-            style={{ width: 660, height: 264, maxWidth: '100%', imageRendering: 'pixelated', borderRadius: 6 }}
+            className="pixel-canvas"
+            style={{ width: 660, height: 264, maxWidth: '100%' }}
           />
         </div>
       </div>
 
       <div className="card">
-        <h3 className="section-title">All 19 Combat VFX Sprite Strips (Animated 4× + 1× Native)</h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(154px, 1fr))', gap: 10 }}>
+        <h3 className="section-title">
+          <Icon name="stat-vfx" size={12} />
+          Combat VFX Sprite Strips
+          <span className="count-chip">{catalog.vfx.length} strips / animated + 1× native</span>
+        </h3>
+        <div className="tile-grid">
           {catalog.vfx.map((v) => {
             const col = tick % Math.max(1, v.frames)
             return (
-              <div key={v.id} className="unit-card" style={{ cursor: 'default', padding: 10 }}>
-                <div className="checker-stage" style={{ width: '100%', height: 74, gap: 10 }}>
+              <div key={v.id} className="unit-card static">
+                <div className="checker-stage tile-stage" style={{ height: 74, gap: 10 }}>
                   <SpriteCellCanvas
                     leafId={LEAF_2D}
                     path={v.sheet}
@@ -289,7 +314,7 @@ export function VfxTab({ catalog }: { catalog: MicroRtsCatalog }) {
                 </div>
                 <span className="unit-name">{v.name}</span>
                 <span className="unit-id">
-                  {v.category} · {v.cellW}×{v.cellH} · {v.frames}f
+                  {v.category} / {v.cellW}×{v.cellH} / {v.frames}f
                 </span>
               </div>
             )

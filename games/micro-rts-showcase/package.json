@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "license": "SEE LICENSE IN ../../LICENSE.md",
-  "description": "RUN Micro-RTS Showcase: interactive 8x8-grid sci-fi pixel-art RTS sandbox, 72-unit 8-way & 2-layer turret inspector, 21 buildings x 7 states, 4 planet biomes, 31 terrain objects, 12 neutral units, 19 combat VFX, and RTS UI chrome.",
+  "description": "RUN Micro-RTS Showcase: interactive 8x8-grid sci-fi pixel-art RTS sandbox, 80-unit 8-way & 14 two-layer turret inspector (including AI-only Hollow Choir), 25 buildings x 7 states, 4 planet biomes, 48 terrain objects, 12 neutral units, 19 combat VFX, and RTS UI chrome.",
   "keywords": [
     "RUN.game"
   ],

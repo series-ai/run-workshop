@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Icon, type IconName } from './components/Icons'
 import { loadMicroRtsCatalog, type MicroRtsCatalog } from './catalog'
 import { BuildingsTab } from './tabs/BuildingsTab'
 import { EnvironmentTab } from './tabs/EnvironmentTab'
@@ -8,6 +9,22 @@ import { UiSpecTab } from './tabs/UiSpecTab'
 import { VfxTab } from './tabs/VfxTab'
 
 export type TabId = 'skirmish' | 'roster' | 'buildings' | 'environment' | 'vfx' | 'ui'
+
+interface TabDef {
+  readonly id: TabId
+  readonly icon: IconName
+  readonly label: string
+  readonly count?: (c: MicroRtsCatalog) => number
+}
+
+const TABS: readonly TabDef[] = [
+  { id: 'skirmish', icon: 'tab-skirmish', label: 'Skirmish' },
+  { id: 'roster', icon: 'tab-roster', label: 'Roster', count: (c) => c.allUnits.length },
+  { id: 'buildings', icon: 'tab-buildings', label: 'Buildings', count: (c) => c.buildings.buildings.length },
+  { id: 'environment', icon: 'tab-biomes', label: 'Biomes', count: (c) => c.environment.objects.length },
+  { id: 'vfx', icon: 'tab-vfx', label: 'VFX', count: (c) => c.vfx.length },
+  { id: 'ui', icon: 'tab-ui', label: 'UI Spec' },
+]
 
 export function App() {
   const [tab, setTab] = useState<TabId>('skirmish')
@@ -24,42 +41,53 @@ export function App() {
     <div className="app-shell">
       <header className="topbar">
         <div className="brand">
-          <span className="brand-badge">RUN Micro-RTS</span>
-          <h1>8×8 Pixel-Art RTS Workshop &amp; Sandbox</h1>
+          <span className="brand-mark" aria-hidden>
+            <Icon name="tab-skirmish" size={16} />
+          </span>
+          <div className="brand-text">
+            <span className="brand-badge">RUN Micro-RTS</span>
+            <h1>
+              8×8 Pixel-Art RTS Workshop
+              {catalog && <span className="brand-version">v{catalog.pack.version}</span>}
+            </h1>
+          </div>
         </div>
-        <nav className="tabs" aria-label="Micro-RTS showcase sections">
-          <button className={`tab-btn ${tab === 'skirmish' ? 'active' : ''}`} onClick={() => setTab('skirmish')}>
-            Live Skirmish
-          </button>
-          <button className={`tab-btn ${tab === 'roster' ? 'active' : ''}`} onClick={() => setTab('roster')}>
-            84-Unit Roster<span className="hide-compact"> &amp; 2-Layer</span>
-          </button>
-          <button className={`tab-btn ${tab === 'buildings' ? 'active' : ''}`} onClick={() => setTab('buildings')}>
-            Buildings<span className="hide-compact"> (7 States)</span>
-          </button>
-          <button className={`tab-btn ${tab === 'environment' ? 'active' : ''}`} onClick={() => setTab('environment')}>
-            Biomes &amp; Objects
-          </button>
-          <button className={`tab-btn ${tab === 'vfx' ? 'active' : ''}`} onClick={() => setTab('vfx')}>
-            Combat VFX<span className="hide-compact"> Lab</span>
-          </button>
-          <button className={`tab-btn ${tab === 'ui' ? 'active' : ''}`} onClick={() => setTab('ui')}>
-            UI Chrome &amp; Spec
-          </button>
+        <nav className="tabs" role="tablist" aria-label="Micro-RTS showcase sections">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={tab === t.id}
+              className={`tab-btn ${tab === t.id ? 'active' : ''}`}
+              onClick={() => setTab(t.id)}
+            >
+              <Icon name={t.icon} size={14} />
+              <span className="tab-label">{t.label}</span>
+              {catalog && t.count && <span className="tab-count">{t.count(catalog)}</span>}
+            </button>
+          ))}
         </nav>
       </header>
 
       <main className="main-area">
         {error && (
-          <div style={{ padding: 24, color: 'var(--bad)' }}>
-            Failed to load RUN Micro-RTS manifests: {error}. In local dev, ensure{' '}
-            <code>run-micro-rts</code> is staged into <code>~/dev/jam-ready-assets</code> (run{' '}
-            <code>npm run build:all &amp;&amp; npm run stage -- --target ~/dev/jam-ready-assets</code> inside{' '}
-            <code>tools/micro-rts</code>).
+          <div className="state-panel bad">
+            <Icon name="alert" size={18} />
+            <div>
+              <strong>Failed to load RUN Micro-RTS manifests.</strong> {error}
+              <p>
+                In local dev, stage <code>run-micro-rts</code> into <code>~/dev/jam-ready-assets</code>: run{' '}
+                <code>npm run build:all &amp;&amp; npm run stage -- --target ~/dev/jam-ready-assets</code> inside{' '}
+                <code>tools/micro-rts</code>.
+              </p>
+            </div>
           </div>
         )}
         {!error && !catalog && (
-          <div style={{ padding: 24, color: 'var(--muted)' }}>Loading RUN Micro-RTS asset manifests…</div>
+          <div className="state-panel">
+            <span className="spinner" aria-hidden />
+            Loading RUN Micro-RTS asset manifests...
+          </div>
         )}
         {catalog && (
           <>
