@@ -20,7 +20,7 @@ const ui = readJson<{
   sprites: Array<{ id: string; category: string }>;
 }>('ui/ui-manifest.json');
 const sprites = readJson<{
-  buildings?: unknown[];
+  buildings: unknown[];
   units?: unknown[];
 }>('sprites/manifest.json');
 
@@ -29,11 +29,12 @@ const packManifest = {
   name: 'RUN Micro-RTS',
   version: '0.1.0',
   pixelGrid: '8x8',
-  factions: ['vanguard', 'kraxen', 'solaris', 'neutral'],
+  factions: ['vanguard', 'kraxen', 'solaris', 'eldritch', 'neutral'],
+  factionInfo: { eldritch: { name: 'The Hollow Choir', aiOnly: true } },
   counts: {
     factionUnits: roster.length,
     factionTwoLayerUnits: roster.filter((u) => u.twoLayer).length,
-    buildings: sprites.buildings?.length ?? 21,
+    buildings: sprites.buildings.length,
     biomes: env.biomes.length,
     terrainObjects: env.objects.length,
     neutralUnits: env.neutrals.length,

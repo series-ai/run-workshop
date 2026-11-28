@@ -460,6 +460,13 @@ export function buildPlanetAtlas(theme: PlanetThemeId): BiomeAtlasBundle {
       writeTile(atlas, mask, row, (x, y) => {
         const c = wangCoverage(x, y, mask, 0.04);
         const u = x % 7, v = y % 7;
+        // At a seam, sample along the shared edge only.
+        if (c >= 0.55 && c < 0.84) {
+          const northLand = y > 0 && y < 7 && wangCoverage(x, y - 1, mask, 0.04) < 0.55;
+          const westLand = x > 0 && x < 7 && wangCoverage(x - 1, y, mask, 0.04) < 0.55;
+          if (northLand || westLand) return p.hazDeep;
+          if (c < 0.72 && (u + v) % 3 !== 0) return p.hazFoam;
+        }
         if (c >= 0.84) return paintThemePixel(theme, 'hazard', u, v, 0);
         if (c >= 0.72) return p.hazMid;
         if (c >= 0.55) return (u + 2 * v) % 5 === 1 ? p.hazFoam : p.hazShallow;

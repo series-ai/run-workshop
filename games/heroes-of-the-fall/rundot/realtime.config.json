@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "protocol": "rdm-local-authority/v2",
+  "gameId": "heroes-of-the-fall",
+  "mode": "coop",
+  "tickRate": 30,
+  "maxPlayers": 4,
+  "rollbackWindowFrames": 12,
+  "checksumIntervalFrames": 30,
+  "matchLog": true,
+  "fillPolicy": {
+    "gatherMs": 3000,
+    "fillWithBots": true,
+    "minHumanPlayers": 1
+  },
+  "seatPolicy": {
+    "onDisconnect": "bot-takeover",
+    "allowClaim": true,
+    "reclaimHoldMs": 30000
+  }
+}

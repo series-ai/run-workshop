@@ -1,0 +1,1678 @@
+/**
+ * Pure Immutable Fixed-Point Deterministic Simulation Step for Heroes of the Fall.
+ *
+ * SyncPlay Invariants:
+ * - Zero Math.sin / Math.cos / Math.sqrt / Math.random in simulation code.
+ * - All world coordinates stored as integer 1/256 sub-pixels (FX = 256).
+ * - Never mutates input state; returns a fresh immutable HeroesFallState with an
+ *   incremental 32-bit runningChecksum for O(1) recorded SyncPlay checksums.
+ */
+
+import type { PlanetThemeId } from '../catalog'
+import { computeCoopFog, FOG_VISIBLE, type VisionEmitter } from './fogOfWar'
+import {
+  isSectorWalkable,
+  MAP_TILES_H,
+  MAP_TILES_W,
+  TILE_PX,
+  WORLD_H,
+  WORLD_W,
+  type GeneratedSector,
+} from './sectorGen'
+import {
+  armorDamagePercent,
+  CHARGE_PER_TICK,
+  CHASSIS_BY_ID,
+  MAX_CHARGE,
+  SIM_TICK_RATE,
+  STRATAGEM_BY_ID,
+  type ArmorTier,
+  type HeroChassisId,
+  type StratagemId,
+} from './stratagems'
+
+export const FX = 256
+const MAX_UNITS = 150
+const MAX_DECALS = 96
+
+export type MatchPhase = 'active' | 'extracting' | 'victory' | 'defeat'
+
+export interface HeroesFallInput {
+  /** Tap-to-march Hero Commander destination in world px (-1 = no new order) */
+  readonly moveX: number
+  readonly moveY: number
+  /** Clash Royale Stratagem card slot played this frame (0 = none, 1..4 = hand slot) */
+  readonly playCardSlot: 0 | 1 | 2 | 3 | 4
+  readonly targetX: number
+  readonly targetY: number
+}
+
+export const EMPTY_INPUT: HeroesFallInput = {
+  moveX: -1,
+  moveY: -1,
+  playCardSlot: 0,
+  targetX: 0,
+  targetY: 0,
+}
+
+export interface SeatState {
+  readonly seatIndex: number
+  readonly isBot: boolean
+  readonly chassis: HeroChassisId
+  readonly heroUnitId: number
+  readonly respawnTicks: number
+  /** Orbital Charge in fixed-point hundredths (0..1000 = 0.0..10.0) */
+  readonly charge: number
+  /** 4 active Clash Royale hand slots */
+  readonly hand: readonly [StratagemId, StratagemId, StratagemId, StratagemId]
+  /** 2 queued cycle cards (nextCard is cycle[0]) */
+  readonly cycle: readonly [StratagemId, StratagemId]
+  readonly cardCooldowns: Readonly<Record<string, number>>
+  readonly kills: number
+  readonly stratagemsDropped: number
+  readonly friendlyFireHits: number
+  readonly rallyX: number
+  readonly rallyY: number
+}
+
+export type UnitKind =
+  | 'hero'
+  | 'trooper'
+  | 'tank'
+  | 'turret'
+  | 'tesla'
+  | 'E01'
+  | 'E02'
+  | 'E03'
+  | 'E04'
+  | 'E05'
+  | 'E06'
+  | 'E07'
+  | 'E08'
+
+export interface SimUnit {
+  readonly id: number
+  readonly team: 'ally' | 'eldritch'
+  readonly seatIndex: number // 0..3 for ally, -1 for eldritch
+  readonly kind: UnitKind
+  readonly spriteId: string
+  readonly twoLayer: boolean
+  readonly isAir: boolean
+  readonly armor: ArmorTier
+  readonly xFx: number
+  readonly yFx: number
+  readonly hp: number
+  readonly maxHp: number
+  readonly hullDir: number // 0..7
+  readonly turretDir: number // 0..7
+  readonly atkCd: number
+  readonly atkAnim: number
+  readonly hitFlash: number
+  readonly empStunTicks: number
+  readonly markedTicks: number
+  readonly lifespanTicks: number // -1 = permanent
+  readonly orderXFx: number
+  readonly orderYFx: number
+}
+
+export interface SimStructure {
+  readonly id: number
+  readonly kind: 'monolith' | 'reliquary' | 'obelisk' | 'watchtower' | 'medpad'
+  readonly team: 'ally' | 'eldritch' | 'neutral'
+  readonly spriteId: string
+  readonly x: number
+  readonly y: number
+  readonly hp: number
+  readonly maxHp: number
+  readonly armor: ArmorTier
+  readonly captureProgress: number // 0..90 for watchtowers
+  readonly spawnCd: number
+  readonly atkCd: number
+  readonly destroyed: boolean
+}
+
+export interface RisenHusk {
+  readonly id: number
+  readonly kind: 'E01' | 'E03' | 'E04'
+  readonly x: number
+  readonly y: number
+  readonly ticksLeft: number // counts down from 240 (8s) -> 0 = reanimate!
+  readonly hp: number
+}
+
+export interface StratagemBeacon {
+  readonly id: number
+  readonly seatIndex: number
+  readonly stratagemId: StratagemId
+  readonly x: number
+  readonly y: number
+  readonly ticksLeft: number
+  readonly totalTicks: number
+  readonly radiusPx: number
+}
+
+export interface ReconFlare {
+  readonly id: number
+  readonly x: number
+  readonly y: number
+  readonly ticksLeft: number
+}
+
+export interface SimProjectile {
+  readonly id: number
+  readonly team: 'ally' | 'eldritch'
+  readonly kind: 'bullet' | 'shell' | 'eldritch-bolt' | 'void-lance' | 'beam' | 'tesla-arc'
+  readonly xFx: number
+  readonly yFx: number
+  readonly txFx: number
+  readonly tyFx: number
+  readonly vxFx: number
+  readonly vyFx: number
+  readonly ticksLeft: number
+  readonly damage: number
+  readonly armorPen: ArmorTier
+  readonly color: string
+  readonly overkillsHusk: boolean
+}
+
+export interface BattlefieldDecal {
+  readonly id: number
+  readonly kind: 'crater-sm' | 'crater-lg' | 'ichor' | 'scorch'
+  readonly x: number
+  readonly y: number
+}
+
+export interface SimEvent {
+  readonly kind: 'explosion-sm' | 'explosion-lg' | 'nova-blast' | 'rail-beam' | 'emp-ring' | 'pod-land' | 'reanimate' | 'monolith-down' | 'ff-warn'
+  readonly x: number
+  readonly y: number
+  readonly radius?: number
+  readonly text?: string
+}
+
+export interface HeroesFallState {
+  readonly frame: number
+  readonly seed: number
+  readonly theme: PlanetThemeId
+  readonly rngState: number
+  readonly nextEntityId: number
+  readonly phase: MatchPhase
+  readonly threatLevel: 1 | 2 | 3
+  readonly extractTicksLeft: number
+  readonly reinforceCharges: number
+  readonly monolithsRemaining: number
+  readonly totalEldritchSlain: number
+  readonly seats: readonly SeatState[]
+  readonly units: readonly SimUnit[]
+  readonly structures: readonly SimStructure[]
+  readonly husks: readonly RisenHusk[]
+  readonly beacons: readonly StratagemBeacon[]
+  readonly flares: readonly ReconFlare[]
+  readonly projectiles: readonly SimProjectile[]
+  readonly decals: readonly BattlefieldDecal[]
+  readonly fogExplored: Uint8Array
+  readonly fogLive: Uint8Array
+  readonly events: readonly SimEvent[]
+  readonly runningChecksum: number
+}
+
+// Pure integer square root (no Math.sqrt!)
+export function isqrt(n: number): number {
+  if (n <= 0) return 0
+  let x = n
+  let y = (x + 1) >>> 1
+  while (y < x) {
+    x = y
+    y = (x + Math.floor(n / x)) >>> 1
+  }
+  return x
+}
+
+// Pure integer 8-way compass direction (0=N, 1=NE, 2=E, 3=SE, 4=S, 5=SW, 6=W, 7=NW)
+export function dir8FromDelta(dx: number, dy: number): number {
+  if (dx === 0 && dy === 0) return 2
+  const ax = Math.abs(dx)
+  const ay = Math.abs(dy)
+  // tan(22.5 deg) approx 414 / 1000
+  if (ax * 1000 > ay * 2414) return dx > 0 ? 2 : 6
+  if (ay * 1000 > ax * 2414) return dy > 0 ? 4 : 0
+  if (dx > 0 && dy < 0) return 1
+  if (dx > 0 && dy > 0) return 3
+  if (dx < 0 && dy > 0) return 5
+  return 7
+}
+
+function nextRand(state: number): [number, number] {
+  const s = (Math.imul(state, 1664525) + 1013904223) >>> 0
+  return [s, s]
+}
+
+function computeStateChecksum(state: Omit<HeroesFallState, 'runningChecksum'>): number {
+  let h = (0x811c9dc5 ^ state.frame) >>> 0
+  h = Math.imul(h ^ state.rngState, 0x01000193) >>> 0
+  h = Math.imul(h ^ state.monolithsRemaining ^ (state.extractTicksLeft << 4), 0x01000193) >>> 0
+  h = Math.imul(h ^ state.units.length ^ (state.husks.length << 8) ^ (state.beacons.length << 12), 0x01000193) >>> 0
+  for (const s of state.seats) {
+    h = Math.imul(h ^ s.charge ^ (s.kills << 10) ^ s.heroUnitId, 0x01000193) >>> 0
+  }
+  for (const u of state.units) {
+    h = Math.imul(h ^ u.id ^ (u.xFx >> 4) ^ (u.yFx >> 4) ^ (u.hp << 1), 0x01000193) >>> 0
+  }
+  for (const st of state.structures) {
+    h = Math.imul(h ^ st.id ^ st.hp ^ st.captureProgress, 0x01000193) >>> 0
+  }
+  return h >>> 0
+}
+
+const ELDRITCH_SPECS: Record<
+  'E01' | 'E02' | 'E03' | 'E04' | 'E05' | 'E06' | 'E07' | 'E08',
+  {
+    readonly hp: number
+    readonly speedFx: number
+    readonly rangePx: number
+    readonly damage: number
+    readonly atkPeriod: number
+    readonly armor: ArmorTier
+    readonly twoLayer: boolean
+    readonly isAir: boolean
+    readonly reanimates: boolean
+  }
+> = {
+  E01: { hp: 46, speedFx: 350, rangePx: 14, damage: 9, atkPeriod: 20, armor: 'light', twoLayer: false, isAir: false, reanimates: true },
+  E02: { hp: 38, speedFx: 490, rangePx: 14, damage: 11, atkPeriod: 16, armor: 'light', twoLayer: false, isAir: false, reanimates: false },
+  E03: { hp: 88, speedFx: 310, rangePx: 60, damage: 13, atkPeriod: 26, armor: 'medium', twoLayer: false, isAir: false, reanimates: true },
+  E04: { hp: 72, speedFx: 320, rangePx: 68, damage: 16, atkPeriod: 32, armor: 'light', twoLayer: false, isAir: false, reanimates: true },
+  E05: { hp: 96, speedFx: 440, rangePx: 50, damage: 15, atkPeriod: 22, armor: 'medium', twoLayer: false, isAir: true, reanimates: false },
+  E06: { hp: 135, speedFx: 280, rangePx: 74, damage: 19, atkPeriod: 30, armor: 'medium', twoLayer: false, isAir: true, reanimates: false },
+  E07: { hp: 280, speedFx: 220, rangePx: 70, damage: 26, atkPeriod: 34, armor: 'heavy', twoLayer: true, isAir: false, reanimates: false },
+  E08: { hp: 560, speedFx: 175, rangePx: 92, damage: 42, atkPeriod: 42, armor: 'siege', twoLayer: true, isAir: false, reanimates: false },
+}
+
+export function createInitialGameState(
+  sector: GeneratedSector,
+  playerChassis: HeroChassisId = 'marshal',
+  coopBotCount = 3,
+): HeroesFallState {
+  let nextId = 1
+  const chassisOrder: HeroChassisId[] = [playerChassis, 'templar', 'siege-tech', 'marshal']
+  const seatCount = Math.max(1, Math.min(4, 1 + coopBotCount))
+
+  const seats: SeatState[] = []
+  const units: SimUnit[] = []
+  const decals: BattlefieldDecal[] = []
+
+  // Spawn 1..4 Co-Op Hero Commanders + 2 escort troopers each at Dropzone
+  const dz = sector.dropzone
+  for (let s = 0; s < seatCount; s++) {
+    const ch = CHASSIS_BY_ID[chassisOrder[s]!]
+    const ox = (s % 2) * 20 - 10
+    const oy = ((s >> 1) * 20) - 10
+    const hx = dz.x + ox
+    const hy = dz.y + oy
+    const heroId = nextId++
+
+    seats.push({
+      seatIndex: s,
+      isBot: s > 0,
+      chassis: ch.id,
+      heroUnitId: heroId,
+      respawnTicks: 0,
+      charge: 550, // Start with 5.5 Orbital Charge so players can drop a Stratagem right away!
+      hand: [ch.defaultDeck[0], ch.defaultDeck[1], ch.defaultDeck[2], ch.defaultDeck[3]],
+      cycle: [ch.defaultDeck[4], ch.defaultDeck[5]],
+      cardCooldowns: {},
+      kills: 0,
+      stratagemsDropped: 0,
+      friendlyFireHits: 0,
+      rallyX: hx + 28,
+      rallyY: hy,
+    })
+
+    units.push({
+      id: heroId,
+      team: 'ally',
+      seatIndex: s,
+      kind: 'hero',
+      spriteId: ch.spriteId,
+      twoLayer: ch.spriteId === 'V17',
+      isAir: false,
+      armor: ch.id === 'siege-tech' ? 'heavy' : 'medium',
+      xFx: hx * FX,
+      yFx: hy * FX,
+      hp: ch.maxHp,
+      maxHp: ch.maxHp,
+      hullDir: 2,
+      turretDir: 2,
+      atkCd: 5,
+      atkAnim: 0,
+      hitFlash: 0,
+      empStunTicks: 0,
+      markedTicks: 0,
+      lifespanTicks: -1,
+      orderXFx: (hx + 18) * FX,
+      orderYFx: hy * FX,
+    })
+
+    // Drop-pod landing crater decal!
+    decals.push({ id: nextId++, kind: 'crater-sm', x: hx, y: hy })
+
+    // 2 starting Vanguard drop troopers per seat
+    for (let t = 0; t < 2; t++) {
+      units.push({
+        id: nextId++,
+        team: 'ally',
+        seatIndex: s,
+        kind: 'trooper',
+        spriteId: 'V04',
+        twoLayer: false,
+        isAir: false,
+        armor: 'light',
+        xFx: (hx + 14 + t * 8) * FX,
+        yFx: (hy + (t === 0 ? -8 : 8)) * FX,
+        hp: 75,
+        maxHp: 75,
+        hullDir: 2,
+        turretDir: 2,
+        atkCd: 6 + t * 3,
+        atkAnim: 0,
+        hitFlash: 0,
+        empStunTicks: 0,
+        markedTicks: 0,
+        lifespanTicks: -1,
+        orderXFx: -1,
+        orderYFx: -1,
+      })
+    }
+  }
+
+  // Spawn 3 Awakening Eldritch Rift Monoliths + Gaze Obelisk guards + Capturable Watchtowers & Medpads
+  const structures: SimStructure[] = []
+  for (let m = 0; m < sector.monolithSpawns.length; m++) {
+    const mp = sector.monolithSpawns[m]!
+    structures.push({
+      id: nextId++,
+      kind: 'monolith',
+      team: 'eldritch',
+      spriteId: 'eldritch-monolith',
+      x: mp.x,
+      y: mp.y,
+      hp: 850,
+      maxHp: 850,
+      armor: 'siege',
+      captureProgress: 0,
+      spawnCd: 45 + m * 35,
+      atkCd: 0,
+      destroyed: false,
+    })
+    // Guarding Gaze Obelisk beside each Monolith
+    structures.push({
+      id: nextId++,
+      kind: 'obelisk',
+      team: 'eldritch',
+      spriteId: 'eldritch-obelisk',
+      x: mp.x - 28,
+      y: mp.y + (m === 0 ? 14 : -14),
+      hp: 260,
+      maxHp: 260,
+      armor: 'heavy',
+      captureProgress: 0,
+      spawnCd: 0,
+      atkCd: 20,
+      destroyed: false,
+    })
+
+    // Initial Eldritch garrison around each Monolith
+    const initialGarrison: ReadonlyArray<'E01' | 'E02' | 'E03' | 'E04' | 'E07'> =
+      m === 0 ? ['E01', 'E01', 'E03', 'E04'] : m === 1 ? ['E01', 'E02', 'E03', 'E07'] : ['E01', 'E01', 'E02', 'E04']
+    for (let g = 0; g < initialGarrison.length; g++) {
+      const k = initialGarrison[g]!
+      const spec = ELDRITCH_SPECS[k]
+      units.push({
+        id: nextId++,
+        team: 'eldritch',
+        seatIndex: -1,
+        kind: k,
+        spriteId: k,
+        twoLayer: spec.twoLayer,
+        isAir: spec.isAir,
+        armor: spec.armor,
+        xFx: (mp.x - 22 + (g % 2) * 18) * FX,
+        yFx: (mp.y + 18 + (g >> 1) * 14) * FX,
+        hp: spec.hp,
+        maxHp: spec.hp,
+        hullDir: 6,
+        turretDir: 6,
+        atkCd: 15,
+        atkAnim: 0,
+        hitFlash: 0,
+        empStunTicks: 0,
+        markedTicks: 0,
+        lifespanTicks: -1,
+        orderXFx: -1,
+        orderYFx: -1,
+      })
+    }
+  }
+
+  // Forward scouting pack near midfield bridges so action starts within seconds!
+  const scoutCoords: ReadonlyArray<readonly ['E01' | 'E02' | 'E03', number, number]> = [
+    ['E01', 210, 240],
+    ['E01', 222, 256],
+    ['E02', 235, 224],
+    ['E03', 248, 252],
+    ['E01', 260, 140],
+    ['E02', 274, 370],
+  ]
+  for (const [k, sx, sy] of scoutCoords) {
+    const spec = ELDRITCH_SPECS[k]
+    units.push({
+      id: nextId++,
+      team: 'eldritch',
+      seatIndex: -1,
+      kind: k,
+      spriteId: k,
+      twoLayer: spec.twoLayer,
+      isAir: spec.isAir,
+      armor: spec.armor,
+      xFx: sx * FX,
+      yFx: sy * FX,
+      hp: spec.hp,
+      maxHp: spec.hp,
+      hullDir: 6,
+      turretDir: 6,
+      atkCd: 12,
+      atkAnim: 0,
+      hitFlash: 0,
+      empStunTicks: 0,
+      markedTicks: 0,
+      lifespanTicks: -1,
+      orderXFx: -1,
+      orderYFx: -1,
+    })
+  }
+
+  for (const wt of sector.watchtowers) {
+    structures.push({
+      id: nextId++,
+      kind: 'watchtower',
+      team: 'neutral',
+      spriteId: 'neutral-watchtower',
+      x: wt.x,
+      y: wt.y,
+      hp: 400,
+      maxHp: 400,
+      armor: 'heavy',
+      captureProgress: 0,
+      spawnCd: 0,
+      atkCd: 0,
+      destroyed: false,
+    })
+  }
+  for (const mp of sector.medpads) {
+    structures.push({
+      id: nextId++,
+      kind: 'medpad',
+      team: 'neutral',
+      spriteId: 'neutral-medpad',
+      x: mp.x,
+      y: mp.y,
+      hp: 400,
+      maxHp: 400,
+      armor: 'heavy',
+      captureProgress: 0,
+      spawnCd: 0,
+      atkCd: 0,
+      destroyed: false,
+    })
+  }
+
+  const emitters: VisionEmitter[] = units
+    .filter((u) => u.team === 'ally')
+    .map((u) => ({
+      tx: (u.xFx >> 8) >> 3,
+      ty: (u.yFx >> 8) >> 3,
+      radiusTiles: u.kind === 'hero' ? CHASSIS_BY_ID[seats[u.seatIndex]!.chassis].sightTiles : 7,
+    }))
+  const initFog = computeCoopFog(sector, new Uint8Array((MAP_TILES_W * MAP_TILES_H) >> 3), emitters)
+
+  const partial: Omit<HeroesFallState, 'runningChecksum'> = {
+    frame: 0,
+    seed: sector.seed,
+    theme: sector.theme,
+    rngState: (sector.seed * 2654435761 + 17) >>> 0,
+    nextEntityId: nextId,
+    phase: 'active',
+    threatLevel: 1,
+    extractTicksLeft: 45 * SIM_TICK_RATE,
+    reinforceCharges: 6,
+    monolithsRemaining: sector.monolithSpawns.length,
+    totalEldritchSlain: 0,
+    seats,
+    units,
+    structures,
+    husks: [],
+    beacons: [],
+    flares: [],
+    projectiles: [],
+    decals,
+    fogExplored: initFog.explored,
+    fogLive: initFog.fog,
+    events: [{ kind: 'pod-land', x: dz.x, y: dz.y, text: 'SQUAD DROPPED' }],
+  }
+  return { ...partial, runningChecksum: computeStateChecksum(partial) }
+}
+
+/** Deterministic AI Commander bot logic for Co-Op backfill seats (seats 1..3). */
+function computeBotInput(
+  state: HeroesFallState,
+  seat: SeatState,
+  sector: GeneratedSector,
+): HeroesFallInput {
+  const hero = state.units.find((u) => u.id === seat.heroUnitId)
+  if (!hero) return EMPTY_INPUT
+
+  const hx = hero.xFx >> 8
+  const hy = hero.yFx >> 8
+  const p0Hero = state.units.find((u) => u.seatIndex === 0 && u.kind === 'hero')
+
+  // Find nearest active monolith or extraction pad
+  const activeMonoliths = state.structures.filter((s) => s.kind === 'monolith' && !s.destroyed)
+  let goalX = sector.extractionPad.x
+  let goalY = sector.extractionPad.y
+  if (activeMonoliths.length > 0) {
+    let bestD = 0x7fffffff
+    for (const m of activeMonoliths) {
+      const d = (m.x - hx) * (m.x - hx) + (m.y - hy) * (m.y - hy)
+      if (d < bestD) {
+        bestD = d
+        goalX = m.x
+        goalY = m.y
+      }
+    }
+  }
+  // Stick loosely near Player 1 hero when exploring so Co-Op feels like a real squad!
+  if (p0Hero && state.phase === 'active') {
+    const p0x = p0Hero.xFx >> 8
+    const p0y = p0Hero.yFx >> 8
+    const dP0 = (p0x - hx) * (p0x - hx) + (p0y - hy) * (p0y - hy)
+    if (dP0 > 130 * 130) {
+      goalX = p0x + (seat.seatIndex === 1 ? -18 : seat.seatIndex === 2 ? 18 : 0)
+      goalY = p0y + (seat.seatIndex === 1 ? -22 : seat.seatIndex === 2 ? 22 : -18)
+    }
+  }
+
+  // Bot casts Stratagem every ~3 seconds if charge allows and a valid threat exists
+  let playCardSlot: 0 | 1 | 2 | 3 | 4 = 0
+  let targetX = goalX
+  let targetY = goalY
+
+  if ((state.frame + seat.seatIndex * 19) % 45 === 0) {
+    // Look for nearest visible enemy cluster
+    let bestEnemy: SimUnit | null = null
+    let bestEd = 170 * 170
+    for (const e of state.units) {
+      if (e.team !== 'eldritch') continue
+      const ex = e.xFx >> 8
+      const ey = e.yFx >> 8
+      const d = (ex - hx) * (ex - hx) + (ey - hy) * (ey - hy)
+      if (d < bestEd) {
+        bestEd = d
+        bestEnemy = e
+      }
+    }
+    for (let slot = 0; slot < 4; slot++) {
+      const sid = seat.hand[slot]!
+      const def = STRATAGEM_BY_ID[sid]
+      const cd = seat.cardCooldowns[sid] ?? 0
+      if (cd > 0 || seat.charge < def.chargeCost * 100) continue
+      if (def.category === 'tactical' && sid === 'recon-flare') {
+        playCardSlot = (slot + 1) as 1 | 2 | 3 | 4
+        targetX = Math.min(WORLD_W - 24, hx + 90)
+        targetY = hy
+        break
+      }
+      if (def.category === 'reinforce' || def.category === 'defense') {
+        if (bestEnemy && def.friendlyFire !== 'lethal') {
+          playCardSlot = (slot + 1) as 1 | 2 | 3 | 4
+          targetX = Math.max(24, Math.min(WORLD_W - 24, hx + 28))
+          targetY = hy
+          break
+        }
+      }
+      if (def.category === 'orbital' && bestEnemy) {
+        const ex = bestEnemy.xFx >> 8
+        const ey = bestEnemy.yFx >> 8
+        // Bot respects friendly fire — don't drop lethal Nova right on an ally Hero!
+        const unsafe =
+          def.friendlyFire === 'lethal' &&
+          state.units.some(
+            (u) =>
+              u.team === 'ally' &&
+              u.kind === 'hero' &&
+              ((u.xFx >> 8) - ex) * ((u.xFx >> 8) - ex) + ((u.yFx >> 8) - ey) * ((u.yFx >> 8) - ey) <
+                (def.radiusPx + 14) * (def.radiusPx + 14),
+          )
+        if (!unsafe) {
+          playCardSlot = (slot + 1) as 1 | 2 | 3 | 4
+          targetX = ex
+          targetY = ey
+          break
+        }
+      }
+    }
+  }
+
+  return {
+    moveX: (state.frame + seat.seatIndex * 11) % 24 === 0 ? goalX : -1,
+    moveY: (state.frame + seat.seatIndex * 11) % 24 === 0 ? goalY : -1,
+    playCardSlot,
+    targetX,
+    targetY,
+  }
+}
+
+export function stepHeroesFall(
+  prev: HeroesFallState,
+  inputsBySeat: readonly HeroesFallInput[],
+  sector: GeneratedSector,
+): HeroesFallState {
+  if (prev.phase === 'victory' || prev.phase === 'defeat') {
+    return { ...prev, events: [] }
+  }
+
+  let rng = prev.rngState
+  let nextId = prev.nextEntityId
+  const rand = (): number => {
+    const [next, val] = nextRand(rng)
+    rng = next
+    return val
+  }
+
+  const events: SimEvent[] = []
+  const seats = prev.seats.map((s) => ({
+    ...s,
+    cardCooldowns: { ...s.cardCooldowns },
+  }))
+  const units = prev.units.map((u) => ({ ...u }))
+  const structures = prev.structures.map((st) => ({ ...st }))
+  const husks = prev.husks.map((h) => ({ ...h }))
+  const beacons = prev.beacons.map((b) => ({ ...b }))
+  const flares = prev.flares.map((f) => ({ ...f }))
+  const projectiles = prev.projectiles.map((p) => ({ ...p }))
+  const decals = prev.decals.map((d) => ({ ...d }))
+  let reinforceCharges = prev.reinforceCharges
+  let totalEldritchSlain = prev.totalEldritchSlain
+
+  const pushDecal = (kind: BattlefieldDecal['kind'], x: number, y: number) => {
+    decals.push({ id: nextId++, kind, x, y })
+    if (decals.length > MAX_DECALS) decals.shift()
+  }
+
+  const spawnEldritch = (kind: 'E01' | 'E02' | 'E03' | 'E04' | 'E05' | 'E06' | 'E07' | 'E08', x: number, y: number) => {
+    if (units.length >= MAX_UNITS) return
+    const spec = ELDRITCH_SPECS[kind]
+    const cx = Math.max(16, Math.min(WORLD_W - 16, x))
+    const cy = Math.max(16, Math.min(WORLD_H - 16, y))
+    units.push({
+      id: nextId++,
+      team: 'eldritch',
+      seatIndex: -1,
+      kind,
+      spriteId: kind,
+      twoLayer: spec.twoLayer,
+      isAir: spec.isAir,
+      armor: spec.armor,
+      xFx: cx * FX,
+      yFx: cy * FX,
+      hp: spec.hp,
+      maxHp: spec.hp,
+      hullDir: 6,
+      turretDir: 6,
+      atkCd: 10,
+      atkAnim: 0,
+      hitFlash: 0,
+      empStunTicks: 0,
+      markedTicks: 0,
+      lifespanTicks: -1,
+      orderXFx: -1,
+      orderYFx: -1,
+    })
+  }
+
+  // 1. Process Seat Regeneration, Respawns, and Clash Royale Card Inputs
+  for (let sIdx = 0; sIdx < seats.length; sIdx++) {
+    const seat = seats[sIdx]!
+    seat.charge = Math.min(MAX_CHARGE, seat.charge + CHARGE_PER_TICK)
+    for (const key of Object.keys(seat.cardCooldowns)) {
+      const rem = (seat.cardCooldowns[key] ?? 0) - 1
+      if (rem <= 0) delete seat.cardCooldowns[key]
+      else seat.cardCooldowns[key] = rem
+    }
+
+    // Hero respawn via Reinforce pod
+    const heroAlive = units.some((u) => u.id === seat.heroUnitId && u.hp > 0)
+    if (!heroAlive) {
+      if (seat.respawnTicks > 0) {
+        seat.respawnTicks--
+      } else if (reinforceCharges > 0) {
+        reinforceCharges--
+        const ch = CHASSIS_BY_ID[seat.chassis]
+        const anchor = units.find((u) => u.team === 'ally' && u.kind === 'hero')
+        const rx = anchor ? (anchor.xFx >> 8) - 16 : sector.dropzone.x
+        const ry = anchor ? (anchor.yFx >> 8) : sector.dropzone.y
+        const hid = nextId++
+        seat.heroUnitId = hid
+        units.push({
+          id: hid,
+          team: 'ally',
+          seatIndex: sIdx,
+          kind: 'hero',
+          spriteId: ch.spriteId,
+          twoLayer: ch.spriteId === 'V17',
+          isAir: false,
+          armor: ch.id === 'siege-tech' ? 'heavy' : 'medium',
+          xFx: Math.max(20, Math.min(WORLD_W - 20, rx)) * FX,
+          yFx: Math.max(20, Math.min(WORLD_H - 20, ry)) * FX,
+          hp: ch.maxHp,
+          maxHp: ch.maxHp,
+          hullDir: 2,
+          turretDir: 2,
+          atkCd: 6,
+          atkAnim: 0,
+          hitFlash: 0,
+          empStunTicks: 0,
+          markedTicks: 0,
+          lifespanTicks: -1,
+          orderXFx: -1,
+          orderYFx: -1,
+        })
+        pushDecal('crater-sm', rx, ry)
+        events.push({ kind: 'pod-land', x: rx, y: ry, text: 'REINFORCED' })
+      }
+    }
+
+    const inp = seat.isBot ? computeBotInput(prev, seat, sector) : (inputsBySeat[sIdx] ?? EMPTY_INPUT)
+
+    // Tap-to-March Hero Commander
+    if (inp.moveX >= 0 && inp.moveY >= 0) {
+      const mx = Math.max(16, Math.min(WORLD_W - 16, inp.moveX | 0))
+      const my = Math.max(16, Math.min(WORLD_H - 16, inp.moveY | 0))
+      seat.rallyX = mx
+      seat.rallyY = my
+      const hero = units.find((u) => u.id === seat.heroUnitId)
+      if (hero) {
+        hero.orderXFx = mx * FX
+        hero.orderYFx = my * FX
+      }
+    }
+
+    // Clash Royale Card Play -> Plant Synchronized Orbital Beacon + Cycle Deck
+    if (inp.playCardSlot >= 1 && inp.playCardSlot <= 4) {
+      const slotIdx = inp.playCardSlot - 1
+      const sid = seat.hand[slotIdx]!
+      const def = STRATAGEM_BY_ID[sid]
+      const cd = seat.cardCooldowns[sid] ?? 0
+      if (cd <= 0 && seat.charge >= def.chargeCost * 100) {
+        seat.charge -= def.chargeCost * 100
+        seat.cardCooldowns[sid] = def.cooldownTicks
+        seat.stratagemsDropped++
+
+        // Rotate played card to back of 6-card Clash Royale deck!
+        const nextHand = [...seat.hand] as [StratagemId, StratagemId, StratagemId, StratagemId]
+        const drawn = seat.cycle[0]
+        nextHand[slotIdx] = drawn
+        seat.hand = nextHand
+        seat.cycle = [seat.cycle[1], sid]
+
+        const tx = Math.max(16, Math.min(WORLD_W - 16, inp.targetX | 0))
+        const ty = Math.max(16, Math.min(WORLD_H - 16, inp.targetY | 0))
+        const calldown = seat.chassis === 'siege-tech' ? ((def.calldownTicks * 85) / 100) | 0 : def.calldownTicks
+        beacons.push({
+          id: nextId++,
+          seatIndex: sIdx,
+          stratagemId: sid,
+          x: tx,
+          y: ty,
+          ticksLeft: calldown,
+          totalTicks: calldown,
+          radiusPx: def.radiusPx,
+        })
+      }
+    }
+  }
+
+  // 2. Resolve Orbital Stratagem Beacons!
+  const remainingBeacons: StratagemBeacon[] = []
+  for (const b of beacons) {
+    const left = b.ticksLeft - 1
+    if (left > 0) {
+      remainingBeacons.push({ ...b, ticksLeft: left })
+      continue
+    }
+    const def = STRATAGEM_BY_ID[b.stratagemId]
+    const seat = seats[b.seatIndex]
+
+    if (b.stratagemId === 'micro-nova' || b.stratagemId === 'cluster-airburst') {
+      const r2 = def.radiusPx * def.radiusPx
+      pushDecal(b.stratagemId === 'micro-nova' ? 'crater-lg' : 'crater-sm', b.x, b.y)
+      events.push({
+        kind: b.stratagemId === 'micro-nova' ? 'nova-blast' : 'explosion-lg',
+        x: b.x,
+        y: b.y,
+        radius: def.radiusPx,
+      })
+
+      for (const u of units) {
+        if (u.hp <= 0) continue
+        const dx = (u.xFx >> 8) - b.x
+        const dy = (u.yFx >> 8) - b.y
+        if (dx * dx + dy * dy > r2) continue
+        const mult = armorDamagePercent(def.armorPen, u.armor)
+        const dmg = Math.floor((def.damage * mult) / 100)
+        if (u.team === 'ally') {
+          if (def.friendlyFire === 'lethal') {
+            u.hp -= Math.floor((dmg * 65) / 100)
+            u.hitFlash = 8
+            if (seat) seat.friendlyFireHits++
+            events.push({ kind: 'ff-warn', x: u.xFx >> 8, y: (u.yFx >> 8) - 10, text: 'FRIENDLY FIRE!' })
+          }
+        } else {
+          const markBoost = u.markedTicks > 0 ? 125 : 100
+          u.hp -= Math.floor((dmg * markBoost) / 100)
+          u.hitFlash = 8
+          if (u.hp <= 0 && seat) seat.kills++
+        }
+      }
+      for (const st of structures) {
+        if (st.destroyed || st.team !== 'eldritch') continue
+        const dx = st.x - b.x
+        const dy = st.y - b.y
+        if (dx * dx + dy * dy <= (def.radiusPx + 14) * (def.radiusPx + 14)) {
+          st.hp -= Math.floor((def.damage * armorDamagePercent(def.armorPen, st.armor)) / 100)
+        }
+      }
+      // Overkill purges Risen Protocol husks!
+      for (const h of husks) {
+        const dx = h.x - b.x
+        const dy = h.y - b.y
+        if (dx * dx + dy * dy <= r2) h.hp = 0
+      }
+    } else if (b.stratagemId === 'railcannon') {
+      // Pinpoint auto-lock on highest-HP armored enemy or structure within 56px
+      let bestU: (typeof units)[number] | null = null
+      let bestSt: (typeof structures)[number] | null = null
+      let bestHp = 0
+      for (const u of units) {
+        if (u.team !== 'eldritch' || u.hp <= 0) continue
+        const dx = (u.xFx >> 8) - b.x
+        const dy = (u.yFx >> 8) - b.y
+        if (dx * dx + dy * dy <= 56 * 56 && u.hp > bestHp) {
+          bestHp = u.hp
+          bestU = u
+        }
+      }
+      for (const st of structures) {
+        if (st.team !== 'eldritch' || st.destroyed) continue
+        const dx = st.x - b.x
+        const dy = st.y - b.y
+        if (dx * dx + dy * dy <= 56 * 56 && st.hp > bestHp) {
+          bestHp = st.hp
+          bestU = null
+          bestSt = st
+        }
+      }
+      const lx = bestU ? bestU.xFx >> 8 : bestSt ? bestSt.x : b.x
+      const ly = bestU ? bestU.yFx >> 8 : bestSt ? bestSt.y : b.y
+      if (bestU) {
+        bestU.hp -= def.damage
+        bestU.hitFlash = 10
+        if (bestU.hp <= 0 && seat) seat.kills++
+      } else if (bestSt) {
+        bestSt.hp -= def.damage
+      }
+      pushDecal('scorch', lx, ly)
+      events.push({ kind: 'rail-beam', x: lx, y: ly })
+    } else if (b.stratagemId === 'emp-dome') {
+      const r2 = def.radiusPx * def.radiusPx
+      events.push({ kind: 'emp-ring', x: b.x, y: b.y, radius: def.radiusPx })
+      for (const u of units) {
+        const dx = (u.xFx >> 8) - b.x
+        const dy = (u.yFx >> 8) - b.y
+        if (dx * dx + dy * dy <= r2 && u.team === 'eldritch') {
+          u.empStunTicks = Math.max(u.empStunTicks, 6 * SIM_TICK_RATE)
+          u.hp -= def.damage
+          u.hitFlash = 6
+        }
+      }
+      for (const h of husks) {
+        const dx = h.x - b.x
+        const dy = h.y - b.y
+        if (dx * dx + dy * dy <= r2) h.ticksLeft += 6 * SIM_TICK_RATE
+      }
+    } else if (b.stratagemId === 'autocannon-pod' || b.stratagemId === 'tesla-spire') {
+      pushDecal('crater-sm', b.x, b.y)
+      events.push({ kind: 'pod-land', x: b.x, y: b.y })
+      // Drop-pod crush damage directly underneath!
+      for (const u of units) {
+        const dx = (u.xFx >> 8) - b.x
+        const dy = (u.yFx >> 8) - b.y
+        if (dx * dx + dy * dy <= 12 * 12) {
+          u.hp -= def.damage
+          u.hitFlash = 8
+        }
+      }
+      units.push({
+        id: nextId++,
+        team: 'ally',
+        seatIndex: b.seatIndex,
+        kind: b.stratagemId === 'tesla-spire' ? 'tesla' : 'turret',
+        spriteId: b.stratagemId === 'tesla-spire' ? 'S16' : 'V16',
+        twoLayer: b.stratagemId === 'autocannon-pod',
+        isAir: false,
+        armor: 'medium',
+        xFx: b.x * FX,
+        yFx: b.y * FX,
+        hp: 210,
+        maxHp: 210,
+        hullDir: 2,
+        turretDir: 2,
+        atkCd: 6,
+        atkAnim: 0,
+        hitFlash: 0,
+        empStunTicks: 0,
+        markedTicks: 0,
+        lifespanTicks: 35 * SIM_TICK_RATE,
+        orderXFx: -1,
+        orderYFx: -1,
+      })
+    } else if (b.stratagemId === 'marine-pod') {
+      pushDecal('crater-sm', b.x, b.y)
+      events.push({ kind: 'pod-land', x: b.x, y: b.y, text: '+3 TROOPERS' })
+      for (const [ox, oy] of [[-8, -6], [8, -6], [0, 8]] as const) {
+        if (units.length < MAX_UNITS) {
+          units.push({
+            id: nextId++,
+            team: 'ally',
+            seatIndex: b.seatIndex,
+            kind: 'trooper',
+            spriteId: 'V04',
+            twoLayer: false,
+            isAir: false,
+            armor: 'light',
+            xFx: (b.x + ox) * FX,
+            yFx: (b.y + oy) * FX,
+            hp: 80,
+            maxHp: 80,
+            hullDir: 2,
+            turretDir: 2,
+            atkCd: 5,
+            atkAnim: 0,
+            hitFlash: 0,
+            empStunTicks: 0,
+            markedTicks: 0,
+            lifespanTicks: -1,
+            orderXFx: -1,
+            orderYFx: -1,
+          })
+        }
+      }
+    } else if (b.stratagemId === 'tank-airlift') {
+      pushDecal('crater-sm', b.x, b.y)
+      events.push({ kind: 'pod-land', x: b.x, y: b.y, text: 'SIEGE TANK' })
+      units.push({
+        id: nextId++,
+        team: 'ally',
+        seatIndex: b.seatIndex,
+        kind: 'tank',
+        spriteId: 'V16',
+        twoLayer: true,
+        isAir: false,
+        armor: 'heavy',
+        xFx: b.x * FX,
+        yFx: b.y * FX,
+        hp: 360,
+        maxHp: 360,
+        hullDir: 2,
+        turretDir: 2,
+        atkCd: 8,
+        atkAnim: 0,
+        hitFlash: 0,
+        empStunTicks: 0,
+        markedTicks: 0,
+        lifespanTicks: 45 * SIM_TICK_RATE,
+        orderXFx: -1,
+        orderYFx: -1,
+      })
+    } else if (b.stratagemId === 'recon-flare') {
+      flares.push({ id: nextId++, x: b.x, y: b.y, ticksLeft: 18 * SIM_TICK_RATE })
+      for (const u of units) {
+        if (u.team !== 'eldritch') continue
+        const dx = (u.xFx >> 8) - b.x
+        const dy = (u.yFx >> 8) - b.y
+        if (dx * dx + dy * dy <= 115 * 115) u.markedTicks = 18 * SIM_TICK_RATE
+      }
+    } else if (b.stratagemId === 'nano-repair') {
+      reinforceCharges = Math.min(8, reinforceCharges + 1)
+      events.push({ kind: 'pod-land', x: b.x, y: b.y, text: 'HEALED +1 REF' })
+      const r2 = def.radiusPx * def.radiusPx
+      for (const u of units) {
+        if (u.team !== 'ally') continue
+        const dx = (u.xFx >> 8) - b.x
+        const dy = (u.yFx >> 8) - b.y
+        if (dx * dx + dy * dy <= r2) u.hp = Math.min(u.maxHp, u.hp + 140)
+      }
+    }
+  }
+
+  // 3. Structures: Watchtower capture, Medpad heal, Obelisk defense, Monolith Eldritch spawning!
+  let monolithsAlive = 0
+  for (const st of structures) {
+    if (st.destroyed) continue
+    if (st.hp <= 0) {
+      st.destroyed = true
+      pushDecal('crater-lg', st.x, st.y)
+      events.push({
+        kind: st.kind === 'monolith' ? 'monolith-down' : 'explosion-lg',
+        x: st.x,
+        y: st.y,
+        text: st.kind === 'monolith' ? 'RIFT MONOLITH PURGED!' : undefined,
+      })
+      continue
+    }
+
+    if (st.kind === 'monolith') {
+      monolithsAlive++
+      st.spawnCd--
+      if (st.spawnCd <= 0) {
+        const threat = prev.threatLevel
+        st.spawnCd = threat === 3 ? 135 : threat === 2 ? 175 : 220
+        // Spawn a themed Eldritch + Undead wave around this Monolith
+        const packSize = threat === 3 ? 4 : 3
+        for (let i = 0; i < packSize; i++) {
+          const r = rand() % 100
+          const kind: 'E01' | 'E02' | 'E03' | 'E04' | 'E05' | 'E06' | 'E07' | 'E08' =
+            threat === 3 && i === 0 && r < 35
+              ? 'E08'
+              : threat >= 2 && i === 0 && r < 45
+                ? 'E07'
+                : r < 32
+                  ? 'E01'
+                  : r < 52
+                    ? 'E02'
+                    : r < 70
+                      ? 'E03'
+                      : r < 82
+                        ? 'E04'
+                        : r < 92
+                          ? 'E05'
+                          : 'E06'
+          const ox = ((rand() % 40) | 0) - 20
+          const oy = ((rand() % 32) | 0) - 16
+          spawnEldritch(kind, st.x + ox, st.y + oy)
+        }
+      }
+    } else if (st.kind === 'obelisk') {
+      st.atkCd = Math.max(0, st.atkCd - 1)
+      if (st.atkCd <= 0) {
+        const target = units.find(
+          (u) =>
+            u.team === 'ally' &&
+            u.hp > 0 &&
+            ((u.xFx >> 8) - st.x) * ((u.xFx >> 8) - st.x) + ((u.yFx >> 8) - st.y) * ((u.yFx >> 8) - st.y) <= 95 * 95,
+        )
+        if (target) {
+          st.atkCd = 36
+          target.hp -= 16
+          target.hitFlash = 6
+          projectiles.push({
+            id: nextId++,
+            team: 'eldritch',
+            kind: 'void-lance',
+            xFx: st.x * FX,
+            yFx: (st.y - 10) * FX,
+            txFx: target.xFx,
+            tyFx: target.yFx,
+            vxFx: 0,
+            vyFx: 0,
+            ticksLeft: 6,
+            damage: 0,
+            armorPen: 'medium',
+            color: '#2df0b8',
+            overkillsHusk: false,
+          })
+        }
+      }
+    } else if (st.kind === 'watchtower' && st.team !== 'ally') {
+      const heroNear = units.some(
+        (u) =>
+          u.team === 'ally' &&
+          u.hp > 0 &&
+          ((u.xFx >> 8) - st.x) * ((u.xFx >> 8) - st.x) + ((u.yFx >> 8) - st.y) * ((u.yFx >> 8) - st.y) <= 32 * 32,
+      )
+      if (heroNear) {
+        st.captureProgress = Math.min(60, st.captureProgress + 1)
+        if (st.captureProgress >= 60) {
+          st.team = 'ally'
+          events.push({ kind: 'pod-land', x: st.x, y: st.y, text: 'WATCHTOWER ONLINE' })
+        }
+      }
+    } else if (st.kind === 'medpad' && prev.frame % 15 === 0) {
+      for (const u of units) {
+        if (u.team !== 'ally' || u.hp <= 0) continue
+        const dx = (u.xFx >> 8) - st.x
+        const dy = (u.yFx >> 8) - st.y
+        if (dx * dx + dy * dy <= 28 * 28) u.hp = Math.min(u.maxHp, u.hp + 12)
+      }
+    }
+  }
+
+  // Threat level escalates as Monoliths fall (1 -> 2 -> 3)
+  const purged = sector.monolithSpawns.length - monolithsAlive
+  const threatLevel: 1 | 2 | 3 = purged >= 2 ? 3 : purged === 1 ? 2 : 1
+
+  // Extraction phase when all 3 Monoliths are purged!
+  let phase: MatchPhase = prev.phase
+  let extractTicksLeft = prev.extractTicksLeft
+  if (monolithsAlive === 0 && phase === 'active') {
+    phase = 'extracting'
+    events.push({ kind: 'pod-land', x: sector.extractionPad.x, y: sector.extractionPad.y, text: 'HOLD EXTRACTION PAD!' })
+  }
+  if (phase === 'extracting') {
+    const heroOnPad = units.some(
+      (u) =>
+        u.team === 'ally' &&
+        u.kind === 'hero' &&
+        u.hp > 0 &&
+        ((u.xFx >> 8) - sector.extractionPad.x) * ((u.xFx >> 8) - sector.extractionPad.x) +
+          ((u.yFx >> 8) - sector.extractionPad.y) * ((u.yFx >> 8) - sector.extractionPad.y) <=
+          48 * 48,
+    )
+    if (heroOnPad) {
+      extractTicksLeft = Math.max(0, extractTicksLeft - 1)
+      if (extractTicksLeft === 0) {
+        phase = 'victory'
+      }
+    }
+    // Extraction counter-assault waves from map edges!
+    if (prev.frame % 110 === 0) {
+      spawnEldritch('E01', sector.extractionPad.x + 110, sector.extractionPad.y - 40)
+      spawnEldritch('E03', sector.extractionPad.x + 110, sector.extractionPad.y + 40)
+      spawnEldritch(prev.frame % 220 === 0 ? 'E08' : 'E05', sector.extractionPad.x + 120, sector.extractionPad.y)
+    }
+  }
+
+  // 4. Units: Movement, Tethering, Targeting, Combat, Tesla Friendly Fire!
+  for (const u of units) {
+    if (u.hp <= 0) continue
+    if (u.atkCd > 0) u.atkCd--
+    if (u.atkAnim > 0) u.atkAnim--
+    if (u.hitFlash > 0) u.hitFlash--
+    if (u.markedTicks > 0) u.markedTicks--
+    if (u.lifespanTicks > 0) {
+      u.lifespanTicks--
+      if (u.lifespanTicks === 0) {
+        u.hp = 0
+        continue
+      }
+    }
+    if (u.empStunTicks > 0) {
+      u.empStunTicks--
+      continue
+    }
+
+    const ux = u.xFx >> 8
+    const uy = u.yFx >> 8
+    const isStatic = u.kind === 'turret' || u.kind === 'tesla'
+
+    // Find nearest enemy unit or structure
+    let targetU: (typeof units)[number] | null = null
+    let targetSt: (typeof structures)[number] | null = null
+    let bestD2 = u.team === 'ally' ? 145 * 145 : 220 * 220
+
+    for (const other of units) {
+      if (other.hp <= 0 || other.team === u.team) continue
+      const ox = other.xFx >> 8
+      const oy = other.yFx >> 8
+      const d2 = (ox - ux) * (ox - ux) + (oy - uy) * (oy - uy)
+      if (d2 < bestD2) {
+        bestD2 = d2
+        targetU = other
+      }
+    }
+    if (u.team === 'ally') {
+      for (const st of structures) {
+        if (st.destroyed || st.team !== 'eldritch') continue
+        const d2 = (st.x - ux) * (st.x - ux) + (st.y - uy) * (st.y - uy)
+        if (d2 < bestD2) {
+          bestD2 = d2
+          targetU = null
+          targetSt = st
+        }
+      }
+    }
+
+    // Also allow allies to finish off nearby Risen Husks when no live enemy is closer!
+    let targetHusk: (typeof husks)[number] | null = null
+    if (u.team === 'ally' && !targetU && !targetSt) {
+      let hBest = 75 * 75
+      for (const h of husks) {
+        if (h.hp <= 0) continue
+        const d2 = (h.x - ux) * (h.x - ux) + (h.y - uy) * (h.y - uy)
+        if (d2 < hBest) {
+          hBest = d2
+          targetHusk = h
+        }
+      }
+    }
+
+    // Combat stats
+    let rangePx = 62
+    let speedFx = 360
+    let damage = 14
+    let atkPeriod = 22
+    let armorPen: ArmorTier = 'light'
+
+    if (u.kind === 'hero') {
+      const ch = CHASSIS_BY_ID[seats[u.seatIndex]!.chassis]
+      rangePx = ch.rangePx
+      speedFx = ch.speedFx
+      damage = ch.damage
+      atkPeriod = 18
+      armorPen = ch.id === 'siege-tech' ? 'heavy' : 'medium'
+    } else if (u.kind === 'trooper') {
+      rangePx = 58
+      speedFx = 390
+      damage = 11
+      atkPeriod = 19
+      armorPen = 'light'
+    } else if (u.kind === 'tank') {
+      rangePx = 88
+      speedFx = 270
+      damage = 38
+      atkPeriod = 34
+      armorPen = 'heavy'
+    } else if (u.kind === 'turret') {
+      rangePx = 86
+      speedFx = 0
+      damage = 18
+      atkPeriod = 14
+      armorPen = 'medium'
+    } else if (u.kind === 'tesla') {
+      rangePx = 42
+      speedFx = 0
+      damage = 28
+      atkPeriod = 24
+      armorPen = 'medium'
+    } else {
+      const es = ELDRITCH_SPECS[u.kind]
+      rangePx = es.rangePx
+      speedFx = es.speedFx
+      damage = es.damage
+      atkPeriod = es.atkPeriod
+      armorPen = u.kind === 'E08' ? 'siege' : u.kind === 'E07' ? 'heavy' : 'light'
+    }
+
+    // Movement destination
+    let destX = -1
+    let destY = -1
+    if (!isStatic) {
+      if (u.kind === 'hero' && u.orderXFx >= 0) {
+        const ox = u.orderXFx >> 8
+        const oy = u.orderYFx >> 8
+        if ((ox - ux) * (ox - ux) + (oy - uy) * (oy - uy) <= 10 * 10) {
+          u.orderXFx = -1
+          u.orderYFx = -1
+        } else {
+          destX = ox
+          destY = oy
+        }
+      } else if ((u.kind === 'trooper' || u.kind === 'tank') && u.seatIndex >= 0) {
+        const myHero = units.find((h) => h.id === seats[u.seatIndex]!.heroUnitId && h.hp > 0)
+        if (myHero) {
+          const hx = myHero.xFx >> 8
+          const hy = myHero.yFx >> 8
+          const distHero2 = (hx - ux) * (hx - ux) + (hy - uy) * (hy - uy)
+          if (distHero2 > 44 * 44) {
+            destX = hx
+            destY = hy
+          } else if (targetU && bestD2 > (rangePx - 6) * (rangePx - 6)) {
+            destX = targetU.xFx >> 8
+            destY = targetU.yFx >> 8
+          }
+        }
+      } else if (u.team === 'eldritch') {
+        if (targetU) {
+          if (bestD2 > (rangePx - 4) * (rangePx - 4)) {
+            destX = targetU.xFx >> 8
+            destY = targetU.yFx >> 8
+          }
+        } else {
+          // Patrol toward nearest Hero or Extraction Pad during extraction
+          const pTarget =
+            phase === 'extracting'
+              ? sector.extractionPad
+              : units.find((a) => a.team === 'ally' && a.kind === 'hero' && a.hp > 0)
+          if (pTarget) {
+            destX = 'xFx' in pTarget ? pTarget.xFx >> 8 : pTarget.x
+            destY = 'yFx' in pTarget ? pTarget.yFx >> 8 : pTarget.y
+          }
+        }
+      }
+    }
+
+    if (destX >= 0 && destY >= 0) {
+      const dx = destX - ux
+      const dy = destY - uy
+      const dist = isqrt(dx * dx + dy * dy) || 1
+      let vxFx = Math.trunc((dx * speedFx) / dist)
+      let vyFx = Math.trunc((dy * speedFx) / dist)
+
+      // Gentle crowd separation
+      for (const o of units) {
+        if (o.id === u.id || o.hp <= 0 || o.isAir !== u.isAir) continue
+        const sdx = ux - (o.xFx >> 8)
+        const sdy = uy - (o.yFx >> 8)
+        const sd2 = sdx * sdx + sdy * sdy
+        if (sd2 > 0 && sd2 < 10 * 10) {
+          vxFx += sdx * 28
+          vyFx += sdy * 28
+        }
+      }
+
+      const nxFx = Math.max(12 * FX, Math.min((WORLD_W - 12) * FX, u.xFx + vxFx))
+      const nyFx = Math.max(12 * FX, Math.min((WORLD_H - 12) * FX, u.yFx + vyFx))
+      if (u.isAir || isSectorWalkable(sector, nxFx >> 8, nyFx >> 8)) {
+        u.xFx = nxFx
+        u.yFx = nyFx
+      } else if (isSectorWalkable(sector, nxFx >> 8, uy)) {
+        u.xFx = nxFx
+      } else if (isSectorWalkable(sector, ux, nyFx >> 8)) {
+        u.yFx = nyFx
+      }
+      u.hullDir = dir8FromDelta(vxFx, vyFx)
+      if (!u.twoLayer) u.turretDir = u.hullDir
+    }
+
+    // Attack resolution!
+    const tx = targetU ? targetU.xFx >> 8 : targetSt ? targetSt.x : targetHusk ? targetHusk.x : -1
+    const ty = targetU ? targetU.yFx >> 8 : targetSt ? targetSt.y : targetHusk ? targetHusk.y : -1
+    if (tx >= 0 && ty >= 0) {
+      const adx = tx - ux
+      const ady = ty - uy
+      const ad2 = adx * adx + ady * ady
+      if (ad2 <= rangePx * rangePx) {
+        const aim = dir8FromDelta(adx, ady)
+        u.turretDir = aim
+        if (!u.twoLayer && destX < 0) u.hullDir = aim
+
+        if (u.atkCd <= 0) {
+          u.atkCd = atkPeriod
+          u.atkAnim = 8
+
+          if (u.kind === 'tesla') {
+            // Chains to up to 3 nearby targets — INCLUDING careless allies!
+            let arcs = 0
+            for (const cand of units) {
+              if (cand.id === u.id || cand.hp <= 0 || arcs >= 3) continue
+              const cx = cand.xFx >> 8
+              const cy = cand.yFx >> 8
+              if ((cx - ux) * (cx - ux) + (cy - uy) * (cy - uy) <= rangePx * rangePx) {
+                arcs++
+                cand.hp -= cand.team === 'ally' ? 14 : damage
+                cand.hitFlash = 6
+                if (cand.team === 'ally' && u.seatIndex >= 0) seats[u.seatIndex]!.friendlyFireHits++
+                projectiles.push({
+                  id: nextId++,
+                  team: 'ally',
+                  kind: 'tesla-arc',
+                  xFx: u.xFx,
+                  yFx: u.yFx - 6 * FX,
+                  txFx: cand.xFx,
+                  tyFx: cand.yFx - 4 * FX,
+                  vxFx: 0,
+                  vyFx: 0,
+                  ticksLeft: 5,
+                  damage: 0,
+                  armorPen: 'medium',
+                  color: '#66f0ff',
+                  overkillsHusk: true,
+                })
+              }
+            }
+          } else if (rangePx <= 16 && targetU) {
+            targetU.hp -= damage
+            targetU.hitFlash = 6
+          } else if (targetHusk) {
+            targetHusk.hp -= damage
+            projectiles.push({
+              id: nextId++,
+              team: 'ally',
+              kind: 'bullet',
+              xFx: u.xFx,
+              yFx: u.yFx - 4 * FX,
+              txFx: targetHusk.x * FX,
+              tyFx: targetHusk.y * FX,
+              vxFx: 0,
+              vyFx: 0,
+              ticksLeft: 4,
+              damage: 0,
+              armorPen: 'light',
+              color: '#ffcf5c',
+              overkillsHusk: true,
+            })
+          } else {
+            const d = isqrt(ad2) || 1
+            const pSpdFx = u.kind === 'tank' ? 1100 : 1450
+            const flight = Math.max(3, Math.min(18, Math.trunc((d * FX) / pSpdFx)))
+            projectiles.push({
+              id: nextId++,
+              team: u.team,
+              kind: u.team === 'eldritch' ? (u.kind === 'E08' ? 'void-lance' : 'eldritch-bolt') : u.kind === 'tank' ? 'shell' : 'bullet',
+              xFx: u.xFx,
+              yFx: u.yFx - 5 * FX,
+              txFx: tx * FX,
+              tyFx: ty * FX,
+              vxFx: Math.trunc(((tx * FX) - u.xFx) / flight),
+              vyFx: Math.trunc(((ty * FX) - u.yFx) / flight),
+              ticksLeft: flight,
+              damage,
+              armorPen,
+              color: u.team === 'eldritch' ? (u.kind === 'E04' || u.kind === 'E06' ? '#d470ff' : '#2df0b8') : u.kind === 'tank' ? '#ff9d3b' : '#ffe17a',
+              overkillsHusk: u.kind === 'tank',
+            })
+          }
+        }
+      }
+    }
+  }
+
+  // 5. Projectiles Step & Impact
+  const liveProj: SimProjectile[] = []
+  for (const p of projectiles) {
+    p.ticksLeft--
+    if (p.kind !== 'beam' && p.kind !== 'tesla-arc' && p.kind !== 'void-lance') {
+      p.xFx += p.vxFx
+      p.yFx += p.vyFx
+    }
+    if (p.ticksLeft > 0) {
+      liveProj.push(p)
+      continue
+    }
+    if (p.damage <= 0) continue
+    const px = p.xFx >> 8
+    const py = p.yFx >> 8
+
+    let hit = false
+    for (const u of units) {
+      if (u.hp <= 0 || u.team === p.team) continue
+      const dx = (u.xFx >> 8) - px
+      const dy = (u.yFx >> 8) - py
+      const hitR = p.kind === 'shell' ? 18 : 13
+      if (dx * dx + dy * dy <= hitR * hitR) {
+        const mult = armorDamagePercent(p.armorPen, u.armor)
+        const markBoost = u.markedTicks > 0 ? 125 : 100
+        u.hp -= Math.max(2, Math.floor((p.damage * mult * markBoost) / 10000))
+        u.hitFlash = 5
+        hit = true
+        if (p.kind !== 'shell') break
+      }
+    }
+    if (!hit && p.team === 'ally') {
+      for (const st of structures) {
+        if (st.destroyed || st.team !== 'eldritch') continue
+        const dx = st.x - px
+        const dy = st.y - py
+        if (dx * dx + dy * dy <= 20 * 20) {
+          st.hp -= Math.max(2, Math.floor((p.damage * armorDamagePercent(p.armorPen, st.armor)) / 100))
+          break
+        }
+      }
+    }
+    if (p.kind === 'shell') {
+      pushDecal('scorch', px, py)
+      events.push({ kind: 'explosion-sm', x: px, y: py })
+    }
+  }
+
+  // 6. Unit Deaths -> Risen Protocol Husks + Ichor Decals + Hero Respawn Timer
+  const aliveUnits: SimUnit[] = []
+  for (const u of units) {
+    if (u.hp > 0) {
+      aliveUnits.push(u)
+      continue
+    }
+    const ux = u.xFx >> 8
+    const uy = u.yFx >> 8
+    if (u.kind === 'hero' && u.seatIndex >= 0) {
+      seats[u.seatIndex]!.respawnTicks = 8 * SIM_TICK_RATE
+      events.push({ kind: 'explosion-lg', x: ux, y: uy, text: 'HERO DOWN!' })
+    } else if (u.team === 'eldritch') {
+      totalEldritchSlain++
+      pushDecal('ichor', ux, uy)
+      events.push({ kind: u.twoLayer ? 'explosion-lg' : 'explosion-sm', x: ux, y: uy })
+      // Risen Protocol for undead infantry unless overkilled below -45 HP!
+      if ((u.kind === 'E01' || u.kind === 'E03' || u.kind === 'E04') && u.hp > -45 && husks.length < 28) {
+        husks.push({
+          id: nextId++,
+          kind: u.kind,
+          x: ux,
+          y: uy,
+          ticksLeft: 8 * SIM_TICK_RATE,
+          hp: 28,
+        })
+      }
+    } else {
+      events.push({ kind: 'explosion-sm', x: ux, y: uy })
+    }
+  }
+
+  // 7. Risen Protocol Husks (Ossuary Lich speeds up nearby resurrections 2x!)
+  const liveHusks: RisenHusk[] = []
+  for (const h of husks) {
+    if (h.hp <= 0) continue
+    const lichNear = aliveUnits.some(
+      (u) => u.kind === 'E06' && ((u.xFx >> 8) - h.x) * ((u.xFx >> 8) - h.x) + ((u.yFx >> 8) - h.y) * ((u.yFx >> 8) - h.y) <= 64 * 64,
+    )
+    h.ticksLeft -= lichNear ? 2 : 1
+    if (h.ticksLeft <= 0) {
+      const spec = ELDRITCH_SPECS[h.kind]
+      if (aliveUnits.length < MAX_UNITS) {
+        aliveUnits.push({
+          id: nextId++,
+          team: 'eldritch',
+          seatIndex: -1,
+          kind: h.kind,
+          spriteId: h.kind,
+          twoLayer: false,
+          isAir: false,
+          armor: spec.armor,
+          xFx: h.x * FX,
+          yFx: h.y * FX,
+          hp: Math.floor((spec.hp * 60) / 100),
+          maxHp: spec.hp,
+          hullDir: 6,
+          turretDir: 6,
+          atkCd: 15,
+          atkAnim: 0,
+          hitFlash: 8,
+          empStunTicks: 0,
+          markedTicks: 0,
+          lifespanTicks: -1,
+          orderXFx: -1,
+          orderYFx: -1,
+        })
+        events.push({ kind: 'reanimate', x: h.x, y: h.y, text: 'RISEN!' })
+      }
+    } else {
+      liveHusks.push(h)
+    }
+  }
+
+  // 8. Check Squad Wipe Defeat
+  const anyHeroAlive = aliveUnits.some((u) => u.team === 'ally' && u.kind === 'hero')
+  if (!anyHeroAlive && reinforceCharges <= 0) {
+    phase = 'defeat'
+  }
+
+  // 9. Flares & 3-State Co-Op Fog of War (recomputed cleanly every 3 ticks = 10 Hz)
+  const liveFlares = flares
+    .map((f) => ({ ...f, ticksLeft: f.ticksLeft - 1 }))
+    .filter((f) => f.ticksLeft > 0)
+
+  let fogExplored = prev.fogExplored
+  let fogLive = prev.fogLive
+  if ((prev.frame + 1) % 3 === 0 || events.some((e) => e.kind === 'pod-land')) {
+    const emitters: VisionEmitter[] = []
+    for (const u of aliveUnits) {
+      if (u.team !== 'ally') continue
+      emitters.push({
+        tx: (u.xFx >> 8) >> 3,
+        ty: (u.yFx >> 8) >> 3,
+        radiusTiles: u.kind === 'hero' ? CHASSIS_BY_ID[seats[u.seatIndex]!.chassis].sightTiles : 7,
+      })
+    }
+    for (const st of structures) {
+      if (st.kind === 'watchtower' && st.team === 'ally') {
+        emitters.push({ tx: st.x >> 3, ty: st.y >> 3, radiusTiles: 16, ignoresOcclusion: true })
+      }
+    }
+    for (const fl of liveFlares) {
+      emitters.push({ tx: fl.x >> 3, ty: fl.y >> 3, radiusTiles: 18, ignoresOcclusion: true })
+    }
+    const nextFog = computeCoopFog(sector, prev.fogExplored, emitters)
+    fogExplored = nextFog.explored
+    fogLive = nextFog.fog
+  }
+
+  const partial: Omit<HeroesFallState, 'runningChecksum'> = {
+    frame: prev.frame + 1,
+    seed: prev.seed,
+    theme: prev.theme,
+    rngState: rng,
+    nextEntityId: nextId,
+    phase,
+    threatLevel,
+    extractTicksLeft,
+    reinforceCharges,
+    monolithsRemaining: monolithsAlive,
+    totalEldritchSlain,
+    seats,
+    units: aliveUnits,
+    structures,
+    husks: liveHusks,
+    beacons: remainingBeacons,
+    flares: liveFlares,
+    projectiles: liveProj,
+    decals,
+    fogExplored,
+    fogLive,
+    events,
+  }
+
+  return {
+    ...partial,
+    runningChecksum: computeStateChecksum(partial),
+  }
+}
+
+export { FOG_VISIBLE }

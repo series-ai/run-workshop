@@ -254,6 +254,16 @@ function buildMaterialMap(
       muzzle: { hi: p.G, mid: p.g, dark: p.l, deep: p.l },
     };
   }
+  if (faction === 'eldritch') {
+    const plate = { hi: p.y, mid: p.g, dark: p.b, deep: p.x };
+    const ivory = { hi: p.w, mid: p.o, dark: p.n, deep: p.r };
+    const eye = { hi: p.C, mid: p.c, dark: p.v, deep: p.g };
+    const violet = { hi: p.T, mid: p.t, dark: p.D, deep: p.g };
+    const sinew = { hi: p.t, mid: p.D, dark: p.g, deep: p.b };
+    const soul = { hi: p.w, mid: p.C, dark: p.o, deep: p.v };
+    return { steel: plate, darkSteel: plate, bronze: plate, bone: ivory, team: violet,
+      cyan: eye, acid: eye, muzzle: eye, flesh: sinew, chitin: sinew, gold: soul, amber: soul, ochre: soul };
+  }
   // Solaris
   return {
     steel: { hi: p.y, mid: p.g, dark: p.b, deep: p.D },

@@ -70,6 +70,10 @@ export type BuildingId =
   | 'kraxen-roost'
   | 'kraxen-colony'
   // Solaris (7)
+  | 'eldritch-monolith'
+  | 'eldritch-reliquary'
+  | 'eldritch-obelisk'
+  | 'eldritch-conduit'
   | 'solaris-nexus'
   | 'solaris-pylon'
   | 'solaris-harvester'
@@ -483,6 +487,100 @@ const KRAXEN_COLONY_ROWS: readonly string[] = [
 ];
 
 // ============================================================================
+// The Hollow Choir
+
+const ELDRITCH_MONOLITH_ROWS: readonly string[] = [
+  '...............y..............',
+  '..............yg..............',
+  '.............yygg.............',
+  '.............yygb.............',
+  '.........g..yyygb.............',
+  '......w..gy.yyygg....o........',
+  '.....wo..gyyyyggb....no.......',
+  '....won...gyygggb....now......',
+  '....on...yyyygbgg....rno......',
+  '...wo...yyyggggggb....no......',
+  '...on..yyggovvvnog....ro......',
+  '...on..ygwcCccbccog...no......',
+  '...non.ygcCCcxbccvog.non......',
+  '....onnggocccxbccogg.now......',
+  '....nonnygnoovvnogb.non.......',
+  '.....wonnygggggygbgnow........',
+  '......wonnggytgggbnow.........',
+  '.......wonnggDggbnow..........',
+  '......yggonnyggrnoygg.........',
+  '.....yggggonngnnoogggb........',
+  '....yygggggnnnonngggggb.......',
+  '...yyygggyyggDgggygggggb......',
+  '..yygggggggggtggggggbgggb.....',
+  '.yyyggggyyyggDgggggggbggggb...',
+  'ggggbbbbggggbbbbggggbbbbggggbb',
+];
+
+const ELDRITCH_RELIQUARY_ROWS: readonly string[] = [
+  '......o..........o......',
+  '......wo........wo......',
+  '....y.won.yyyy.non.g....',
+  '...yygnonnyyygnnonygb...',
+  '..yggggonnoooononggggb..',
+  '.yggggooowwwwoooonggggb.',
+  '.yggnowonnnnnnoownoggb..',
+  '.ggnoonoyyyyggnonwnggb..',
+  '.yowonoyggbbbbgnonwong..',
+  'gononoygbxxxxbbgnonong..',
+  'gononogbxxTxxxbggonong..',
+  'gonongbxxTttxxxbgnonog..',
+  'gonongbxtTTtDxxbgnonog..',
+  'gonongbxxTTtxxxbgnonog..',
+  'gonongbxoootnoobgnonog..',
+  'gonongbxxnooonxbgnonog..',
+  'gonongbxxgnongxbgnonog..',
+  'yoonngggggnngggggnoong..',
+  'yggggyyyyggggyyyygggggb.',
+  'ggbbbbggggbbggggbbbbgggb',
+];
+
+const ELDRITCH_OBELISK_ROWS: readonly string[] = [
+  '.........o........',
+  '........wog.......',
+  '.......yyygg......',
+  '......yyyyygb.....',
+  '.....yggocvogg....',
+  '....ygocCbccogb...',
+  '....ggcCCxbccgb...',
+  '.....ggocvcogb....',
+  '...w..ggggggb.o...',
+  '...wo...gyg..ow...',
+  '...non...g..non...',
+  '....non....non....',
+  '.....noo..oon.....',
+  '......nongon......',
+  '.....yygooggb.....',
+  '....yyggDggggb....',
+  '..yyygggtggggggb..',
+  'gggggbbbggggbbbggg',
+];
+
+const ELDRITCH_CONDUIT_ROWS: readonly string[] = [
+  '.........T........',
+  '........Tt........',
+  '.......TTtD.......',
+  '......TTTtD.......',
+  '......TTTttD......',
+  '.....TTTtttD...n..',
+  '.....TTtttDD..on..',
+  '...o..TttDDnnow...',
+  '...wonTtnnowon....',
+  '....nnownotDD.....',
+  '......nnDttD..g...',
+  '....yygonnyyygg...',
+  '...yygnngonngggb..',
+  '..yyggggygnonggbb.',
+  '.yggggyytgggnggggb',
+  'ggggbbbbggggbbbggg',
+];
+
+// =========================================================================
 // SOLARIS (7) — Astronomical Solar-Orreries & Art-Deco Sun-Monoliths
 // Team-remappable royal stonework & banners use deep D (dark) framing + saturated t (mid)
 // body + crisp 1-2px T (hi) upper-left bevel catchlights — cleanly separated from bright
@@ -732,6 +830,7 @@ export const FACTION_BUILDING_MATRIX: Readonly<Record<FactionId, readonly Buildi
     'kraxen-roost',
     'kraxen-colony',
   ],
+  eldritch: ['eldritch-monolith', 'eldritch-reliquary', 'eldritch-obelisk', 'eldritch-conduit'],
   solaris: [
     'solaris-nexus',
     'solaris-pylon',
@@ -748,6 +847,7 @@ export function buildAllBuildings(
 ): Readonly<Record<BuildingId, BuildingAsset>> {
   const vanPal = buildFactionPalette('vanguard', teams?.vanguard ?? 'default');
   const krxPal = buildFactionPalette('kraxen', teams?.kraxen ?? 'default');
+  const choirPal = buildFactionPalette('eldritch', teams?.eldritch);
   const solPal = buildFactionPalette('solaris', teams?.solaris ?? 'default');
 
   const makeFaction = (
@@ -854,6 +954,10 @@ export function buildAllBuildings(
     'kraxen-colony': makeFaction('kraxen-colony', 'Mantis-Crest Turret', 'kraxen', 'defense', KRAXEN_COLONY_ROWS, krxPal, 7.6, 2.8),
 
     // Solaris (7)
+    'eldritch-monolith': makeFaction('eldritch-monolith', 'Rift Monolith', 'eldritch', 'hq', ELDRITCH_MONOLITH_ROWS, choirPal, 12.9, 3.5),
+    'eldritch-reliquary': makeFaction('eldritch-reliquary', 'Bone Reliquary', 'eldritch', 'production', ELDRITCH_RELIQUARY_ROWS, choirPal, 10.3, 2.8),
+    'eldritch-obelisk': makeFaction('eldritch-obelisk', 'Gaze Obelisk', 'eldritch', 'defense', ELDRITCH_OBELISK_ROWS, choirPal, 7.7, 2.5),
+    'eldritch-conduit': makeFaction('eldritch-conduit', 'Blight Conduit', 'eldritch', 'supply', ELDRITCH_CONDUIT_ROWS, choirPal, 7.7, 2.2),
     'solaris-nexus': makeFaction('solaris-nexus', 'Solar Orrery', 'solaris', 'hq', SOLARIS_NEXUS_ROWS, solPal, 13.6, 4.0),
     'solaris-pylon': makeFaction('solaris-pylon', 'Astrolabe Spire', 'solaris', 'supply', SOLARIS_PYLON_ROWS, solPal, 6.8, 2.6),
     'solaris-harvester': makeFaction('solaris-harvester', 'Prism Harvester', 'solaris', 'extractor', SOLARIS_HARVESTER_ROWS, solPal, 10.6, 3.4),

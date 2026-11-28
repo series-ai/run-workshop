@@ -1,17 +1,17 @@
 /**
- * Full 72-Unit Production Roster Builder (V01..V24, K01..K24, S01..S24).
+ * Full 80-Unit Production Roster Builder (V01..V24, K01..K24, S01..S24, E01..E08).
  *
  * Exports:
- *  - output/roster/<ID>-8way.png         (all 72 units: 8 headings x 12 frames = idle/move/attack/death)
- *  - output/roster/<ID>-hull.png         (12 two-layer units: 8 headings x 4 move phases)
- *  - output/roster/<ID>-turret.png       (12 two-layer units: 8 headings x 4 attack/recoil frames)
- *  - output/roster/<ID>-shadow.png       (12 two-layer units: 8 headings x 1 contact shadow)
+ *  - output/roster/<ID>-8way.png         (all 80 units: 8 headings x 12 frames = idle/move/attack/death)
+ *  - output/roster/<ID>-hull.png         (14 two-layer units: 8 headings x 4 move phases)
+ *  - output/roster/<ID>-turret.png       (14 two-layer units: 8 headings x 4 attack/recoil frames)
+ *  - output/roster/<ID>-shadow.png       (14 two-layer units: 8 headings x 1 contact shadow)
  *  - output/roster/K18-body.png & tail   (multi-segment path-following creature)
  *  - output/roster/V20-rotors.png        (2-frame spinning rotor overlay)
  *  - output/roster/worker-mineral-carry.png (shared mineral-crystal carry overlay for all 9 workers)
- *  - output/roster/roster-manifest.json  (complete engine-ready metadata for all 72 units)
- *  - output/roster/proof-8way-{vanguard,kraxen,solaris}.png (all 24 units x 8 headings per faction)
- *  - output/roster/proof-2layer-turrets.png (all 12 two-layer units: hull SE x turret N..NW firing!)
+ *  - output/roster/roster-manifest.json  (complete engine-ready metadata for all 80 units)
+ *  - output/roster/proof-8way-{vanguard,kraxen,solaris,eldritch}.png (8 headings per unit)
+ *  - output/roster/proof-2layer-turrets.png (all 14 two-layer units: hull SE x turret N..NW firing!)
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -29,6 +29,7 @@ import {
   type PixelSurface,
 } from './pixel.ts';
 import { KRAXEN_RIGS } from './roster-kraxen.ts';
+import { ELDRITCH_RIGS } from './roster-eldritch.ts';
 import { SOLARIS_RIGS } from './roster-solaris.ts';
 import { VANGUARD_RIGS } from './roster-vanguard.ts';
 import {
@@ -91,6 +92,7 @@ const FONT: Readonly<Record<string, readonly string[]>> = {
   '9': ['111', '101', '111', '001', '111'],
   V: ['101', '101', '101', '101', '010'],
   K: ['101', '101', '110', '101', '101'],
+  E: ['111', '100', '110', '100', '111'],
   S: ['111', '100', '111', '001', '111'],
 };
 
@@ -209,7 +211,7 @@ function main(): void {
         const [px, py] = TANK_HULL_PIVOT[d];
         const [mx, my] = TANK_MUZZLE_REL_8[d];
         const tipBonusX = d === 'E' ? 2 : d === 'W' ? -2 : 0;
-        return [d, [px + mx + 1 + tipBonusX, py + my + 1]];
+        return [d, [px + mx + 1 + tipBonusX, py + my + 1]] as const;
       }),
     ) as Record<Dir8, readonly [number, number]>;
     manifest.push({
@@ -258,7 +260,7 @@ function main(): void {
   }
 
   // 2. Bake all 68 articulated 3D micro-pixel rigs across Vanguard, Kraxen, and Solaris
-  const allRigs: readonly UnitRigSpec[] = [...VANGUARD_RIGS, ...KRAXEN_RIGS, ...SOLARIS_RIGS];
+  const allRigs: readonly UnitRigSpec[] = [...VANGUARD_RIGS, ...KRAXEN_RIGS, ...SOLARIS_RIGS, ...ELDRITCH_RIGS];
   for (const spec of allRigs) {
     rigById.set(spec.id, spec);
     const baked = bakeRigUnit(spec, 'default');
@@ -297,7 +299,7 @@ function main(): void {
     const rigMuzzleCell8 = Object.fromEntries(
       DIRS_8.map((d) => {
         const [rx, ry] = baked.muzzleRel8[d];
-        return [d, [Math.floor(spec.coreW / 2) + rx + 1, spec.coreH - baseY + ry + 1]];
+        return [d, [Math.floor(spec.coreW / 2) + rx + 1, spec.coreH - baseY + ry + 1]] as const;
       }),
     ) as Record<Dir8, readonly [number, number]>;
     manifest.push({
@@ -322,7 +324,7 @@ function main(): void {
   }
 
   // Sort manifest cleanly by faction & numeric ID (V01..V24, K01..K24, S01..S24)
-  const fOrder: Record<FactionId, number> = { vanguard: 0, kraxen: 1, solaris: 2 };
+  const fOrder: Record<FactionId, number> = { vanguard: 0, kraxen: 1, solaris: 2, eldritch: 3 };
   manifest.sort((a, b) => fOrder[a.faction] - fOrder[b.faction] || a.id.localeCompare(b.id));
   writeFileSync(resolve(OUT_DIR, 'roster-manifest.json'), JSON.stringify(manifest, null, 2));
 
@@ -330,10 +332,11 @@ function main(): void {
   const bgMap: Record<FactionId, readonly [number, number, number]> = {
     vanguard: [hexToU32('#2f4d31'), hexToU32('#375a38'), hexToU32('#7cc4ff')],
     kraxen: [hexToU32('#34193c'), hexToU32('#42214c'), hexToU32('#ff8ad4')],
+    eldritch: [hexToU32('#393842'), hexToU32('#43414c'), hexToU32('#b8ffea')],
     solaris: [hexToU32('#77654a'), hexToU32('#867355'), hexToU32('#ffe074')],
   };
 
-  for (const f of ['vanguard', 'kraxen', 'solaris'] as const) {
+  for (const f of ['vanguard', 'kraxen', 'solaris', 'eldritch'] as const) {
     const fEntries = manifest.filter((m) => m.faction === f);
     const cellW = 58;
     const cellH = 46;
@@ -378,7 +381,7 @@ function main(): void {
   }
 
   // 4. Render dedicated 2-Layer Independent Turret Rotation Proof (12 rows x 8 turret headings on fixed SE hull!)
-  const twoLayerIds = ['V12', 'V13', 'V14', 'V16', 'V17', 'V18', 'K14', 'K17', 'S14', 'S16', 'S17', 'S18'];
+  const twoLayerIds = manifest.filter(unit => unit.twoLayer).map(unit => unit.id);
   {
     const cellW = 72;
     const cellH = 66;
@@ -422,7 +425,7 @@ function main(): void {
   }
 
   console.log(
-    `Built full 72-unit roster (${manifest.filter((m) => m.twoLayer).length} two-layer split units) -> ${OUT_DIR}`,
+    `Built full ${manifest.length}-unit roster (${manifest.filter((m) => m.twoLayer).length} two-layer split units) -> ${OUT_DIR}`,
   );
 }
 

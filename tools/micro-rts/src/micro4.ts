@@ -6,14 +6,17 @@
 import { buildFactionPalette, INK_OUTLINE, type FactionId, type TeamColorId } from './palette.ts';
 import { addPixelOutline, compilePattern, mirrorHorizontal, type PixelSurface } from './pixel.ts';
 
+export const MICRO4_FACTIONS = ['vanguard', 'kraxen', 'solaris'] as const satisfies readonly FactionId[];
+type Micro4Faction = typeof MICRO4_FACTIONS[number];
+
 export interface Micro4Spec {
-  readonly faction: FactionId;
+  readonly faction: Micro4Faction;
   readonly name: string;
   readonly role: string;
   readonly frames: readonly (readonly [string, string, string, string])[]; // [move0, move1, attack]
 }
 
-const MICRO4_SPECS: Readonly<Record<FactionId, Micro4Spec>> = {
+const MICRO4_SPECS: Readonly<Record<Micro4Faction, Micro4Spec>> = {
   vanguard: {
     faction: 'vanguard',
     name: 'Vanguard 4×4',
@@ -46,14 +49,12 @@ const MICRO4_SPECS: Readonly<Record<FactionId, Micro4Spec>> = {
   },
 };
 
-export const MICRO4_FACTIONS: readonly FactionId[] = ['vanguard', 'kraxen', 'solaris'];
-
-export function getMicro4Spec(faction: FactionId): Micro4Spec {
+export function getMicro4Spec(faction: Micro4Faction): Micro4Spec {
   return MICRO4_SPECS[faction];
 }
 
 export function compileMicro4Frame(
-  faction: FactionId,
+  faction: Micro4Faction,
   frameIdx: number,
   flipped: boolean,
   team: TeamColorId = 'default',

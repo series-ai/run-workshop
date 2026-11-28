@@ -312,7 +312,7 @@ function accentBar(faction: FactionId): number {
     ? hexToU32('#4da6ff')
     : faction === 'kraxen'
       ? hexToU32('#e048a8')
-      : hexToU32('#f5c43d');
+      : faction === 'eldritch' ? hexToU32('#b34dff') : hexToU32('#f5c43d');
 }
 
 function renderSpriteContactProof(buildings: Readonly<Record<BuildingId, BuildingAsset>>): PixelSurface {
@@ -2736,11 +2736,41 @@ function main(): void {
   const teamIds: readonly TeamColorId[] = ['default', 'crimson', 'emerald', 'amber', 'violet'];
   const teamBuildings: Record<TeamColorId, Readonly<Record<BuildingId, BuildingAsset>>> = {
     default: buildings,
-    crimson: buildAllBuildings({ vanguard: 'crimson', kraxen: 'crimson', solaris: 'crimson' }),
-    emerald: buildAllBuildings({ vanguard: 'emerald', kraxen: 'emerald', solaris: 'emerald' }),
-    amber: buildAllBuildings({ vanguard: 'amber', kraxen: 'amber', solaris: 'amber' }),
-    violet: buildAllBuildings({ vanguard: 'violet', kraxen: 'violet', solaris: 'violet' }),
+    crimson: buildAllBuildings({ vanguard: 'crimson', kraxen: 'crimson', solaris: 'crimson', eldritch: 'crimson' }),
+    emerald: buildAllBuildings({ vanguard: 'emerald', kraxen: 'emerald', solaris: 'emerald', eldritch: 'emerald' }),
+    amber: buildAllBuildings({ vanguard: 'amber', kraxen: 'amber', solaris: 'amber', eldritch: 'amber' }),
+    violet: buildAllBuildings({ vanguard: 'violet', kraxen: 'violet', solaris: 'violet', eldritch: 'violet' }),
   };
+
+  const buildingEntries = Object.values(buildings).map((b) => ({
+    id: b.id,
+    idleSheet: `building-${b.id}.png`,
+    name: b.name,
+    faction: b.faction,
+    role: b.role,
+    coreWidth: b.coreWidth,
+    coreHeight: b.coreHeight,
+    width: b.surface.width,
+    height: b.surface.height,
+    anchorX: b.anchorX,
+    anchorY: b.anchorY,
+    shadowRx: b.shadowRx,
+    shadowRy: b.shadowRy,
+    ...(b.stateSet
+      ? {
+          stateSheet: `building-${b.id}-states.png`,
+          stateCellW: b.stateSet.cellW,
+          stateCellH: b.stateSet.cellH,
+          stateAnchorX: b.stateSet.anchorX,
+          stateAnchorY: b.stateSet.anchorY,
+          states: BUILDING_STATES,
+        }
+      : {}),
+  }));
+  writeFileSync(
+    resolve(SPRITE_DIR, 'buildings-manifest.json'),
+    JSON.stringify({ teamColors: teamIds, buildingStates: BUILDING_STATES, buildings: buildingEntries }, null, 2),
+  );
 
   writeFileSync(
     resolve(SPRITE_DIR, 'manifest.json'),
@@ -2776,30 +2806,7 @@ function main(): void {
           frameOffsets,
           totalCols,
         })),
-        buildings: Object.values(buildings).map((b) => ({
-          id: b.id,
-          name: b.name,
-          faction: b.faction,
-          role: b.role,
-          coreWidth: b.coreWidth,
-          coreHeight: b.coreHeight,
-          width: b.surface.width,
-          height: b.surface.height,
-          anchorX: b.anchorX,
-          anchorY: b.anchorY,
-          shadowRx: b.shadowRx,
-          shadowRy: b.shadowRy,
-          ...(b.stateSet
-            ? {
-                stateSheet: `building-${b.id}-states.png`,
-                stateCellW: b.stateSet.cellW,
-                stateCellH: b.stateSet.cellH,
-                stateAnchorX: b.stateSet.anchorX,
-                stateAnchorY: b.stateSet.anchorY,
-                states: BUILDING_STATES,
-              }
-            : {}),
-        })),
+        buildings: buildingEntries,
       },
       null,
       2,
@@ -2822,13 +2829,10 @@ function main(): void {
     ...FACTION_BUILDING_MATRIX.vanguard,
     ...FACTION_BUILDING_MATRIX.kraxen,
     ...FACTION_BUILDING_MATRIX.solaris,
+    ...FACTION_BUILDING_MATRIX.eldritch,
     'mineral-cluster',
     'pine-tree',
     'rock-crag',
-    null,
-    null,
-    null,
-    null,
   ];
   const bSheet = createSurface(
     bCols * bCellW + (bCols + 1) * bPad,

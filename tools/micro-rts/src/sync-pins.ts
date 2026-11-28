@@ -10,7 +10,10 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const PINS_FILE = resolve(HERE, '../../../games/micro-rts-showcase/src/pins.ts');
+const PINS_FILES = [
+  resolve(HERE, '../../../games/micro-rts-showcase/src/pins.ts'),
+  resolve(HERE, '../../../games/heroes-of-the-fall/src/pins.ts'),
+];
 
 const LEAVES = ['run-micro-rts/2D/space-scifi', 'run-micro-rts/ui'] as const;
 
@@ -47,5 +50,8 @@ ${entries}
 }
 `;
 
-writeFileSync(PINS_FILE, source, 'utf8');
-console.log(`Synced ${LEAVES.length} pins -> ${PINS_FILE} (commit ${index.commit.slice(0, 9)})`);
+for (const pinsFile of PINS_FILES) {
+  if (!existsSync(dirname(pinsFile))) continue;
+  writeFileSync(pinsFile, source, 'utf8');
+  console.log(`Synced ${LEAVES.length} pins -> ${pinsFile} (commit ${index.commit.slice(0, 9)})`);
+}

@@ -388,6 +388,7 @@
   "buildings": [
     {
       "id": "vanguard-bastion",
+      "idleSheet": "building-vanguard-bastion.png",
       "name": "Drop-Citadel",
       "faction": "vanguard",
       "role": "hq",
@@ -416,6 +417,7 @@
     },
     {
       "id": "vanguard-depot",
+      "idleSheet": "building-vanguard-depot.png",
       "name": "Fuel Silo Rig",
       "faction": "vanguard",
       "role": "supply",
@@ -444,6 +446,7 @@
     },
     {
       "id": "vanguard-refinery",
+      "idleSheet": "building-vanguard-refinery.png",
       "name": "Orbital Bore Rig",
       "faction": "vanguard",
       "role": "extractor",
@@ -472,6 +475,7 @@
     },
     {
       "id": "vanguard-barracks",
+      "idleSheet": "building-vanguard-barracks.png",
       "name": "Drop-Pod Garrison",
       "faction": "vanguard",
       "role": "production",
@@ -500,6 +504,7 @@
     },
     {
       "id": "vanguard-factory",
+      "idleSheet": "building-vanguard-factory.png",
       "name": "Armor Forge",
       "faction": "vanguard",
       "role": "tech",
@@ -528,6 +533,7 @@
     },
     {
       "id": "vanguard-starport",
+      "idleSheet": "building-vanguard-starport.png",
       "name": "VTOL Sky-Pad",
       "faction": "vanguard",
       "role": "air",
@@ -556,6 +562,7 @@
     },
     {
       "id": "vanguard-turret",
+      "idleSheet": "building-vanguard-turret.png",
       "name": "Aegis Gun-Bunker",
       "faction": "vanguard",
       "role": "defense",
@@ -584,6 +591,7 @@
     },
     {
       "id": "kraxen-spire",
+      "idleSheet": "building-kraxen-spire.png",
       "name": "Scarab Citadel",
       "faction": "kraxen",
       "role": "hq",
@@ -612,6 +620,7 @@
     },
     {
       "id": "kraxen-cyst",
+      "idleSheet": "building-kraxen-cyst.png",
       "name": "Sail-Pod",
       "faction": "kraxen",
       "role": "supply",
@@ -640,6 +649,7 @@
     },
     {
       "id": "kraxen-extractor",
+      "idleSheet": "building-kraxen-extractor.png",
       "name": "Fang-Pump",
       "faction": "kraxen",
       "role": "extractor",
@@ -668,6 +678,7 @@
     },
     {
       "id": "kraxen-spawner",
+      "idleSheet": "building-kraxen-spawner.png",
       "name": "Elytra Brood-Vault",
       "faction": "kraxen",
       "role": "production",
@@ -696,6 +707,7 @@
     },
     {
       "id": "kraxen-lab",
+      "idleSheet": "building-kraxen-lab.png",
       "name": "Mutagen Rib-Lab",
       "faction": "kraxen",
       "role": "tech",
@@ -724,6 +736,7 @@
     },
     {
       "id": "kraxen-roost",
+      "idleSheet": "building-kraxen-roost.png",
       "name": "Wing-Sail Aerie",
       "faction": "kraxen",
       "role": "air",
@@ -752,6 +765,7 @@
     },
     {
       "id": "kraxen-colony",
+      "idleSheet": "building-kraxen-colony.png",
       "name": "Mantis-Crest Turret",
       "faction": "kraxen",
       "role": "defense",
@@ -779,7 +793,124 @@
       ]
     },
     {
+      "id": "eldritch-monolith",
+      "idleSheet": "building-eldritch-monolith.png",
+      "name": "Rift Monolith",
+      "faction": "eldritch",
+      "role": "hq",
+      "coreWidth": 30,
+      "coreHeight": 25,
+      "width": 32,
+      "height": 27,
+      "anchorX": 16,
+      "anchorY": 24,
+      "shadowRx": 12.9,
+      "shadowRy": 3.5,
+      "stateSheet": "building-eldritch-monolith-states.png",
+      "stateCellW": 36,
+      "stateCellH": 30,
+      "stateAnchorX": 17,
+      "stateAnchorY": 27,
+      "states": [
+        "build_1",
+        "build_2",
+        "idle",
+        "active_0",
+        "active_1",
+        "damaged",
+        "rubble"
+      ]
+    },
+    {
+      "id": "eldritch-reliquary",
+      "idleSheet": "building-eldritch-reliquary.png",
+      "name": "Bone Reliquary",
+      "faction": "eldritch",
+      "role": "production",
+      "coreWidth": 24,
+      "coreHeight": 20,
+      "width": 26,
+      "height": 22,
+      "anchorX": 13,
+      "anchorY": 19,
+      "shadowRx": 10.3,
+      "shadowRy": 2.8,
+      "stateSheet": "building-eldritch-reliquary-states.png",
+      "stateCellW": 30,
+      "stateCellH": 25,
+      "stateAnchorX": 14,
+      "stateAnchorY": 22,
+      "states": [
+        "build_1",
+        "build_2",
+        "idle",
+        "active_0",
+        "active_1",
+        "damaged",
+        "rubble"
+      ]
+    },
+    {
+      "id": "eldritch-obelisk",
+      "idleSheet": "building-eldritch-obelisk.png",
+      "name": "Gaze Obelisk",
+      "faction": "eldritch",
+      "role": "defense",
+      "coreWidth": 18,
+      "coreHeight": 18,
+      "width": 20,
+      "height": 20,
+      "anchorX": 10,
+      "anchorY": 17,
+      "shadowRx": 7.7,
+      "shadowRy": 2.5,
+      "stateSheet": "building-eldritch-obelisk-states.png",
+      "stateCellW": 24,
+      "stateCellH": 23,
+      "stateAnchorX": 11,
+      "stateAnchorY": 20,
+      "states": [
+        "build_1",
+        "build_2",
+        "idle",
+        "active_0",
+        "active_1",
+        "damaged",
+        "rubble"
+      ]
+    },
+    {
+      "id": "eldritch-conduit",
+      "idleSheet": "building-eldritch-conduit.png",
+      "name": "Blight Conduit",
+      "faction": "eldritch",
+      "role": "supply",
+      "coreWidth": 18,
+      "coreHeight": 16,
+      "width": 20,
+      "height": 18,
+      "anchorX": 10,
+      "anchorY": 15,
+      "shadowRx": 7.7,
+      "shadowRy": 2.2,
+      "stateSheet": "building-eldritch-conduit-states.png",
+      "stateCellW": 24,
+      "stateCellH": 21,
+      "stateAnchorX": 11,
+      "stateAnchorY": 18,
+      "states": [
+        "build_1",
+        "build_2",
+        "idle",
+        "active_0",
+        "active_1",
+        "damaged",
+        "rubble"
+      ]
+    },
+    {
       "id": "solaris-nexus",
+      "idleSheet": "building-solaris-nexus.png",
       "name": "Solar Orrery",
       "faction": "solaris",
       "role": "hq",
@@ -808,6 +939,7 @@
     },
     {
       "id": "solaris-pylon",
+      "idleSheet": "building-solaris-pylon.png",
       "name": "Astrolabe Spire",
       "faction": "solaris",
       "role": "supply",
@@ -836,6 +968,7 @@
     },
     {
       "id": "solaris-harvester",
+      "idleSheet": "building-solaris-harvester.png",
       "name": "Prism Harvester",
       "faction": "solaris",
       "role": "extractor",
@@ -864,6 +997,7 @@
     },
     {
       "id": "solaris-gate",
+      "idleSheet": "building-solaris-gate.png",
       "name": "Sun-Arch Conduit",
       "faction": "solaris",
       "role": "production",
@@ -892,6 +1026,7 @@
     },
     {
       "id": "solaris-forge",
+      "idleSheet": "building-solaris-forge.png",
       "name": "Heliostat Crucible",
       "faction": "solaris",
       "role": "tech",
@@ -920,6 +1055,7 @@
     },
     {
       "id": "solaris-dock",
+      "idleSheet": "building-solaris-dock.png",
       "name": "Zenith Dock",
       "faction": "solaris",
       "role": "air",
@@ -948,6 +1084,7 @@
     },
     {
       "id": "solaris-turret",
+      "idleSheet": "building-solaris-turret.png",
       "name": "Helios Obelisk",
       "faction": "solaris",
       "role": "defense",
@@ -976,6 +1113,7 @@
     },
     {
       "id": "mineral-cluster",
+      "idleSheet": "building-mineral-cluster.png",
       "name": "Mineral Patch",
       "faction": "neutral",
       "role": "prop",
@@ -990,6 +1128,7 @@
     },
     {
       "id": "pine-tree",
+      "idleSheet": "building-pine-tree.png",
       "name": "Highland Pine",
       "faction": "neutral",
       "role": "prop",
@@ -1004,6 +1143,7 @@
     },
     {
       "id": "rock-crag",
+      "idleSheet": "building-rock-crag.png",
       "name": "Boulder Crag",
       "faction": "neutral",
       "role": "prop",

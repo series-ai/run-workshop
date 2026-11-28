@@ -532,6 +532,16 @@ export const UNIT_ATTACK_CATALOG: readonly UnitAttackProfile[] = [
   { id: 'S23', archetype: 'chain_arc', colorTheme: 'plasma', chainBounces: 4 },
   { id: 'S24', archetype: 'beam_ramp', colorTheme: 'plasma', rampTiers: [1, 2.5, 4.5], aoeRadiusPx: 14 },
 
+  // The Hollow Choir
+  { id: 'E01', archetype: 'melee', colorTheme: 'plasma' },
+  { id: 'E02', archetype: 'melee', colorTheme: 'acid' },
+  { id: 'E03', archetype: 'rail_pierce', colorTheme: 'plasma' },
+  { id: 'E04', archetype: 'chain_arc', colorTheme: 'plasma', chainBounces: 2 },
+  { id: 'E05', archetype: 'melee', colorTheme: 'plasma' },
+  { id: 'E06', archetype: 'support_utility', colorTheme: 'emp', aoeRadiusPx: 12 },
+  { id: 'E07', archetype: 'hitscan_burst', colorTheme: 'plasma', burstCount: 3 },
+  { id: 'E08', archetype: 'beam_ramp', colorTheme: 'plasma', rampTiers: [1, 2, 4] },
+
   // NEUTRALS (12)
   { id: 'N01', archetype: 'melee', colorTheme: 'earth' },
   { id: 'N02', archetype: 'melee', colorTheme: 'earth' },

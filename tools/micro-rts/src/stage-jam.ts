@@ -201,7 +201,7 @@ function buildUiPreviewPng(): Buffer {
 
   const hi = createSurface(512, 512, hexToU32('#101622'));
   blitScaled(hi, base, 1, 1, 3);
-  return encodePNG(hi);
+  return Buffer.from(encodePNG(hi));
 }
 
 /** Crisp 512x512 square hero cover for the 2D micro-RTS pack combining battle scene + buildings + biomes. */
@@ -371,15 +371,7 @@ async function main(): Promise<void> {
   for (const f of readdirSync(join(OUT, 'sprites')).filter((n) => n.startsWith('building-') && n.endsWith('.png'))) {
     copyChecked(join(OUT, 'sprites', f), join(leaf2dDest, 'buildings', f));
   }
-  const stagedBuildings = {
-    teamColors: rawSprites.teamColors,
-    buildingStates: rawSprites.buildingStates,
-    buildings: rawSprites.buildings.map((b) => ({
-      ...b,
-      idleSheet: `building-${b.id}.png`,
-    })),
-  };
-  writeJson(join(leaf2dDest, 'buildings/buildings-manifest.json'), stagedBuildings);
+  copyChecked(join(OUT, 'sprites/buildings-manifest.json'), join(leaf2dDest, 'buildings/buildings-manifest.json'));
 
   // Environment: biomes, terrain objects, neutral units
   interface EnvManifest {
@@ -394,6 +386,7 @@ async function main(): Promise<void> {
     }>;
     objects: Array<{ id: string; sheet: string; [k: string]: unknown }>;
     neutrals: Array<{
+      twoLayer?: boolean;
       id: string;
       name: string;
       sheet: string;
@@ -448,7 +441,7 @@ async function main(): Promise<void> {
     neutrals: stagedNeutrals,
   });
 
-  // Combat VFX strips & 84-unit attack profiles
+  // Combat VFX strips & 92-unit attack profiles
   const rawVfx = readJson<Array<{ id: string; sheet: string; [k: string]: unknown }>>(
     join(OUT, 'vfx/vfx-manifest.json'),
   );
@@ -464,7 +457,8 @@ async function main(): Promise<void> {
     name: 'RUN Micro-RTS',
     version: '0.1.0',
     pixelGrid: '8x8',
-    factions: ['vanguard', 'kraxen', 'solaris', 'neutral'],
+    factions: ['vanguard', 'kraxen', 'solaris', 'eldritch', 'neutral'],
+    factionInfo: { eldritch: { name: 'The Hollow Choir', aiOnly: true } },
     counts: {
       factionUnits: stagedRoster.length,
       factionTwoLayerUnits: stagedRoster.filter((u) => u.twoLayer).length,
@@ -485,14 +479,15 @@ async function main(): Promise<void> {
     },
   });
 
-  // Samples gallery for 2D leaf (non-runtime)
+  // Samples gallery for 2D leaf (non-runtime; preview-sources gallery caps at 6 entries)
   const samples2d: Array<[string, string]> = [
     ['proof-combined-arms-battle.png', 'Samples/battle-scene.png'],
+    ['roster/proof-8way-eldritch.png', 'Samples/proof-8way-eldritch.png'],
     ['proof-buildings.png', 'Samples/buildings-overview.png'],
     ['environment/proof-env-biomes.png', 'Samples/environment-biomes.png'],
     ['environment/proof-env-objects.png', 'Samples/environment-objects.png'],
-    ['environment/proof-env-neutrals.png', 'Samples/neutral-units.png'],
     ['vfx/proof-vfx-sprites.png', 'Samples/combat-vfx.png'],
+    ['environment/proof-env-neutrals.png', 'Samples/neutral-units.png'],
   ];
   for (const [srcRel, dstRel] of samples2d) {
     copyChecked(join(OUT, srcRel), join(leaf2dDest, dstRel));
@@ -507,10 +502,10 @@ Crisp \`8×8\`-grid sci-fi micro-RTS pixel art designed for nearest-neighbor ren
 
 ## Contents
 
-- \`units/\` — **72 faction units** (\`vanguard\`, \`kraxen\`, \`solaris\` × 24) in 8-way × 12-frame sheets (\`N, NE, E, SE, S, SW, W, NW\` rows; \`idle 2\`, \`move 4\`, \`attack 4\`, \`death 2\` columns), including **12 two-layer hull + independent-turret split units**, shared mineral-carry overlay, \`swarm4x4/\` ultra-micro sprites, and \`units/roster-manifest.json\` (with exact \`muzzleCell8\` weapon origins).
-- \`buildings/\` — **21 grounded faction buildings** across 7 lifecycle states (\`build_1\`, \`build_2\`, \`idle\`, \`active_0\`, \`active_1\`, \`damaged\`, \`rubble\`) plus mineral/terrain props and \`buildings/buildings-manifest.json\`.
-- \`environment/\` — **4 planet biome \`8×8\` Wang-16 tilesets** (\`temperate\`, \`tundra\`, \`volcanic\`, \`desert\`) with Layer-1 alpha cliffs, 3-frame animated hazards, 4-way ramps, H/V bridges, **31 terrain objects**, **12 neutral 8-way units** (critters + guardians including 2 two-layer turrets), and \`environment/env-manifest.json\`.
-- \`vfx/\` — **19 combat VFX strips** (projectiles, missiles, flames, explosions, shields, slashes), \`vfx/vfx-manifest.json\`, and complete 84-unit attack profiles in \`vfx/unit-attacks.json\`.
+- \`units/\` — **80 faction units** (\`vanguard\`, \`kraxen\`, \`solaris\` × 24, plus 8 Hollow Choir units) in 8-way × 12-frame sheets (\`N, NE, E, SE, S, SW, W, NW\` rows; \`idle 2\`, \`move 4\`, \`attack 4\`, \`death 2\` columns), including **14 two-layer hull + independent-turret split units**, shared mineral-carry overlay, \`swarm4x4/\` ultra-micro sprites, and \`units/roster-manifest.json\` (with exact \`muzzleCell8\` weapon origins).
+- \`buildings/\` — **25 grounded faction buildings** across 7 lifecycle states (\`build_1\`, \`build_2\`, \`idle\`, \`active_0\`, \`active_1\`, \`damaged\`, \`rubble\`) plus mineral/terrain props and \`buildings/buildings-manifest.json\`.
+- \`environment/\` — **4 planet biome \`8×8\` Wang-16 tilesets** (\`temperate\`, \`tundra\`, \`volcanic\`, \`desert\`) with Layer-1 alpha cliffs, 3-frame animated hazards, 4-way ramps, H/V bridges, **48 terrain objects**, **12 neutral 8-way units** (critters + guardians including 2 two-layer turrets), and \`environment/env-manifest.json\`.
+- \`vfx/\` — **19 combat VFX strips** (projectiles, missiles, flames, explosions, shields, slashes), \`vfx/vfx-manifest.json\`, and complete 92-unit attack profiles in \`vfx/unit-attacks.json\`.
 - \`micro-rts-manifest.json\` — Top-level index of every sub-manifest and asset count.
 
 ## Rendering Notes
@@ -604,7 +599,7 @@ Native pixel-art RTS UI chrome designed to pair with \`run-micro-rts/2D/space-sc
     sourceSha256: sha2d,
     description:
       'Square pixel-art preview of RUN Micro-RTS combining a combined-arms battle scene, grounded faction buildings, and 4 planet biome tilesets.',
-    gallery: samples2d.map(([, dstRel]) => dstRel),
+    gallery: samples2d.slice(0, 6).map(([, dstRel]) => dstRel),
     ...deriv2d,
   };
 

@@ -34,6 +34,8 @@ export interface EnvObjectSpec {
 
 export const ENV_PAL: Readonly<Record<string, RGBA32>> = {
   K: INK_OUTLINE,
+  j: hexToU32('#2df0b8'),
+  J: hexToU32('#b34dff'),
   // Foliage (temperate + palm)
   d: hexToU32('#1e3827'),
   g: hexToU32('#2f5737'),
@@ -1477,6 +1479,16 @@ export const ENV_OBJECT_SPECS: readonly EnvObjectSpec[] = [
         '.eeNNNnnneee.',
         'eeNNNeeeeNNnn',
       ],
+    ],
+  },
+  {
+    id: 'risen-husk', name: 'Risen Protocol Husk', category: 'wreckage', biome: 'any',
+    stateMode: 'animated', stateLabels: ['dormant', 'twitch', 'rising'],
+    blocksMovement: false, shadowStyle: 'flat',
+    frames: [
+      ['............', '............', '............', '..EE........', '.eQe..E.E...', '..neJJnJn.e.', '.en..n...N..'],
+      ['............', '............', '...EE.......', '..eje..E....', '...neJE.n.J.', '.J.JJnJn.e..', '.en..n...N..'],
+      ['.......J....', '...EE...J...', '..eje..j....', '...ne.J.E...', '....JEn..n.J', '..JjJnJn..J.', '.en..n...N..'],
     ],
   },
 ];

@@ -12,7 +12,7 @@
 
 import { hexToU32, packRGBA, type RGBA32 } from './pixel.ts';
 
-export type FactionId = 'vanguard' | 'kraxen' | 'solaris';
+export type FactionId = 'vanguard' | 'kraxen' | 'solaris' | 'eldritch';
 
 export type TeamColorId = 'default' | 'crimson' | 'emerald' | 'amber' | 'violet';
 
@@ -110,6 +110,18 @@ export function buildFactionPalette(
       g: hexToU32('#9dff3b'),
       G: hexToU32('#ebffb3'),
       // Dark ink
+      K: INK_OUTLINE,
+    };
+  }
+
+  if (faction === 'eldritch') {
+    return {
+      y: hexToU32('#5a4b82'), g: hexToU32('#33294d'), b: hexToU32('#1b1629'), x: hexToU32('#110d1c'),
+      w: hexToU32('#f2ead5'), o: hexToU32('#cfc3a5'), n: hexToU32('#8f826a'), r: hexToU32('#594f42'),
+      C: hexToU32('#b8ffea'), c: hexToU32('#2df0b8'), v: hexToU32('#148a6b'),
+      T: override?.hi ?? hexToU32('#e09eff'),
+      t: override?.mid ?? hexToU32('#b34dff'),
+      D: override?.dark ?? hexToU32('#5c1f8a'),
       K: INK_OUTLINE,
     };
   }

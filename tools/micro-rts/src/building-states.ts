@@ -397,6 +397,18 @@ function buildActiveFrame(
     return out;
   }
 
+  if (faction === 'eldritch') {
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        const px = getPixel(core, x, y);
+        if (px === pal.c) setPixel(out, x, y, frameIdx === 0 ? pal.C : pal.v);
+        if (px === pal.t) setPixel(out, x, y, frameIdx === 0 ? pal.D : pal.T);
+        if (px === pal.D && frameIdx === 1) setPixel(out, x, y, pal.t);
+      }
+    }
+    return out;
+  }
+
   // Solaris: Surge ONLY cyan solar energy (v/c/C -> C/w) while keeping team banners (D/t/T) untouched!
   for (let y = minY; y <= maxY; y++) {
     for (let x = minX; x <= maxX; x++) {
