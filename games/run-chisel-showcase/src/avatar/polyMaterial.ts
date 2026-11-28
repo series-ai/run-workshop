@@ -11,7 +11,7 @@ import { getSharedArchitecturalDetailTexture } from './proceduralDetail'
  * The material draws front faces only. Open cloth has a modelled inner lining (see polykit.py).
  */
 
-const PROGRAM_KEY = 'run-chisel-atlas-v12'
+const PROGRAM_KEY = 'run-chisel-atlas-v13'
 const LIGHTWEIGHT_LIGHTING = new URLSearchParams(globalThis.location?.search).get('lighting') === 'fast'
 
 export const MAX_INTERIOR_VOLUMES = 8
@@ -156,6 +156,7 @@ const PROCEDURAL_GRAIN_SNIPPET = /* glsl */ `
   float polyBumpH = 0.0;
   float polyBumpStrength = 0.0;
   float polyWallMask = 0.0;
+  float polyCyberWall = 0.0;
   if (uPolyGrain > 0.001) {
     float polyGrainFade = 1.0 - smoothstep(36.0, 92.0, length(vViewPosition));
     vec3 polyWN = abs(normalize(vPolyWorldNormal));
@@ -170,6 +171,8 @@ const PROCEDURAL_GRAIN_SNIPPET = /* glsl */ `
     float polyIsRoof = smoothstep(0.24, 0.48, vPolyWorldNormal.y) * (1.0 - smoothstep(0.84, 0.96, vPolyWorldNormal.y));
     float polyIsFlat = smoothstep(0.82, 0.96, polyWN.y);
     polyWallMask = polyIsWall * uPolyGrain * (1.0 - polyEmits);
+    polyCyberWall = polyWallMask * uPolyWetness * (1.0 - polyEye);
+    float polyRustic = 1.0 - uPolyWetness;
     float polyWeath = (polyFlatTex.a - 0.5) * 0.14;
     // Subtle wall-base grounding patina near y = 0..1.1 m so castle masonry & plaster sit naturally in earth/moss.
     float polyBasePatina = polyIsWall * (1.0 - smoothstep(0.05, 1.15, vPolyWorldPos.y)) * -0.10;
@@ -178,25 +181,52 @@ const PROCEDURAL_GRAIN_SNIPPET = /* glsl */ `
     float polyGroundBreak = polyIsFlat * polyMacro * 0.22;
     float polyMask = polyGrainFade * uPolyGrain * (1.0 - polyEmits) * (1.0 - polyEye);
     float polyRoofMask = polyGrainFade * uPolyGrain * (1.0 - polyEmits);
-    // Roughness contrast + screen-space bump height from masonry courses & roof shingle laps.
-    polyDetailRough = (polyIsWall * (0.5 - polyWallTex.r) * 0.24 + polyIsRoof * (0.5 - polyRoofTex.g) * 0.28)
-      * polyGrainFade * uPolyGrain * (1.0 - polyEmits);
-    polyBumpH = polyIsWall * polyWallTex.r + polyIsRoof * polyRoofTex.g;
+
+    // Sci-Fi Cyber City composite wall paneling, recessed tech seams, horizontal vent louvers & grated tiles.
+    vec2 polyPanelCoord = (polyWN.x > polyWN.z ? vPolyWorldPos.zy : vPolyWorldPos.xy);
+    vec2 polyPanelCell = fract(polyPanelCoord * vec2(0.82, 1.55));
+    vec2 polyPanelId = floor(polyPanelCoord * vec2(0.82, 1.55));
+    float polySeamX = smoothstep(0.0, 0.035, polyPanelCell.x) * smoothstep(0.0, 0.035, 1.0 - polyPanelCell.x);
+    float polySeamY = smoothstep(0.0, 0.055, polyPanelCell.y) * smoothstep(0.0, 0.055, 1.0 - polyPanelCell.y);
+    float polyPanelSeam = 1.0 - polySeamX * polySeamY;
+    float polyPanelTone = (polyHash3(vec3(polyPanelId, 2.7)) - 0.5) * 0.16;
+    float polyVentBand = smoothstep(0.58, 0.64, polyPanelCell.y) * (1.0 - smoothstep(0.84, 0.90, polyPanelCell.y))
+      * smoothstep(0.14, 0.20, polyPanelCell.x) * (1.0 - smoothstep(0.80, 0.86, polyPanelCell.x));
+    float polyVentLouver = polyVentBand * (0.5 + 0.5 * sin(polyPanelCoord.y * 54.0));
+    float polyCyberWallH = 0.52 + polyPanelTone * 0.6 - polyPanelSeam * 0.42 - polyVentLouver * 0.22;
+
+    vec2 polyTileCell = fract(vPolyWorldPos.xz * 0.5);
+    float polyTileSeam = 1.0 - smoothstep(0.0, 0.028, polyTileCell.x) * smoothstep(0.0, 0.028, 1.0 - polyTileCell.x)
+      * smoothstep(0.0, 0.028, polyTileCell.y) * smoothstep(0.0, 0.028, 1.0 - polyTileCell.y);
+    float polyCyberFlatMod = -polyTileSeam * 0.16 + (polyMacro * 0.14);
+
+    // Roughness contrast + screen-space bump height (medieval stone/shingles vs sci-fi composite panels).
+    float polyRusticRough = (polyIsWall * (0.5 - polyWallTex.r) * 0.24 + polyIsRoof * (0.5 - polyRoofTex.g) * 0.28);
+    float polyCyberRough = polyIsWall * (polyPanelSeam * 0.22 - polyPanelTone * 0.85 + polyVentLouver * 0.16);
+    polyDetailRough = mix(polyRusticRough, polyCyberRough, uPolyWetness) * polyGrainFade * uPolyGrain * (1.0 - polyEmits);
+    polyBumpH = mix(polyIsWall * polyWallTex.r + polyIsRoof * polyRoofTex.g, polyIsWall * polyCyberWallH, uPolyWetness);
     float polyBumpLuma = smoothstep(0.07, 0.24, dot(polyBase, vec3(0.2126, 0.7152, 0.0722)));
-    polyBumpStrength = (polyIsWall * 0.008 + polyIsRoof * 0.012) * polyBumpLuma * polyGrainFade * uPolyGrain * (1.0 - polyEmits) * (1.0 - polyEye);
-    diffuseColor.rgb *= (1.0 + polyIsWall * (polyWallTex.r - 0.5) * 0.34 * polyMask
+    float polyRusticBump = (polyIsWall * 0.008 + polyIsRoof * 0.012) * polyBumpLuma;
+    float polyCyberBump = polyIsWall * 0.011;
+    polyBumpStrength = mix(polyRusticBump, polyCyberBump, uPolyWetness) * polyGrainFade * uPolyGrain * (1.0 - polyEmits) * (1.0 - polyEye);
+
+    float polyRusticAlbedo = polyIsWall * (polyWallTex.r - 0.5) * 0.34 * polyMask
       + polyIsRoof * (polyRoofTex.g - 0.5) * 0.38 * polyRoofMask
       + polyIsFlat * (polyFlatTex.b - 0.5) * 0.20 * polyMask
       + (polyWeath + polyBasePatina) * polyMask
-      + polyGroundBreak * uPolyGrain * (1.0 - polyEmits));
+      + polyGroundBreak * uPolyGrain * (1.0 - polyEmits);
+    float polyCyberAlbedo = polyIsWall * (polyPanelTone - polyPanelSeam * 0.26 - polyVentLouver * 0.14) * polyMask
+      + polyIsFlat * polyCyberFlatMod * polyMask
+      + polyBasePatina * 0.75 * polyMask;
+    diffuseColor.rgb *= (1.0 + mix(polyRusticAlbedo, polyCyberAlbedo, uPolyWetness));
     vec3 polyMineral = mix(vec3(0.955, 0.980, 1.035), vec3(1.045, 1.008, 0.945), polyWallTex.a);
     vec3 polyMeadowShift = mix(vec3(0.94, 0.99, 0.96), vec3(1.06, 1.02, 0.92), polyMacro + 0.5);
-    diffuseColor.rgb *= mix(vec3(1.0), polyMineral, polyMask * 0.65);
-    diffuseColor.rgb *= mix(vec3(1.0), polyMeadowShift, polyIsFlat * uPolyGrain * 0.42 * (1.0 - polyEmits) * (1.0 - uPolyWetness));
+    diffuseColor.rgb *= mix(vec3(1.0), polyMineral, polyMask * 0.65 * polyRustic);
+    diffuseColor.rgb *= mix(vec3(1.0), polyMeadowShift, polyIsFlat * uPolyGrain * 0.42 * (1.0 - polyEmits) * polyRustic);
   }
   float polyWetStreet = uPolyWetness * smoothstep(0.84, 0.97, vPolyWorldNormal.y) * (1.0 - smoothstep(3.1, 3.6, vPolyWorldPos.y)) * (1.0 - polyEmits);
   float polyWetNoise = polyNoise3(vPolyWorldPos * 0.42) * 0.62 + polyNoise3(vPolyWorldPos * 1.15 + 4.1) * 0.38;
-  float polyWetPuddle = polyWetStreet * smoothstep(0.46, 0.68, polyWetNoise);
+  float polyWetPuddle = polyWetStreet * smoothstep(0.44, 0.66, polyWetNoise);
 `
 
 const BUMP_NORMAL_SNIPPET = /* glsl */ `
@@ -391,12 +421,14 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
         polyBaseRough = mix(polyBaseRough, ${glsl(LOOK.leatherRoughness)}, polyLeather * polyAvatarMask);
         polyBaseRough = mix(polyBaseRough, ${glsl(LOOK.accentRoughness)}, polyAccent * polyAvatarMask);
         float polyNonMetalRough = clamp(polyBaseRough + polyDetailRough, 0.44, 0.98);
-        polyNonMetalRough = mix(polyNonMetalRough, mix(0.38, 0.11, polyWetPuddle), polyWetStreet);
+        polyNonMetalRough = mix(polyNonMetalRough, clamp(0.54 + polyDetailRough, 0.34, 0.86), polyCyberWall);
+        polyNonMetalRough = mix(polyNonMetalRough, mix(0.34, 0.09, polyWetPuddle), polyWetStreet);
         float polyMetalRough = clamp(uPolyMetalRoughness, 0.14, 0.96);
         float polyEyeRough = mix(${glsl(LOOK.eyeRoughness)}, 0.12, step(0.1, polyGlass));
         roughnessFactor = mix(mix(polyNonMetalRough, polyMetalRough, polyMetal), polyEyeRough, polyEye);
         metalnessFactor = mix(metalnessFactor, ${glsl(LOOK.accentMetalness)}, polyAccent * polyAvatarMask);
-        metalnessFactor = mix(metalnessFactor, 0.22, polyWetPuddle);
+        metalnessFactor = mix(metalnessFactor, 0.14, polyCyberWall);
+        metalnessFactor = mix(metalnessFactor, 0.24, polyWetPuddle);
         metalnessFactor = mix(metalnessFactor, ${glsl(LOOK.metalness)}, polyMetal);`,
     )
     fragment = inject(fragment, '#include <fog_fragment>', AERIAL_FOG_SNIPPET)
@@ -595,12 +627,14 @@ export function createMergedPolyMaterial(): MeshStandardMaterial {
         polyBaseRough = mix(polyBaseRough, ${glsl(LOOK.leatherRoughness)}, polyLeather * polyAvatarMask);
         polyBaseRough = mix(polyBaseRough, ${glsl(LOOK.accentRoughness)}, polyAccent * polyAvatarMask);
         float polyNonMetalRough = clamp(polyBaseRough + polyDetailRough, 0.44, 0.98);
-        polyNonMetalRough = mix(polyNonMetalRough, mix(0.38, 0.11, polyWetPuddle), polyWetStreet);
+        polyNonMetalRough = mix(polyNonMetalRough, clamp(0.54 + polyDetailRough, 0.34, 0.86), polyCyberWall);
+        polyNonMetalRough = mix(polyNonMetalRough, mix(0.34, 0.09, polyWetPuddle), polyWetStreet);
         float polyMetalRough = clamp(uPolyMetalRoughness, 0.14, 0.96);
         float polyEyeRough = mix(${glsl(LOOK.eyeRoughness)}, 0.12, step(0.1, polyGlass));
         roughnessFactor = mix(mix(polyNonMetalRough, polyMetalRough, polyMetal), polyEyeRough, polyEye);
         metalnessFactor = mix(metalnessFactor, ${glsl(LOOK.accentMetalness)}, polyAccent * polyAvatarMask);
-        metalnessFactor = mix(metalnessFactor, 0.22, polyWetPuddle);
+        metalnessFactor = mix(metalnessFactor, 0.14, polyCyberWall);
+        metalnessFactor = mix(metalnessFactor, 0.24, polyWetPuddle);
         metalnessFactor = mix(metalnessFactor, ${glsl(LOOK.metalness)}, polyMetal);`,
     )
     fragment = inject(fragment, '#include <fog_fragment>', AERIAL_FOG_SNIPPET)

@@ -66,6 +66,9 @@ export const DECAL_STYLES = [
   'ad-blaster',
   'ad-phone',
   'vending-cat',
+  'blade-vertical',
+  'holo-koi',
+  'poster-cyber',
 ] as const
 export type DecalStyle = (typeof DECAL_STYLES)[number]
 

@@ -118,6 +118,23 @@
         "baseSize": 96,
         "opacity": 0.085
       },
+      "sunbeams": {
+        "center": [
+          -3.2,
+          3.4,
+          8
+        ],
+        "spread": [
+          9,
+          2.4,
+          4.2
+        ],
+        "count": 8,
+        "color": "#5ef0ff",
+        "baseSize": 180,
+        "opacity": 0.08,
+        "angleDeg": -22
+      },
       "decals": [
         {
           "id": "ramen",
@@ -278,6 +295,65 @@
           "style": "neon-kanji"
         },
         {
+          "id": "mercy-blade-left",
+          "position": [
+            -5.2,
+            2.45,
+            6.55
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            0.44,
+            1.32
+          ],
+          "bg": "#140826",
+          "border": "#3cf6ff",
+          "text": "電脳市場",
+          "subtext": "24H",
+          "fg": "#ff54cc",
+          "emissive": true,
+          "style": "blade-vertical"
+        },
+        {
+          "id": "mercy-holo-koi",
+          "position": [
+            -0.8,
+            2.55,
+            7.85
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            1.45,
+            1.45
+          ],
+          "bg": "#081c2c",
+          "border": "#ff4ad8",
+          "text": "CYBER 07",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-koi"
+        },
+        {
+          "id": "mercy-poster-left",
+          "position": [
+            -7.55,
+            1.45,
+            6.32
+          ],
+          "rotationY": 0,
+          "size": [
+            0.54,
+            0.76
+          ],
+          "bg": "#140c2c",
+          "border": "#ff42c8",
+          "text": "SYN-TEK",
+          "subtext": "NEURAL 99",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "poster-cyber"
+        },
+        {
           "id": "medbay",
           "position": [
             -12.2,
@@ -396,6 +472,23 @@
         "baseSize": 108,
         "opacity": 0.075
       },
+      "sunbeams": {
+        "center": [
+          0.2,
+          5.2,
+          8.5
+        ],
+        "spread": [
+          9,
+          3.2,
+          10
+        ],
+        "count": 10,
+        "color": "#5ef0ff",
+        "baseSize": 210,
+        "opacity": 0.085,
+        "angleDeg": 24
+      },
       "decals": [
         {
           "id": "noodle-near",
@@ -440,11 +533,11 @@
         {
           "id": "truck-sign",
           "position": [
-            1.25,
-            5.15,
-            10.65
+            1.55,
+            4.82,
+            11.25
           ],
-          "rotationY": -0.25,
+          "rotationY": -0.35,
           "size": [
             2.15,
             0.62
@@ -456,6 +549,46 @@
           "fg": "#ffe858",
           "emissive": true,
           "style": "ad-ramen"
+        },
+        {
+          "id": "flood-blade-left",
+          "position": [
+            -4.7,
+            4.35,
+            10.2
+          ],
+          "rotationY": 0.12,
+          "size": [
+            0.52,
+            1.65
+          ],
+          "bg": "#180828",
+          "border": "#ff44cc",
+          "text": "拉麺酒場",
+          "subtext": "OPEN",
+          "fg": "#6cf6ff",
+          "emissive": true,
+          "style": "blade-vertical"
+        },
+        {
+          "id": "flood-poster-left",
+          "position": [
+            -4.88,
+            1.55,
+            15.65
+          ],
+          "rotationY": 1.5708,
+          "size": [
+            0.62,
+            0.88
+          ],
+          "bg": "#120c2c",
+          "border": "#ff42c8",
+          "text": "NEON DRIFT",
+          "subtext": "SECTOR 04",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "poster-cyber"
         },
         {
           "id": "fresh-air",
@@ -626,6 +759,23 @@
         "baseSize": 96,
         "opacity": 0.075
       },
+      "sunbeams": {
+        "center": [
+          0.5,
+          4.2,
+          4
+        ],
+        "spread": [
+          9,
+          2.4,
+          3.5
+        ],
+        "count": 8,
+        "color": "#ff6ad8",
+        "baseSize": 185,
+        "opacity": 0.08,
+        "angleDeg": -26
+      },
       "decals": [
         {
           "id": "kettle-canyon",
@@ -765,6 +915,45 @@
           "fg": "#ffffff",
           "emissive": true,
           "style": "ad-sneaker"
+        },
+        {
+          "id": "kettle-end-blade",
+          "position": [
+            6.15,
+            2.15,
+            2.05
+          ],
+          "rotationY": 1.5708,
+          "size": [
+            0.48,
+            1.45
+          ],
+          "bg": "#120828",
+          "border": "#3cf6ff",
+          "text": "電脳街",
+          "subtext": "ARCADE",
+          "fg": "#ff62d8",
+          "emissive": true,
+          "style": "blade-vertical"
+        },
+        {
+          "id": "kettle-holo-koi",
+          "position": [
+            0.2,
+            2.75,
+            4
+          ],
+          "rotationY": 1.5708,
+          "size": [
+            1.35,
+            1.35
+          ],
+          "bg": "#081c2c",
+          "border": "#ff4ad8",
+          "text": "HEX9",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-koi"
         }
       ]
     },
@@ -854,6 +1043,23 @@
         "color": "#ff66d8",
         "baseSize": 102,
         "opacity": 0.075
+      },
+      "sunbeams": {
+        "center": [
+          -2.6,
+          4.6,
+          7.4
+        ],
+        "spread": [
+          8,
+          3,
+          6
+        ],
+        "count": 9,
+        "color": "#4cf4ff",
+        "baseSize": 200,
+        "opacity": 0.09,
+        "angleDeg": 22
       },
       "decals": [
         {
@@ -954,6 +1160,26 @@
           "fg": "#5cf6ff",
           "emissive": true,
           "style": "holo-map"
+        },
+        {
+          "id": "court-blade-right",
+          "position": [
+            1.55,
+            4.55,
+            9.2
+          ],
+          "rotationY": -0.45,
+          "size": [
+            0.54,
+            1.85
+          ],
+          "bg": "#140826",
+          "border": "#ff42c8",
+          "text": "電脳旅館",
+          "subtext": "LOFTS",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "blade-vertical"
         }
       ]
     },

@@ -889,10 +889,10 @@ def bench_planter(p):
     # Glowing emitter ring cradling the trunk base.
     spindle(p, 0, 0, [(.38, .59), (.38, .64)], 'eye', 8)
     bio_tree(p, 0, 0, .60, 2.38)
-    # Flanked cyber-foliage crystal clusters at planter ends.
-    for x in (-.82, .82):
-        spindle(p, x, 0, [(.08, .60), (.24, .74), (.14, .88), (.03, .96)], 'accent', 6)
-        spindle(p, x + (.14 if x > 0 else -.14), .08, [(.05, .60), (.14, .72), (.02, .82)], 'eye', 5)
+    # Sleek chamfered dark tech end-cap bollards with crisp cyan LED trim (no bulky pink rock blobs).
+    for x in (-.94, .94):
+        box(p, (x, .68, 0), (.24, .18, .48), 'secondary', corner=.04)
+        box(p, (x, .78, 0), (.20, .025, .42), 'eye')
     # Twin cantilevered slatted cyber benches with angled steel brackets & under-bench LED strip.
     for side in (-1, 1):
         for k in range(3):

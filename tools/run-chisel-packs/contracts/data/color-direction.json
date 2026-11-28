@@ -8253,13 +8253,13 @@
             "eye": "#ffd27a"
           },
           "prop_cyberpunk_env_holo_landmark": {
-            "eye": "#6ff0ff",
-            "hair": "#14181f",
-            "accent": "#ff7a3d",
-            "secondary": "#2a2e36",
-            "skin": "#f4f0e8",
-            "metal": "#6e7684",
-            "primary": "#3a4058"
+            "eye": "#b2ffff",
+            "hair": "#0d1c2e",
+            "accent": "#1ee8ff",
+            "secondary": "#142034",
+            "skin": "#58f6e8",
+            "metal": "#528aa8",
+            "primary": "#0c2842"
           },
           "prop_cyberpunk_env_billboard_wide": {
             "hair": "#113061",

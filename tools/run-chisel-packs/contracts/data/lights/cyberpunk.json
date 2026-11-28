@@ -486,9 +486,9 @@
         }
       ],
       "translucent": {
-        "opacity": 0.54,
+        "opacity": 0.48,
         "additive": true,
-        "fresnel": 1.22
+        "fresnel": 1.45
       }
     },
     "prop_holo_billboard": {

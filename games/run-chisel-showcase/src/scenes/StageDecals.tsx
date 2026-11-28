@@ -381,10 +381,176 @@ function drawVendingCat(ctx: CanvasRenderingContext2D, w: number, h: number, spe
   drawScanlines(ctx, w, h, 0.16)
 }
 
+function drawLightboxSheen(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  ctx.save()
+  const sheen = ctx.createLinearGradient(0, 0, w * 0.7, h)
+  sheen.addColorStop(0, 'rgba(255,255,255,0.16)')
+  sheen.addColorStop(0.28, 'rgba(255,255,255,0.03)')
+  sheen.addColorStop(0.55, 'rgba(255,255,255,0.0)')
+  sheen.addColorStop(1, 'rgba(0,0,0,0.16)')
+  ctx.fillStyle = sheen
+  ctx.fillRect(0, 0, w, h)
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)'
+  ctx.lineWidth = 4
+  ctx.strokeRect(4, 4, w - 8, h - 8)
+  ctx.restore()
+}
+
+function drawBladeVertical(ctx: CanvasRenderingContext2D, w: number, h: number, spec: RouteDecalSpec): void {
+  const grad = ctx.createLinearGradient(0, 0, w, h)
+  grad.addColorStop(0, spec.bg)
+  grad.addColorStop(1, '#090616')
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, w, h)
+  ctx.save()
+  // Dual glowing vertical neon tube rails on left & right edges
+  ctx.strokeStyle = spec.border
+  ctx.shadowColor = spec.border
+  ctx.shadowBlur = 22
+  ctx.lineWidth = 12
+  ctx.strokeRect(14, 14, w - 28, h - 28)
+  ctx.strokeStyle = '#ffffff'
+  ctx.lineWidth = 3
+  ctx.strokeRect(14, 14, w - 28, h - 28)
+  // Vertically stacked glowing kanji characters (Synty Neo-Tokyo street blade)
+  const chars = [...spec.text]
+  const usableH = h * (spec.subtext ? 0.78 : 0.86)
+  const step = usableH / Math.max(1, chars.length)
+  const fontSize = Math.round(Math.min(w * 0.58, step * 0.78))
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = `900 ${fontSize}px system-ui, -apple-system, sans-serif`
+  ctx.shadowColor = spec.fg
+  ctx.shadowBlur = 24
+  ctx.strokeStyle = spec.fg
+  ctx.lineWidth = 8
+  chars.forEach((ch, idx) => {
+    const cy = h * 0.08 + step * (idx + 0.5)
+    ctx.strokeText(ch, w / 2, cy)
+    ctx.fillStyle = '#fff8ff'
+    ctx.fillText(ch, w / 2, cy)
+  })
+  if (spec.subtext) {
+    ctx.font = `800 ${Math.round(w * 0.16)}px monospace`
+    ctx.shadowColor = spec.border
+    ctx.shadowBlur = 12
+    ctx.fillStyle = spec.border
+    ctx.fillText(spec.subtext, w / 2, h * 0.91)
+  }
+  ctx.restore()
+  drawLightboxSheen(ctx, w, h)
+  drawScanlines(ctx, w, h, 0.14)
+}
+
+function drawHoloKoi(ctx: CanvasRenderingContext2D, w: number, h: number, spec: RouteDecalSpec): void {
+  ctx.clearRect(0, 0, w, h)
+  const cx = w / 2
+  const cy = h / 2
+  const r = Math.min(w, h) * 0.36
+  ctx.save()
+  // Concentric translucent cyan targeting rings & tick marks
+  ctx.strokeStyle = spec.fg
+  ctx.shadowColor = spec.fg
+  ctx.shadowBlur = 18
+  ctx.lineWidth = 5
+  ctx.beginPath()
+  ctx.arc(cx, cy, r, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.lineWidth = 3
+  ctx.setLineDash([18, 12])
+  ctx.beginPath()
+  ctx.arc(cx, cy, r * 0.78, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.setLineDash([])
+  // Twin glowing abstract holographic koi/dragon sweeping arcs
+  ctx.strokeStyle = spec.border
+  ctx.shadowColor = spec.border
+  ctx.lineWidth = 10
+  ctx.beginPath()
+  ctx.arc(cx, cy, r * 0.52, -Math.PI * 0.85, Math.PI * 0.15)
+  ctx.stroke()
+  ctx.strokeStyle = '#c8ffff'
+  ctx.shadowColor = spec.fg
+  ctx.lineWidth = 8
+  ctx.beginPath()
+  ctx.arc(cx, cy, r * 0.52, Math.PI * 0.15, Math.PI * 1.15)
+  ctx.stroke()
+  // Telemetry ticks & glowing label
+  ctx.strokeStyle = spec.fg
+  ctx.lineWidth = 4
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2
+    ctx.beginPath()
+    ctx.moveTo(cx + Math.cos(a) * r * 1.04, cy + Math.sin(a) * r * 1.04)
+    ctx.lineTo(cx + Math.cos(a) * r * 1.18, cy + Math.sin(a) * r * 1.18)
+    ctx.stroke()
+  }
+  ctx.fillStyle = '#e8ffff'
+  ctx.font = `900 ${Math.round(h * 0.11)}px monospace`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(spec.text, cx, cy)
+  ctx.restore()
+  drawScanlines(ctx, w, h, 0.24)
+}
+
+function drawPosterCyber(ctx: CanvasRenderingContext2D, w: number, h: number, spec: RouteDecalSpec): void {
+  const grad = ctx.createLinearGradient(0, 0, w, h)
+  grad.addColorStop(0, spec.bg)
+  grad.addColorStop(1, '#180c2e')
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, w, h)
+  // Bold diagonal Synty graphic stripe
+  ctx.fillStyle = spec.border
+  ctx.beginPath()
+  ctx.moveTo(0, h * 0.62)
+  ctx.lineTo(w, h * 0.34)
+  ctx.lineTo(w, h * 0.58)
+  ctx.lineTo(0, h * 0.86)
+  ctx.closePath()
+  ctx.fill()
+  // Stylized geometric cyber helmet / visor emblem
+  ctx.save()
+  ctx.translate(w * 0.5, h * 0.42)
+  ctx.fillStyle = '#0d1424'
+  ctx.beginPath()
+  ctx.moveTo(-w * 0.24, -h * 0.14)
+  ctx.lineTo(w * 0.24, -h * 0.14)
+  ctx.lineTo(w * 0.18, h * 0.16)
+  ctx.lineTo(-w * 0.18, h * 0.16)
+  ctx.closePath()
+  ctx.fill()
+  ctx.fillStyle = spec.fg
+  ctx.shadowColor = spec.fg
+  ctx.shadowBlur = 16
+  ctx.fillRect(-w * 0.19, -h * 0.05, w * 0.38, h * 0.08)
+  ctx.restore()
+  ctx.save()
+  ctx.textAlign = 'center'
+  ctx.fillStyle = '#ffffff'
+  ctx.font = `900 ${Math.round(w * 0.18)}px system-ui, sans-serif`
+  ctx.fillText(spec.text, w / 2, h * 0.18)
+  if (spec.subtext) {
+    ctx.fillStyle = '#ffe868'
+    ctx.font = `800 ${Math.round(w * 0.10)}px monospace`
+    ctx.fillText(spec.subtext, w / 2, h * 0.90)
+  }
+  ctx.restore()
+  drawCornerBrackets(ctx, w, h, spec.fg)
+  drawLightboxSheen(ctx, w, h)
+  drawScanlines(ctx, w, h, 0.12)
+}
+
 function makeSignTexture(spec: RouteDecalSpec): CanvasTexture {
   const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = Math.max(128, Math.round(512 * (spec.size[1] / spec.size[0])))
+  const aspect = spec.size[1] / spec.size[0]
+  if (aspect > 1.2) {
+    canvas.height = 512
+    canvas.width = Math.max(128, Math.round(512 / aspect))
+  } else {
+    canvas.width = 512
+    canvas.height = Math.max(128, Math.round(512 * aspect))
+  }
   const ctx = canvas.getContext('2d')!
   const w = canvas.width
   const h = canvas.height
@@ -394,16 +560,27 @@ function makeSignTexture(spec: RouteDecalSpec): CanvasTexture {
     drawHoloMap(ctx, w, h, spec)
   } else if (style === 'neon-kanji') {
     drawNeonKanji(ctx, w, h, spec)
+  } else if (style === 'blade-vertical') {
+    drawBladeVertical(ctx, w, h, spec)
+  } else if (style === 'holo-koi') {
+    drawHoloKoi(ctx, w, h, spec)
+  } else if (style === 'poster-cyber') {
+    drawPosterCyber(ctx, w, h, spec)
   } else if (style === 'ad-sneaker') {
     drawAdSneaker(ctx, w, h, spec)
+    drawLightboxSheen(ctx, w, h)
   } else if (style === 'ad-blaster') {
     drawAdBlaster(ctx, w, h, spec)
+    drawLightboxSheen(ctx, w, h)
   } else if (style === 'ad-soda') {
     drawAdSoda(ctx, w, h, spec)
+    drawLightboxSheen(ctx, w, h)
   } else if (style === 'ad-ramen') {
     drawAdRamen(ctx, w, h, spec)
+    drawLightboxSheen(ctx, w, h)
   } else if (style === 'ad-phone') {
     drawAdPhone(ctx, w, h, spec)
+    drawLightboxSheen(ctx, w, h)
   } else if (style === 'vending-cat') {
     drawVendingCat(ctx, w, h, spec)
   } else {
@@ -443,6 +620,7 @@ function makeSignTexture(spec: RouteDecalSpec): CanvasTexture {
     }
     ctx.restore()
     drawCornerBrackets(ctx, w, h, spec.fg)
+    drawLightboxSheen(ctx, w, h)
     drawScanlines(ctx, w, h, 0.12)
   }
 
@@ -455,7 +633,7 @@ function makeSignTexture(spec: RouteDecalSpec): CanvasTexture {
 function SignDecal({ spec }: { spec: RouteDecalSpec }) {
   const texture = useMemo(() => makeSignTexture(spec), [spec])
   useEffect(() => () => texture.dispose(), [texture])
-  const additiveHolo = spec.style === 'holo-map' || spec.style === 'neon-kanji'
+  const additiveHolo = spec.style === 'holo-map' || spec.style === 'neon-kanji' || spec.style === 'holo-koi'
   return (
     <mesh position={[...spec.position]} rotation={[0, spec.rotationY, 0]}>
       <planeGeometry args={[spec.size[0], spec.size[1]]} />

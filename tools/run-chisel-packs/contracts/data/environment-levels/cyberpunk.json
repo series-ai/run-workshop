@@ -2711,6 +2711,43 @@
           8.2
         ],
         "rotationY": -1.570796
+      },
+      {
+        "id": "prop_cyberpunk_env_holo_sail",
+        "position": [
+          -1.8,
+          2.1,
+          5.35
+        ],
+        "rotationY": -1.570796
+      },
+      {
+        "id": "prop_cyberpunk_env_holo_sail",
+        "position": [
+          1.4,
+          1.95,
+          10.65
+        ],
+        "rotationY": 1.570796
+      },
+      {
+        "id": "prop_cyberpunk_env_sky_traffic_stream",
+        "position": [
+          14,
+          5.8,
+          8
+        ],
+        "rotationY": 1.570796
+      },
+      {
+        "id": "prop_cyberpunk_env_struct_tower_ring",
+        "position": [
+          22,
+          0,
+          7.6
+        ],
+        "rotationY": -1.570796,
+        "backdrop": true
       }
     ],
     "view": [
@@ -11890,11 +11927,11 @@
       {
         "id": "prop_cyberpunk_env_sky_food_truck",
         "position": [
-          1.45,
-          3.35,
-          10.6
+          1.75,
+          2.55,
+          11.2
         ],
-        "rotationY": -2.35
+        "rotationY": -2.45
       },
       {
         "id": "prop_cyberpunk_env_sky_coupe",
