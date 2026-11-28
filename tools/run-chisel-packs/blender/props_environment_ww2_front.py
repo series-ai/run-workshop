@@ -34,7 +34,8 @@ def jitter(i, scale=1.0):
 
 
 def bag(p, x, y, z, length=0.58, yaw=0.0, region='skin', ao=0.0):
-    p.box((x, y + 0.09, z), (length, 0.18, 0.34), region, right=V(cos(yaw), 0, -sin(yaw)), taper=(0.9, 0.78), ao=ao)
+    p.box((x, y + 0.095, z), (length, 0.19, 0.36), region, right=V(cos(yaw), 0, -sin(yaw)),
+          taper=(0.86, 0.74), bevel=0.042, corner=0.055, ao=ao)
 
 
 def rod(p, a, b, radius, region, n=4, ao=0.0, caps=True):

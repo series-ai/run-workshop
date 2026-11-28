@@ -2988,10 +2988,11 @@
             "eye": "#537681"
           },
           "prop_ww2_env_strand_porch": {
-            "skin": "#c4b692",
-            "primary": "#566156",
-            "metal": "#928d78",
-            "accent": "#db9b50"
+            "skin": "#a9a292",
+            "primary": "#4c5250",
+            "metal": "#5a6062",
+            "accent": "#db9b50",
+            "secondary": "#52493e"
           },
           "prop_ww2_env_gravel_yard": {
             "skin": "#b5a990",
@@ -3833,53 +3834,53 @@
           },
           "prop_ww2_env_road_lane": {
             "eye": "#4b575b",
-            "secondary": "#655d4e",
-            "skin": "#827b6d"
+            "secondary": "#726b5d",
+            "skin": "#847e70"
           },
           "prop_ww2_env_road_grade": {
             "eye": "#4b575b",
-            "secondary": "#655d4e",
-            "skin": "#827b6d"
+            "secondary": "#726b5d",
+            "skin": "#847e70"
           },
           "prop_ww2_env_road_tee": {
             "eye": "#4b575b",
-            "secondary": "#655d4e",
-            "skin": "#827b6d"
+            "secondary": "#726b5d",
+            "skin": "#847e70"
           },
           "prop_ww2_env_road_cross": {
             "eye": "#4b575b",
-            "secondary": "#655d4e",
-            "skin": "#827b6d"
+            "secondary": "#726b5d",
+            "skin": "#847e70"
           },
           "prop_ww2_env_road_layby": {
             "eye": "#4b575b",
-            "secondary": "#655d4e",
-            "skin": "#827b6d"
+            "secondary": "#726b5d",
+            "skin": "#847e70"
           },
           "prop_ww2_env_road_verge": {
             "eye": "#4b575b",
-            "secondary": "#655d4e",
-            "skin": "#827b6d"
+            "secondary": "#726b5d",
+            "skin": "#847e70"
           },
           "prop_ww2_env_road_bend": {
             "eye": "#4b575b",
-            "secondary": "#655d4e",
-            "skin": "#827b6d"
+            "secondary": "#726b5d",
+            "skin": "#847e70"
           },
           "prop_ww2_env_road_lane_shelled": {
-            "eye": "#4b575b",
-            "secondary": "#6a5539",
-            "skin": "#a39271"
+            "eye": "#46525a",
+            "secondary": "#716a5c",
+            "skin": "#847e70"
           },
           "prop_ww2_env_road_lane_mud": {
             "eye": "#46525a",
-            "secondary": "#5e4a33",
-            "skin": "#8f7f5f"
+            "secondary": "#716a5c",
+            "skin": "#847e70"
           },
           "prop_ww2_env_road_tee_mud": {
             "eye": "#46525a",
-            "secondary": "#5e4a33",
-            "skin": "#8f7f5f"
+            "secondary": "#716a5c",
+            "skin": "#847e70"
           },
           "prop_ww2_env_ridge_backdrop": {
             "hair": "#6c7d55",
@@ -4368,10 +4369,10 @@
             "metal": "#3a3836"
           },
           "prop_ww2_env_smoke_column": {
-            "hair": "#55524e",
-            "secondary": "#6c6965",
-            "skin": "#8a8782",
-            "primary": "#a9a6a0"
+            "hair": "#7a8084",
+            "secondary": "#90969a",
+            "skin": "#a5acaf",
+            "primary": "#b7bfc3"
           },
           "prop_ww2_env_smoulder_rubble": {
             "hair": "#3b342e",
@@ -4707,6 +4708,24 @@
             "accent": "#8a6a3a",
             "eye": "#5d6f78",
             "hair": "#e8e2d2"
+          },
+          "prop_ww2_env_passage_bench": {
+            "skin": "#9b9688",
+            "primary": "#4f5452",
+            "secondary": "#4d463c",
+            "metal": "#585e60"
+          },
+          "prop_ww2_env_passage_covered": {
+            "skin": "#9b9688",
+            "primary": "#4f5452",
+            "secondary": "#4d463c",
+            "metal": "#585e60"
+          },
+          "prop_ww2_env_passage_straight": {
+            "skin": "#9b9688",
+            "primary": "#4f5452",
+            "secondary": "#4d463c",
+            "metal": "#585e60"
           }
         }
       },

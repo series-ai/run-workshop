@@ -848,14 +848,13 @@ def smoke_plume(p):
     ]
     for i, (x, y, z, r) in enumerate(puffs):
         t = y / 9.2
-        # Soot is matte: gentle progression from charcoal base to pale ash head without alternating dark stripes.
         if t < 0.28:
             regions = ('hair', 'secondary')
         elif t < 0.58:
             regions = ('secondary', 'skin')
         else:
             regions = ('skin', 'primary')
-        blob(p, V(x, y, z), r * 1.15, regions, i * 5 + 2, squash=0.95, n=6, ao=0.02 + 0.08 * t,
+        blob(p, V(x, y, z), r * 1.12, regions, i * 5 + 2, squash=0.92, n=8, ao=0.04 + 0.08 * t,
              lean=V(0.35 * t, 0, 0))
 
 
@@ -891,18 +890,16 @@ def wreck_fire(p):
         r = 0.32 + 0.52 * ((i * 4) % 9) / 8
         p.prism(V(r * cos(a), 0.06, r * 0.85 * sin(a)), V(r * cos(a), 0.22, r * 0.85 * sin(a)), 0.08, 0.02, 3,
                 'accent' if i % 2 else 'eye', up=X, ao=0.14)
-    # Sleek, jagged multi-blade flames instead of a single wide orange cone.
-    outer = ((0.0, 0.0, 1.55, 0.28, (0.28, 0.06)), (-0.42, 0.22, 1.15, 0.22, (0.32, -0.14)),
-             (0.42, -0.18, 1.28, 0.24, (-0.06, 0.20)), (0.14, 0.42, 0.92, 0.19, (0.14, -0.22)),
-             (-0.28, -0.36, 1.05, 0.20, (0.24, 0.22)), (0.56, 0.28, 0.72, 0.16, (-0.18, -0.12)),
-             (-0.56, -0.06, 0.78, 0.17, (0.34, 0.04)))
+    # Sleek, jagged multi-blade flames (translucent volumetric smoke in stage-atmosphere handles the soot above).
+    outer = ((0.0, 0.0, 1.48, 0.21, (0.30, 0.08)), (-0.42, 0.22, 1.12, 0.17, (0.34, -0.14)),
+             (0.42, -0.18, 1.24, 0.18, (-0.08, 0.22)), (0.14, 0.42, 0.88, 0.15, (0.16, -0.24)),
+             (-0.28, -0.36, 1.02, 0.16, (0.26, 0.24)), (0.56, 0.28, 0.72, 0.13, (-0.20, -0.14)),
+             (-0.56, -0.06, 0.78, 0.14, (0.36, 0.05)), (0.24, 0.22, 0.96, 0.14, (0.18, 0.16)),
+             (-0.18, 0.34, 0.86, 0.13, (-0.16, 0.22)))
     for i, (x, z, h, r, lean) in enumerate(outer):
-        flame_tongue(p, (x, 0.08, z), h, r, lean, i * 7 + 1, ('skin', 'accent'), 0.12 - 0.02 * i)
-    for i, (x, z, h, r) in enumerate(((0.04, 0.04, 0.95, 0.18), (-0.18, -0.10, 0.68, 0.14), (0.24, 0.16, 0.62, 0.14))):
-        flame_tongue(p, (x, 0.10, z), h, r, (0.14, 0.04), i * 5 + 40, ('accent', 'eye'), 0.22)
-    # Dark soot puffs curling above the flame tips.
-    for i, (x, y, z, r) in enumerate(((0.18, 1.75, 0.06, 0.42), (0.48, 2.25, -0.08, 0.54), (0.85, 2.85, 0.12, 0.64))):
-        blob(p, V(x, y, z), r, ('hair', 'metal'), 90 + i * 7, squash=0.86, n=6, ao=-0.04 + 0.04 * i)
+        flame_tongue(p, (x, 0.08, z), h, r, lean, i * 7 + 1, ('skin', 'accent'), 0.12 - 0.015 * i)
+    for i, (x, z, h, r) in enumerate(((0.04, 0.04, 0.92, 0.14), (-0.18, -0.10, 0.68, 0.11), (0.24, 0.16, 0.62, 0.11))):
+        flame_tongue(p, (x, 0.10, z), h, r, (0.16, 0.05), i * 5 + 40, ('accent', 'eye'), 0.24)
 
 
 # ---- Vehicles -----------------------------------------------------------------------------

@@ -1727,6 +1727,24 @@
           "text": "FIELD HQ",
           "subtext": "SECTOR 4 COMMAND",
           "fg": "#eee6d4"
+        },
+        {
+          "id": "alderwick-coiffeur",
+          "position": [
+            -20.5,
+            3.35,
+            3.05
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            1.85,
+            0.48
+          ],
+          "bg": "#d4ac3c",
+          "border": "#382a18",
+          "text": "EFFWAREN",
+          "subtext": "COIFFEUR · TABAC",
+          "fg": "#1e2438"
         }
       ]
     },
@@ -1840,6 +1858,24 @@
           "text": "PHARMACIE",
           "subtext": "DROGUERIE",
           "fg": "#24302a"
+        },
+        {
+          "id": "kestrel-abendessen",
+          "position": [
+            -18.12,
+            3.25,
+            -16.1
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            2.1,
+            0.56
+          ],
+          "bg": "#d6ae38",
+          "border": "#3a2c18",
+          "text": "ABENDESSEN",
+          "subtext": "GASTHAUS · WEIN",
+          "fg": "#1b2640"
         }
       ]
     },
