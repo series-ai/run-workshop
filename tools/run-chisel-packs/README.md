@@ -100,7 +100,7 @@ The report names each failing route as `<pack>/<layout>/<route>` and the piece t
 
 Each pack has a light map in `contracts/data/lights/<pack>.json` (schema: `contracts/lightMap.ts`). It names the props that are light sources. Every placement of a mapped prop gets its light on the Context Stage, in the overview and in the route view, so a layout needs no light entries.
 
-- `emissive`: the palette region that emits light (for example `eye` on a sign face) and its `strength`. The shader adds the region color times the strength to the lit color. The region also skips tone mapping, so a saturated sign keeps its hue.
+- `emissive`: the palette region (or up to 2 regions via `emissive` + `secondaryEmissive`) that emits light (for example `eye` on a sign face and `accent` on a neon trim bar) and its `strength`. The shader adds the region color times the strength to the lit color. Emissive regions also skip tone mapping, so saturated neon signs keep their hue.
 - `halos`: up to 4 soft halos. Each has a `kind`, an `offset` in prop space (meters, +Y up, the prop faces +Z), an sRGB `color`, a `radius` in meters, and a peak `intensity`. A `glow` halo turns to face the camera: use it for a lamp, flame, sign, or crystal. A `floor` halo is a pool of light that faces up: put it 0.02 m above the floor it lights. A `wall` halo is a pool in the prop XY plane that faces the prop +Z direction.
 - `gain`: multiplies every halo intensity and emissive strength of the pack. The day packs (Medieval, WW2, Sim) keep it low, so the lights tint a sunlit scene and do not wash it out. The night packs (Cyberpunk, Monsters) keep it near 1 or higher.
 
