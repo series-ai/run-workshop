@@ -102,6 +102,15 @@ const STRATAGEM_PATHS: Record<StratagemId, ReactNode> = {
       <path d="M2 18h16M5 2.5 7.5 1M12 4.5 14.5 3" {...S} strokeWidth={1.3} />
     </>
   ),
+  'hellbomb-nuke': (
+    <>
+      <circle cx="10" cy="10" r="2.2" fill="currentColor" stroke="none" />
+      <path d="M10 1.8 13.4 7.5H6.6z" fill="currentColor" stroke="none" />
+      <path d="M2.6 14.2 8.2 11.4 5.4 17z" fill="currentColor" stroke="none" />
+      <path d="M17.4 14.2 11.8 11.4 14.6 17z" fill="currentColor" stroke="none" />
+      <circle cx="10" cy="10" r="8.2" {...S} strokeWidth={1.1} strokeDasharray="2.2 1.6" />
+    </>
+  ),
 }
 
 export function StratagemIcon({ id, size = 20, className }: { readonly id: StratagemId; readonly size?: number; readonly className?: string }) {

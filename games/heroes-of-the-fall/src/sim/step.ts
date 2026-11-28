@@ -61,8 +61,10 @@ export interface HeroesFallInput {
   /** Tap-to-march Hero Commander destination in world px (-1 = no new order) */
   readonly moveX: number
   readonly moveY: number
-  /** Helldivers Stratagem slot played this frame (0 = none, 1..4 = loadout, 5 = map bonus SEAF) */
+  /** Loadout Stratagem slot played this frame (0 = none, 1..4 = loadout, 5 = legacy SEAF alias) */
   readonly playCardSlot: 0 | 1 | 2 | 3 | 4 | 5
+  /** Targeted Special Stratagem played this frame (mission-granted or location-specific, e.g. seaf-barrage, hellbomb-nuke) */
+  readonly playSpecialId?: StratagemId | ''
   readonly targetX: number
   readonly targetY: number
   /** Trigger manual Strike Wing (Eagle) Rearm early during a lull */
@@ -75,6 +77,7 @@ export const EMPTY_INPUT: HeroesFallInput = {
   moveX: -1,
   moveY: -1,
   playCardSlot: 0,
+  playSpecialId: '',
   targetX: 0,
   targetY: 0,
   rearmWing: false,
@@ -307,12 +310,13 @@ export interface HeroProximityInfo {
   readonly nearSeaf: boolean
   readonly nearRefinery: boolean
   readonly nearDownedNode: boolean
+  readonly nearMonolith: { readonly id: number; readonly x: number; readonly y: number; readonly radiusPx: number } | null
   readonly harvestersAlive: number
   readonly harvestersMax: number
 }
 
 export function getHeroProximityInfo(
-  state: Pick<HeroesFallState, 'seats' | 'units' | 'seafUnlocked'>,
+  state: Pick<HeroesFallState, 'seats' | 'units' | 'structures' | 'seafUnlocked'>,
   sector: GeneratedSector,
 ): HeroProximityInfo {
   const seat0 = state.seats[0]
@@ -324,6 +328,7 @@ export function getHeroProximityInfo(
       nearSeaf: false,
       nearRefinery: false,
       nearDownedNode: false,
+      nearMonolith: null,
       harvestersAlive: harvesters.length,
       harvestersMax,
     }
@@ -337,13 +342,182 @@ export function getHeroProximityInfo(
     const hasHarv = harvesters.some((h) => h.homeNodeIndex === idx)
     return !hasHarv && nearPt(node.x, node.y, 48)
   })
+  const hellbombZoneR = STRATAGEM_BY_ID['hellbomb-nuke'].locationRadiusPx ?? 72
+  let nearMonolith: HeroProximityInfo['nearMonolith'] = null
+  let bestMonoDist = hellbombZoneR * hellbombZoneR + 1
+  for (const st of state.structures) {
+    if (st.kind !== 'monolith' || st.destroyed) continue
+    const d2 = (hx - st.x) * (hx - st.x) + (hy - st.y) * (hy - st.y)
+    if (d2 <= hellbombZoneR * hellbombZoneR && d2 < bestMonoDist) {
+      bestMonoDist = d2
+      nearMonolith = { id: st.id, x: st.x, y: st.y, radiusPx: hellbombZoneR }
+    }
+  }
   return {
     nearSeaf,
     nearRefinery,
     nearDownedNode,
+    nearMonolith,
     harvestersAlive: harvesters.length,
     harvestersMax,
   }
+}
+
+export type SpecialStratagemSource = 'stratagem' | 'mission' | 'location'
+
+export type SpecialStratagemSlot =
+  | {
+      readonly id: string
+      readonly kind: 'targeted'
+      readonly stratagemId: StratagemId
+      readonly source: SpecialStratagemSource
+      readonly sourceTag: string
+      readonly hotkey: string
+      readonly ready: boolean
+      readonly cooldownTicks: number
+      readonly cooldownTotal: number
+      readonly usesLeft: number | null
+      readonly zoneAnchor?: { readonly x: number; readonly y: number; readonly radiusPx: number; readonly label: string }
+    }
+  | {
+      readonly id: 'eagle-rearm' | 'activate-seaf' | 'rebuild-harvester'
+      readonly kind: 'instant'
+      readonly source: SpecialStratagemSource
+      readonly sourceTag: string
+      readonly title: string
+      readonly shortName: string
+      readonly summary: string
+      readonly accentColor: string
+      readonly hotkey: string
+      readonly ready: boolean
+      readonly activeTicks: number
+      readonly activeTotal: number
+      readonly costLabel?: string
+      readonly action: { readonly type: 'rearm' } | { readonly type: 'redeem'; readonly redeemAction: RedeemActionId }
+    }
+
+/**
+ * Resolves all active non-loadout Special Stratagems for Player 1:
+ * - Location-specific (e.g. Monolith Hellbomb ONLY while inside a Monolith zone, SEAF Uplink at SEAF Site, Call Harvester at empty Deposit)
+ * - Mission-granted (e.g. SEAF Heavy Barrage unlocked for the level)
+ * - Stratagem-granted (e.g. Eagle Rearm added when an Eagle Strike Wing card has spent sorties or is rearming)
+ */
+export function getSpecialStratagems(
+  state: Pick<HeroesFallState, 'seats' | 'units' | 'structures' | 'seafUnlocked' | 'salvage'>,
+  sector: GeneratedSector,
+): readonly SpecialStratagemSlot[] {
+  const seat0 = state.seats[0]
+  if (!seat0) return []
+  const prox = getHeroProximityInfo(state, sector)
+  const specials: SpecialStratagemSlot[] = []
+
+  // 1. Location-specific: Monolith Hellbomb (ONLY while Hero stands inside an active Monolith zone!)
+  if (prox.nearMonolith) {
+    const def = STRATAGEM_BY_ID['hellbomb-nuke']
+    const cd = seat0.cardCooldowns['hellbomb-nuke'] ?? 0
+    specials.push({
+      id: 'special-hellbomb',
+      kind: 'targeted',
+      stratagemId: 'hellbomb-nuke',
+      source: 'location',
+      sourceTag: 'ZONE',
+      hotkey: 'F',
+      ready: cd <= 0,
+      cooldownTicks: cd,
+      cooldownTotal: def.cooldownTicks,
+      usesLeft: null,
+      zoneAnchor: {
+        x: prox.nearMonolith.x,
+        y: prox.nearMonolith.y,
+        radiusPx: prox.nearMonolith.radiusPx,
+        label: 'MONOLITH ZONE',
+      },
+    })
+  }
+
+  // 2. Location-specific: SEAF Artillery Uplink (ONLY while standing inside an unactivated SEAF site)
+  if (prox.nearSeaf) {
+    specials.push({
+      id: 'activate-seaf',
+      kind: 'instant',
+      source: 'location',
+      sourceTag: 'ZONE',
+      title: 'SEAF Uplink',
+      shortName: 'SEAF Uplink',
+      summary: 'Bring the mid-map SEAF Artillery Battery online (grants 5 siege shells).',
+      accentColor: '#ffe066',
+      hotkey: 'F',
+      ready: true,
+      activeTicks: 0,
+      activeTotal: 1,
+      costLabel: 'FREE',
+      action: { type: 'redeem', redeemAction: 'activate-seaf' },
+    })
+  }
+
+  // 3. Location-specific: Call Replacement Harvester (ONLY while standing at a deposit with no Harvester)
+  if (prox.nearDownedNode) {
+    specials.push({
+      id: 'rebuild-harvester',
+      kind: 'instant',
+      source: 'location',
+      sourceTag: 'ZONE',
+      title: 'Call Harvester',
+      shortName: 'Harvester',
+      summary: `Drop a replacement Hover-Mule Harvester at this deposit (${HARVESTER_REBUILD_COST} Salvage).`,
+      accentColor: '#8eeeff',
+      hotkey: 'G',
+      ready: state.salvage >= HARVESTER_REBUILD_COST,
+      activeTicks: 0,
+      activeTotal: 1,
+      costLabel: `${HARVESTER_REBUILD_COST}`,
+      action: { type: 'redeem', redeemAction: 'rebuild-harvester' },
+    })
+  }
+
+  // 4. Mission-granted: SEAF Heavy Barrage (persists for the level once SEAF site is activated!)
+  if (state.seafUnlocked) {
+    const def = STRATAGEM_BY_ID['seaf-barrage']
+    const uses = seat0.usesLeft['seaf-barrage'] ?? 0
+    if (uses > 0) {
+      const cd = seat0.cardCooldowns['seaf-barrage'] ?? 0
+      specials.push({
+        id: 'special-seaf',
+        kind: 'targeted',
+        stratagemId: 'seaf-barrage',
+        source: 'mission',
+        sourceTag: 'MISSION',
+        hotkey: '5',
+        ready: cd <= 0 && uses > 0,
+        cooldownTicks: cd,
+        cooldownTotal: def.cooldownTicks,
+        usesLeft: uses,
+      })
+    }
+  }
+
+  // 5. Stratagem-granted: Eagle Rearm (appears ONLY when an Eagle Strike Wing stratagem has spent charges or is rearming!)
+  const hasWing = seat0.loadout.some((sid) => Boolean(STRATAGEM_BY_ID[sid].strikeWing))
+  const canRearm = canManualRearmWing(seat0)
+  if (hasWing && (canRearm || seat0.wingRearmTicks > 0)) {
+    specials.push({
+      id: 'eagle-rearm',
+      kind: 'instant',
+      source: 'stratagem',
+      sourceTag: 'EAGLE',
+      title: 'Eagle Rearm',
+      shortName: 'Rearm',
+      summary: 'Recall Eagle Strike Wing early to refill all Eagle sorties.',
+      accentColor: '#ffd24c',
+      hotkey: 'R',
+      ready: canRearm,
+      activeTicks: seat0.wingRearmTicks,
+      activeTotal: Math.max(1, seat0.wingRearmTotal),
+      action: { type: 'rearm' },
+    })
+  }
+
+  return specials
 }
 
 export function canManualRearmWing(seat: SeatState): boolean {
@@ -1001,10 +1175,7 @@ export function stepHeroesFall(
     seafProgress = 60
     const seafDef = STRATAGEM_BY_ID['seaf-barrage']
     for (const s of seats) {
-      if (!s.loadout.includes('seaf-barrage')) {
-        s.loadout = [...s.loadout, 'seaf-barrage']
-        if (seafDef.maxUses !== null) s.usesLeft['seaf-barrage'] = seafDef.maxUses
-      }
+      if (seafDef.maxUses !== null) s.usesLeft['seaf-barrage'] = seafDef.maxUses
     }
     const seafSt = structures.find((st) => st.kind === 'seaf')
     if (seafSt) {
@@ -1147,7 +1318,7 @@ export function stepHeroesFall(
 
     // Contextual Map Redemption & Field Refinery Upgrades (Seat 0 proximity!)
     if (sIdx === 0 && inp.redeemAction) {
-      const prox = getHeroProximityInfo({ seats, units, seafUnlocked }, sector)
+      const prox = getHeroProximityInfo({ seats, units, structures, seafUnlocked }, sector)
       if (inp.redeemAction === 'activate-seaf' && prox.nearSeaf) {
         grantSeafToSquad()
       } else if (inp.redeemAction === 'rebuild-harvester' && prox.nearDownedNode && salvage >= HARVESTER_REBUILD_COST) {
@@ -1234,25 +1405,46 @@ export function stepHeroesFall(
       }
     }
 
-    // Helldivers Stratagem Beacon Throw (Zero Mana: balanced by Cooldown, Calldown, Rig-Slot, Uses & Eagle Rearm!)
-    if (inp.playCardSlot >= 1 && inp.playCardSlot <= seat.loadout.length) {
-      const slotIdx = inp.playCardSlot - 1
-      const sid = seat.loadout[slotIdx]!
-      const def = STRATAGEM_BY_ID[sid]
-      const cd = seat.cardCooldowns[sid] ?? 0
-      const uses = def.maxUses !== null ? (seat.usesLeft[sid] ?? 0) : 1
-      const wingLeft = def.strikeWing ? (seat.wingCharges[sid] ?? 0) : 1
+    // Helldivers Stratagem Beacon Throw (Loadout 1..4 OR Special Mission/Location Stratagem via playSpecialId / slot 5!)
+    const specialSid: StratagemId | null =
+      inp.playSpecialId && inp.playSpecialId.length > 0
+        ? inp.playSpecialId
+        : inp.playCardSlot === 5 && seafUnlocked
+          ? 'seaf-barrage'
+          : null
+    const loadoutSid: StratagemId | null =
+      !specialSid && inp.playCardSlot >= 1 && inp.playCardSlot <= seat.loadout.length
+        ? (seat.loadout[inp.playCardSlot - 1] ?? null)
+        : null
+    const castSid = specialSid ?? loadoutSid
+
+    if (castSid) {
+      const def = STRATAGEM_BY_ID[castSid]
+      const cd = seat.cardCooldowns[castSid] ?? 0
+      const uses = def.maxUses !== null ? (seat.usesLeft[castSid] ?? 0) : 1
+      const wingLeft = def.strikeWing ? (seat.wingCharges[castSid] ?? 0) : 1
       const wingBusy = Boolean(def.strikeWing && seat.wingRearmTicks > 0)
 
-      if (cd <= 0 && uses > 0 && wingLeft > 0 && !wingBusy) {
+      // Validate mission/location eligibility for non-loadout Special Stratagems!
+      let specialAllowed = true
+      let locationZone: { readonly x: number; readonly y: number; readonly radiusPx: number } | null = null
+      if (castSid === 'seaf-barrage') {
+        specialAllowed = seafUnlocked
+      } else if (castSid === 'hellbomb-nuke') {
+        const prox = sIdx === 0 ? getHeroProximityInfo({ seats, units, structures, seafUnlocked }, sector) : null
+        locationZone = prox?.nearMonolith ?? null
+        specialAllowed = locationZone !== null
+      }
+
+      if (specialAllowed && cd <= 0 && uses > 0 && wingLeft > 0 && !wingBusy) {
         seat.stratagemsDropped++
         if (def.maxUses !== null) {
-          seat.usesLeft[sid] = Math.max(0, uses - 1)
+          seat.usesLeft[castSid] = Math.max(0, uses - 1)
         }
         if (def.strikeWing) {
           const remCharges = Math.max(0, wingLeft - 1)
-          seat.wingCharges[sid] = remCharges
-          seat.cardCooldowns[sid] = Math.max(
+          seat.wingCharges[castSid] = remCharges
+          seat.cardCooldowns[castSid] = Math.max(
             30,
             Math.trunc((def.strikeWing.betweenUseTicks * effectiveBetweenPct) / 100),
           )
@@ -1267,12 +1459,12 @@ export function stepHeroesFall(
             seat.wingRearmTotal = rearmLen
           }
         } else {
-          seat.cardCooldowns[sid] = Math.max(60, Math.trunc((def.cooldownTicks * effectiveCdPct) / 100))
+          seat.cardCooldowns[castSid] = Math.max(60, Math.trunc((def.cooldownTicks * effectiveCdPct) / 100))
         }
 
-        // Clamp target deterministically inside Hero Commander's live Stratagem throw/summon range!
-        const throwInfo = resolveHeroThrowInfo({ seats, units, beacons }, sIdx, sector, sid)
-        const clamped = clampStratagemTarget(
+        // Clamp target deterministically inside Hero Commander's live Stratagem throw/summon range (and location zone if applicable)!
+        const throwInfo = resolveHeroThrowInfo({ seats, units, beacons }, sIdx, sector, castSid)
+        let clamped = clampStratagemTarget(
           throwInfo.originX,
           throwInfo.originY,
           inp.targetX,
@@ -1281,19 +1473,33 @@ export function stepHeroesFall(
           WORLD_W,
           WORLD_H,
         )
+        if (locationZone) {
+          clamped = clampStratagemTarget(
+            locationZone.x,
+            locationZone.y,
+            clamped.x,
+            clamped.y,
+            locationZone.radiusPx,
+            WORLD_W,
+            WORLD_H,
+          )
+        }
         const tx = clamped.x
         const ty = clamped.y
         const calldown = Math.max(15, Math.trunc((def.calldownTicks * effectiveCalldownPct) / 100))
         beacons.push({
           id: nextId++,
           seatIndex: sIdx,
-          stratagemId: sid,
+          stratagemId: castSid,
           x: tx,
           y: ty,
           ticksLeft: calldown,
           totalTicks: calldown,
           radiusPx: def.radiusPx,
         })
+        if (castSid === 'hellbomb-nuke') {
+          events.push({ kind: 'ff-warn', x: tx, y: ty - 12, text: 'HELLBOMB ARMED — CLEAR!' })
+        }
       }
     }
   }
@@ -1309,7 +1515,12 @@ export function stepHeroesFall(
     const def = STRATAGEM_BY_ID[b.stratagemId]
     const seat = seats[b.seatIndex]
 
-    if (b.stratagemId === 'micro-nova' || b.stratagemId === 'cluster-airburst' || b.stratagemId === 'seaf-barrage') {
+    if (
+      b.stratagemId === 'micro-nova' ||
+      b.stratagemId === 'cluster-airburst' ||
+      b.stratagemId === 'seaf-barrage' ||
+      b.stratagemId === 'hellbomb-nuke'
+    ) {
       const r2 = def.radiusPx * def.radiusPx
       pushDecal(b.stratagemId === 'cluster-airburst' ? 'crater-sm' : 'crater-lg', b.x, b.y)
       events.push({
@@ -1317,6 +1528,7 @@ export function stepHeroesFall(
         x: b.x,
         y: b.y,
         radius: def.radiusPx,
+        ...(b.stratagemId === 'hellbomb-nuke' ? { text: 'HELLBOMB DETONATED!' } : {}),
       })
 
       for (const u of units) {

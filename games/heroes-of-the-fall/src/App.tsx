@@ -3,7 +3,13 @@ import { loadHotfCatalog, type HotfCatalog, type PlanetThemeId } from './catalog
 import { BattleCanvas, type DragTargetPreview } from './render/BattleCanvas'
 import { createHotfSyncplaySession, type HotfSyncplaySession } from './sim/runtime'
 import { generateSectorMap } from './sim/sectorGen'
-import { EMPTY_INPUT, type HeroesFallInput, type HeroesFallState, type RedeemActionId } from './sim/step'
+import {
+  EMPTY_INPUT,
+  getSpecialStratagems,
+  type HeroesFallInput,
+  type HeroesFallState,
+  type RedeemActionId,
+} from './sim/step'
 import { SIM_TICK_RATE, type HeroChassisId, type PassiveModId, type StratagemId } from './sim/stratagems'
 import { HudOverlay } from './ui/HudOverlay'
 import { hasSeenTutorial, markTutorialSeen, TUTORIAL_STEP_COUNT } from './ui/TutorialOverlay'
@@ -18,6 +24,7 @@ export function App() {
   const [paused, setPaused] = useState(false)
   const [zoom, setZoom] = useState<number>(() => (typeof window !== 'undefined' && window.innerWidth < 640 ? 1.5 : 2))
   const [armedSlot, setArmedSlot] = useState<number | null>(null)
+  const [armedSpecialId, setArmedSpecialId] = useState<StratagemId | null>(null)
   const [dragPreview, setDragPreview] = useState<DragTargetPreview | null>(null)
   const [hudState, setHudState] = useState<HeroesFallState | null>(null)
   const [tutorialStep, setTutorialStep] = useState<number | null>(null)
@@ -93,6 +100,7 @@ export function App() {
     stateRef.current = init
     setHudState(init)
     setArmedSlot(null)
+    setArmedSpecialId(null)
     setDragPreview(null)
     cameraRef.current.x = sector.dropzone.x + 28
     cameraRef.current.y = sector.dropzone.y
@@ -114,19 +122,35 @@ export function App() {
     return () => window.clearInterval(iv)
   }, [])
 
-  // Keyboard 1-5 shortcuts for Helldivers Stratagems + R for Strike Wing Rearm
+  // Keyboard 1-4 loadout shortcuts + Special Stratagem hotkeys (5 = SEAF, R = Eagle Rearm, F/G = Zone Specials)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key >= '1' && e.key <= '5') {
+      if (e.key >= '1' && e.key <= '4') {
         const idx = Number(e.key) - 1
         const loadoutLen = stateRef.current?.seats[0]?.loadout.length ?? 4
         if (idx < loadoutLen) {
+          setArmedSpecialId(null)
           setArmedSlot((prev) => (prev === idx ? null : idx))
         }
-      } else if (e.key === 'r' || e.key === 'R') {
-        pendingInputRef.current = { ...pendingInputRef.current, rearmWing: true }
+      } else if (e.key === '5' || e.key === 'f' || e.key === 'F' || e.key === 'g' || e.key === 'G' || e.key === 'r' || e.key === 'R') {
+        const st = stateRef.current
+        if (!st || !sector) return
+        const upper = e.key.toUpperCase()
+        const match = getSpecialStratagems(st, sector).find((sp) => sp.hotkey === upper)
+        if (!match || !match.ready) return
+        if (match.kind === 'instant') {
+          if (match.action.type === 'rearm') {
+            pendingInputRef.current = { ...pendingInputRef.current, rearmWing: true }
+          } else {
+            pendingInputRef.current = { ...pendingInputRef.current, redeemAction: match.action.redeemAction }
+          }
+        } else {
+          setArmedSlot(null)
+          setArmedSpecialId((prev) => (prev === match.stratagemId ? null : match.stratagemId))
+        }
       } else if (e.key === 'Escape') {
         setArmedSlot(null)
+        setArmedSpecialId(null)
         setDragPreview(null)
       } else if (e.key === ' ') {
         e.preventDefault()
@@ -135,7 +159,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [sector])
 
   const handleRearmWing = useCallback(() => {
     pendingInputRef.current = { ...pendingInputRef.current, rearmWing: true }
@@ -149,16 +173,36 @@ export function App() {
     pendingInputRef.current = {
       ...pendingInputRef.current,
       playCardSlot: (slotIdx + 1) as 1 | 2 | 3 | 4 | 5,
+      playSpecialId: '',
       targetX: Math.round(wx),
       targetY: Math.round(wy),
     }
     setArmedSlot(null)
+    setArmedSpecialId(null)
+    setDragPreview(null)
+    completeTutorialAction(1)
+  }, [completeTutorialAction])
+
+  const issueSpecialPlay = useCallback((stratagemId: StratagemId, wx: number, wy: number) => {
+    pendingInputRef.current = {
+      ...pendingInputRef.current,
+      playCardSlot: 0,
+      playSpecialId: stratagemId,
+      targetX: Math.round(wx),
+      targetY: Math.round(wy),
+    }
+    setArmedSlot(null)
+    setArmedSpecialId(null)
     setDragPreview(null)
     completeTutorialAction(1)
   }, [completeTutorialAction])
 
   const handleTapWorld = useCallback(
     (wx: number, wy: number) => {
+      if (armedSpecialId !== null) {
+        issueSpecialPlay(armedSpecialId, wx, wy)
+        return
+      }
       if (armedSlot !== null) {
         issueCardPlay(armedSlot, wx, wy)
         return
@@ -170,10 +214,10 @@ export function App() {
       }
       completeTutorialAction(0)
     },
-    [armedSlot, issueCardPlay, completeTutorialAction],
+    [armedSpecialId, armedSlot, issueSpecialPlay, issueCardPlay, completeTutorialAction],
   )
 
-  // Clash Royale-style Drag-and-Drop directly from a Stratagem Card onto the Battlefield!
+  // Drag-and-Drop directly from a Loadout Card onto the Battlefield!
   const handleStartCardDrag = useCallback(
     (slotIdx: number, stratagemId: StratagemId, startEvt: React.PointerEvent) => {
       const startX = startEvt.clientX
@@ -184,6 +228,7 @@ export function App() {
         if (!dragged && Math.hypot(e.clientX - startX, e.clientY - startY) > 6) {
           dragged = true
           setArmedSlot(null)
+          setArmedSpecialId(null)
         }
         if (!dragged) return
         const pt = screenToWorldRef.current(e.clientX, e.clientY)
@@ -213,6 +258,54 @@ export function App() {
       window.addEventListener('pointercancel', onUp)
     },
     [issueCardPlay],
+  )
+
+  // Drag-and-Drop directly from a Targeted Special Stratagem (e.g. Monolith Hellbomb, SEAF Shell) onto the Battlefield!
+  const handleStartSpecialDrag = useCallback(
+    (
+      specialId: string,
+      stratagemId: StratagemId,
+      zoneAnchor: DragTargetPreview['zoneAnchor'],
+      startEvt: React.PointerEvent,
+    ) => {
+      const startX = startEvt.clientX
+      const startY = startEvt.clientY
+      let dragged = false
+
+      const onMove = (e: PointerEvent) => {
+        if (!dragged && Math.hypot(e.clientX - startX, e.clientY - startY) > 6) {
+          dragged = true
+          setArmedSlot(null)
+          setArmedSpecialId(null)
+        }
+        if (!dragged) return
+        const pt = screenToWorldRef.current(e.clientX, e.clientY)
+        if (pt) {
+          setDragPreview({ slotIndex: null, specialId, stratagemId, worldX: pt.x, worldY: pt.y, zoneAnchor })
+        } else {
+          setDragPreview(null)
+        }
+      }
+
+      const onUp = (e: PointerEvent) => {
+        window.removeEventListener('pointermove', onMove)
+        window.removeEventListener('pointerup', onUp)
+        window.removeEventListener('pointercancel', onUp)
+        if (dragged) {
+          const pt = screenToWorldRef.current(e.clientX, e.clientY)
+          if (pt) {
+            issueSpecialPlay(stratagemId, pt.x, pt.y)
+          } else {
+            setDragPreview(null)
+          }
+        }
+      }
+
+      window.addEventListener('pointermove', onMove)
+      window.addEventListener('pointerup', onUp)
+      window.addEventListener('pointercancel', onUp)
+    },
+    [issueSpecialPlay],
   )
 
   const handlePeekMinimap = useCallback((wx: number, wy: number) => {
@@ -264,6 +357,7 @@ export function App() {
         paused={paused}
         zoom={zoom}
         armedSlot={armedSlot}
+        armedSpecialId={armedSpecialId}
         dragPreview={dragPreview}
         tutorialStep={tutorialStep}
         onSelectTheme={setTheme}
@@ -272,8 +366,16 @@ export function App() {
         onTogglePause={() => setPaused((p) => !p)}
         onCycleZoom={() => setZoom((z) => (z === 1.5 ? 2 : z === 2 ? 3 : 1.5))}
         onRestart={() => setSeed((s) => s + 1)}
-        onArmSlot={setArmedSlot}
+        onArmSlot={(slot) => {
+          setArmedSpecialId(null)
+          setArmedSlot(slot)
+        }}
+        onArmSpecial={(sid) => {
+          setArmedSlot(null)
+          setArmedSpecialId(sid)
+        }}
         onStartCardDrag={handleStartCardDrag}
+        onStartSpecialDrag={handleStartSpecialDrag}
         onRearmWing={handleRearmWing}
         onRedeemAction={handleRedeemAction}
         onPeekMinimap={handlePeekMinimap}

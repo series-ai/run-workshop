@@ -7,6 +7,7 @@ import {
   canManualRearmWing,
   createInitialGameState,
   EMPTY_INPUT,
+  getSpecialStratagems,
   isPassiveSlotOccupied,
   resolveHeroThrowInfo,
   stepHeroesFall,
@@ -118,20 +119,50 @@ describe('Heroes of the Fall — Zero-Mana Helldivers Stratagems, Harvesters, SE
     expect(st.totalHarvested).toBeGreaterThan(0)
     expect(st.salvage).toBeGreaterThan(20)
 
-    // Walk Hero to SEAF Battery & redeem SEAF Artillery -> unlocks 5th Stratagem slot ('seaf-barrage', 5 uses)!
+    // Walk Hero to SEAF Battery & redeem SEAF Artillery -> unlocks Mission Special Stratagem ('seaf-barrage', 5 uses) without mutating the 4-card loadout!
     const heroIdx = st.units.findIndex((u) => u.kind === 'hero')
     const movedUnits = st.units.map((u, idx) =>
       idx === heroIdx ? { ...u, xFx: sector.seafBattery.x * 256, yFx: sector.seafBattery.y * 256 } : u,
     )
     st = { ...st, units: movedUnits }
+    expect(getSpecialStratagems(st, sector).some((sp) => sp.id === 'activate-seaf' && sp.source === 'location')).toBe(true)
     st = stepHeroesFall(st, [{ ...EMPTY_INPUT, redeemAction: 'activate-seaf' }], sector)
     expect(st.seafUnlocked).toBe(true)
-    expect(st.seats[0]!.loadout[4]).toBe('seaf-barrage')
+    expect(st.seats[0]!.loadout.length).toBe(4)
     expect(st.seats[0]!.usesLeft['seaf-barrage']).toBe(5)
+    expect(getSpecialStratagems(st, sector).some((sp) => sp.kind === 'targeted' && sp.stratagemId === 'seaf-barrage' && sp.source === 'mission')).toBe(true)
+
+    // Location-specific Monolith Hellbomb: unavailable at SEAF site, appears ONLY when Hero stands inside an active Monolith zone!
+    expect(getSpecialStratagems(st, sector).some((sp) => sp.kind === 'targeted' && sp.stratagemId === 'hellbomb-nuke')).toBe(false)
+    const mono = st.structures.find((s) => s.kind === 'monolith' && !s.destroyed)!
+    st = {
+      ...st,
+      units: st.units.map((u, idx) => (idx === heroIdx ? { ...u, xFx: (mono.x - 18) * 256, yFx: mono.y * 256 } : u)),
+    }
+    const monoSpecials = getSpecialStratagems(st, sector)
+    expect(monoSpecials.some((sp) => sp.kind === 'targeted' && sp.stratagemId === 'hellbomb-nuke' && sp.source === 'location')).toBe(true)
+    st = stepHeroesFall(
+      st,
+      [{ ...EMPTY_INPUT, playSpecialId: 'hellbomb-nuke', targetX: mono.x, targetY: mono.y }],
+      sector,
+    )
+    expect(st.beacons.some((b) => b.stratagemId === 'hellbomb-nuke')).toBe(true)
+    // Sprint clear of the Hellbomb blast radius (classic HD2!) before detonation
+    st = {
+      ...st,
+      units: st.units.map((u, idx) =>
+        idx === heroIdx ? { ...u, xFx: sector.refineryPad.x * 256, yFx: sector.refineryPad.y * 256 } : u,
+      ),
+    }
+    const hbTicks = STRATAGEM_BY_ID['hellbomb-nuke'].calldownTicks + 2
+    for (let i = 0; i < hbTicks; i++) st = stepHeroesFall(st, [EMPTY_INPUT], sector)
+    expect(st.structures.find((s) => s.id === mono.id)?.destroyed).toBe(true)
 
     // Purchase Harvester Mk.II Field Upgrade near the Dropzone Refinery!
+    const heroIdxAfter = st.units.findIndex((u) => u.kind === 'hero')
+    expect(heroIdxAfter).toBeGreaterThanOrEqual(0)
     const refUnits = st.units.map((u, idx) =>
-      idx === heroIdx ? { ...u, xFx: sector.refineryPad.x * 256, yFx: sector.refineryPad.y * 256 } : u,
+      idx === heroIdxAfter ? { ...u, xFx: sector.refineryPad.x * 256, yFx: sector.refineryPad.y * 256 } : u,
     )
     st = { ...st, units: refUnits, salvage: 120 }
     st = stepHeroesFall(st, [{ ...EMPTY_INPUT, redeemAction: 'upgrade-harvester' }], sector)

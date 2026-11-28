@@ -24,10 +24,12 @@ import {
 import { bakeSectorTerrain } from './terrainBaker'
 
 export interface DragTargetPreview {
-  readonly slotIndex: number
+  readonly slotIndex: number | null
+  readonly specialId?: string
   readonly stratagemId: StratagemId
   readonly worldX: number
   readonly worldY: number
+  readonly zoneAnchor?: { readonly x: number; readonly y: number; readonly radiusPx: number; readonly label: string }
 }
 
 interface BattleCanvasProps {
@@ -852,17 +854,40 @@ export function BattleCanvas({
       if (drag && p0Seat) {
         const throwInfo = resolveHeroThrowInfo(st, 0, sector, drag.stratagemId)
         const ch = CHASSIS_BY_ID[p0Seat.chassis]
-        const ringColor = throwInfo.isOrbitalLoft
-          ? '#a8ff60'
-          : throwInfo.onHighGround
-            ? '#ffd24c'
-            : ch.accent
-        const auraColor = throwInfo.isOrbitalLoft
-          ? 'rgba(168, 255, 96, 0.24)'
-          : throwInfo.onHighGround
-            ? 'rgba(255, 210, 76, 0.24)'
-            : 'rgba(95, 231, 255, 0.22)'
+        const ringColor = drag.zoneAnchor
+          ? '#ffd24c'
+          : throwInfo.isOrbitalLoft
+            ? '#a8ff60'
+            : throwInfo.onHighGround
+              ? '#ffd24c'
+              : ch.accent
+        const auraColor = drag.zoneAnchor
+          ? 'rgba(255, 210, 76, 0.22)'
+          : throwInfo.isOrbitalLoft
+            ? 'rgba(168, 255, 96, 0.24)'
+            : throwInfo.onHighGround
+              ? 'rgba(255, 210, 76, 0.24)'
+              : 'rgba(95, 231, 255, 0.22)'
         const arcPhase = (now / 420) % 1
+
+        // If location-specific Special Stratagem (e.g. Monolith Hellbomb), show its pixel-art location zone perimeter!
+        if (drag.zoneAnchor) {
+          drawPixelCircle(ctx, drag.zoneAnchor.x, drag.zoneAnchor.y, drag.zoneAnchor.radiusPx, '#ffd24c', {
+            dashOn: 5,
+            dashOff: 3,
+            phase: -marchPhase,
+            shadowColor: 'rgba(6, 8, 14, 0.8)',
+            cardinalTicks: true,
+          })
+          drawPixelTag(
+            ctx,
+            drag.zoneAnchor.x,
+            drag.zoneAnchor.y - drag.zoneAnchor.radiusPx - 4,
+            drag.zoneAnchor.label,
+            '#ffe875',
+            '#ffd24c',
+          )
+        }
 
         // Subtle 4x4 pixel-stipple throw-range field around the Hero Commander
         drawPixelDitherDisc(ctx, throwInfo.originX, throwInfo.originY, throwInfo.rangePx, auraColor, 4, 2)
@@ -873,24 +898,26 @@ export function BattleCanvas({
           dashOff: 4,
           phase: marchPhase,
           shadowColor: 'rgba(6, 8, 14, 0.78)',
-          cardinalTicks: true,
+          cardinalTicks: !drag.zoneAnchor,
         })
 
         // Compact pixel-boxed modifier badge on the top rim of the Hero's summon ring
-        const rimTag = throwInfo.isOrbitalLoft
-          ? throwInfo.onHighGround
-            ? 'ORBITAL LOFT + HIGH GROUND'
-            : 'ORBITAL LOFT'
-          : throwInfo.onHighGround
-            ? 'HIGH GROUND +32'
-            : null
+        const rimTag = drag.zoneAnchor
+          ? null
+          : throwInfo.isOrbitalLoft
+            ? throwInfo.onHighGround
+              ? 'ORBITAL LOFT + HIGH GROUND'
+              : 'ORBITAL LOFT'
+            : throwInfo.onHighGround
+              ? 'HIGH GROUND +32'
+              : null
         if (rimTag) {
           drawPixelTag(ctx, throwInfo.originX, throwInfo.originY - throwInfo.rangePx - 4, rimTag, ringColor, ringColor)
         }
 
         const def = STRATAGEM_BY_ID[drag.stratagemId]
         const isLethal = def.friendlyFire === 'lethal'
-        const clamped = clampStratagemTarget(
+        let clamped = clampStratagemTarget(
           throwInfo.originX,
           throwInfo.originY,
           drag.worldX,
@@ -899,6 +926,18 @@ export function BattleCanvas({
           WORLD_W,
           WORLD_H,
         )
+        if (drag.zoneAnchor) {
+          const zc = clampStratagemTarget(
+            drag.zoneAnchor.x,
+            drag.zoneAnchor.y,
+            clamped.x,
+            clamped.y,
+            drag.zoneAnchor.radiusPx,
+            WORLD_W,
+            WORLD_H,
+          )
+          clamped = { x: zc.x, y: zc.y, clamped: clamped.clamped || zc.clamped, distPx: clamped.distPx }
+        }
         const targetX = clamped.x
         const targetY = clamped.y
 

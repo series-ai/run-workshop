@@ -1355,11 +1355,298 @@ svg {
 /* ---------------------------------------------------------------------
    Bottom Stratagem Card Dock
    --------------------------------------------------------------------- */
+.dock-stack {
+  pointer-events: none;
+  position: relative;
+  align-self: center;
+  width: min(500px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Dedicated Special Stratagems Rail (Mission, Location-Zone & Stratagem-Granted Calldowns) */
+.special-dock {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 7px;
+  border-radius: var(--r-mid);
+  background: rgba(14, 13, 20, 0.88);
+  border: 1px solid rgba(255, 210, 76, 0.34);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 232, 130, 0.12);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: tip-in 150ms var(--ease-out);
+}
+
+.special-rail-label {
+  font-family: var(--mono);
+  font-size: 7.5px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #ffd24c;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  opacity: 0.82;
+  padding: 0 1px;
+}
+
+.special-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+
+.special-card {
+  --card-accent: #ffd24c;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 112px;
+  height: 44px;
+  padding: 5px 20px 5px 8px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--card-accent) 52%, transparent);
+  background:
+    radial-gradient(100% 100% at 15% 50%, color-mix(in srgb, var(--card-accent) 22%, transparent), transparent 72%),
+    linear-gradient(180deg, rgba(28, 25, 36, 0.94), rgba(14, 13, 22, 0.96));
+  color: #f6f8ff;
+  text-align: left;
+  cursor: grab;
+  touch-action: none;
+  transition: transform 120ms ease, border-color 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
+}
+
+.special-card.instant {
+  cursor: pointer;
+}
+
+.special-card.src-location {
+  border-color: rgba(255, 210, 76, 0.72);
+  box-shadow: 0 0 12px rgba(255, 210, 76, 0.22);
+}
+
+.special-card.ready:hover {
+  transform: translateY(-2px);
+  border-color: var(--card-accent);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45), 0 0 14px color-mix(in srgb, var(--card-accent) 36%, transparent);
+}
+
+.special-card.selected {
+  transform: translateY(-3px);
+  border-color: var(--card-accent);
+  box-shadow: 0 0 0 1px var(--card-accent), 0 0 18px color-mix(in srgb, var(--card-accent) 55%, transparent);
+}
+
+.special-card.locked {
+  opacity: 0.56;
+  cursor: not-allowed;
+}
+
+.special-card.rearming {
+  border-color: rgba(95, 231, 255, 0.55);
+}
+
+.special-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  color: var(--card-accent);
+  background: color-mix(in srgb, var(--card-accent) 16%, transparent);
+}
+
+.special-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.special-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.special-src {
+  font-family: var(--mono);
+  font-size: 7.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--card-accent);
+  opacity: 0.9;
+}
+
+.special-count {
+  font-family: var(--mono);
+  font-size: 8px;
+  font-weight: 900;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #ffe875;
+}
+
+.special-ff {
+  color: var(--danger);
+}
+
+.special-name {
+  font-size: 10.5px;
+  font-weight: 900;
+  line-height: 1.1;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.special-key {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  font-family: var(--mono);
+  font-size: 8px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.52);
+}
+
+/* Compact Top-Left Refinery Upgrade Toggle & Popover */
+.refinery-anchor {
+  position: relative;
+}
+
+.pill.refinery-toggle {
+  pointer-events: auto;
+  cursor: pointer;
+  border: 1px solid rgba(77, 245, 180, 0.34);
+  transition: background 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.pill.refinery-toggle.can-buy {
+  border-color: rgba(77, 245, 180, 0.78);
+  box-shadow: 0 0 12px rgba(77, 245, 180, 0.25);
+}
+
+.pill.refinery-toggle:hover,
+.pill.refinery-toggle.open {
+  background: rgba(16, 36, 32, 0.92);
+}
+
+.refinery-pip {
+  font-family: var(--mono);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(77, 245, 180, 0.18);
+  color: #4df5b4;
+}
+
+.pill.refinery-toggle.can-buy .refinery-pip {
+  background: #4df5b4;
+  color: #061410;
+}
+
+.refinery-popover {
+  pointer-events: auto;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 248px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(8, 12, 20, 0.94);
+  border: 1px solid rgba(77, 245, 180, 0.35);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58);
+  backdrop-filter: blur(10px);
+  z-index: 30;
+}
+
+.rp-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #4df5b4;
+}
+
+.rp-bal {
+  margin-left: auto;
+  color: #fff;
+}
+
+.rp-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 7px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: #eef4ff;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.rp-item:hover:not(:disabled) {
+  background: rgba(77, 245, 180, 0.14);
+  border-color: rgba(77, 245, 180, 0.45);
+}
+
+.rp-item:disabled {
+  opacity: 0.46;
+  cursor: not-allowed;
+}
+
+.rp-item.owned {
+  opacity: 0.78;
+  border-color: rgba(94, 232, 141, 0.35);
+}
+
+.rp-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.rp-name {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.rp-desc {
+  font-size: 8.5px;
+  line-height: 1.25;
+  color: var(--text-dim);
+}
+
 .clash-dock {
   pointer-events: auto;
   position: relative;
-  align-self: center;
-  width: min(560px, 100%);
+  width: 100%;
   padding: 6px;
   border-radius: var(--r-outer);
   background: rgba(8, 10, 18, 0.78);
@@ -1762,6 +2049,23 @@ svg {
     font-size: 15px;
   }
 
+  .dock-stack {
+    width: 100%;
+    gap: 5px;
+  }
+  .special-dock {
+    padding: 4px 5px;
+    gap: 4px;
+  }
+  .special-card {
+    min-width: 98px;
+    height: 40px;
+    padding: 4px 16px 4px 6px;
+    gap: 5px;
+  }
+  .special-key {
+    display: none;
+  }
   .clash-dock {
     width: 100%;
     padding: 5px;

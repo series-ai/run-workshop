@@ -15,6 +15,7 @@ export type StratagemId =
   | 'recon-flare'
   | 'nano-repair'
   | 'seaf-barrage'
+  | 'hellbomb-nuke'
 
 export interface StrikeWingConfig {
   /** Eagle-style sorties available before flying back to rearm */
@@ -40,8 +41,12 @@ export interface StratagemDef {
   readonly maxUses: number | null
   /** 5. Eagle-style multi-charge Strike Wing with short between-use delay + manual/auto Rearm */
   readonly strikeWing?: StrikeWingConfig
-  /** True for map-redeemed level bonus stratagems (e.g. SEAF Artillery) */
+  /** True for non-loadout Special Stratagems (mission-granted or location-specific) */
   readonly mapBonusOnly?: boolean
+  /** Origin category for non-loadout Special Stratagems */
+  readonly specialSource?: 'mission' | 'location'
+  /** Location trigger radius (world px) for location-specific Special Stratagems */
+  readonly locationRadiusPx?: number
   /** World-pixel effect radius */
   readonly radiusPx: number
   readonly friendlyFire: FriendlyFireKind
@@ -304,6 +309,7 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     occupiesPassiveSlot: false,
     maxUses: 5,
     mapBonusOnly: true,
+    specialSource: 'mission',
     radiusPx: 50,
     friendlyFire: 'lethal',
     targetProfile: 'swarm',
@@ -311,8 +317,30 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     damage: 310,
     overkillsHusk: true,
     accentColor: '#ffe066',
-    badge: 'SEAF x5 · FF!',
-    summary: 'Map-redeemed SEAF Artillery battery (5 siege shells). Huge blast radius — stand clear!',
+    badge: 'MISSION x5 · FF!',
+    summary: 'Mission-unlocked SEAF Artillery battery (5 siege shells). Huge blast radius — stand clear!',
+  },
+  {
+    id: 'hellbomb-nuke',
+    name: 'Monolith Hellbomb',
+    shortName: 'Hellbomb',
+    category: 'orbital',
+    cooldownTicks: 30 * 15,
+    calldownTicks: 30 * 4.0,
+    occupiesPassiveSlot: false,
+    maxUses: null,
+    mapBonusOnly: true,
+    specialSource: 'location',
+    locationRadiusPx: 72,
+    radiusPx: 62,
+    friendlyFire: 'lethal',
+    targetProfile: 'single',
+    armorPen: 'siege',
+    damage: 980,
+    overkillsHusk: true,
+    accentColor: '#ffbf3b',
+    badge: 'ZONE NUKE · FF!',
+    summary: 'Location-only orbital nuke available inside a Rift Monolith zone. Drop & sprint clear!',
   },
 ]
 
@@ -1281,6 +1309,7 @@ export function getEffectiveThrowRangePx(
   stratagemId: StratagemId,
   passiveId: PassiveModId = 'command-aura',
 ): number {
+  if (stratagemId === 'hellbomb-nuke') return 56
   const ch = CHASSIS_BY_ID[chassisId]
   const passive = PASSIVE_BY_ID[passiveId]
   const highGroundBonus = onHighGround ? HIGH_GROUND_THROW_BONUS_PX : 0
