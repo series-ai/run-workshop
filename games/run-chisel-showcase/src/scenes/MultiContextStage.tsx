@@ -17,6 +17,7 @@ import {
   setPolyMaterialInteriorVolumes,
   setPolyMaterialMetalRoughness,
   setPolyMaterialSpecular,
+  setPolyMaterialWetness,
   type PolyOptics,
 } from '../avatar/polyMaterial'
 import { DIORAMA_SPACING, isFloorTileId, SCENE_BACKDROPS, SCENE_DEPTH, SCENE_LAYOUTS, SCENE_WIDTH, type ContextSceneLayout, type PropPlacement } from './sceneLayouts'
@@ -233,16 +234,19 @@ function Diorama({
   }, [lookFor, partitioned.animated])
   const interiorWeight = !kitLayout || showRoofs ? 1 : 0.35
   // Uniforms only, so a look or roof change compiles no shader and keeps the materials.
+  const wetness = context === 'cyberpunk' ? 1 : 0
   useLayoutEffect(() => {
     setPolyMaterialSpecular(mergedMaterial, specular)
     setPolyMaterialMetalRoughness(mergedMaterial, metalRoughness)
+    setPolyMaterialWetness(mergedMaterial, wetness)
     setPolyMaterialInteriorVolumes(mergedMaterial, interiorVolumes, interiorWeight)
     for (const material of Object.values(animatedMaterials)) {
       setPolyMaterialSpecular(material, specular)
       setPolyMaterialMetalRoughness(material, metalRoughness)
+      setPolyMaterialWetness(material, wetness)
       setPolyMaterialInteriorVolumes(material, interiorVolumes, interiorWeight)
     }
-  }, [animatedMaterials, interiorVolumes, interiorWeight, mergedMaterial, metalRoughness, specular])
+  }, [animatedMaterials, interiorVolumes, interiorWeight, mergedMaterial, metalRoughness, specular, wetness])
   useEffect(() => () => Object.values(animatedMaterials).forEach((material) => material.dispose()), [animatedMaterials])
   // When sun shadows are active, static chunks cast true sun shadows, so blob discs render only for animated props.
   const blobShadowPlacements = useMemo(

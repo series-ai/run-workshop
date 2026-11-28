@@ -11,7 +11,7 @@ import { getSharedArchitecturalDetailTexture } from './proceduralDetail'
  * The material draws front faces only. Open cloth has a modelled inner lining (see polykit.py).
  */
 
-const PROGRAM_KEY = 'run-chisel-atlas-v11'
+const PROGRAM_KEY = 'run-chisel-atlas-v12'
 const LIGHTWEIGHT_LIGHTING = new URLSearchParams(globalThis.location?.search).get('lighting') === 'fast'
 
 export const MAX_INTERIOR_VOLUMES = 8
@@ -109,6 +109,7 @@ const STAGE_FRAGMENT_HELPERS = /* glsl */ `
   uniform float uPolySpecular;
   uniform float uPolyMetalRoughness;
   uniform float uPolyGrain;
+  uniform float uPolyWetness;
   uniform sampler2D uPolyDetailMap;
   uniform int uInteriorCount;
   uniform float uInteriorWeight;
@@ -191,8 +192,11 @@ const PROCEDURAL_GRAIN_SNIPPET = /* glsl */ `
     vec3 polyMineral = mix(vec3(0.955, 0.980, 1.035), vec3(1.045, 1.008, 0.945), polyWallTex.a);
     vec3 polyMeadowShift = mix(vec3(0.94, 0.99, 0.96), vec3(1.06, 1.02, 0.92), polyMacro + 0.5);
     diffuseColor.rgb *= mix(vec3(1.0), polyMineral, polyMask * 0.65);
-    diffuseColor.rgb *= mix(vec3(1.0), polyMeadowShift, polyIsFlat * uPolyGrain * 0.42 * (1.0 - polyEmits));
+    diffuseColor.rgb *= mix(vec3(1.0), polyMeadowShift, polyIsFlat * uPolyGrain * 0.42 * (1.0 - polyEmits) * (1.0 - uPolyWetness));
   }
+  float polyWetStreet = uPolyWetness * smoothstep(0.84, 0.97, vPolyWorldNormal.y) * (1.0 - smoothstep(3.1, 3.6, vPolyWorldPos.y)) * (1.0 - polyEmits);
+  float polyWetNoise = polyNoise3(vPolyWorldPos * 0.42) * 0.62 + polyNoise3(vPolyWorldPos * 1.15 + 4.1) * 0.38;
+  float polyWetPuddle = polyWetStreet * smoothstep(0.46, 0.68, polyWetNoise);
 `
 
 const BUMP_NORMAL_SNIPPET = /* glsl */ `
@@ -232,6 +236,7 @@ interface PolyStageUniforms {
   uPolySpecular: { value: number }
   uPolyMetalRoughness: { value: number }
   uPolyGrain: { value: number }
+  uPolyWetness: { value: number }
   uInteriorCount: { value: number }
   uInteriorWeight: { value: number }
   uInteriorMin: { value: Vector3[] }
@@ -250,6 +255,7 @@ function makeStageUniforms(grainDefault: number): PolyStageUniforms {
     uPolySpecular: { value: 1 },
     uPolyMetalRoughness: { value: LOOK.metalRoughness },
     uPolyGrain: { value: grainDefault },
+    uPolyWetness: { value: 0 },
     uInteriorCount: { value: 0 },
     uInteriorWeight: { value: 1 },
     uInteriorMin: { value: Array.from({ length: MAX_INTERIOR_VOLUMES }, () => new Vector3()) },
@@ -262,6 +268,7 @@ function attachStageUniforms(target: Record<string, { value: unknown }>, uniform
   target.uPolySpecular = uniforms.uPolySpecular
   target.uPolyMetalRoughness = uniforms.uPolyMetalRoughness
   target.uPolyGrain = uniforms.uPolyGrain
+  target.uPolyWetness = uniforms.uPolyWetness
   target.uPolyDetailMap = { value: getSharedArchitecturalDetailTexture() }
   target.uInteriorCount = uniforms.uInteriorCount
   target.uInteriorWeight = uniforms.uInteriorWeight
@@ -384,10 +391,12 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
         polyBaseRough = mix(polyBaseRough, ${glsl(LOOK.leatherRoughness)}, polyLeather * polyAvatarMask);
         polyBaseRough = mix(polyBaseRough, ${glsl(LOOK.accentRoughness)}, polyAccent * polyAvatarMask);
         float polyNonMetalRough = clamp(polyBaseRough + polyDetailRough, 0.44, 0.98);
+        polyNonMetalRough = mix(polyNonMetalRough, mix(0.38, 0.11, polyWetPuddle), polyWetStreet);
         float polyMetalRough = clamp(uPolyMetalRoughness, 0.14, 0.96);
         float polyEyeRough = mix(${glsl(LOOK.eyeRoughness)}, 0.12, step(0.1, polyGlass));
         roughnessFactor = mix(mix(polyNonMetalRough, polyMetalRough, polyMetal), polyEyeRough, polyEye);
         metalnessFactor = mix(metalnessFactor, ${glsl(LOOK.accentMetalness)}, polyAccent * polyAvatarMask);
+        metalnessFactor = mix(metalnessFactor, 0.22, polyWetPuddle);
         metalnessFactor = mix(metalnessFactor, ${glsl(LOOK.metalness)}, polyMetal);`,
     )
     fragment = inject(fragment, '#include <fog_fragment>', AERIAL_FOG_SNIPPET)
@@ -429,9 +438,20 @@ export function createPolyMaterial(palette: PaletteColors, optics?: PolyOptics):
           float polySkinWrap = smoothstep(-0.25, 0.35, dot(polyNormal, polyKeyDir)) * (1.0 - polyKeyDot);
           outgoingLight += diffuseColor.rgb * vec3(0.16, 0.08, 0.05) * polySkin * polyAvatarMask * polySkinWrap * 0.45;
         #endif
-        // Stylized low-poly edge bevel highlight from geometric facet normal (never bump-map derivatives).
-        float polyBevel = clamp(length(fwidth(normalize(vPolyWorldNormal))) * 0.42, 0.0, 0.30) * (1.0 - polyEmits);
-        outgoingLight += (diffuseColor.rgb * mix(0.35, 0.52, polyMetal) + vec3(0.06, 0.07, 0.085)) * polyBevel;
+        // Stylized low-poly edge bevel highlight from geometric facet normal (dual-neon cyan/magenta on wet cyber stages).
+        float polyBevel = clamp(length(fwidth(normalize(vPolyWorldNormal))) * 0.44, 0.0, 0.34) * (1.0 - polyEmits);
+        vec3 polyCyberEdgeTint = mix(vec3(0.28, 0.06, 0.26), vec3(0.06, 0.28, 0.34), smoothstep(-0.4, 0.4, vPolyWorldNormal.x + vPolyWorldNormal.z * 0.5));
+        vec3 polyEdgeTint = mix(vec3(0.06, 0.07, 0.085), polyCyberEdgeTint, uPolyWetness);
+        outgoingLight += (diffuseColor.rgb * mix(0.35, 0.58, polyMetal) + polyEdgeTint) * polyBevel;
+        // Rain-slicked wet cyberpunk street specular neon bounce (Synty wet asphalt + glowing puddles).
+        if (polyWetStreet > 0.001) {
+          float polyWetFresnel = pow(1.0 - clamp(dot(polyNormal, polyView), 0.0, 1.0), 2.4);
+          float polyNeonBand = polyNoise3(vPolyWorldPos * 0.24 + vec3(1.7, 0.0, 3.3));
+          vec3 polyNeonRefl = mix(vec3(0.08, 0.65, 0.92), vec3(0.92, 0.14, 0.68), smoothstep(0.32, 0.68, polyNeonBand));
+          float polyAmberBand = smoothstep(0.62, 0.85, polyNoise3(vPolyWorldPos * 0.35 + vec3(9.2, 0.0, 2.1)));
+          polyNeonRefl = mix(polyNeonRefl, vec3(0.98, 0.52, 0.14), polyAmberBand * 0.55);
+          outgoingLight += polyNeonRefl * polyWetFresnel * mix(0.14, 0.38, polyWetPuddle) * polyWetStreet * uPolySpecular;
+        }
         // Fresnel sky reflection + crisp sun glint on glazed windows & vehicle windshields.
         float polyGlassEdge = 1.0 - clamp(dot(polyNormal, polyView), 0.0, 1.0);
         float polyGlassSky = smoothstep(-0.18, 0.65, reflect(-polyView, polyNormal).y);
@@ -469,6 +489,12 @@ export function setPolyMaterialMetalRoughness(material: MeshStandardMaterial, ro
 export function setPolyMaterialGrain(material: MeshStandardMaterial, strength: number): void {
   if (!(strength >= 0 && strength <= 1)) throw new Error(`Grain strength must be in [0, 1], not ${strength}.`)
   stageUniformsOf(material).uPolyGrain.value = strength
+}
+
+/** Set rain-slicked neon street wetness & dual-neon edge rim strength (0 = dry, 1 = Cyberpunk wet night). */
+export function setPolyMaterialWetness(material: MeshStandardMaterial, wetness: number): void {
+  if (!(wetness >= 0 && wetness <= 1)) throw new Error(`Wetness must be in [0, 1], not ${wetness}.`)
+  stageUniformsOf(material).uPolyWetness.value = wetness
 }
 
 /** Set interior darkening AABB volumes and overall blend weight (1 = roofs on, ~0.35 = cutaway). No shader compile occurs. */
@@ -569,10 +595,12 @@ export function createMergedPolyMaterial(): MeshStandardMaterial {
         polyBaseRough = mix(polyBaseRough, ${glsl(LOOK.leatherRoughness)}, polyLeather * polyAvatarMask);
         polyBaseRough = mix(polyBaseRough, ${glsl(LOOK.accentRoughness)}, polyAccent * polyAvatarMask);
         float polyNonMetalRough = clamp(polyBaseRough + polyDetailRough, 0.44, 0.98);
+        polyNonMetalRough = mix(polyNonMetalRough, mix(0.38, 0.11, polyWetPuddle), polyWetStreet);
         float polyMetalRough = clamp(uPolyMetalRoughness, 0.14, 0.96);
         float polyEyeRough = mix(${glsl(LOOK.eyeRoughness)}, 0.12, step(0.1, polyGlass));
         roughnessFactor = mix(mix(polyNonMetalRough, polyMetalRough, polyMetal), polyEyeRough, polyEye);
         metalnessFactor = mix(metalnessFactor, ${glsl(LOOK.accentMetalness)}, polyAccent * polyAvatarMask);
+        metalnessFactor = mix(metalnessFactor, 0.22, polyWetPuddle);
         metalnessFactor = mix(metalnessFactor, ${glsl(LOOK.metalness)}, polyMetal);`,
     )
     fragment = inject(fragment, '#include <fog_fragment>', AERIAL_FOG_SNIPPET)
@@ -614,9 +642,20 @@ export function createMergedPolyMaterial(): MeshStandardMaterial {
           float polySkinWrap = smoothstep(-0.25, 0.35, dot(polyNormal, polyKeyDir)) * (1.0 - polyKeyDot);
           outgoingLight += diffuseColor.rgb * vec3(0.16, 0.08, 0.05) * polySkin * polyAvatarMask * polySkinWrap * 0.45;
         #endif
-        // Stylized low-poly edge bevel highlight from geometric facet normal (never bump-map derivatives).
-        float polyBevel = clamp(length(fwidth(normalize(vPolyWorldNormal))) * 0.42, 0.0, 0.30) * (1.0 - polyEmits);
-        outgoingLight += (diffuseColor.rgb * mix(0.35, 0.52, polyMetal) + vec3(0.06, 0.07, 0.085)) * polyBevel;
+        // Stylized low-poly edge bevel highlight from geometric facet normal (dual-neon cyan/magenta on wet cyber stages).
+        float polyBevel = clamp(length(fwidth(normalize(vPolyWorldNormal))) * 0.44, 0.0, 0.34) * (1.0 - polyEmits);
+        vec3 polyCyberEdgeTint = mix(vec3(0.28, 0.06, 0.26), vec3(0.06, 0.28, 0.34), smoothstep(-0.4, 0.4, vPolyWorldNormal.x + vPolyWorldNormal.z * 0.5));
+        vec3 polyEdgeTint = mix(vec3(0.06, 0.07, 0.085), polyCyberEdgeTint, uPolyWetness);
+        outgoingLight += (diffuseColor.rgb * mix(0.35, 0.58, polyMetal) + polyEdgeTint) * polyBevel;
+        // Rain-slicked wet cyberpunk street specular neon bounce (Synty wet asphalt + glowing puddles).
+        if (polyWetStreet > 0.001) {
+          float polyWetFresnel = pow(1.0 - clamp(dot(polyNormal, polyView), 0.0, 1.0), 2.4);
+          float polyNeonBand = polyNoise3(vPolyWorldPos * 0.24 + vec3(1.7, 0.0, 3.3));
+          vec3 polyNeonRefl = mix(vec3(0.08, 0.65, 0.92), vec3(0.92, 0.14, 0.68), smoothstep(0.32, 0.68, polyNeonBand));
+          float polyAmberBand = smoothstep(0.62, 0.85, polyNoise3(vPolyWorldPos * 0.35 + vec3(9.2, 0.0, 2.1)));
+          polyNeonRefl = mix(polyNeonRefl, vec3(0.98, 0.52, 0.14), polyAmberBand * 0.55);
+          outgoingLight += polyNeonRefl * polyWetFresnel * mix(0.14, 0.38, polyWetPuddle) * polyWetStreet * uPolySpecular;
+        }
         // Fresnel sky reflection + crisp sun glint on glazed windows & vehicle windshields.
         float polyGlassEdge = 1.0 - clamp(dot(polyNormal, polyView), 0.0, 1.0);
         float polyGlassSky = smoothstep(-0.18, 0.65, reflect(-polyView, polyNormal).y);

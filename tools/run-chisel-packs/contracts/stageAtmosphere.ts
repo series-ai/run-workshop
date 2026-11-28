@@ -56,6 +56,19 @@ export const routeSunbeamSchema = z.strictObject({
 })
 export type RouteSunbeamSpec = z.infer<typeof routeSunbeamSchema>
 
+export const DECAL_STYLES = [
+  'sign',
+  'holo-map',
+  'neon-kanji',
+  'ad-sneaker',
+  'ad-soda',
+  'ad-ramen',
+  'ad-blaster',
+  'ad-phone',
+  'vending-cat',
+] as const
+export type DecalStyle = (typeof DECAL_STYLES)[number]
+
 export const routeDecalSchema = z.strictObject({
   id: z.string().min(1),
   position: vec3,
@@ -67,6 +80,7 @@ export const routeDecalSchema = z.strictObject({
   subtext: z.string().min(1).optional(),
   fg: hex,
   emissive: z.boolean().optional(),
+  style: z.enum(DECAL_STYLES).optional(),
 })
 export type RouteDecalSpec = z.infer<typeof routeDecalSchema>
 
@@ -75,7 +89,7 @@ export const routeAtmosphereEntrySchema = z.strictObject({
   particles: routeParticleSchema.optional(),
   volumetrics: routeVolumetricSchema.optional(),
   sunbeams: routeSunbeamSchema.optional(),
-  decals: z.array(routeDecalSchema).max(16).optional(),
+  decals: z.array(routeDecalSchema).max(24).optional(),
 })
 export type RouteAtmosphereEntry = z.infer<typeof routeAtmosphereEntrySchema>
 

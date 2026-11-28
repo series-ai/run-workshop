@@ -27,7 +27,7 @@ const POST_CONFIG: Record<StageContext, PackPostConfig> = {
   medieval: { aoIntensity: 0.62, bloomStrength: 0.28, bloomRadius: 0.68, bloomThreshold: 0.98, contrast: 1.05, saturation: 1.03, vibrance: 0.14, vignette: 0.13, warmth: 0.042, shadowLift: 0.014 },
   ww2: { aoIntensity: 0.62, bloomStrength: 0.22, bloomRadius: 0.42, bloomThreshold: 0.96, contrast: 1.05, saturation: 1.03, vibrance: 0.06, vignette: 0.16, warmth: 0.022, shadowLift: 0.006 },
   sim: { aoIntensity: 0.54, bloomStrength: 0.18, bloomRadius: 0.38, bloomThreshold: 1.02, contrast: 1.04, saturation: 1.05, vibrance: 0.08, vignette: 0.10, warmth: 0.015, shadowLift: 0.008 },
-  cyberpunk: { aoIntensity: 0.74, bloomStrength: 0.34, bloomRadius: 0.44, bloomThreshold: 0.96, contrast: 1.10, saturation: 1.15, vibrance: 0.10, vignette: 0.24, warmth: -0.012, shadowLift: 0.003 },
+  cyberpunk: { aoIntensity: 0.72, bloomStrength: 0.36, bloomRadius: 0.54, bloomThreshold: 0.90, contrast: 1.08, saturation: 1.18, vibrance: 0.16, vignette: 0.20, warmth: -0.008, shadowLift: 0.015 },
   monsters: { aoIntensity: 0.64, bloomStrength: 0.46, bloomRadius: 0.50, bloomThreshold: 0.78, contrast: 1.06, saturation: 1.06, vibrance: 0.05, vignette: 0.20, warmth: 0.012, shadowLift: 0.004 },
   all: { aoIntensity: 0.42, bloomStrength: 0.15, bloomRadius: 0.35, bloomThreshold: 1.05, contrast: 1.03, saturation: 1.03, vibrance: 0.05, vignette: 0.08, warmth: 0.0, shadowLift: 0.004 },
 }

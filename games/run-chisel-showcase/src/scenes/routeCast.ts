@@ -66,11 +66,11 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
     { presetId: 'cyber_neon_hacker', position: [-12.75, 5.72, 9.65], rotationY: -2.15, clip: 'Idle_Loop', holdPhase: 0.25 },
   ],
   'cyberpunk/floodline_interchange': [
-    // Techwear merc, cowboy bounty hunter, corp detective & cat-screen idol along the neon noodle promenade.
-    { presetId: 'cyber_bio_mechanic', position: [-4.15, 0, 15.8], rotationY: 0.65, clip: 'Pistol_Idle_Loop', holdPhase: 0.25 },
-    { presetId: 'cyber_corp_exec', position: [-4.4, 0, 13.6], rotationY: 0.45, clip: 'Walk_Formal_Loop', holdPhase: 0.35 },
-    { presetId: 'cyber_bounty_hunter', position: [-4.15, 0, 11.4], rotationY: 0.35, clip: 'Pistol_Idle_Loop', holdPhase: 0.6 },
-    { presetId: 'cyber_synth_idol', position: [-4.05, 0, 17.65], rotationY: 0.85, clip: 'Dance_Loop', holdPhase: 0.4 },
+    // Techwear merc, cowboy bounty hunter, corp detective & cat-screen idol framed cleanly along the neon noodle promenade.
+    { presetId: 'cyber_synth_idol', position: [-4.22, 0, 15.65], rotationY: 0.72, clip: 'Dance_Loop', holdPhase: 0.4 },
+    { presetId: 'cyber_bio_mechanic', position: [-4.32, 0, 13.5], rotationY: 0.58, clip: 'Pistol_Idle_Loop', holdPhase: 0.25 },
+    { presetId: 'cyber_corp_exec', position: [-4.45, 0, 11.4], rotationY: 0.42, clip: 'Walk_Formal_Loop', holdPhase: 0.35 },
+    { presetId: 'cyber_bounty_hunter', position: [-4.15, 0, 9.2], rotationY: 0.32, clip: 'Pistol_Idle_Loop', holdPhase: 0.6 },
     // Highway bridge patrol framing the FLOODLINE portal at route end.
     { presetId: 'cyber_heavy_trooper', position: [-3.5, 2.8, -6.8], rotationY: 0.4, clip: 'Idle_Shield_Loop', holdPhase: 0.35 },
     { presetId: 'cyber_corp_sec', position: [3.2, 2.8, -7.4], rotationY: -0.5, clip: 'Ranged_2H_Aiming', holdPhase: 0.25 },

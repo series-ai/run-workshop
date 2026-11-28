@@ -7819,22 +7819,22 @@
       "relativePath": "props/prop_cyberpunk_env_bench_planter.glb",
       "nodeName": "prop_cyberpunk_env_bench_planter",
       "label": "Planter with Twin Benches",
-      "triangles": 1720,
+      "triangles": 1960,
       "bounds": {
         "min": [
           -1.23,
           0,
-          -0.81801
+          -0.76571
         ],
         "max": [
           1.23,
-          3.33224,
-          0.81801
+          3.23958,
+          0.76571
         ],
         "size": [
           2.46,
-          3.33224,
-          1.63603
+          3.23958,
+          1.53143
         ]
       }
     },
@@ -8703,22 +8703,22 @@
       "relativePath": "props/prop_cyberpunk_env_bio_planter.glb",
       "nodeName": "prop_cyberpunk_env_bio_planter",
       "label": "Bio-Lit Tree Planter",
-      "triangles": 1128,
+      "triangles": 1368,
       "bounds": {
         "min": [
-          -1.22942,
+          -1.10689,
           0,
-          -1.03111
+          -0.96519
         ],
         "max": [
-          1.22942,
-          4.004,
-          1.03111
+          1.10689,
+          3.8872,
+          0.96519
         ],
         "size": [
-          2.45884,
-          4.004,
-          2.06222
+          2.21377,
+          3.8872,
+          1.93037
         ]
       }
     },
@@ -39588,6 +39588,15 @@
               1.8
             ],
             "rotationY": -2.2
+          },
+          {
+            "id": "prop_cyberpunk_env_holo_tree",
+            "position": [
+              2.8,
+              0,
+              4.2
+            ],
+            "rotationY": 0.6
           }
         ],
         "route": [
@@ -42283,11 +42292,11 @@
           {
             "id": "prop_cyberpunk_env_sky_food_truck",
             "position": [
-              1.55,
-              3.85,
-              8.1
+              1.45,
+              3.35,
+              10.6
             ],
-            "rotationY": -2.25
+            "rotationY": -2.35
           },
           {
             "id": "prop_cyberpunk_env_sky_coupe",
@@ -42306,6 +42315,15 @@
               15.6
             ],
             "rotationY": 1.570796
+          },
+          {
+            "id": "prop_cyberpunk_env_sky_coupe",
+            "position": [
+              -1.25,
+              5.1,
+              6.4
+            ],
+            "rotationY": 0.18
           }
         ],
         "route": [

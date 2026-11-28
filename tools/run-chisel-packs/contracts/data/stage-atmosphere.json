@@ -104,19 +104,19 @@
       },
       "volumetrics": {
         "center": [
-          -5.2,
-          1.4,
-          7.8
+          -8.2,
+          1.15,
+          8
         ],
         "spread": [
-          6.5,
-          2.4,
-          3.8
+          4.2,
+          1.8,
+          2.4
         ],
-        "count": 26,
-        "color": "#ff5ec8",
-        "baseSize": 88,
-        "opacity": 0.055
+        "count": 38,
+        "color": "#ff7ac8",
+        "baseSize": 96,
+        "opacity": 0.085
       },
       "decals": [
         {
@@ -128,34 +128,75 @@
           ],
           "rotationY": 0.16,
           "size": [
-            1.35,
-            0.44
+            1.55,
+            0.5
           ],
-          "bg": "#1a0a24",
+          "bg": "#2a0814",
           "border": "#ff9b38",
           "text": "ラーメン",
           "subtext": "CYBER RAMEN 24H",
           "fg": "#ffe668",
-          "emissive": true
+          "emissive": true,
+          "style": "ad-ramen"
+        },
+        {
+          "id": "holo-map-left",
+          "position": [
+            -9.55,
+            2.48,
+            6.72
+          ],
+          "rotationY": 0.35,
+          "size": [
+            0.58,
+            0.8
+          ],
+          "bg": "#081c2c",
+          "border": "#ff4ad8",
+          "text": "SECTOR 07",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-map"
+        },
+        {
+          "id": "kanji-left",
+          "position": [
+            -6.15,
+            2.05,
+            6.45
+          ],
+          "rotationY": 0.12,
+          "size": [
+            1.25,
+            0.62
+          ],
+          "bg": "#1c0618",
+          "border": "#ff3e5c",
+          "text": "電脳街",
+          "subtext": "NIGHT MARKET",
+          "fg": "#ff7898",
+          "emissive": true,
+          "style": "neon-kanji"
         },
         {
           "id": "overpass-sign",
           "position": [
-            -8.58,
-            3.04,
+            -8.72,
+            2.66,
             8
           ],
           "rotationY": -1.5708,
           "size": [
-            2.35,
-            0.48
+            2.1,
+            0.38
           ],
           "bg": "#0a1628",
           "border": "#38f6ff",
           "text": "MERCY LINE",
           "subtext": "電脳市場 · SECTOR 07",
           "fg": "#72faff",
-          "emissive": true
+          "emissive": true,
+          "style": "sign"
         },
         {
           "id": "right-vend",
@@ -166,7 +207,7 @@
           ],
           "rotationY": 3.14159,
           "size": [
-            1.5,
+            1.55,
             0.46
           ],
           "bg": "#1d0928",
@@ -174,26 +215,67 @@
           "text": "NEKO VEND",
           "subtext": "SYNTH DRINKS · 24H",
           "fg": "#ff88e4",
-          "emissive": true
+          "emissive": true,
+          "style": "sign"
+        },
+        {
+          "id": "vend-cat-face",
+          "position": [
+            -8.6,
+            1.88,
+            10.21
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            0.64,
+            0.32
+          ],
+          "bg": "#091224",
+          "border": "#ff44cc",
+          "text": "NEKO",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "vending-cat"
         },
         {
           "id": "alley-mid",
           "position": [
             -2.2,
-            3.35,
+            3.15,
             8
           ],
           "rotationY": -1.5708,
           "size": [
-            2.1,
-            0.52
+            2.3,
+            0.72
           ],
-          "bg": "#0a1c26",
-          "border": "#48ff9c",
-          "text": "CYBER TECH",
-          "subtext": "電脳市場 · CHROME",
-          "fg": "#7cffb8",
-          "emissive": true
+          "bg": "#0a221c",
+          "border": "#52ff9a",
+          "text": "FRESH AIR™",
+          "subtext": "CANNED OXYGEN · 99%",
+          "fg": "#8cffbe",
+          "emissive": true,
+          "style": "ad-soda"
+        },
+        {
+          "id": "alley-kanji",
+          "position": [
+            -3.8,
+            2.25,
+            9.25
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            1.15,
+            0.58
+          ],
+          "bg": "#160828",
+          "border": "#ff42d8",
+          "text": "酒場",
+          "subtext": "SYNTH BAR",
+          "fg": "#6ef6ff",
+          "emissive": true,
+          "style": "neon-kanji"
         },
         {
           "id": "medbay",
@@ -204,15 +286,16 @@
           ],
           "rotationY": 3.14159,
           "size": [
-            1.32,
-            0.4
+            1.38,
+            0.42
           ],
           "bg": "#081c28",
           "border": "#3ef4ff",
           "text": "RIPPERDOC",
           "subtext": "救急 · BIO-CLINIC",
           "fg": "#7cfcff",
-          "emissive": true
+          "emissive": true,
+          "style": "sign"
         }
       ]
     },
@@ -299,19 +382,19 @@
       },
       "volumetrics": {
         "center": [
-          -1.2,
-          2.4,
-          9.5
+          -0.8,
+          2.5,
+          9.2
         ],
         "spread": [
-          9,
-          3.6,
-          8
+          9.5,
+          3.8,
+          9
         ],
-        "count": 28,
-        "color": "#58dcff",
-        "baseSize": 96,
-        "opacity": 0.05
+        "count": 40,
+        "color": "#68c8ff",
+        "baseSize": 108,
+        "opacity": 0.075
       },
       "decals": [
         {
@@ -323,15 +406,16 @@
           ],
           "rotationY": 1.5708,
           "size": [
-            1.35,
-            0.42
+            1.65,
+            0.5
           ],
-          "bg": "#1e0c28",
+          "bg": "#2a0814",
           "border": "#ff9c38",
           "text": "HUMAN FOOD",
           "subtext": "ラーメン · NOODLE 24H",
           "fg": "#ffe868",
-          "emissive": true
+          "emissive": true,
+          "style": "ad-ramen"
         },
         {
           "id": "noodle",
@@ -343,52 +427,135 @@
           "rotationY": 1.5708,
           "size": [
             1.85,
-            0.54
+            0.62
           ],
           "bg": "#1c0c2a",
           "border": "#ff44d4",
-          "text": "NOODLE 24H",
-          "subtext": "電脳市場 · OPEN",
+          "text": "電脳拉麺",
+          "subtext": "NOODLE 24H · OPEN",
           "fg": "#78faff",
-          "emissive": true
+          "emissive": true,
+          "style": "neon-kanji"
+        },
+        {
+          "id": "truck-sign",
+          "position": [
+            1.25,
+            5.15,
+            10.65
+          ],
+          "rotationY": -0.25,
+          "size": [
+            2.15,
+            0.62
+          ],
+          "bg": "#2e0814",
+          "border": "#ffaa28",
+          "text": "HUMAN FOOD",
+          "subtext": "REAL NOODLES · SKYWAY",
+          "fg": "#ffe858",
+          "emissive": true,
+          "style": "ad-ramen"
         },
         {
           "id": "fresh-air",
           "position": [
-            3.55,
-            4.78,
-            8.2
+            3.65,
+            4.95,
+            7.2
           ],
           "rotationY": -0.22,
           "size": [
-            2.2,
-            0.68
+            2.45,
+            0.88
           ],
           "bg": "#0a221c",
           "border": "#52ff9a",
           "text": "FRESH AIR™",
           "subtext": "CANNED OXYGEN · 99%",
           "fg": "#8cffbe",
-          "emissive": true
+          "emissive": true,
+          "style": "ad-soda"
+        },
+        {
+          "id": "fruito-ad",
+          "position": [
+            -3.45,
+            5.55,
+            7.6
+          ],
+          "rotationY": 0.22,
+          "size": [
+            2.35,
+            0.84
+          ],
+          "bg": "#120c28",
+          "border": "#ff4ad8",
+          "text": "FRUITO T67",
+          "subtext": "ORDER NOW · NEURAL LINK",
+          "fg": "#ffffff",
+          "emissive": true,
+          "style": "ad-phone"
+        },
+        {
+          "id": "sike-highway",
+          "position": [
+            -3.95,
+            3.15,
+            5.6
+          ],
+          "rotationY": 0.35,
+          "size": [
+            2.1,
+            0.82
+          ],
+          "bg": "#0d4f72",
+          "border": "#58f2ff",
+          "text": "SIKE",
+          "subtext": "HOVER KICKS +9",
+          "fg": "#ffffff",
+          "emissive": true,
+          "style": "ad-sneaker"
         },
         {
           "id": "skyway-billboard",
           "position": [
             -0.2,
-            6.2,
-            5.2
+            6.4,
+            4.2
           ],
           "rotationY": 0,
           "size": [
-            2.8,
-            0.76
+            2.95,
+            0.82
           ],
           "bg": "#120c28",
           "border": "#3cf6ff",
           "text": "CYBER CITY",
           "subtext": "FLOODLINE EXPRESSWAY",
           "fg": "#6cfaff",
-          "emissive": true
+          "emissive": true,
+          "style": "sign"
+        },
+        {
+          "id": "end-blaster",
+          "position": [
+            2.85,
+            4.95,
+            -9.2
+          ],
+          "rotationY": -0.25,
+          "size": [
+            2.35,
+            0.88
+          ],
+          "bg": "#2a0d4e",
+          "border": "#ff6ee0",
+          "text": "SPLATIFIER",
+          "subtext": "MODEL 9000 · PRO",
+          "fg": "#8efcff",
+          "emissive": true,
+          "style": "ad-blaster"
         }
       ]
     },
@@ -445,19 +612,19 @@
       },
       "volumetrics": {
         "center": [
-          -2.5,
+          -1.8,
           1.8,
           4
         ],
         "spread": [
-          8,
-          2.4,
-          3.2
+          8.5,
+          2.5,
+          3.6
         ],
-        "count": 22,
-        "color": "#ff5cc8",
-        "baseSize": 84,
-        "opacity": 0.048
+        "count": 34,
+        "color": "#ff5ec8",
+        "baseSize": 96,
+        "opacity": 0.075
       },
       "decals": [
         {
@@ -469,15 +636,55 @@
           ],
           "rotationY": 1.5708,
           "size": [
-            2.1,
-            0.54
+            2.2,
+            0.62
           ],
           "bg": "#1a0a28",
           "border": "#ff44d4",
           "text": "HEX9 ARCADE",
           "subtext": "電脳遊技場 · OPEN",
           "fg": "#ff8ae6",
-          "emissive": true
+          "emissive": true,
+          "style": "sign"
+        },
+        {
+          "id": "kettle-kanji-l",
+          "position": [
+            -5.8,
+            2.05,
+            1.95
+          ],
+          "rotationY": 0,
+          "size": [
+            1.35,
+            0.56
+          ],
+          "bg": "#1c0618",
+          "border": "#ff4288",
+          "text": "電脳市場",
+          "subtext": "CYBER PARTS",
+          "fg": "#ff88c8",
+          "emissive": true,
+          "style": "neon-kanji"
+        },
+        {
+          "id": "kettle-holo-r",
+          "position": [
+            -4.6,
+            2.05,
+            5.85
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            0.76,
+            0.96
+          ],
+          "bg": "#081c2c",
+          "border": "#ff4ad8",
+          "text": "KETTLE ROW",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-map"
         },
         {
           "id": "kettle-shop",
@@ -488,15 +695,76 @@
           ],
           "rotationY": 3.14159,
           "size": [
-            1.65,
-            0.5
+            1.85,
+            0.64
           ],
-          "bg": "#0a1c28",
-          "border": "#3cf4ff",
-          "text": "SYNTH LAB",
-          "subtext": "CYBERNETICS · 24H",
-          "fg": "#7afcff",
-          "emissive": true
+          "bg": "#0a221c",
+          "border": "#52ff9a",
+          "text": "FRESH AIR™",
+          "subtext": "SYNTH OXYGEN",
+          "fg": "#8cffbe",
+          "emissive": true,
+          "style": "ad-soda"
+        },
+        {
+          "id": "kettle-blaster",
+          "position": [
+            -1.2,
+            4.35,
+            6.4
+          ],
+          "rotationY": 2.85,
+          "size": [
+            2.05,
+            0.78
+          ],
+          "bg": "#2a0d4e",
+          "border": "#ff6ee0",
+          "text": "SPLATIFIER",
+          "subtext": "9000 · PRO",
+          "fg": "#8efcff",
+          "emissive": true,
+          "style": "ad-blaster"
+        },
+        {
+          "id": "kettle-start-kanji",
+          "position": [
+            5.2,
+            2.35,
+            2.05
+          ],
+          "rotationY": 0,
+          "size": [
+            1.45,
+            0.62
+          ],
+          "bg": "#1c0618",
+          "border": "#ff4288",
+          "text": "電脳酒場",
+          "subtext": "SYNTH LOUNGE",
+          "fg": "#ff88c8",
+          "emissive": true,
+          "style": "neon-kanji"
+        },
+        {
+          "id": "kettle-start-sike",
+          "position": [
+            4.2,
+            2.25,
+            5.7
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            1.55,
+            0.62
+          ],
+          "bg": "#0d4f72",
+          "border": "#58f2ff",
+          "text": "SIKE",
+          "subtext": "CYBER RUNNERS",
+          "fg": "#ffffff",
+          "emissive": true,
+          "style": "ad-sneaker"
         }
       ]
     },
@@ -574,18 +842,18 @@
       "volumetrics": {
         "center": [
           -2.5,
-          2.2,
-          8.6
+          2.4,
+          8.2
         ],
         "spread": [
-          6,
-          3,
-          5
+          7,
+          3.2,
+          6
         ],
-        "count": 20,
-        "color": "#4cecff",
-        "baseSize": 88,
-        "opacity": 0.045
+        "count": 36,
+        "color": "#ff66d8",
+        "baseSize": 102,
+        "opacity": 0.075
       },
       "decals": [
         {
@@ -597,15 +865,95 @@
           ],
           "rotationY": -1.5708,
           "size": [
-            1.62,
-            0.45
+            1.85,
+            0.56
           ],
-          "bg": "#1e0c24",
+          "bg": "#2a0814",
           "border": "#ff9e38",
           "text": "KETTLE RAMEN",
           "subtext": "ラーメン · 24H",
           "fg": "#ffe66c",
-          "emissive": true
+          "emissive": true,
+          "style": "ad-ramen"
+        },
+        {
+          "id": "court-sike",
+          "position": [
+            -5.2,
+            2.55,
+            5.8
+          ],
+          "rotationY": 0.22,
+          "size": [
+            2.45,
+            1
+          ],
+          "bg": "#0d4f72",
+          "border": "#58f2ff",
+          "text": "SIKE",
+          "subtext": "AIR BOOST 2099",
+          "fg": "#ffffff",
+          "emissive": true,
+          "style": "ad-sneaker"
+        },
+        {
+          "id": "court-splat",
+          "position": [
+            -1.8,
+            2.65,
+            4.6
+          ],
+          "rotationY": 0.05,
+          "size": [
+            2.55,
+            1
+          ],
+          "bg": "#2a0d4e",
+          "border": "#ff6ee0",
+          "text": "SPLATIFIER",
+          "subtext": "9000 · CYBER ARMORY",
+          "fg": "#8efcff",
+          "emissive": true,
+          "style": "ad-blaster"
+        },
+        {
+          "id": "court-fresh",
+          "position": [
+            0.95,
+            4.75,
+            6.2
+          ],
+          "rotationY": -0.35,
+          "size": [
+            2.3,
+            0.82
+          ],
+          "bg": "#0a221c",
+          "border": "#52ff9a",
+          "text": "FRESH AIR™",
+          "subtext": "CANNED OXYGEN",
+          "fg": "#8cffbe",
+          "emissive": true,
+          "style": "ad-soda"
+        },
+        {
+          "id": "court-holo-map",
+          "position": [
+            -6.2,
+            3.65,
+            10.6
+          ],
+          "rotationY": 0.95,
+          "size": [
+            0.82,
+            1.1
+          ],
+          "bg": "#081c2c",
+          "border": "#ff4ad8",
+          "text": "KETTLE PLAZA",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-map"
         }
       ]
     },

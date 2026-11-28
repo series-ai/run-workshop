@@ -795,15 +795,17 @@ def bio_tree(p, x, z, base_y, height):
     )
     for b0, bm, b1 in boughs:
         p.tube([b0, bm, b1], [.058 * s, .038 * s, .022 * s], 5, 'metal', up=Z, cap_end=True)
-    # Multi-layered Synty 03.png glowing faceted holographic blossom clouds (dense varied clusters).
+    # Delicate multi-tiered Synty 03.png holographic cherry-blossom sprays (finer varied clusters, zero chunky boulders).
     clusters = [
-        ((x + .02 * s, base_y + 3.08 * s, z), .40 * s, 4),
-        ((boughs[0][2].x, boughs[0][2].y + .14 * s, boughs[0][2].z), .36 * s, 3),
-        ((boughs[1][2].x, boughs[1][2].y + .14 * s, boughs[1][2].z), .36 * s, 3),
-        ((boughs[2][2].x, boughs[2][2].y + .12 * s, boughs[2][2].z), .32 * s, 3),
-        ((boughs[3][2].x, boughs[3][2].y + .12 * s, boughs[3][2].z), .32 * s, 3),
-        ((boughs[4][2].x, boughs[4][2].y + .12 * s, boughs[4][2].z), .32 * s, 3),
-        ((boughs[5][2].x, boughs[5][2].y + .12 * s, boughs[5][2].z), .30 * s, 3),
+        ((x + .04 * s, base_y + 2.98 * s, z), .24 * s, 4),
+        ((boughs[0][2].x, boughs[0][2].y + .10 * s, boughs[0][2].z), .22 * s, 4),
+        ((boughs[0][1].x + .12 * s, boughs[0][1].y + .22 * s, boughs[0][1].z), .17 * s, 3),
+        ((boughs[1][2].x, boughs[1][2].y + .10 * s, boughs[1][2].z), .22 * s, 4),
+        ((boughs[1][1].x - .12 * s, boughs[1][1].y + .22 * s, boughs[1][1].z), .17 * s, 3),
+        ((boughs[2][2].x, boughs[2][2].y + .09 * s, boughs[2][2].z), .20 * s, 3),
+        ((boughs[3][2].x, boughs[3][2].y + .09 * s, boughs[3][2].z), .20 * s, 3),
+        ((boughs[4][2].x, boughs[4][2].y + .10 * s, boughs[4][2].z), .21 * s, 3),
+        ((boughs[5][2].x, boughs[5][2].y + .10 * s, boughs[5][2].z), .19 * s, 3),
     ]
     crystal_canopy(p, clusters, glow='accent', shade='eye')
     # Delicate hanging holographic lantern drops + drifting blossom shards.

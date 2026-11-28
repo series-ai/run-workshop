@@ -9186,6 +9186,15 @@
           1.8
         ],
         "rotationY": -2.2
+      },
+      {
+        "id": "prop_cyberpunk_env_holo_tree",
+        "position": [
+          2.8,
+          0,
+          4.2
+        ],
+        "rotationY": 0.6
       }
     ],
     "view": [
@@ -11881,11 +11890,11 @@
       {
         "id": "prop_cyberpunk_env_sky_food_truck",
         "position": [
-          1.55,
-          3.85,
-          8.1
+          1.45,
+          3.35,
+          10.6
         ],
-        "rotationY": -2.25
+        "rotationY": -2.35
       },
       {
         "id": "prop_cyberpunk_env_sky_coupe",
@@ -11904,6 +11913,15 @@
           15.6
         ],
         "rotationY": 1.570796
+      },
+      {
+        "id": "prop_cyberpunk_env_sky_coupe",
+        "position": [
+          -1.25,
+          5.1,
+          6.4
+        ],
+        "rotationY": 0.18
       }
     ],
     "view": [

@@ -234,24 +234,24 @@ export const PACK_LOOKS: Readonly<Record<ContextPackKey, PackLook>> = parsePackL
   },
   cyberpunk: {
     base: {
-      lighting: { ...nightLighting(pack('cyberpunk')), metalRoughness: 0.22 },
-      route: { sky: { horizon: '#361a54', zenith: '#0a0618' }, clouds: null },
+      lighting: { ...nightLighting(pack('cyberpunk')), metalRoughness: 0.18 },
+      route: { sky: { horizon: '#441e6e', zenith: '#0b061a' }, clouds: null },
     },
     large: {
       lighting: {
-        hemisphere: { sky: '#586ca8', ground: '#1c1230', intensity: 0.92 },
-        key: { color: '#a8c0ff', intensity: 1.45 },
+        hemisphere: { sky: '#725ad0', ground: '#341952', intensity: 1.12 },
+        key: { color: '#b6cbff', intensity: 1.68 },
         directionals: [
-          { position: [5, 5, -7], color: '#38e8ff', intensity: 1.55 },
-          { position: [6, 4, 6], color: '#ff3ec8', intensity: 1.15 },
+          { position: [5, 5, -7], color: '#2cf0ff', intensity: 1.85 },
+          { position: [6, 4, 6], color: '#ff38b8', intensity: 1.55 },
         ],
         practicals: false,
-        exposure: 0.96,
-        specular: 0.72,
-        metalRoughness: 0.22,
+        exposure: 1.06,
+        specular: 0.94,
+        metalRoughness: 0.16,
       },
       route: {
-        fog: { color: '#2b1546', near: 12, far: 52 },
+        fog: { color: '#38195c', near: 14, far: 54 },
       },
     },
   },
