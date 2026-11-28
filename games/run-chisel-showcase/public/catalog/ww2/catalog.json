@@ -30974,9 +30974,9 @@
             "position": [
               -14.2,
               0.24,
-              4.4
+              3.2
             ],
-            "rotationY": -2.25
+            "rotationY": -2.35
           },
           {
             "id": "prop_oil_drum_stack",
@@ -34368,6 +34368,24 @@
               1.6
             ],
             "rotationY": -0.2
+          },
+          {
+            "id": "prop_ww2_env_pendant_lamp",
+            "position": [
+              -11.8,
+              2.75,
+              0
+            ],
+            "rotationY": 0
+          },
+          {
+            "id": "prop_jerrycan",
+            "position": [
+              -10.8,
+              0.24,
+              -1.55
+            ],
+            "rotationY": 0.4
           }
         ],
         "route": [
@@ -35467,11 +35485,20 @@
           {
             "id": "prop_ww2_env_grey_fighter",
             "position": [
-              -19.5,
-              6.2,
-              10.5
+              -17.6,
+              4.7,
+              13.5
             ],
-            "rotationY": 0.65
+            "rotationY": 0.85
+          },
+          {
+            "id": "prop_ww2_env_utility_car",
+            "position": [
+              -17.4,
+              0.24,
+              5.2
+            ],
+            "rotationY": 1.15
           }
         ],
         "route": [
@@ -38434,6 +38461,24 @@
               -17.8
             ],
             "rotationY": 0.4
+          },
+          {
+            "id": "prop_ww2_env_shore_skiff",
+            "position": [
+              -12.2,
+              0.12,
+              18.2
+            ],
+            "rotationY": 2.95
+          },
+          {
+            "id": "prop_ww2_env_shore_skiff",
+            "position": [
+              -18.4,
+              0.12,
+              19.6
+            ],
+            "rotationY": -2.85
           }
         ],
         "route": [

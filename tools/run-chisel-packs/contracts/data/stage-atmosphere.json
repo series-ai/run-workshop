@@ -2089,6 +2089,24 @@
           "text": "FIELD DEPOT",
           "subtext": "SUPPLY & AID POST",
           "fg": "#262018"
+        },
+        {
+          "id": "bramley-hq-banner",
+          "position": [
+            -14.6,
+            2.35,
+            0
+          ],
+          "rotationY": 1.5708,
+          "size": [
+            1.7,
+            0.38
+          ],
+          "bg": "#2e3830",
+          "border": "#d8ccb0",
+          "text": "SECTOR 4 HQ",
+          "subtext": "OPERATIONS · MAP ROOM",
+          "fg": "#f2ead4"
         }
       ]
     },
