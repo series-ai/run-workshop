@@ -236,10 +236,27 @@ input[type='range'] {
   cursor: pointer;
 }
 
+.preset-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.preset-filter-row .pill-btn {
+  padding: 3px 8px;
+  font-size: 11px;
+}
+
 .preset-pills {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.preset-pills-scroll {
+  max-height: 196px;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 
 .json-actions {
