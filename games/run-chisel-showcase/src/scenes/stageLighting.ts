@@ -157,14 +157,19 @@ export const PACK_LOOKS: Readonly<Record<ContextPackKey, PackLook>> = parsePackL
     base: {
       lighting: {
         ...dayLighting(pack('medieval')),
-        hemisphere: { sky: pack('medieval').fill, ground: '#6b5f55', intensity: 0.95 },
-        key: { position: [-5, 8, 5], color: pack('medieval').key, intensity: 3.35 },
-        specular: 0.45,
-        metalRoughness: 0.30,
+        hemisphere: { sky: '#96c0f0', ground: '#635868', intensity: 1.0 },
+        key: { position: [7.5, 8.2, -8.5], color: '#ffe2b2', intensity: 3.85 },
+        directionals: [
+          { position: [-8, 4.8, -5], color: '#a8c8f2', intensity: 0.46 },
+          { position: [-5, 7, 8], color: '#ffe6bc', intensity: 0.90 },
+        ],
+        exposure: 1.04,
+        specular: 0.42,
+        metalRoughness: 0.28,
       },
       route: {
-        sky: { horizon: '#d6dfd8', zenith: '#4c86c6' },
-        clouds: { ...DAY_CLOUDS, seed: 11 },
+        sky: { horizon: '#eadcc6', zenith: '#3e7cc4' },
+        clouds: { count: 16, light: '#fffbf2', shade: '#a4b4d4', elevation: [12, 25], seed: 11 },
       },
     },
     layouts: {

@@ -1573,8 +1573,8 @@
           },
           "prop_medieval_env_grand_roof_pavilion_copper": {
             "accent": "#b8412f",
-            "eye": "#5e9a86",
-            "hair": "#5e9a86",
+            "eye": "#4d7870",
+            "hair": "#4d7870",
             "metal": "#c9a646",
             "primary": "#80562f",
             "secondary": "#46322a",
@@ -1591,8 +1591,8 @@
           },
           "prop_medieval_env_grand_lantern_copper": {
             "accent": "#9e332d",
-            "eye": "#5e9a86",
-            "hair": "#5e9a86",
+            "eye": "#4d7870",
+            "hair": "#4d7870",
             "metal": "#c9a646",
             "primary": "#80562f",
             "secondary": "#4e3524",
@@ -1600,8 +1600,8 @@
           },
           "prop_medieval_env_grand_bell_copper": {
             "accent": "#9e332d",
-            "eye": "#5e9a86",
-            "hair": "#5e9a86",
+            "eye": "#4d7870",
+            "hair": "#4d7870",
             "metal": "#c9a646",
             "primary": "#80562f",
             "secondary": "#4e3524",
@@ -4591,8 +4591,8 @@
           "prop_ww2_env_tree_autumn": {
             "secondary": "#5a4838",
             "hair": "#8a4822",
-            "accent": "#ca6e26",
-            "skin": "#df9436",
+            "accent": "#b86830",
+            "skin": "#cc8842",
             "primary": "#725c34"
           },
           "prop_ww2_env_tree_poplar": {
@@ -4778,10 +4778,10 @@
     },
     "sim": {
       "brief": {
-        "relationship": "Warm cream and terracotta balance denim blue and garden green.",
+        "relationship": "Sunny spring-lime foliage, crisp cerulean skies, and warm terracotta/cream blocks balanced by denim teal.",
         "field": "Use slate asphalt and warm mineral concrete for the open street. Keep shop walls neutral.",
-        "support": "Denim blue, terracotta and foliage separate facades, furniture and planting.",
-        "focus": "Use coral for one painted panel or garment. Reserve mint for small secondary details.",
+        "support": "Denim blue, terracotta, mustard, and spring-lime foliage separate storefronts, vehicles, and parks.",
+        "focus": "Fire-engine red hydrants, yellow cabs, coral awnings, and illuminated transit/bakery signage anchor the eye.",
         "characters": "Use one vivid garment block against a neutral second block. Compare it with the adjacent facade.",
         "avoid": "A different vivid hue on every storefront or street object.",
         "review": "Follow the crossing from the curb to the café. Keep both people clear of the bus and the shop window."
@@ -4798,7 +4798,7 @@
       "props": {
         "default": {
           "skin": "#c9c4b8",
-          "hair": "#4ca168",
+          "hair": "#6cb248",
           "primary": "#c49164",
           "secondary": "#56473c",
           "accent": "#3348a1",
@@ -7370,6 +7370,13 @@
             "hair": "#78b842",
             "primary": "#98ca4e",
             "secondary": "#6a4f3b"
+          },
+          "prop_fire_hydrant": {
+            "accent": "#d83a32",
+            "metal": "#b8c4cc"
+          },
+          "prop_park_grass_tile": {
+            "hair": "#74b448"
           }
         }
       },

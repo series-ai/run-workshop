@@ -34,9 +34,10 @@ Every rule has a stable ID (`F1..F6`, `S1..S6`, `C1..C5`, `P1..P6`, `M1..M4`). F
 - **S1 — Crisp Split-Normal Faceting**:
   - All `run-chisel` meshes use **hard/flat face normals** (`sharp_edges` / per-face split normals) so every polygon catches light with crisp planar faceted shading.
   - Smooth shading is forbidden on exterior armor, cloth, hair, or props (it blurs low-poly planes into mush).
-- **S2 — Single Material Per Asset (`Poly_Atlas_Mat`, `run-chisel-atlas-v10`)**:
+- **S2 — Single Material Per Asset (`Poly_Atlas_Mat`, `run-chisel-atlas-v16`)**:
   - Every character part and prop uses **1 shared material** (`Poly_Atlas_Mat`) with zero per-part textures, zero normal maps, and zero roughness maps on mobile tier.
   - Per-region PBR modulation in `polyMaterial.ts` separates finishes cleanly without extra draw calls: forged `metal` (`roughness = 0.32`, `metalness = 0.42`, directional sun glint + sky reflection), glossy `eye`/glazing (`roughness = 0.22` / `0.12`), and on avatars (`uPolyGrain < 0.01`): semi-gloss `accent` brass/gold trim (`roughness = 0.48`, `metalness = 0.16`), satin `secondary` leather/boots (`roughness = 0.68`), sculpted `hair` (`0.78`), warm-wrapped `skin` (`0.84`), and matte woven `primary` cloth (`0.88`). Never clamp `metal` or `eye` roughness up to the architectural matte floor (`0.52`).
+  - Pack-level uniforms tune world-space surface finish without shader recompiles: `uPolyGrain = 0.14` keeps modern Sim vehicles, lockers, water coolers, and drywall free of medieval mortar lines; `uPolyWetness = 1.0` enables Cyberpunk wet street puddle reflections, composite panels, and dual-neon Fresnel avatar rim; and `polyIsWall = 1.0 - smoothstep(0.08, 0.20, polyWN.y)` keeps masonry grain off angled geodesic foliage and sky elements.
 - **S3 — 7-Region Palette UV Encoding**:
   - Instead of UV-unwrapping photographic textures, every face's UVs map directly into **7 horizontal region bands (`u`) × vertical baked gradient/AO ramp (`v`)**:
     - Band `0`: **Skin** (`skinColor` — warm matte skin with subtle terminator wrap on avatars)
@@ -72,11 +73,11 @@ Every rule has a stable ID (`F1..F6`, `S1..S6`, `C1..C5`, `P1..P6`, `M1..M4`). F
 
 | Pack | Field | Support | Focus |
 | --- | --- | --- | --- |
-| Medieval | Moss, stone, weathered oak | Cool steel, saddle leather | Brass and one heraldic color |
-| WW2 | Dust, khaki, olive drab | Field grey, worn timber, dark rubber | Cream and muted red at the stop point |
-| Sim | Warm concrete, cream walls | Denim, terracotta, garden green | One coral block with small mint details |
-| Cyberpunk | Charcoal, blue-grey, dark teal | Cool slate, narrow rust-orange trim | Amber on the service counter and small mint signals |
-| Monsters | Ash and dark mineral brown | Olive hide, weathered wood, dusty bone | Ember at the portal and pale fossil edges |
+| Medieval | Warm limestone, mossy earth, weathered oak | Royal cobalt slate, aged verdigris, saddle leather | Burnished brass, hearth fire, and crimson/gold heraldry |
+| WW2 | Desaturated olive-khaki pastures, grey dust, slate coastal fog | Field grey, ochre plaster, worn timber, dark steel | Burning amber wrecks, crimson checkpoint stripes, and brass stencil markings |
+| Sim | Crisp slate asphalt, clean mineral concrete, warm cream walls (`uPolyGrain = 0.14`) | Terracotta, denim/teal storefronts, sunny spring-lime trees | Yellow cabs, coral/red hydrants & awnings, and illuminated transit/bakery signage |
+| Cyberpunk | Rain-slicked charcoal tarmac, dark composite steel (`uPolyWetness = 1.0`) | Cool slate, violet haze, weathered dark brick | Warm amber street stalls vs. electric cyan & hot magenta neon signage/holograms |
+| Monsters | Cool obsidian ash, dark basalt, dusty canyon ochre | Weathered wood, olive hide, pale fossil bone | Spectral emerald necromantic mist and blazing hearth/portal embers |
 
 **C5 — Review the exported set.** Check a prop at 128 px. Look for its main mass, a clear secondary mass, and gaps that show function. Shorten or remove details that fill those gaps. Review the props and a character together from the normal scene camera. Check desktop, 390 px, and grayscale views in the actual shader. Follow the route and check the clearance around faces, hands, wheels, and openings. Check that the ground and secondary props leave the strongest contrast at the action. If the color changes, rebuild the GLB and render its thumbnails again.
 

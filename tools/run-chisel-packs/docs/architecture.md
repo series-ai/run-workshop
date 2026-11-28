@@ -16,7 +16,7 @@
 4. **Parametric at Build Time AND Runtime**:
    - **Build-time parametricity**: Blender Python generators accept silhouette parameters and transfer normalized 4-bone skin weights via `KDTree` from `tools/run-chisel-packs/assets/source/ual1-base.glb`, or bind directly via `SegmentWeightSolver` for creatures.
    - **Runtime parametricity**:
-     - **7-Region UV Palette PBR Shader (`polyMaterial.ts`, `run-chisel-atlas-v10`)**: `u` encodes material region (`skin`, `hair`, `primary`, `secondary`, `accent`, `metal`, `eye`), `v` encodes vertical AO/shading ramp (`0.15..0.85`). At zero extra draw calls, the shader separates forged `metal` (`roughness=0.32`, `metalness=0.42`, directional glint + sky reflection), semi-gloss `accent` brass/gold on avatars (`roughness=0.48`, `metalness=0.16`), satin `secondary` leather (`0.68`), sculpted `hair` (`0.78`), warm-wrapped `skin` (`0.84`), matte woven `primary` cloth (`0.88`), and glossy `eye`/glass (`0.22`/`0.12`).
+     - **7-Region UV Palette PBR Shader (`polyMaterial.ts`, `run-chisel-atlas-v16`)**: `u` encodes material region (`skin`, `hair`, `primary`, `secondary`, `accent`, `metal`, `eye`), `v` encodes vertical AO/shading ramp (`0.15..0.85`). At zero extra draw calls, the shader separates forged `metal` (`roughness=0.32`, `metalness=0.42`, directional glint + sky reflection), semi-gloss `accent` brass/gold on avatars (`roughness=0.48`, `metalness=0.16`), satin `secondary` leather (`0.68`), sculpted `hair` (`0.78`), warm-wrapped `skin` (`0.84`), matte woven `primary` cloth (`0.88`), and glossy `eye`/glass (`0.22`/`0.12`). Per-pack uniforms (`uPolyGrain` `0.14` for crisp modern Sim surfaces vs. `1.0` rustic masonry/plaster; `uPolyWetness` for anisotropic Cyberpunk wet tarmac, composite panel seams, and dual-neon Fresnel avatar rim) switch visual themes with zero shader recompiles.
      - **Skeletal Proportion Rig (`proportionRig.ts`)**: Non-destructive local bone scaling with automatic root Y grounding compensation applied cleanly over clip playback.
 
 ---
@@ -51,7 +51,10 @@ tools/run-chisel-packs/
     data/*-rig.json          # 7 creature rig contracts (quadruped..aquatic)
     data/budgets.json        # Per-class triangle, draw-call, byte, and weight limits
     data/packs.json          # Pack ids, themes, leaves, licenses
-    packs.ts | rig.ts | budgets.ts | palette.ts | catalog.ts
+    data/color-direction.json # Art-directed per-pack briefs, default palettes, and prop overrides
+    data/stage-atmosphere.json # Per-route practical lights, particles, volumetrics, sunbeams, decals
+    data/lights/<pack>.json  # Per-prop emissive regions and additive halo maps
+    packs.ts | rig.ts | budgets.ts | palette.ts | catalog.ts | stageAtmosphere.ts | lightMap.ts
   assets/source/
     ual1-base.glb            # CC0 canonical UAL1 armature + bind reference + 43 clips
     ual2-standard.glb        # CC0 Quaternius UAL2 clips retargeted onto UAL1 at build time
