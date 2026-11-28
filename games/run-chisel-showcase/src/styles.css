@@ -242,6 +242,44 @@ input[type='range'] {
   gap: 6px;
 }
 
+.json-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.json-textarea {
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  background: #0a1019;
+  color: #cfe4ff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.json-textarea:focus {
+  outline: none;
+  border-color: var(--accent-2);
+}
+
+.json-status {
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.json-status.ok {
+  color: var(--good);
+}
+
+.json-status.err {
+  color: var(--bad);
+}
+
 .pill-btn {
   padding: 5px 10px;
   border-radius: 999px;
@@ -883,7 +921,77 @@ input[type='range'] {
   line-height: 1;
 }
 
+.context-stage-layout {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.context-stage-layout select,
+.stage-route-controls select {
+  max-width: min(310px, 68vw);
+  min-height: 32px;
+  border: 1px solid #ffffff35;
+  border-radius: 7px;
+  padding-inline: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stage-route-controls {
+  display: flex;
+  align-self: center;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: calc(100% - 16px);
+  margin: 4px 8px;
+  padding: 4px 8px;
+  border: 1px solid #ffffff29;
+  border-radius: 11px;
+  background: #10151e;
+  color: #f4f3ef;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stage-route-controls :is(button, select) {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.stage-route-controls select {
+  width: auto;
+  max-width: min(220px, 42vw);
+  flex: 0 1 auto;
+}
+
+.stage-route-controls :is(button, output) {
+  flex: none;
+  white-space: nowrap;
+}
+
+.stage-route-controls :is(button, select) {
+  border-color: #69788f;
+}
+
+.stage-route-controls button:disabled,
+.stage-route-controls button:disabled:hover {
+  border-color: #69788f;
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .context-stage-actions {
+  max-width: 100%;
+  flex-wrap: wrap;
   display: flex;
   flex-shrink: 0;
   gap: 6px;

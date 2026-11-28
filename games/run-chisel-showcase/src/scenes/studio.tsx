@@ -20,10 +20,10 @@ export interface StudioLightsProps {
 export function StudioLights({ reach = 1, fill = true }: StudioLightsProps) {
   return (
     <>
-      <hemisphereLight args={['#eef2fb', '#5f5d62', 1.0]} />
-      <directionalLight position={[3.2 * reach, 5.5 * reach, 4.6 * reach]} intensity={1.75} color="#fff2df" />
-      {fill && <directionalLight position={[-5 * reach, 2.2 * reach, 3.2 * reach]} intensity={0.5} color="#c3d2ec" />}
-      <directionalLight position={[-2.4 * reach, 4.2 * reach, -6 * reach]} intensity={0.95} color="#d3e0f4" />
+      <hemisphereLight args={['#dce8ff', '#2c2c38', 0.68]} />
+      <directionalLight position={[3.2 * reach, 5.2 * reach, 4.6 * reach]} intensity={2.05} color="#fff0d8" />
+      {fill && <directionalLight position={[-5 * reach, 2.0 * reach, 3.0 * reach]} intensity={0.48} color="#b4ccf2" />}
+      <directionalLight position={[-2.4 * reach, 3.8 * reach, -5.8 * reach]} intensity={1.35} color="#a8d2ff" />
     </>
   )
 }

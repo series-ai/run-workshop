@@ -34,21 +34,23 @@ Every rule has a stable ID (`F1..F6`, `S1..S6`, `C1..C5`, `P1..P6`, `M1..M4`). F
 - **S1 — Crisp Split-Normal Faceting**:
   - All `run-chisel` meshes use **hard/flat face normals** (`sharp_edges` / per-face split normals) so every polygon catches light with crisp planar faceted shading.
   - Smooth shading is forbidden on exterior armor, cloth, hair, or props (it blurs low-poly planes into mush).
-- **S2 — Single Material Per Asset (`Poly_Atlas_Mat`)**:
-  - Every character part and prop uses **1 shared material** (`Poly_Atlas_Mat`, `metallic = 0.0` base, `roughness = 0.82` matte stylized finish, `metal` region modulated cleanly in shader).
-  - Zero per-part textures, zero normal maps, zero roughness maps on mobile tier.
+- **S2 — Single Material Per Asset (`Poly_Atlas_Mat`, `run-chisel-atlas-v16`)**:
+  - Every character part and prop uses **1 shared material** (`Poly_Atlas_Mat`) with zero per-part textures, zero normal maps, and zero roughness maps on mobile tier.
+  - Per-region PBR modulation in `polyMaterial.ts` separates finishes cleanly without extra draw calls: forged `metal` (`roughness = 0.32`, `metalness = 0.42`, directional sun glint + sky reflection), glossy `eye`/glazing (`roughness = 0.22` / `0.12`), and on avatars (`uPolyGrain < 0.01`): semi-gloss `accent` brass/gold trim (`roughness = 0.48`, `metalness = 0.16`), satin `secondary` leather/boots (`roughness = 0.68`), sculpted `hair` (`0.78`), warm-wrapped `skin` (`0.84`), and matte woven `primary` cloth (`0.88`). Never clamp `metal` or `eye` roughness up to the architectural matte floor (`0.52`).
+  - Pack-level uniforms tune world-space surface finish without shader recompiles: `uPolyGrain = 0.14` keeps modern Sim vehicles, lockers, water coolers, and drywall free of medieval mortar lines; `uPolyWetness = 1.0` enables Cyberpunk wet street puddle reflections, composite panels, and dual-neon Fresnel avatar rim; and `polyIsWall = 1.0 - smoothstep(0.08, 0.20, polyWN.y)` keeps masonry grain off angled geodesic foliage and sky elements.
 - **S3 — 7-Region Palette UV Encoding**:
   - Instead of UV-unwrapping photographic textures, every face's UVs map directly into **7 horizontal region bands (`u`) × vertical baked gradient/AO ramp (`v`)**:
-    - Band `0`: **Skin** (`skinColor`)
-    - Band `1`: **Hair** (`hairColor`)
-    - Band `2`: **Primary** (`primaryColor` — tunic, uniform, hoodie, main wood/hull)
-    - Band `3`: **Secondary** (`secondaryColor` — trousers, leather, webbing, trim)
-    - Band `4`: **Accent** (`accentColor` — faction banner, stripe, insignia, glow/scarf)
-    - Band `5`: **Metal / Hardware** (`metalColor` — steel plate, buckles, helmet rim, barrel)
-    - Band `6`: **Eye** (`eyeColor` — sclera/iris planes with crisp specular response)
+    - Band `0`: **Skin** (`skinColor` — warm matte skin with subtle terminator wrap on avatars)
+    - Band `1`: **Hair** (`hairColor` — crisp faceted hair & beard planes)
+    - Band `2`: **Primary** (`primaryColor` — matte tunic, uniform, hoodie, main wood/hull)
+    - Band `3`: **Secondary** (`secondaryColor` — satin leather boots, belts, bracers, trousers, webbing)
+    - Band `4`: **Accent** (`accentColor` — brass/gold buckles & trim, faction banner, stripe, insignia, glow)
+    - Band `5`: **Metal / Hardware** (`metalColor` — gleaming steel plate, helms, blades, buckles, rivets)
+    - Band `6`: **Eye** (`eyeColor` — deep dark eye planes / glossy glazing)
   - `v ∈ [0.15, 0.85]` encodes subtle **baked vertex/part shading gradient** (brighter top/facing surfaces `v ≈ 0.80`, darker undersides/creases/belts `v ≈ 0.25`) so assets have rich depth even under unshadowed mobile lighting!
-- **S4 — Clean Facial Planes Without Texture Bloat**:
-  - Faces use faceted geometry for nose bridge, brow ridge, eye sockets, and chin, plus crisp low-poly eye/brow wedges mapped to `Hair`/`Secondary` bands (`4–12` tris) — readable from 3rd-person distance without fragile alpha decals.
+- **S4 — Clean Facial Planes & Seamless Joints Without Texture Bloat**:
+  - Faces use crisp chiseled planar geometry (`HEAD_SQUARENESS = 0.64`) with a low-relief nose bridge, bold overhanging brow bars (`ao = -0.16`), recessed dark eye-dots (`ao = -0.36`), full jaw-wrapped sculpted beards with closed undersides, and generous hair silhouettes.
+  - Wrists, ankles, knees, and elbows must hold clean silhouettes under extreme animation bends (`Jog_Fwd_Loop`, `Sword_Idle`, `Sitting_Idle_Loop`, `Melee_Hook`) via blended wrist collars (`42/58`), concentric top-tapered boot/foot ankle sockets (`100% foot_l` heel/collar), balanced knee/elbow ring weights (`84/16`, `89/11`), and welded shorts-to-knee skin transitions — never exposed flat forearm end caps, hourglass ankle pinches, or missing thigh gaps.
 - **S5 — Dark Values Keep Their Facets**:
   - Dark leather, iron, fur and chitin must show each plane against a dark background. The shared shader lifts very dark palette colors, adds a view-space rim and gives the `metal` region a studio reflection (`polyMaterial.ts`).
   - Check dark values in the scene and in grayscale (rule C2). Do not use baked AO below `-0.2` on a large dark surface such as a boot.
@@ -71,11 +73,11 @@ Every rule has a stable ID (`F1..F6`, `S1..S6`, `C1..C5`, `P1..P6`, `M1..M4`). F
 
 | Pack | Field | Support | Focus |
 | --- | --- | --- | --- |
-| Medieval | Moss, stone, weathered oak | Cool steel, saddle leather | Brass and one heraldic color |
-| WW2 | Dust, khaki, olive drab | Field grey, worn timber, dark rubber | Cream and muted red at the stop point |
-| Sim | Warm concrete, cream walls | Denim, terracotta, garden green | One coral block with small mint details |
-| Cyberpunk | Charcoal, blue-grey, dark teal | Cool slate, narrow rust-orange trim | Amber on the service counter and small mint signals |
-| Monsters | Ash and dark mineral brown | Olive hide, weathered wood, dusty bone | Ember at the portal and pale fossil edges |
+| Medieval | Warm limestone, mossy earth, weathered oak | Royal cobalt slate, aged verdigris, saddle leather | Burnished brass, hearth fire, and crimson/gold heraldry |
+| WW2 | Desaturated olive-khaki pastures, grey dust, slate coastal fog | Field grey, ochre plaster, worn timber, dark steel | Burning amber wrecks, crimson checkpoint stripes, and brass stencil markings |
+| Sim | Crisp slate asphalt, clean mineral concrete, warm cream walls (`uPolyGrain = 0.14`) | Terracotta, denim/teal storefronts, sunny spring-lime trees | Yellow cabs, coral/red hydrants & awnings, and illuminated transit/bakery signage |
+| Cyberpunk | Rain-slicked charcoal tarmac, dark composite steel (`uPolyWetness = 1.0`) | Cool slate, violet haze, weathered dark brick | Warm amber street stalls vs. electric cyan & hot magenta neon signage/holograms |
+| Monsters | Cool obsidian ash, dark basalt, dusty canyon ochre | Weathered wood, olive hide, pale fossil bone | Spectral emerald necromantic mist and blazing hearth/portal embers |
 
 **C5 — Review the exported set.** Check a prop at 128 px. Look for its main mass, a clear secondary mass, and gaps that show function. Shorten or remove details that fill those gaps. Review the props and a character together from the normal scene camera. Check desktop, 390 px, and grayscale views in the actual shader. Follow the route and check the clearance around faces, hands, wheels, and openings. Check that the ground and secondary props leave the strongest contrast at the action. If the color changes, rebuild the GLB and render its thumbnails again.
 
@@ -95,11 +97,14 @@ The `stage.environment` entries set ground patch colors, fog distance, and the a
 | **Legs + Boots** | `<= 480` tris | `1` material | `<= 10` active | `<= 60 KB` |
 | **Headwear / Back** | `<= 320` tris | `1` material | `<= 4` active | `<= 40 KB` |
 | **Full Composed Avatar** | **`<= 2,200` tris** | **`1–3` draw calls** (1 base+outfit, 1 head/wear, 1 held) | `53` (finger bones optional in LOD) | — |
-| **Held Prop / Weapon** | `<= 350` tris | `1` material | `0` (bone-parented) | `<= 40 KB` |
-| **World Scene Prop** | `<= 600` tris | `1` material | `0` (or prop joints) | `<= 60 KB` |
+| **Held Prop / Weapon** | `<= 400` tris | `1` material | `0` (bone-parented) | `<= 64 KB` |
+| **World Prop — Small** (`maxExtent < 2.0 m`) | `<= 1,000` tris | `1` material | `0` (or prop joints) | `<= 128 KB` |
+| **World Prop — Module** (`2.0..6.0 m`, walls/roofs/vehicles) | `<= 2,500` tris | `1` material | `0` (or prop joints) | `<= 320 KB` |
+| **World Prop — Hero** (`>= 6.0 m`, buildings/keeps/landmarks) | `<= 4,500` tris | `1` material | `0` (or prop joints) | `<= 576 KB` |
+| **Construction-Kit Layout Overview** (roofs off & on) | **`<= 450,000` tris** | **`<= 60` draw calls** (after 24 m static chunk batching) | — | — |
 
-- **P1 — Hard Triangle & Draw Call Gates**: `npm run validate` rejects any GLB exceeding these limits.
-- **P2 — Zero Shadow Maps on Mobile Tier**: Use a single shared radial-gradient **blob shadow** (`PlaneGeometry` + shared `CanvasTexture`) beneath each character.
+- **P1 — Hard Triangle & Draw Call Gates**: `npm run validate` rejects any GLB exceeding its class or prop-tier limit (`contracts/data/budgets.json`), and `npm run meter:layouts` rejects any layout overview exceeding `60` draw calls or `450,000` triangles.
+- **P2 — Shadow Budget on Mobile Tier**: Default mobile tier keeps `shadowMaps: false` and uses a single shared radial-gradient **blob shadow** (`PlaneGeometry` + shared `CanvasTexture`, `1` instanced draw call) beneath characters and grounded props. Because static world props now merge into `~12–24` spatial chunks, a single directional sun shadow map adds negligible CPU overhead (`~0.1 ms` on M5 Max) but roughly doubles GPU vertex/depth work (`+0.25–0.47 ms` on M5 Max, est. `+1.5–3.5 ms` on Adreno 740 at `1024–2048 px`): keep dynamic sun shadow maps OFF for 120 Hz (`8.33 ms`) mobile targets at `450k` tris, or bake/cache static sun shadows (`shadowMap.autoUpdate = false` on static chunks) / limit dynamic sun shadows to `1024×1024` on 60 Hz or desktop tiers.
 - **P3 — Zero Per-Frame Allocations**: `AnimationMixer.update`, bone proportion scaling, and LOD throttling allocate zero `Vector3`/`Quaternion`/`Matrix4` objects inside `useFrame`.
 - **P4 — Shared Clip & Geometry Memory**: Geometries, textures, and `AnimationClip`s are loaded once per pack; instances clone skeletons via `SkeletonUtils.clone()` and share GPU vertex/index buffers.
 - **P5 — DPR & Post-Processing Discipline**: Cap `dpr={[1, 1.5]}` on mobile/S23 Ultra; disable expensive full-screen bloom/SSAO passes on mobile tier.

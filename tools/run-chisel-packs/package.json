@@ -16,7 +16,13 @@
     "scaffold": "node --import tsx scripts/scaffold.ts",
     "snapshot": "node --import tsx scripts/snapshot.ts",
     "lineup": "node --import tsx scripts/lineup.ts",
-    "verify:visual": "node scripts/verify-visual.mjs"
+    "verify:visual": "node scripts/verify-visual.mjs",
+    "verify:kits": "node --import tsx scripts/verify-construction-kits.ts",
+    "meter:layouts": "node scripts/meter-layouts.mjs",
+    "verify:framing": "node --import tsx scripts/verify-route-framing.ts",
+    "verify:routes": "node scripts/verify-routes.mjs",
+    "compare:route": "node scripts/compare-route.mjs",
+    "lights:probe": "node --import tsx scripts/probe-lights.ts"
   },
   "dependencies": {
     "@gltf-transform/core": "^4.5.0",

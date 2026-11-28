@@ -6,6 +6,7 @@ import { licenseTextFor } from '../src/licenses'
 import { META_DIR, SOURCE_KAYKIT_RANGED_GLB, SOURCE_RIG_GLB, SOURCE_UAL2_GLB, STAGE_DIR, TOOL_ROOT } from '../src/paths'
 import { populateManifestRagdoll } from '../src/resolveManifestRagdoll'
 import { assertPackColorAssignments } from '../src/propColors'
+import { exportEnvironmentLevels } from './export-environment-levels'
 
 function findBlender(): string {
   if (process.env.BLENDER_BIN) return process.env.BLENDER_BIN
@@ -25,7 +26,7 @@ function runBlender(script: string, args: string[]): void {
   }
 }
 
-function main(): void {
+async function main(): Promise<void> {
   for (const src of [SOURCE_RIG_GLB, SOURCE_UAL2_GLB, SOURCE_KAYKIT_RANGED_GLB]) {
     if (!existsSync(src)) {
       throw new Error(`Missing source rig GLB: ${src}`)
@@ -65,8 +66,10 @@ function main(): void {
 
   const packs = populateManifestRagdoll(META_DIR)
   packs.forEach(assertPackColorAssignments)
+  const levels = await exportEnvironmentLevels(TOOL_ROOT)
+  console.log(`Exported ${levels.length} environment layouts to their staged world leaves.`)
   const presetCount = packs.reduce((s, p) => s + p.presets.length, 0)
   console.log(`Build finished cleanly (${presetCount} presets with resolved ragdoll metadata).`)
 }
 
-main()
+await main()

@@ -62,6 +62,7 @@ export interface PolyAvatarProps extends Placement {
   index: PolyPartIndex
   blobShadow?: boolean
   castShadow?: boolean
+  disableGlow?: boolean
   onStats?: (stats: PolyAvatarStats) => void
   /** Shared material for crowds. The avatar then ignores `selection.palette`. */
   material?: MeshStandardMaterial
@@ -216,6 +217,7 @@ function LoadedAvatar({
   urlOf,
   blobShadow = false,
   castShadow = false,
+  disableGlow = false,
   onStats,
   material: sharedMaterial,
   lod,
@@ -231,7 +233,12 @@ function LoadedAvatar({
   const rig = useMemo(() => createRigInstance(core, plan.rigId), [core, plan.rigId])
 
   // Material: own palette material, or the shared one of a crowd.
-  const ownMaterial = useMemo(() => (sharedMaterial ? null : createPolyMaterial(selection.palette)), [sharedMaterial]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Cyberpunk avatars automatically emit subtle neon glow on their `accent` region (visors, energy blades, shields, optics) at zero extra draw calls.
+  const hasCyberGlow = !disableGlow && (plan.parts.some((p) => p.pack === 'cyberpunk') || plan.held.some((h) => h.entry.pack === 'cyberpunk'))
+  const ownMaterial = useMemo(
+    () => (sharedMaterial ? null : createPolyMaterial(selection.palette, hasCyberGlow ? { glow: { region: 'accent', strength: 0.56 } } : undefined)),
+    [sharedMaterial, hasCyberGlow], // eslint-disable-line react-hooks/exhaustive-deps
+  )
   const material = sharedMaterial ?? ownMaterial!
   const { skin, hair, primary, secondary, accent, metal, eye } = selection.palette
   useEffect(() => {
@@ -380,9 +387,20 @@ function LoadedAvatar({
       if (clip.duration > 0) next.time = timeOffset % clip.duration
     }
     next.play()
-    if (previous) next.crossFadeFrom(previous, CROSS_FADE_SECONDS, false)
+    if (previous) {
+      next.crossFadeFrom(previous, CROSS_FADE_SECONDS, false)
+    } else {
+      // Apply the first posed frame immediately so avatars never flash a bind T-pose on frame 0.
+      if (holdPhase !== null) {
+        next.paused = true
+        next.time = holdPhase * clip.duration
+      }
+      unscaleAnimatedPelvis(rig.pelvis, rig.restPelvis, pelvisScaleRef.current)
+      mixer.update(0)
+      scaleAnimatedPelvis(rig.pelvis, rig.restPelvis, proportionsRef.current, plan.rigId, pelvisScaleRef.current)
+    }
     action.current = next
-  }, [mixer, core, plan.rigId, selection.clip, timeOffset])
+  }, [mixer, core, plan.rigId, selection.clip, timeOffset, holdPhase, rig])
   useEffect(
     () => () => {
       mixer.stopAllAction()

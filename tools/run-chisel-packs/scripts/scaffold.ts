@@ -44,9 +44,16 @@ function printTables(): void {
   console.log('=== RUN Chisel Asset Budgets (S23 Ultra 120 Hz Law) ===')
   console.log(`Composed Avatar Max Triangles : ${BUDGETS.mobilePolicy.maxTrianglesPerComposedAvatar}`)
   console.log(`Composed Avatar Max Draw Calls: ${BUDGETS.mobilePolicy.maxDrawCallsPerAvatar}`)
+  console.log(`Layout Overview Max Draw Calls: ${BUDGETS.layoutOverview.maxDrawCalls} (after static spatial-chunk batching)`)
+  console.log(`Layout Overview Max Triangles : ${BUDGETS.layoutOverview.maxTriangles}`)
   for (const [cls, b] of Object.entries(BUDGETS.classes)) {
     console.log(`  - ${cls.padEnd(10)} maxTriangles=${String(b.maxTriangles).padStart(4)}  maxMaterials=${b.maxMaterials}`)
   }
+  console.log('\n=== World Prop Tiers (by max bounding-box extent) ===')
+  const { small, module: mod, hero } = BUDGETS.propTiers
+  console.log(`  - small  (< ${small.maxExtentM.toFixed(1)} m)       maxTriangles=${String(small.maxTriangles).padStart(4)}  maxBytes=${small.maxBytes}`)
+  console.log(`  - module (${small.maxExtentM.toFixed(1)}..${mod.maxExtentM.toFixed(1)} m)   maxTriangles=${String(mod.maxTriangles).padStart(4)}  maxBytes=${mod.maxBytes}`)
+  console.log(`  - hero   (>= ${mod.maxExtentM.toFixed(1)} m)      maxTriangles=${String(hero.maxTriangles).padStart(4)}  maxBytes=${hero.maxBytes}`)
   console.log('\n=== Packs ===')
   for (const k of POLY_PACK_KEYS) {
     const p = POLY_PACKS[k]
@@ -58,7 +65,16 @@ function printTables(): void {
     console.log(`  - ${r.padEnd(10)} ${spec.label}  clips=${spec.clips.length}  groundBones=[${spec.groundBones.join(', ')}]`)
   }
   const { uvMin, uvMax } = COLOR_DIRECTION.shade
-  console.log(`\n=== 7 Semantic UV Palette Regions (V in [${uvMin}, ${uvMax}]) ===\n  ${PALETTE_REGIONS.join(', ')}`)
+  console.log(`\n=== 7 Semantic UV Palette Regions (run-chisel-atlas-v10, V in [${uvMin}, ${uvMax}]) ===`)
+  console.log(`  Regions: ${PALETTE_REGIONS.join(', ')}`)
+  console.log('  Avatar PBR separation (uPolyGrain < 0.01):')
+  console.log('    - metal     forged steel / iron (rough=0.32, metal=0.42, sky reflection + sun glint)')
+  console.log('    - accent    brass / gold trim / buckles (rough=0.48, metal=0.16, warm glint)')
+  console.log('    - secondary satin leather / straps / boots (rough=0.68)')
+  console.log('    - primary   matte woven cloth / tunics (rough=0.88)')
+  console.log('    - hair      sculpted matte hair / beards (rough=0.78)')
+  console.log('    - skin      warm-wrapped matte skin (rough=0.84)')
+  console.log('    - eye       glossy dark eyes / lenses / glass (rough=0.22 / 0.12)')
 }
 
 function registration(kind: ScaffoldKind, pack: PolyPackKey, slot: AvatarSlot, rig: RigId): string {
@@ -74,30 +90,45 @@ function registration(kind: ScaffoldKind, pack: PolyPackKey, slot: AvatarSlot, r
 
 const partStarters: Record<AvatarSlot, string> = {
   body: `def {id}(part, body):
+    # Keep lateral torso/limb radii inside the UAL1 Dance_Loop / Ranged_2H_Shooting envelope.
     rings = [pk.torso_ring(body, station) for station in ('hips', 'waist', 'chest')]
     part.loft(rings, 'skin', cap_start=True, cap_end=True)`,
   torso: `def {id}(part, body):
-    rings = [pk.torso_ring(body, station, 0.02) for station in ('hips', 'waist', 'chest')]
-    part.loft(rings, 'primary', cap_start=True, cap_end=True)`,
+    part.covers = ['chest', 'legs_waist']
+    t_spec = [('hips', 0.015), ('belt', 0.012), ('waist', 0.011), ('ribs', 0.012), ('chest', 0.013), ('shoulder', 0.011), ('neck_base', 0.007)]
+    rings = [pk.torso_ring(body, s, g) for s, g in t_spec]
+    refs = [pk.torso_ring(body, s, 0.0) for s, _ in t_spec]
+    with part.skinned(pk.SKIN_TORSO):
+        pk.loft_sleeved_torso(part, rings, refs, 4, 'primary', band_ao=[-0.08, -0.02, 0.0, 0.04, 0.05, 0.04])`,
   legs: `def {id}(part, body):
+    part.covers = ['pelvis', 'thigh', 'shin', 'foot']
     with part.mirrored():
-        rings = [pk.leg_ring(body, station, 0.02) for station in (1, 2, 3)]
-        part.loft(rings, 'primary', cap_start=True, cap_end=True)`,
+        with part.skinned(pk.SKIN_LEG_L):
+            # Use deterministic UAL1 joint ring skins (84/16 knees, concentric ankle, tucked legs[7] at y=0.108).
+            spec = [(0, 0.006), (1, 0.007), (2, 0.007), (3, 0.007), (4, 0.008), (5, 0.009), (6, 0.008), (7, 0.007)]
+            skins = [pk.SKIN_HIP_SOCKET_L, pk.SKIN_LEG_L, pk.SKIN_KNEE_HI_L, pk.SKIN_KNEE_LO_L, pk.SKIN_LEG_L, pk.SKIN_ANKLE_HI_L, pk.SKIN_ANKLE_L, pk.SKIN_ANKLE_IN_L]
+            rings = [pk.leg_ring(body, s, g) for s, g in spec]
+            refs = [pk.leg_ring(body, s, 0.0) for s, _ in spec]
+            part.loft(rings, 'secondary', refs=refs, ring_skins=skins)
+        pk.build_foot(part, body, 'secondary', grow=0.009, sole=0.018, sole_region='metal', top=0.92)`,
   back: `def {id}(part, body):
     anchor = pk.torso_point(body, 1.38, 0, 0, 'back')
     part.box(anchor - pk.V(0, 0, 0.07), (0.26, 0.34, 0.13), 'primary', bevel=0.02)`,
   head: `def {id}(part, spec):
     part.skin = pk.SKIN_HEAD
-    rings = [pk.head_ring(spec.shape, pk.HEAD_Y[station]) for station in ('jaw', 'cheek', 'brow')]
+    # Keep head stations inside HEAD_ENVELOPE so all hats and helmets fit with zero clip.
+    rings = [pk.head_ring(spec.shape, pk.HEAD_Y[station]) for station in pk.HEAD_STATION_KEYS]
     part.loft(rings, 'skin', cap_start=True, cap_end=True)`,
-  hair: `def {id}(part, shape):
+  hair: `def {id}(part, shape=pk.HEAD_ENVELOPE):
+    part.skin = pk.SKIN_HEAD
+    part.covers = ['hair']
+    brow = pk.HEAD_Y['brow']
+    pk.head_shell(part, 'hair', 0.017, front=brow + 0.012, temple=brow - 0.036,
+                  side=brow - 0.084, back=brow - 0.136, top_lift=0.020, shape=shape)`,
+  headwear: `def {id}(part, shape=pk.HEAD_ENVELOPE):
     part.skin = pk.SKIN_HEAD
     brow = pk.HEAD_Y['brow']
-    pk.head_shell(part, 'hair', 0.014, front=brow, temple=brow - 0.02,
-                  side=brow - 0.07, back=brow - 0.13, shape=shape)`,
-  headwear: `def {id}(part, shape):
-    part.skin = pk.SKIN_HEAD
-    brow = pk.HEAD_Y['brow']
+    # Set hides_hair=True in PACK_TABLE with an integrated hair cap when headwear exceeds 29 tris.
     pk.head_shell(part, 'primary', 0.025, front=brow, temple=brow - 0.02,
                   side=brow - 0.06, back=brow - 0.10, shape=shape)`,
 }
@@ -113,9 +144,14 @@ function generatePython(opts: {
 }): string {
   const { kind, pack, id, label, slot, hand, rig } = opts
   const budget = BUDGETS.classes[kind === 'part' ? slot : kind === 'creature' ? 'body' : kind]
+  const propTiers = BUDGETS.propTiers
+  const budgetNote =
+    kind === 'prop'
+      ? `# Tiered prop budget by max extent: small (<${propTiers.small.maxExtentM}m) <= ${propTiers.small.maxTriangles}, module (<${propTiers.module.maxExtentM}m) <= ${propTiers.module.maxTriangles}, hero (>=${propTiers.module.maxExtentM}m) <= ${propTiers.hero.maxTriangles} tris; ${budget.maxMaterials} material.`
+      : `# Use at most ${budget.maxTriangles} triangles and ${budget.maxMaterials} material.`
   const header = [
     `# ${id} (${JSON.stringify(label)}) in ${POLY_PACKS[pack].dir}`,
-    `# Use at most ${budget.maxTriangles} triangles and ${budget.maxMaterials} material.`,
+    budgetNote,
     `# ${registration(kind, pack, slot, rig)}`,
     '# Adapt the shape and check fit before you register the asset.',
   ].join('\n')

@@ -4,6 +4,22 @@ import math
 from mathutils import Matrix
 
 from build_props import make_contract, sample_prop_clip
+from props_environment_medieval import ENVIRONMENT_PROPS
+from props_environment_medieval_finish import ENVIRONMENT_PROPS as FINISH_PROPS
+from props_environment_medieval_precinct import ENVIRONMENT_PROPS as PRECINCT_PROPS
+from props_environment_medieval_keep import ENVIRONMENT_PROPS as KEEP_PROPS
+from props_environment_medieval_keep_interior import ENVIRONMENT_PROPS as KEEP_INTERIOR_PROPS
+from props_environment_medieval_castle import ANIMATED_PROPS as CASTLE_ANIMATED
+from props_environment_medieval_castle import ENVIRONMENT_PROPS as CASTLE_PROPS
+from props_environment_medieval_country import ANIMATED_PROPS as COUNTRY_ANIMATED
+from props_environment_medieval_country import ENVIRONMENT_PROPS as COUNTRY_PROPS
+from props_environment_medieval_grand import ANIMATED_PROPS as GRAND_ANIMATED
+from props_environment_medieval_grand import ENVIRONMENT_PROPS as GRAND_PROPS
+from props_environment_medieval_village import ENVIRONMENT_PROPS as VILLAGE_PROPS
+from props_environment_medieval_craft import ENVIRONMENT_PROPS as CRAFT_PROPS
+from props_environment_medieval_roofs import ENVIRONMENT_PROPS as ROOF_PROPS
+from props_environment_medieval_roofs import repaint_all
+from props_kit_medieval import KIT_PROPS
 from props_medieval_quay import QUAY_PROPS, prop_castle_keep_tower, prop_thatched_cottage
 import polykit as pk
 from polykit import X, Y, Z, V
@@ -82,6 +98,9 @@ def prop_dungeon_window_wall(part):
     part.box(V(0, 0.45, 0), (0.74, 0.90, 0.44), 'skin')
     part.box(V(0, 1.96, 0), (0.74, 0.50, 0.44), 'skin')
     part.box(V(0, 1.30, 0), (0.68, 0.82, 0.22), 'eye', ao=0.14)
+    # Leaded glazing bars read on both faces of the pale glass.
+    part.box(V(0, 1.30, 0), (0.045, 0.82, 0.25), 'secondary', cap_start=False, cap_end=False)
+    part.box(V(0, 1.42, 0), (0.68, 0.045, 0.25), 'secondary', cap_start=False, cap_end=False)
     for sx in (-0.64, 0.0, 0.64):
         part.box(V(sx, 2.34, 0), (0.42, 0.26, 0.46), 'skin', bevel=0.01)
 
@@ -128,16 +147,67 @@ def prop_tavern_inn(part):
 
 
 def prop_market_stall(part):
-    part.box(V(0, 0.42, 0.18), (1.94, 0.84, 0.72), 'primary', bevel=0.015)
+    import props_environment_medieval_craft as craft
+    # Planked counter, lower display shelf, battened apron and chamfered frame with knee braces.
+    part.box(V(0, 0.80, 0.16), (1.94, 0.08, 0.76), 'primary', bevel=0.014, ao=0.04)
+    part.box(V(0, 0.42, 0.16), (1.84, 0.70, 0.66), 'secondary', ao=-0.06)
+    part.box(V(0, 0.14, 0.16), (1.88, 0.06, 0.70), 'primary', ao=-0.04)
+    for k in range(6):
+        bx = -0.75 + k * 0.30
+        part.box(V(bx, 0.46, 0.50), (0.055, 0.62, 0.04), 'primary', ao=0.02 * (k % 2))
+    # Front draped cloth skirt.
+    part.box(V(0, 0.54, 0.525), (1.82, 0.42, 0.02), 'accent', ao=0.02)
+    part.box(V(0, 0.34, 0.53), (1.82, 0.05, 0.02), 'metal', ao=0.06)
     for sx in (-0.88, 0.88):
         for sz in (-0.45, 0.48):
-            part.box(V(sx, 1.02, sz), (0.10, 2.04, 0.10), 'secondary')
-    with part.placed(Matrix.Translation(V(0, 1.96, 0.04)) @ Matrix.Rotation(math.radians(15), 4, 'X')):
-        for k in range(5):
-            cx = -0.76 + k * 0.38
-            part.box(V(cx, 0, 0), (0.37, 0.08, 1.24), 'accent' if k % 2 == 0 else 'skin', ao=0.06)
-    for x in (-0.48, 0.0, 0.48):
-        part.box(V(x, 0.94, 0.22), (0.36, 0.20, 0.36), 'hair' if x == 0 else 'accent', ao=0.06)
+            top = 2.08 if sz < 0 else 1.88
+            part.box(V(sx, top / 2, sz), (0.10, top, 0.10), 'secondary')
+            part.box(V(sx, 0.06, sz), (0.14, 0.12, 0.14), 'primary', ao=-0.06)
+        # Diagonal knee braces under the roof rails.
+        sign = -1 if sx > 0 else 1
+        part.prism((sx, 1.48, 0.48), (sx + sign * 0.34, 1.84, 0.48), 0.032, 0.032, 4, 'secondary', up=Z)
+        part.prism((sx, 1.56, -0.45), (sx, 1.98, 0.0), 0.032, 0.032, 4, 'secondary', up=X)
+    # Purlins, rafters and 7-stripe pitched awning with scalloped valance.
+    part.box(V(0, 1.84, 0.48), (1.92, 0.08, 0.08), 'secondary')
+    part.box(V(0, 2.06, -0.45), (1.92, 0.08, 0.08), 'secondary')
+    with part.placed(Matrix.Translation(V(0, 1.96, 0.02)) @ Matrix.Rotation(math.radians(15), 4, 'X')):
+        for rx in (-0.75, 0.0, 0.75):
+            part.box(V(rx, -0.05, 0), (0.05, 0.06, 1.18), 'secondary')
+        for k in range(7):
+            cx = -0.81 + k * 0.27
+            reg = 'accent' if k % 2 == 0 else 'skin'
+            part.box(V(cx, 0, 0), (0.265, 0.07, 1.20), reg, ao=0.05 if k % 2 else -0.02)
+            # Scalloped valance tooth hanging at front eave (+Z).
+            part.loft([
+                [V(cx - 0.13, -0.02, 0.595), V(cx + 0.13, -0.02, 0.595), V(cx, -0.22, 0.595)],
+                [V(cx - 0.13, -0.02, 0.61), V(cx + 0.13, -0.02, 0.61), V(cx, -0.22, 0.61)],
+            ], reg, cap_start=True, cap_end=True)
+    # Abundant stacked wares: 3 overflowing baskets, bread loaves, cheese wheel, clay jugs, crate & coopered barrel.
+    craft.basket(part, -0.62, 0.22, 0.84, 0.17, [('accent', 0.045)] * 6, 1, region='secondary')
+    craft.basket(part, -0.14, 0.18, 0.84, 0.18, [('hair', 0.065)] * 5, 7, region='secondary')
+    craft.basket(part, 0.34, 0.24, 0.84, 0.16, [('skin', 0.055)] * 5, 13, region='secondary')
+    # Raised jug crate and stoneware vessels on right counter.
+    part.box(V(0.72, 0.93, 0.12), (0.34, 0.18, 0.30), 'primary', bevel=0.012, ao=0.04)
+    for dx, reg in ((-0.07, 'skin'), (0.07, 'accent')):
+        craft.vessel(part, 0.72 + dx, 0.12, 1.02, 'jug', 0.72, reg, n=6)
+    # Cheese wheel & bread loaves on rear board + rolled cloth bolt.
+    craft.loaf(part, -0.38, 0.84, -0.08, 0.24, 0.3, 'primary')
+    craft.loaf(part, -0.58, 0.84, -0.10, 0.20, -0.2, 'primary')
+    part.lathe([(0.10, 0.84), (0.10, 0.92)], 7, 'skin', center=(0.08, 0, -0.08), cap_end=True, ao=0.06)
+    part.prism((0.26, 0.90, -0.10), (0.62, 0.90, -0.10), 0.055, 0.055, 6, 'accent', up=Y)
+    # Coopered wooden cask and grain sack tucked on the lower shelf.
+    part.lathe([(0.18, 0.17), (0.21, 0.42), (0.18, 0.66)], 8, 'primary', center=(-0.48, 0, -0.16),
+               cap_start=True, cap_end=True)
+    for hy in (0.26, 0.56):
+        part.lathe([(0.205, hy), (0.205, hy + 0.035)], 8, 'metal', center=(-0.48, 0, -0.16))
+    part.lathe([(0.14, 0.17), (0.19, 0.36), (0.12, 0.58), (0.04, 0.64)], 6, 'skin', center=(0.24, 0, -0.16),
+               cap_start=True, cap_end=True, ao=0.04)
+    # Hanging market lantern on the right front post.
+    part.prism((0.82, 1.84, 0.46), (0.82, 1.66, 0.46), 0.008, 0.008, 3, 'metal', up=Z)
+    part.box(V(0.82, 1.54, 0.46), (0.12, 0.18, 0.12), 'eye', ao=0.14)
+    part.box(V(0.82, 1.44, 0.46), (0.15, 0.04, 0.15), 'metal')
+    part.lathe([(0.11, 1.63)], 4, 'metal', center=(0.82, 0, 0.46), phase=math.pi / 4, cap_start=True,
+               tip_end=V(0.82, 1.72, 0.46))
 
 
 # ---- Vehicles & Siege -------------------------------------------------------
@@ -262,27 +332,39 @@ def _catapult_clips(contract):
 # ---- Nature & Village Props -------------------------------------------------
 
 def prop_pine_tree(part):
-    part.lathe([(.15,0),(.105,.38),(.06,1.72)], 7, 'secondary', cap_start=True)
-    # Each branch has a ridge, two shoulders, and a drooping tip.
-    for level,(y,length,phase,count) in enumerate(((.94,1,0,8),(1.36,.89,.40,7),
-                                                   (1.78,.73,-.16,7),(2.16,.55,.28,6),
-                                                   (2.52,.38,-.08,5))):
+    # Gnarled flared alpine pine trunk with 5 buttress roots and 7 rich staggered needle bough whorls.
+    part.lathe([(.18, 0), (.14, .28), (.11, .75), (.085, 1.45), (.055, 2.25), (.03, 2.85)], 8, 'secondary',
+               cap_start=True, band_ao=[-.08, -.04, 0, .02, .04])
+    for r_idx in range(5):
+        ra = r_idx * math.tau / 5 + .22
+        part.prism((.09 * math.cos(ra), .28, .09 * math.sin(ra)),
+                   (.38 * math.cos(ra), .03, .38 * math.sin(ra)), .055, .016, 4, 'secondary', ao=-.06)
+    # Eight overlapping drooping bough whorls with alternating lush pine foliage tones & dark wooden limbs.
+    tiers = (
+        (.66, 1.08, 0.00, 11), (.96, 1.00, .29, 10), (1.26, .91, -.18, 10),
+        (1.54, .80, .24, 9), (1.82, .68, -.14, 9), (2.08, .56, .26, 8),
+        (2.34, .43, -.10, 7), (2.56, .31, .20, 6),
+    )
+    for level, (y, length, phase, count) in enumerate(tiers):
         for k in range(count):
-            angle = phase + k*math.tau/count
-            radial = V(.66*math.cos(angle), 0, .76*math.sin(angle))
-            across = V(-.66*math.sin(angle), 0, .76*math.cos(angle))
-            root = V(.025*level/4, y, -.025*level/4)
-            reach = length*(1-.07*(k%2))
-            if level == 0:
-                part.prism(root-Y*.36, root+radial*.64-Y*.13, .052,.025,4,'secondary')
-            base = root+radial*(reach*.50)
-            shoulder = across*(length*.50)
-            part.loft([[root-radial*.09, base+shoulder, root+radial*reach-Y*(.13+.045*(k%3)),
-                        base-shoulder]], 'hair', tip_start=base-Y*.11,
-                      tip_end=root+radial*(.21*reach)+Y*(.27+.30*length),
-                      ao=.018*level+.035*(k%3))
-    part.lathe([(.19,2.59),(.20,2.70)],5,'hair',center=(.025,0,-.025),
-               cap_start=True,tip_end=V(.06,3.20,-.02),ao=.10)
+            angle = phase + k * math.tau / count + .05 * ((k + level) % 3 - 1)
+            radial = V(.68 * math.cos(angle), 0, .76 * math.sin(angle))
+            across = V(-.68 * math.sin(angle), 0, .76 * math.cos(angle))
+            root = V(.022 * level / 7, y, -.022 * level / 7)
+            reach = length * (1 - .09 * (k % 3) + .04 * ((level + k) % 2))
+            if level <= 2 and k % 2 == 0:
+                part.prism(root - Y * .26, root + radial * (reach * .62) - Y * .10, .044 - .008 * level, .018, 4,
+                           'secondary', ao=-.06)
+            base = root + radial * (reach * .48)
+            shoulder = across * (length * .46)
+            reg = 'primary' if (level + k) % 3 == 0 else 'hair'
+            part.loft([[root - radial * .08, base + shoulder, root + radial * reach - Y * (.13 + .045 * (k % 3)),
+                        base - shoulder]], reg, tip_start=base - Y * .11,
+                      tip_end=root + radial * (.22 * reach) + Y * (.24 + .26 * length),
+                      ao=.018 * level + .035 * (k % 3) - .02)
+    # Multi-tiered crown tuft & pointed leader spire.
+    part.lathe([(.24, 2.54), (.22, 2.68), (.13, 2.94)], 6, 'hair', center=(.022, 0, -.022),
+               cap_start=True, tip_end=V(.04, 3.26, -.02), band_regions=['primary', 'hair'], band_ao=[.04, .10])
 
 
 def prop_bush_cluster(part):
@@ -397,6 +479,18 @@ def _windmill_clips(contract):
 
 MEDIEVAL_LEVEL_STATIC = [
     *QUAY_PROPS,
+    *KIT_PROPS,
+    *ENVIRONMENT_PROPS,
+    *FINISH_PROPS,
+    *PRECINCT_PROPS,
+    *KEEP_PROPS,
+    *KEEP_INTERIOR_PROPS,
+    *CASTLE_PROPS,
+    *COUNTRY_PROPS,
+    *GRAND_PROPS,
+    *VILLAGE_PROPS,
+    *CRAFT_PROPS,
+    *ROOF_PROPS,
     (prop_grass_tile, 'Meadow Grass Tile'),
     (prop_dirt_path_tile, 'Village Dirt Path Tile'),
     (prop_cobble_road_tile, 'Cobblestone Street Tile'),
@@ -427,4 +521,11 @@ MEDIEVAL_LEVEL_ANIMATED = [
     (prop_stone_well, _well_clips, 'Village Stone Well'),
     (prop_campfire, _campfire_clips, 'Blazing Campfire'),
     (prop_windmill, _windmill_clips, 'Timber Grain Windmill'),
+    *CASTLE_ANIMATED,
+    *COUNTRY_ANIMATED,
+    *GRAND_ANIMATED,
 ]
+
+# Roofs painted with the glossy `eye` region move their slopes to a matte region.
+MEDIEVAL_LEVEL_STATIC = repaint_all(MEDIEVAL_LEVEL_STATIC)
+MEDIEVAL_LEVEL_ANIMATED = repaint_all(MEDIEVAL_LEVEL_ANIMATED)

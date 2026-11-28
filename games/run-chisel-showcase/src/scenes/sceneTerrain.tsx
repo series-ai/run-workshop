@@ -168,7 +168,7 @@ export function ContextTerrain({ context, width, depth }: { context: ContextPack
   const geometry = useMemo(() => cutawayGeometry(context, width, depth), [context, width, depth])
   useEffect(() => () => geometry.dispose(), [geometry])
   return (
-    <mesh geometry={geometry}>
+    <mesh geometry={geometry} receiveShadow>
       <meshStandardMaterial vertexColors roughness={1} />
     </mesh>
   )

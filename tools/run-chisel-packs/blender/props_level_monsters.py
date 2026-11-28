@@ -4,6 +4,20 @@ import math
 from mathutils import Matrix
 
 from build_props import make_contract, sample_prop_clip
+from props_environment_monsters import ENVIRONMENT_PROPS
+from props_environment_monsters_finish import ENVIRONMENT_PROPS as FINISH_PROPS
+from props_environment_monsters_chambers import ENVIRONMENT_PROPS as CHAMBERS_PROPS
+from props_environment_monsters_chasm import ENVIRONMENT_PROPS as CHASM_PROPS
+from props_environment_monsters_vaults import ENVIRONMENT_PROPS as VAULTS_PROPS
+from props_environment_monsters_halls import ANIMATED_PROPS as HALLS_ANIMATED
+from props_environment_monsters_halls import ENVIRONMENT_PROPS as HALLS_PROPS
+from props_environment_monsters_grotto import ENVIRONMENT_PROPS as GROTTO_PROPS
+from props_environment_monsters_crypt import ANIMATED_PROPS as CRYPT_ANIMATED
+from props_environment_monsters_crypt import ENVIRONMENT_PROPS as CRYPT_PROPS
+from props_environment_monsters_dressing import ENVIRONMENT_PROPS as DRESSING_PROPS
+from props_environment_monsters_statuary import ENVIRONMENT_PROPS as STATUARY_PROPS
+from props_environment_monsters_statuary import carved_archway, shrine_altar
+from props_kit_monsters import KIT_PROPS
 from props_monsters_quarry import QUARRY_PROPS, prop_mine_tunnel_mouth, prop_basalt_cliff_block
 import polykit as pk
 from polykit import X, Y, Z, V
@@ -71,12 +85,6 @@ def prop_bone_fence(part):
         part.box(V(0, y, 0), (1.96, 0.10, 0.08), 'primary')
 
 
-def prop_cave_archway(part):
-    for sx in (-0.88, 0.88):
-        part.box(V(sx, 1.08, 0), (0.56, 2.16, 0.82), 'secondary', bevel=0.04, taper=0.86)
-    part.box(V(0, 2.22, 0), (2.32, 0.42, 0.84), 'secondary', bevel=0.04, taper=0.88, ao=0.04)
-
-
 def prop_spiked_gate(part):
     for sx in (-0.92, 0.92):
         part.box(V(sx, 1.24, 0), (0.36, 2.48, 0.46), 'primary', bevel=0.02)
@@ -103,16 +111,6 @@ def prop_ruined_keep_tower(part):
     door_unit(part, (0, 0, 1.02), 0.86, 2.04, 'secondary', 'primary', 'metal')
 
 
-def prop_shaman_shrine(part):
-    part.box(V(0, 0.18, 0), (2.22, 0.36, 2.02), 'secondary', bevel=0.02)
-    for sx in (-0.78, 0.78):
-        part.box(V(sx, 1.32, -0.58), (0.42, 1.96, 0.44), 'skin', bevel=0.02)
-    part.box(V(0, 2.28, -0.58), (2.16, 0.42, 0.56), 'secondary', bevel=0.02)
-    part.box(V(0, 0.76, 0.24), (0.94, 0.80, 0.64), 'skin', bevel=0.02)
-    part.box(V(0, 1.32, 0.24), (0.36, 0.36, 0.36), 'eye', ao=0.26)
-
-
-
 # ---- Vehicles & Siege -------------------------------------------------------
 
 def prop_bone_war_wagon(part):
@@ -137,12 +135,63 @@ def prop_siege_ballista(part):
 # ---- Dungeon & Cavern Props -------------------------------------------------
 
 def prop_obsidian_throne(part):
-    part.box(V(0, 0.18, 0), (1.22, 0.36, 1.02), 'secondary', bevel=0.02)
-    part.box(V(0, 0.58, 0.06), (0.86, 0.44, 0.72), 'skin', bevel=0.02)
-    part.box(V(0, 1.24, -0.28), (0.94, 1.28, 0.24), 'secondary', bevel=0.02)
-    for sx in (-0.42, 0.42):
-        part.box(V(sx, 0.76, 0.04), (0.16, 0.34, 0.72), 'skin', bevel=0.01)
-        part.box(V(sx, 1.88, -0.28), (0.14, 0.34, 0.14), 'accent', taper=0.25, ao=0.12)
+    # Hero bone-and-obsidian warlord throne (~1,450 tris, 2.25 m module): two-tier beveled stone
+    # dais with skull/candle clusters, ornate gothic carved seat with iron scroll armrests topped
+    # by sculpted skulls, high gothic obsidian backrest crowned with radiating curved bone ribs &
+    # tusks, and a draped tattered seat cloth.
+    from props_environment_monsters_statuary import skull as statuary_skull
+    # Stepped beveled obsidian & stone dais.
+    part.box(V(0, 0.09, 0.04), (1.64, 0.18, 1.44), 'secondary', bevel=0.03)
+    part.box(V(0, 0.27, -0.02), (1.30, 0.18, 1.12), 'skin', bevel=0.025)
+    # Carved throne seat & draped seat cloth.
+    part.box(V(0, 0.58, 0.04), (0.94, 0.44, 0.78), 'skin', bevel=0.025)
+    part.plate(V(0, 0.56, 0.44), Z, Y, 0.64, 0.30, 0.03, 'primary', shrink=0.80)
+    part.plate(V(0, 0.56, 0.472), Z, Y, 0.24, 0.20, 0.025, 'accent', shrink=0.68)
+    # Draped cloth over seat cushion falling down front edge.
+    part.box(V(0, 0.81, 0.08), (0.76, 0.05, 0.72), 'primary', bevel=0.015)
+    part.box(V(0, 0.64, 0.45), (0.44, 0.32, 0.04), 'primary', taper=(0.82, 1.0))
+    # Armrests with iron scrollwork side brackets & sculpted skull finials.
+    for sx in (-1, 1):
+        x = sx * 0.46
+        part.box(V(x, 0.78, 0.04), (0.18, 0.40, 0.78), 'secondary', bevel=0.02)
+        part.box(V(x, 0.99, 0.06), (0.22, 0.07, 0.84), 'metal', bevel=0.015)
+        part.tube([V(x+sx*0.09, 0.44, 0.32), V(x+sx*0.16, 0.66, 0.24), V(x+sx*0.10, 0.92, 0.34)],
+                  [0.026, 0.022, 0.024], 5, 'metal', up=Z, cap_start=True, cap_end=True)
+        statuary_skull(part, x, 1.02, 0.40, 0.92, yaw=0.0, detail=1)
+        # Flanking melted candle clusters on the lower dais corners.
+        for dx, dz, h in ((sx*0.66, 0.52, 0.22), (sx*0.56, 0.58, 0.14), (sx*0.72, 0.42, 0.17)):
+            part.prism((dx, 0.18, dz), (dx, 0.18+h, dz), 0.032, 0.028, 5, 'accent', up=Z, cap_start=False)
+            part.prism((dx, 0.18+h, dz), (dx, 0.18+h+0.05, dz), 0.02, 0.01, 4, 'eye', up=Z,
+                       tip_end=V(dx, 0.18+h+0.09, dz))
+    # Tall Gothic backrest with stepped obsidian piers, recessed bone-spine relief & iron bands.
+    part.box(V(0, 1.44, -0.30), (1.02, 1.42, 0.24), 'secondary', bevel=0.025)
+    part.plate(V(0, 1.42, -0.175), Z, Y, 0.74, 1.12, 0.035, 'primary', shrink=0.84)
+    # Carved central spine & rib relief inset on the backrest.
+    part.box(V(0, 1.44, -0.13), (0.09, 0.96, 0.05), 'accent')
+    for k in range(4):
+        ry = 1.12 + k * 0.20
+        part.box(V(0, ry, -0.135), (0.48 - k*0.03, 0.055, 0.04), 'accent')
+    statuary_skull(part, 0, 1.98, -0.14, 1.15, yaw=0.0, detail=1)
+    # Sweeping curved bone ribs & tusks radiating behind the backrest like a warlord crown.
+    for sx in (-1, 1):
+        part.box(V(sx*0.48, 1.48, -0.28), (0.16, 1.56, 0.28), 'skin', bevel=0.02)
+        for y in (1.10, 1.62, 2.08):
+            part.box(V(sx*0.48, y, -0.28), (0.20, 0.07, 0.32), 'metal')
+        # Three pairs of sweeping bone-rib horns curving upward & outward.
+        for k, (by, span, top_y, r0) in enumerate((
+            (1.18, 0.74, 1.72, 0.068),
+            (1.56, 0.84, 2.12, 0.078),
+            (1.94, 0.68, 2.38, 0.088),
+        )):
+            part.tube([
+                V(sx*0.42, by, -0.32),
+                V(sx*(0.42+span*0.58), by+(top_y-by)*0.42, -0.26),
+                V(sx*(0.42+span*0.92), by+(top_y-by)*0.78, -0.18),
+            ], [r0, r0*0.76, r0*0.48], 6, 'accent', up=Z, cap_start=True,
+                tip_end=V(sx*(0.42+span*0.78), top_y, -0.10))
+    # Central pointed Gothic finial crest above the throne crown.
+    part.tube([V(0, 2.14, -0.30), V(0, 2.34, -0.30)], [0.12, 0.06], 5, 'metal', up=Z,
+              tip_end=V(0, 2.52, -0.30))
 
 
 def prop_bubbling_cauldron(part):
@@ -231,8 +280,27 @@ def prop_lava_bridge(part):
 
 
 
+def prop_cave_archway(part):
+    carved_archway(part)
+
+
+def prop_shaman_shrine(part):
+    shrine_altar(part)
+
+
 MONSTERS_LEVEL_STATIC = [
     *QUARRY_PROPS,
+    *KIT_PROPS,
+    *ENVIRONMENT_PROPS,
+    *FINISH_PROPS,
+    *CHAMBERS_PROPS,
+    *CHASM_PROPS,
+    *VAULTS_PROPS,
+    *HALLS_PROPS,
+    *GROTTO_PROPS,
+    *CRYPT_PROPS,
+    *DRESSING_PROPS,
+    *STATUARY_PROPS,
     (prop_basalt_floor_tile, 'Cracked Basalt Floor Tile'),
     (prop_obsidian_dais_tile, 'Obsidian Dais Terrace Tile'),
     (prop_obsidian_stairs, 'Obsidian Temple Stairs'),
@@ -244,11 +312,11 @@ MONSTERS_LEVEL_STATIC = [
     (prop_ruin_wall_straight, 'Shattered Ruin Wall'),
     (prop_ruin_wall_corner, 'Shattered Ruin Corner'),
     (prop_bone_fence, 'Spiked Bone Fence'),
-    (prop_cave_archway, 'Jagged Cavern Archway'),
+    (prop_cave_archway, 'Carved Stone Portal Arch'),
     (prop_spiked_gate, 'Spiked Orc Fortress Gate'),
     (prop_orc_war_hut, 'Orc Hide War Pavilion'),
     (prop_ruined_keep_tower, 'Ruined Watchtower Keep'),
-    (prop_shaman_shrine, 'Horned Shaman Shrine'),
+    (prop_shaman_shrine, 'Horned Shaman Shrine Altar'),
     (prop_mine_tunnel_mouth, 'Cavern Mine Entrance'),
     (prop_bone_war_wagon, 'Spiked Orc War Wagon'),
     (prop_siege_ballista, 'Horned Siege Ballista'),
@@ -260,4 +328,6 @@ MONSTERS_LEVEL_STATIC = [
 MONSTERS_LEVEL_ANIMATED = [
     (prop_bubbling_cauldron, _cauldron_clips, 'Bubbling Witch Cauldron'),
     (prop_hanging_cage, _cage_clips, 'Iron Hanging Gibbet Cage'),
+    *HALLS_ANIMATED,
+    *CRYPT_ANIMATED,
 ]

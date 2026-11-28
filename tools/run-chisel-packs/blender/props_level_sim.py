@@ -3,7 +3,19 @@
 import math
 from mathutils import Matrix
 
+from props_environment_sim import ENVIRONMENT_PROPS
+from props_environment_sim_civic import ENVIRONMENT_PROPS as CIVIC_PROPS
+from props_environment_sim_civic_life import ENVIRONMENT_PROPS as CIVIC_LIFE_PROPS
+from props_environment_sim_district import ENVIRONMENT_PROPS as DISTRICT_PROPS
+from props_environment_sim_finish import ENVIRONMENT_PROPS as FINISH_PROPS
+from props_environment_sim_fleet import ENVIRONMENT_PROPS as FLEET_PROPS
+from props_environment_sim_parity import ENVIRONMENT_PROPS as PARITY_PROPS
+from props_environment_sim_streetscape import ENVIRONMENT_PROPS as STREETSCAPE_PROPS
+from props_environment_sim_towers import ENVIRONMENT_PROPS as TOWER_PROPS
+from props_environment_sim_streets import ENVIRONMENT_PROPS as STREET_PROPS, blob, car, faceted_sedan, tire, wheel_arch
+from props_kit_sim import SIM_KIT_STATIC
 from props_sim_market import SIM_MARKET_STATIC
+from props_sim_separate import separated
 
 import polykit as pk
 from polykit import X, Y, Z, V
@@ -183,14 +195,58 @@ def prop_corner_bistro(part):
     part.box(emblem - Y * 0.18, (0.77, 0.07, 0.08), 'skin', right=tangent)
 
 
+def _framed_window(part, center, normal, w, h, *, shutters=False, frame='secondary', glass='eye'):
+    """A window with a frame, a glazing bar, a sill and optional shutters on a wall face."""
+    up = Y
+    across = up.cross(normal)
+    part.plate(center, normal, up, w + 0.1, h + 0.1, 0.035, frame, shrink=0.94, ao=-0.04)
+    part.plate(center + normal * 0.02, normal, up, w, h, 0.02, glass, shrink=0.96, ao=0.16)
+    part.box(center + normal * 0.05, (0.035, h, 0.02), frame, right=across, up=up)
+    part.box(center - up * (h / 2 + 0.07) + normal * 0.05, (w + 0.2, 0.05, 0.1), 'skin', right=across, up=up, ao=0.08)
+    if shutters:
+        for side in (-1, 1):
+            part.plate(center + across * side * (w / 2 + 0.16), normal, up, 0.22, h + 0.06, 0.025, 'accent',
+                       shrink=0.92, ao=-0.02)
+
+
 def prop_suburban_house(part):
-    part.box(V(0, 1.15, 0), (2.68, 2.30, 2.24), 'skin', bevel=0.02)
-    gable_roof(part, 0, 2.30, 0, 2.72, 2.28, 0.56, 'primary', overhang=0.14, along='x', ao=0.06)
-    part.box(V(-0.82, 2.32, -0.45), (0.34, 1.04, 0.34), 'secondary')
-    # Front porch canopy
-    part.box(V(-0.36, 0.10, 1.28), (1.16, 0.20, 0.56), 'secondary', bevel=0.01)
-    door_unit(part, (-0.36, 0.20, 1.12), 0.84, 2.04, 'secondary', 'accent', 'metal')
-    window_pane(part, V(0.68, 1.08, 1.13), Z, Y, 0.54, 0.54, 'secondary', 'eye')
+    # A gabled house: a plinth, lap siding, corner boards, framed windows with sills and shutters,
+    # a porch with posts and a hood, two roof slopes with a ridge cap, and a capped chimney.
+    W, D, H = 2.68, 2.24, 2.30
+    part.box(V(0, 0.09, 0), (W + 0.06, 0.18, D + 0.06), 'secondary', ao=-0.08)
+    part.box(V(0, 0.18 + (H - 0.18) / 2, 0), (W, H - 0.18, D), 'skin', cap_start=False)
+    for y in (0.75, 1.32, 1.89):
+        part.box(V(0, y, 0), (W + 0.016, 0.03, D + 0.016), 'skin', cap_start=False, cap_end=False, ao=-0.1)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            part.box(V(sx * (W / 2 - 0.03), 1.24, sz * (D / 2 - 0.03)), (0.1, 2.12, 0.1), 'metal',
+                     cap_start=False, cap_end=False)
+    # Gable walls and two roof slopes.
+    ridge = 0.56
+    rings = [[V(x, H, -D / 2), V(x, H, D / 2), V(x, H + ridge * D / 2.28, 0)] for x in (-W / 2, W / 2)]
+    part.loft(rings, 'skin', cap_start=True, cap_end=True, ao=0.04)
+    half, oh = 1.14, 0.14
+    run, rise = half + oh, ridge
+    length = math.hypot(run, rise)
+    for side in (-1, 1):
+        normal = V(0, run, side * rise) / length
+        mid = V(0, H + rise / 2, side * run / 2)
+        part.box(mid + normal * 0.04, (W + 0.32, 0.08, length + 0.02), 'primary', right=X, up=normal, ao=0.06)
+    part.box(V(0, H + rise + 0.07, 0), (W + 0.34, 0.07, 0.16), 'secondary', ao=0.04)
+    part.box(V(-0.82, 2.5, -0.45), (0.34, 1.1, 0.34), 'primary', cap_start=False)
+    part.box(V(-0.82, 3.08, -0.45), (0.42, 0.08, 0.42), 'secondary')
+    # Porch: a two-step stoop, two posts and a small gabled hood over the door.
+    part.box(V(-0.36, 0.1, 1.3), (1.2, 0.2, 0.42), 'secondary', bevel=0.01)
+    part.box(V(-0.36, 0.05, 1.58), (1.0, 0.1, 0.2), 'secondary')
+    door_unit(part, (-0.36, 0.20, 1.12), 0.84, 2.0, 'secondary', 'accent', 'metal')
+    for x in (-0.86, 0.14):
+        part.box(V(x, 1.18, 1.44), (0.08, 1.96, 0.08), 'metal', cap_start=False)
+    gable_roof(part, -0.36, 2.16, 1.3, 1.08, 0.36, 0.22, 'primary', overhang=0.06, along='z', ao=0.06)
+    _framed_window(part, V(0.68, 1.22, 1.12), Z, 0.56, 0.66, shutters=True)
+    for sx in (-1, 1):
+        _framed_window(part, V(sx * 1.34, 1.22, 0.1), X * sx, 0.6, 0.66)
+    for x in (-0.6, 0.6):
+        _framed_window(part, V(x, 1.22, -1.12), -Z, 0.5, 0.6)
 
 
 def prop_apartment_block(part):
@@ -213,11 +269,44 @@ def prop_apartment_block(part):
 
 
 def prop_convenience_store(part):
-    part.box(V(0, 1.16, 0), (2.66, 2.32, 2.12), 'skin', bevel=0.02)
-    part.box(V(0, 2.38, 0), (2.80, 0.20, 2.26), 'accent', bevel=0.02, ao=0.06)
-    part.box(V(0, 2.66, 0.92), (1.84, 0.38, 0.16), 'accent', bevel=0.01, ao=0.14)
-    door_unit(part, (-0.56, 0, 1.06), 0.86, 2.08, 'metal', 'eye', 'metal')
-    window_pane(part, V(0.54, 1.08, 1.07), Z, Y, 0.88, 0.84, 'metal', 'eye')
+    # A corner shop: a plinth, corner pilasters, a glazed shopfront with mullions and posters, a glass door
+    # with a push bar, a lit fascia sign with block lettering, a parapet and a roof AC unit.
+    W, D = 2.66, 2.12
+    part.box(V(0, 0.1, 0), (W + 0.08, 0.2, D + 0.08), 'secondary', ao=-0.08)
+    part.box(V(0, 1.26, 0), (W, 2.12, D), 'skin', cap_start=False)
+    part.box(V(0, 2.4, 0), (W + 0.14, 0.18, D + 0.14), 'accent', bevel=0.02, ao=0.06)
+    part.box(V(0, 2.56, 0), (W + 0.04, 0.14, D + 0.04), 'skin', cap_start=False, ao=0.04)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            part.box(V(sx * 1.3, 1.2, sz * 1.03), (0.16, 2.0, 0.16), 'secondary', cap_start=False, ao=-0.02)
+    # Shopfront: a deep frame, three panes and two posters.
+    front = D / 2
+    part.box(V(0.56, 1.2, front + 0.03), (1.36, 1.5, 0.06), 'metal', ao=-0.04)
+    part.plate(V(0.56, 1.2, front + 0.06), Z, Y, 1.24, 1.38, 0.02, 'eye', shrink=0.97, ao=0.16)
+    for x in (0.16, 0.96):
+        part.box(V(x, 1.2, front + 0.085), (0.05, 1.38, 0.04), 'metal')
+    part.plate(V(0.32, 0.86, front + 0.08), Z, Y, 0.3, 0.38, 0.008, 'primary', shrink=0.96, ao=0.1)
+    part.plate(V(0.8, 1.5, front + 0.08), Z, Y, 0.28, 0.22, 0.008, 'hair', shrink=0.96, ao=0.1)
+    part.box(V(0.56, 0.42, front + 0.07), (1.4, 0.06, 0.16), 'secondary')
+    # Glass door with a push bar and a mat.
+    part.box(V(-0.62, 1.1, front + 0.03), (0.9, 2.0, 0.06), 'metal', ao=-0.04)
+    part.plate(V(-0.62, 1.12, front + 0.06), Z, Y, 0.72, 1.84, 0.02, 'eye', shrink=0.97, ao=0.16)
+    part.box(V(-0.62, 1.04, front + 0.1), (0.6, 0.04, 0.04), 'metal')
+    # Lit fascia sign with block lettering.
+    part.box(V(0, 2.4, front + 0.12), (1.9, 0.3, 0.1), 'skin', ao=0.2)
+    for i in range(6):
+        x = -0.7 + 0.28 * i
+        part.plate(V(x, 2.4, front + 0.17), Z, Y, 0.18, 0.18 if i % 2 else 0.14, 0.01, 'accent', shrink=0.9)
+    # Side windows and a back service door.
+    for sx in (-1, 1):
+        part.plate(V(sx * 1.335, 1.3, -0.1), X * sx, Y, 0.86, 0.82, 0.03, 'metal', shrink=0.94)
+        part.plate(V(sx * 1.35, 1.3, -0.1), X * sx, Y, 0.74, 0.7, 0.02, 'eye', shrink=0.96, ao=0.16)
+        part.box(V(sx * 1.37, 0.86, -0.1), (0.1, 0.05, 0.86), 'secondary')
+    part.plate(V(0.5, 1.15, -front), -Z, Y, 0.9, 1.9, 0.04, 'secondary', shrink=0.96, ao=-0.04)
+    part.plate(V(0.5, 1.12, -front - 0.04), -Z, Y, 0.78, 1.8, 0.02, 'metal', shrink=0.97)
+    # A roof AC unit.
+    part.box(V(0.6, 2.75, -0.4), (0.7, 0.36, 0.5), 'metal', cap_start=False)
+    part.plate(V(0.6, 2.75, -0.15), Z, Y, 0.3, 0.26, 0.01, 'secondary', shrink=0.9, ao=-0.1)
 
 
 def prop_park_gazebo(part):
@@ -230,52 +319,61 @@ def prop_park_gazebo(part):
 
 # ---- City Vehicles ----------------------------------------------------------
 
-def _city_car(part, paint):
-    # The lower door panels enclose the footwell between the two axles.
-    part.box((0, .12, 0), (1.60, .08, 3.54), 'secondary')
-    for side in (-1, 1):
-        part.box((side * .82, .49, -.06), (.08, .70, 2.18), paint)
-    part.box((0, .57, 1.48), (1.72, .54, .94), paint, bevel=.05)
-    part.box((0, .57, -1.49), (1.72, .54, .88), paint, bevel=.05)
-    cabin = [pk.rect_ring(V(0, y, z), X, Z, w, d, .08)
-             for y, z, w, d in ((.84, -.06, .86, 1.12), (1.55, -.17, .71, .78))]
-    part.loft(cabin, 'eye', ao=.12)
-    part.box((0, 1.57, -.17), (1.42, .04, 1.56), paint, corner=.08)
-    for side in (-1, 1):
-        part.prism(V(side*.86, .84, -.22), V(side*.71, 1.55, -.22),
-                   .045, .045, 4, paint)
-        part.box((side*.40, .37, -.12), (.48, .42, .48), 'secondary')
-        part.box((side*.40, .81, -.35), (.48, .48, .08), 'secondary')
-    part.plate(V(0, .60, 1.952), Z, Y, 1.26, .15, .012, 'skin')
-    for axle in (-1.25, 1.25):
-        wheel_pair(part, axle, .795, .34, .18)
-
-
 def prop_city_sedan(part):
-    _city_car(part, 'accent')
+    faceted_sedan(part, 'accent')
 
 
 def prop_city_taxi(part):
-    _city_car(part, 'primary')
-    part.box((0, 1.63, -.17), (.54, .08, .29), 'skin', bevel=.02, ao=.14)
+    faceted_sedan(part, 'primary')
+    # Sculpted illuminated taxi roof sign on dark mounting base + checkered waist trim.
+    part.box((0, 1.52, -0.32), (.56, .04, .24), 'secondary')
+    part.box((0, 1.58, -0.32), (.50, .10, .20), 'skin', bevel=.02, taper=(0.90, 0.88), ao=.16)
+    for side in (-1, 1):
+        for i in range(7):
+            part.box((side * .90, .64, .78 - i * .34), (.016, .065, .15),
+                     'secondary' if i % 2 == 0 else 'skin', ao=-.02)
 
 
 def prop_delivery_van(part):
-    part.box((0, .20, 0), (1.68, .10, 3.60), 'secondary')
-    part.box((0, 1.31, -.74), (1.80, 1.52, 2.32), 'skin', bevel=.06)
+    # Sculpted commercial delivery van: sloped nose, chrome grille, angled headlights, raked
+    # windscreen with A-pillars, side mirrors, ribbed cargo walls, sliding door rail, rear split
+    # doors with framed windows & taillights, step bumper and 4 recessed alloy wheels with arches.
+    body = [
+        (1.94, 0.34, 0.44, 0.62, 0.82, 0.75),
+        (1.78, 0.28, 0.40, 0.70, 0.98, 0.83),
+        (1.22, 0.28, 0.40, 0.76, 1.08, 0.85),
+        (0.86, 0.28, 0.40, 0.78, 1.12, 0.85),
+        (-1.82, 0.28, 0.40, 0.78, 1.12, 0.85),
+        (-1.94, 0.34, 0.46, 0.76, 1.08, 0.81),
+    ]
+    cabin = [
+        (0.96, 1.11, 1.11, 0.82, 0.78),
+        (0.50, 1.12, 1.94, 0.82, 0.75),
+        (0.18, 1.12, 1.94, 0.82, 0.75),
+    ]
+    car(part, 'skin', body, cabin, wheels=(0.81, 0.36, 0.23, 1.24, -1.21),
+        pillars=((0.92, 0.50, 0.095), (0.24, 0.22, 0.10)), roof=(0.50, 0.18, 1.94),
+        mirror_z=0.86, handles=False)
+    # High-roof ribbed cargo box flush with cab.
+    part.box((0, 1.56, -0.88), (1.70, 0.92, 2.16), 'skin', bevel=0.04, cap_start=False)
+    # Roof stiffening ribs.
+    for rz in (-0.15, -0.65, -1.15, -1.65):
+        part.box((0, 2.03, rz), (1.38, 0.025, 0.06), 'metal', ao=-0.04)
     for side in (-1, 1):
-        part.plate(V(side*.90, 1.29, -.74), X*side, Y, 1.72, .43, .012, 'accent')
-        part.box((side*.84, .76, .92), (.10, .72, 1.03), 'skin')
-    part.box((0, .70, 1.71), (1.78, .82, .42), 'skin', bevel=.04)
-    cab = [pk.rect_ring(V(0, y, z), X, Z, w, d, .04)
-           for y,z,w,d in ((1.11,.94,.89,.54), (1.97,.80,.82,.40))]
-    part.loft(cab, 'eye', ao=.16)
-    part.box((0, 2.01, .80), (1.64, .08, .80), 'skin', corner=.04)
-    part.box((-.42, .52, .78), (.50, .54, .48), 'secondary')
-    part.box((-.42, 1.01, .54), (.50, .47, .08), 'secondary')
-    part.box((0,.40,-.74), (1.50,.30,2.30), 'secondary')
-    for axle in (-1.21, 1.24):
-        wheel_pair(part, axle, .81, .36, .19)
+        # Side livery stripe + vertical cargo stiffening ribs + sliding door track & handle.
+        part.plate(V(side * 0.855, 1.38, -0.88), X * side, Y, 1.96, 0.26, 0.014, 'accent', shrink=0.98, ao=0.06)
+        for rz in (0.04, -0.42, -0.88, -1.34, -1.78):
+            part.box((side * 0.862, 1.54, rz), (0.022, 0.82, 0.045), 'skin', ao=-0.05)
+        part.box((side * 0.87, 1.16, -0.60), (0.03, 0.04, 1.12), 'metal', ao=-0.06)
+        part.box((side * 0.87, 1.06, 0.02), (0.035, 0.045, 0.14), 'secondary')
+        part.box((side * 0.87, 1.02, 0.42), (0.035, 0.045, 0.14), 'secondary')
+    # Rear split cargo doors with seam, framed tinted windows, handles & rear step bumper.
+    part.box((0, 1.52, -1.96), (0.035, 1.44, 0.02), 'secondary', ao=-0.18)
+    for sx in (-0.42, 0.42):
+        part.box((sx, 1.68, -1.965), (0.62, 0.44, 0.025), 'secondary')
+        part.plate(V(sx, 1.68, -1.98), -Z, Y, 0.54, 0.36, 0.01, 'eye', shrink=0.96, ao=0.14)
+        part.box((sx * 0.28, 1.14, -1.97), (0.04, 0.14, 0.03), 'metal')
+    part.box((0, 0.34, -2.04), (1.36, 0.08, 0.20), 'metal', bevel=0.015)
 
 
 def prop_bicycle_rack(part):
@@ -303,10 +401,14 @@ def prop_cafe_chair(part):
 
 
 def prop_flower_bed(part):
+    # A boxed bed with a coping, low faceted shrubs and flower clusters in two colours.
     part.box(V(0, 0.18, 0), (1.42, 0.36, 0.68), 'primary', bevel=0.02)
     part.box(V(0, 0.34, 0), (1.26, 0.08, 0.54), 'hair', ao=0.04)
-    for x, z in ((-0.42, 0.08), (-0.10, -0.10), (0.22, 0.10), (0.46, -0.06)):
-        part.box(V(x, 0.44, z), (0.16, 0.12, 0.16), 'accent', ao=0.14)
+    for i, (x, z, r) in enumerate(((-0.44, 0.02, 0.2), (0.06, -0.06, 0.24), (0.46, 0.04, 0.19))):
+        blob(part, (x, 0.42 + r * 0.5, z), r, r * 0.8, r * 0.75, 'hair', 180 + i, ao=0.02)
+    for i, (x, z) in enumerate(((-0.2, 0.18), (0.28, 0.17), (-0.56, -0.16), (0.56, -0.14))):
+        blob(part, (x, 0.52, z), 0.1, 0.08, 0.1, 'accent', 190 + i, n=5, heights=(-0.4, 0.4), radii=(1.0, 0.8),
+             ao=0.14)
 
 
 def prop_park_slide(part):
@@ -338,8 +440,31 @@ def prop_city_bus(part):
         part.loft(rings, 'skin', cap_end=True,
                   omitted_cells={(row, 1) for row in range(5)},
                   band_regions=['primary', 'skin', 'accent', 'secondary', 'skin', 'skin'])
-        wheel_pair(part, -.96, .60, .28, .16)
-        wheel_pair(part, .88, .60, .28, .16)
+        # Sculpted beveled tires with recessed 5-spoke alloy rims.
+        for z in (-.96, .88):
+            for sx in (-1, 1):
+                tire(part, sx * .665, z, .28, .17, sx, n=12)
+        # Wrap-around sculpted front & rear bumpers + twin-stalk commercial mirrors.
+        part.box((0, .30, 1.56), (1.26, .095, .09), 'secondary', bevel=.015)
+        part.box((0, .30, -1.56), (1.26, .095, .09), 'secondary', bevel=.015)
+        for sx in (-1, 1):
+            for my in (1.16, 1.32):
+                part.prism((sx * .65, my, 1.46), (sx * .74, my, 1.54), .012, .012, 4, 'metal', up=Y)
+            part.box((sx * .75, 1.24, 1.55), (.085, .20, .055), 'secondary', bevel=.01, right=V(1, 0, -sx * .35))
+        # Wiper arms on windscreen + destination board bezel + roof HVAC pod & escape hatches.
+        for wx in (-.18, .22):
+            part.prism((wx, .94, 1.62), (wx + .16, 1.12, 1.57), .009, .009, 4, 'secondary', up=X)
+        part.box((0, 1.63, .62), (.56, .05, .42), 'metal', bevel=.01)
+        part.box((0, 1.63, -1.04), (.56, .05, .42), 'metal', bevel=.01)
+        for side in (-1, 1):
+            part.box((side * .48, .775, 1.645), (.22, .095, .02), 'secondary')
+            part.box((side * .44, .775, 1.658), (.13, .068, .012), 'skin', ao=.20)
+            part.box((side * .54, .775, 1.656), (.06, .068, .012), 'accent', ao=.16)
+            part.box((side * .46, .75, -1.64), (.16, .20, .025), 'secondary')
+            part.box((side * .46, .78, -1.655), (.12, .11, .012), 'accent', ao=.16)
+            part.box((side * .46, .69, -1.655), (.12, .05, .012), 'skin', ao=.14)
+        for ly in (.54, .60, .66):
+            part.box((0, ly, -1.635), (.56, .024, .014), 'secondary', ao=-.14)
         part.box((0, .29, 0), (1.30, .08, 3.00), 'secondary')
         part.box((.64, .167, 0), (.13, .038, .72), 'metal')
 
@@ -408,7 +533,6 @@ def prop_city_bus(part):
             # The rear glass sits above the engine cover.
             panel([(side*u, y, -(1.638 - .21*(y-.90))) for u, y in
                    ((.015,1.04),(.46,1.04),(.46,1.34),(.015,1.34))], -Z, 'eye')
-            part.plate(V(side*.44, .75, -1.635), -Z, Y, .10, .14, .008, 'accent')
         # A single windscreen tapers below the destination board.
         panel([(u, y, 1.640 - .21*(y-.90)) for u, y in
                ((-.49,.925),(.49,.925),(.525,1.385),(-.525,1.385))], Z, 'eye', .17)
@@ -417,16 +541,25 @@ def prop_city_bus(part):
         for y in (.732, .775):
             panel([(-.265, y, 1.640), (.265, y, 1.640),
                    (.265, y+.014, 1.640), (-.265, y+.014, 1.640)], Z, 'metal', -.26)
-        for x in (-.40, .40):
-            part.plate(V(x, .775, 1.641), Z, Y, .18, .077, .004, 'skin', shrink=.96)
         part.plate(V(0, 1.457, 1.529), Z, Y, .90, .112, .011, 'secondary', shrink=.98)
         for x, width in ((-.30,.10),(.07,.40)):
             part.plate(V(x, 1.457, 1.541), Z, Y, width, .041, .002, 'skin')
         part.box((0, 1.618, -.42), (.72, .078, 1.03), 'skin', corner=.08)
 
 
-SIM_LEVEL_STATIC = [
+_SIM_LEVEL_BUILDERS = [
     *SIM_MARKET_STATIC,
+    *SIM_KIT_STATIC,
+    *ENVIRONMENT_PROPS,
+    *FINISH_PROPS,
+    *DISTRICT_PROPS,
+    *TOWER_PROPS,
+    *CIVIC_PROPS,
+    *CIVIC_LIFE_PROPS,
+    *STREET_PROPS,
+    *PARITY_PROPS,
+    *STREETSCAPE_PROPS,
+    *FLEET_PROPS,
     (prop_road_straight, 'Asphalt Straight Road'),
     (prop_road_corner, 'Asphalt Corner Road'),
     (prop_road_tsplit, 'Asphalt T-Intersection'),
@@ -455,5 +588,8 @@ SIM_LEVEL_STATIC = [
     (prop_pine_urban_tree, 'Park Conifer Tree'),
     (prop_newsstand, 'Corner Newsstand Kiosk'),
 ]
+
+# Every static Sim prop gets the coplanar face pass. See props_sim_separate.py.
+SIM_LEVEL_STATIC = [(separated(builder), label) for builder, label in _SIM_LEVEL_BUILDERS]
 
 SIM_LEVEL_ANIMATED = []

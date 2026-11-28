@@ -4,7 +4,7 @@ Every prop follows the RUN Chisel prop contract:
   - Single mesh & single material (Poly_Atlas_Mat)
   - Hard faceted normals, 7-region UV palette + AO ramp (color-direction.json)
   - Grounded at y = 0 and centered on X/Z
-  - <= 650 triangles and <= 81,920 bytes per GLB
+  - Tiered triangle & GLB byte caps by max extent (contracts/data/budgets.json: small <= 1,000, module <= 2,500, hero <= 4,500)
   - Animated props use PropWeightSolver + custom bone hierarchy + glTF LINEAR tracks
 """
 
@@ -862,10 +862,34 @@ def prop_vending_machine(part):
             for sz in (-0.24, 0.24):
                 part.box(V(sx, 0.03, sz), (0.10, 0.06, 0.10), 'metal')
     with part.skinned(pk.rigid(machine=1.0)):
+        # Cabinet, a lit header, a framed display of stocked shelves, a keypad, a coin slot and a flap.
         part.box(V(0, 0.94, 0), (0.88, 1.76, 0.62), 'accent', bevel=0.02)
-        part.plate(V(-0.08, 1.12, 0.31), Z, Y, 0.48, 0.88, 0.02, 'skin', ao=0.14)
-        part.plate(V(0.28, 1.06, 0.31), Z, Y, 0.14, 0.44, 0.02, 'metal', ao=0.04)
+        part.box(V(0, 1.7, 0.315), (0.8, 0.16, 0.03), 'skin', ao=0.2)
+        part.plate(V(-0.1, 1.7, 0.33), Z, Y, 0.4, 0.07, 0.008, 'primary', shrink=0.95)
+        front = 0.31
+        part.box(V(-0.09, 1.1, front + 0.006), (0.56, 0.98, 0.012), 'secondary', ao=-0.18)
+        for x in (-0.38, 0.2):
+            part.box(V(x, 1.1, front + 0.03), (0.04, 1.02, 0.06), 'metal')
+        for y in (0.59, 1.61):
+            part.box(V(-0.09, y, front + 0.03), (0.62, 0.04, 0.06), 'metal')
+        regions = ('primary', 'skin', 'hair', 'primary')
+        for row, y in enumerate((0.7, 0.94, 1.18, 1.42)):
+            part.box(V(-0.09, y - 0.015, front + 0.04), (0.54, 0.02, 0.07), 'metal', cap_start=False)
+            for i in range(4):
+                x = -0.3 + 0.14 * i
+                region = regions[(row + i) % 4]
+                part.box(V(x, y + 0.075, front + 0.04), (0.09, 0.15, 0.05), region, cap_start=False, ao=0.06)
+        part.plate(V(-0.24, 1.32, front + 0.065), V(0, 0.1, 1), Y, 0.12, 0.7, 0.004, 'skin', shrink=1, ao=0.25)
+        part.plate(V(0.31, 1.18, front), Z, Y, 0.16, 0.5, 0.02, 'metal', ao=0.04)
+        for y in (1.3, 1.18, 1.06):
+            for x in (0.27, 0.35):
+                part.plate(V(x, y, front + 0.02), Z, Y, 0.05, 0.05, 0.01, 'secondary', shrink=0.8, ao=0.1)
+        part.plate(V(0.31, 0.88, front + 0.002), Z, Y, 0.06, 0.12, 0.012, 'secondary', shrink=0.9, ao=-0.2)
         part.box(V(0, 0.28, 0.30), (0.54, 0.22, 0.08), 'secondary', ao=-0.20)
+        part.box(V(0, 0.36, 0.345), (0.5, 0.06, 0.012), 'metal')
+        for side in (-1, 1):
+            part.plate(V(side * 0.44, 1.0, 0.0), X * side, Y, 0.16, 1.4, 0.008, 'primary', shrink=0.98)
+            part.plate(V(side * 0.44, 1.5, 0.0), X * side, Y, 0.4, 0.2, 0.008, 'skin', shrink=0.95, ao=0.12)
     with part.skinned(pk.rigid(can=1.0)):
         part.lathe([(0.055, 0.20), (0.055, 0.35)], 6, 'primary', center=(0.0, 0, 0.34), cap_start=True, cap_end=True, ao=0.18)
     return contract
@@ -1609,6 +1633,7 @@ ANIMATED_PROPS = {
 
 
 def build_extra_props_for_pack(pack, world_dir):
+    from collectibles import COLLECTIBLES_BY_PACK
     from props_level_cyberpunk import CYBERPUNK_LEVEL_ANIMATED, CYBERPUNK_LEVEL_STATIC
     from props_level_medieval import MEDIEVAL_LEVEL_ANIMATED, MEDIEVAL_LEVEL_STATIC
     from props_level_monsters import MONSTERS_LEVEL_ANIMATED, MONSTERS_LEVEL_STATIC
@@ -1630,8 +1655,10 @@ def build_extra_props_for_pack(pack, world_dir):
         'monsters': MONSTERS_LEVEL_ANIMATED,
     }
 
+    collectibles = COLLECTIBLES_BY_PACK.get(pack)
+    loose_items = collectibles.COLLECTIBLE_PROPS if collectibles else ()
     entries = []
-    for builder, label in [*EXTRA_STATIC_PROPS.get(pack, ()), *level_static.get(pack, ())]:
+    for builder, label in [*EXTRA_STATIC_PROPS.get(pack, ()), *level_static.get(pack, ()), *loose_items]:
         entries.append(build_static_prop(pack, world_dir, builder, label))
     for builder, clips_builder, label in [*ANIMATED_PROPS.get(pack, ()), *level_animated.get(pack, ())]:
         entries.append(build_animated_prop(pack, world_dir, builder, clips_builder, label))

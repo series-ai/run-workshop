@@ -1,10 +1,23 @@
-"""Level-building world props for run-chisel-cyberpunk (24 static + animated additions)."""
+"""Level-building world props for run-chisel-cyberpunk (static modules + animated additions)."""
 
 import math
 from mathutils import Matrix
 
 from build_props import make_contract, sample_prop_clip
 from props_cyber_district import DISTRICT_PROPS, prop_cyber_apartment, prop_tech_workshop
+from props_environment_cyberpunk import ENVIRONMENT_PROPS
+from props_environment_cyberpunk_finish import ENVIRONMENT_PROPS as FINISH_PROPS
+from props_environment_cyberpunk_interiors import ENVIRONMENT_PROPS as INTERIORS_PROPS
+from props_environment_cyberpunk_block import ENVIRONMENT_PROPS as BLOCK_PROPS
+from props_environment_cyberpunk_rooms import ENVIRONMENT_PROPS as ROOMS_PROPS
+from props_environment_cyberpunk_streets import ENVIRONMENT_PROPS as STREETS_PROPS
+from props_environment_cyberpunk_canyon import ENVIRONMENT_PROPS as CANYON_PROPS
+from props_environment_cyberpunk_holo import ENVIRONMENT_PROPS as HOLO_PROPS
+from props_environment_cyberpunk_facade import ENVIRONMENT_PROPS as FACADE_PROPS
+from props_environment_cyberpunk_structure import ENVIRONMENT_PROPS as STRUCTURE_PROPS
+from props_environment_cyberpunk_catalog import ENVIRONMENT_PROPS as CATALOG_PROPS
+from props_kit_cyberpunk import KIT_PROPS
+from props_environment_cyberpunk_holo import stroke, text
 import polykit as pk
 from polykit import X, Y, Z, V
 from props_level_common import door_unit, l_corner_wall, tile_base
@@ -117,7 +130,13 @@ def prop_holo_billboard(part):
         part.box(V(0, 2.38, 0), (2.08, 1.48, 0.22), 'secondary', bevel=0.02)
     with part.skinned(pk.rigid(panel=1.0)):
         part.plate(V(0, 2.38, 0.12), Z, Y, 1.84, 1.20, 0.03, 'eye', ao=0.26)
-        part.plate(V(0, 2.38, 0.14), Z, Y, 0.92, 0.44, 0.02, 'accent', ao=0.22)
+        # A bowl with steam and a lettered name read as a noodle ad.
+        part.slab([V(-.80, 2.50, .151), V(-.20, 2.50, .151), V(-.32, 2.18, .151), V(-.68, 2.18, .151)], .02,
+                  'accent', normal=Z, shrink=.92, back=True)
+        for x in (-.62, -.50, -.38):
+            stroke(part, (x, 2.58), (x + .05, 2.84), .03, .152, 'secondary')
+        text(part, 'RAMEN', .38, 2.52, .152, .26, 'secondary', weight=.24)
+        text(part, '24', .38, 2.14, .152, .20, 'accent', weight=.26)
     return contract
 
 
@@ -302,6 +321,18 @@ def prop_traffic_pylon(part):
 
 CYBERPUNK_LEVEL_STATIC = [
     *DISTRICT_PROPS,
+    *KIT_PROPS,
+    *ENVIRONMENT_PROPS,
+    *FINISH_PROPS,
+    *INTERIORS_PROPS,
+    *BLOCK_PROPS,
+    *ROOMS_PROPS,
+    *STREETS_PROPS,
+    *CANYON_PROPS,
+    *HOLO_PROPS,
+    *FACADE_PROPS,
+    *STRUCTURE_PROPS,
+    *CATALOG_PROPS,
     (prop_cyber_road_straight, 'Cyber Asphalt Straight Road'),
     (prop_cyber_road_corner, 'Cyber Asphalt Corner Road'),
     (prop_cyber_road_tsplit, 'Cyber Asphalt T-Intersection'),

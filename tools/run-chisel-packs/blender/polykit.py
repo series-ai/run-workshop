@@ -405,6 +405,171 @@ def write_static_glb(path, mesh):
     return builder.write(path)
 
 
+def _make_hemisphere_rays(count=12):
+    """Deterministic cosine-weighted golden-spiral hemisphere directions around +Z."""
+    rays = []
+    golden = math.pi * (3.0 - math.sqrt(5.0))
+    for i in range(count):
+        z = (i + 0.5) / count
+        r = math.sqrt(max(0.0, 1.0 - z * z))
+        theta = golden * i
+        rays.append((r * math.cos(theta), r * math.sin(theta), z))
+    return tuple(rays)
+
+
+_AO_HEMISPHERE_RAYS = _make_hemisphere_rays(16)
+
+
+def _bake_prop_bvh_ao(mesh):
+    """Bake local BVH hemisphere crevice AO + dihedral edge-wear curvature + base contact darkening
+    into mesh.uvs[:, 1].
+
+    Runs in Blender's C++ BVHTree on the finalized prop mesh before `_bake_prop_colors`, so both
+    the showcase UV shade channel and the baked `COLOR_0` vertex colors for RUN games receive
+    authentic Synty-style dark crevices and bright chiseled bevel edges at zero runtime GPU cost.
+    """
+    from mathutils.bvhtree import BVHTree
+
+    pos = mesh.positions
+    idx = mesh.indices
+    if len(pos) == 0 or len(idx) < 3:
+        return
+    tris = idx.reshape(-1, 3)
+    low = pos.min(axis=0)
+    high = pos.max(axis=0)
+    size = high - low
+    height = float(size[1])
+    diag = float(np.linalg.norm(size))
+    if diag < 1e-4:
+        return
+    is_flat_ground = float(high[1]) <= 0.35 and height <= 0.38
+    max_dist = min(1.65, max(0.38, diag * 0.38))
+    eps = max(0.008, min(0.025, diag * 0.004))
+
+    verts_list = pos.tolist()
+    tris_list = tris.tolist()
+    bvh = BVHTree.FromPolygons(verts_list, tris_list, all_triangles=True)
+
+    eye_u = REGION_U['eye']
+    ao_sum = np.zeros(len(pos), dtype=np.float64)
+    ao_cnt = np.zeros(len(pos), dtype=np.int32)
+    curv_sum = np.zeros(len(pos), dtype=np.float64)
+    curv_cnt = np.zeros(len(pos), dtype=np.int32)
+    ray_count = float(len(_AO_HEMISPHERE_RAYS))
+
+    # Build quantized-position edge map for faceted dihedral curvature (convex edge wear / concave creases).
+    qpos = [
+        (int(round(float(p[0]) * 1e4)), int(round(float(p[1]) * 1e4)), int(round(float(p[2]) * 1e4)))
+        for p in pos
+    ]
+    edge_faces = {}
+    face_norms = []
+    face_cents = []
+
+    for fi, t in enumerate(tris_list):
+        i0, i1, i2 = t
+        p0, p1, p2 = pos[i0], pos[i1], pos[i2]
+        cx = (p0[0] + p1[0] + p2[0]) / 3.0
+        cy = (p0[1] + p1[1] + p2[1]) / 3.0
+        cz = (p0[2] + p1[2] + p2[2]) / 3.0
+        n = mesh.normals[i0]
+        nx, ny, nz = float(n[0]), float(n[1]), float(n[2])
+        face_norms.append((nx, ny, nz))
+        face_cents.append((cx, cy, cz))
+
+        q0, q1, q2 = qpos[i0], qpos[i1], qpos[i2]
+        for (qa, qb, va, vb) in ((q0, q1, i0, i1), (q1, q2, i1, i2), (q2, q0, i2, i0)):
+            if qa == qb:
+                continue
+            ek = (qa, qb) if qa < qb else (qb, qa)
+            lst = edge_faces.get(ek)
+            if lst is None:
+                edge_faces[ek] = [(fi, va, vb)]
+            elif len(lst) < 2:
+                lst.append((fi, va, vb))
+
+        if is_flat_ground and ny > 0.85:
+            continue
+
+        # Orthonormal tangent frame around face normal (nx, ny, nz)
+        if abs(ny) < 0.9:
+            tx, ty, tz = -nz, 0.0, nx
+        else:
+            tx, ty, tz = 1.0, 0.0, 0.0
+        tlen = math.sqrt(tx * tx + ty * ty + tz * tz)
+        if tlen < 1e-8:
+            continue
+        tx /= tlen
+        ty /= tlen
+        tz /= tlen
+        bx = ny * tz - nz * ty
+        by = nz * tx - nx * tz
+        bz = nx * ty - ny * tx
+
+        origin = Vector((cx + nx * eps, cy + ny * eps, cz + nz * eps))
+        occ = 0.0
+        for rx, ry, rz in _AO_HEMISPHERE_RAYS:
+            dx = tx * rx + bx * ry + nx * rz
+            dy = ty * rx + by * ry + ny * rz
+            dz = tz * rx + bz * ry + nz * rz
+            loc, _hn, _fi, dist = bvh.ray_cast(origin, Vector((dx, dy, dz)), max_dist)
+            if loc is not None and dist is not None:
+                occ += 1.0 - (dist / max_dist)
+        occ /= ray_count
+
+        # Ground-foot contact darkening on vertical/angled faces near y = 0 of standing props.
+        contact = 0.0
+        if height > 0.65 and low[1] <= 0.08 and ny < 0.72:
+            above = max(0.0, cy - float(low[1]))
+            if above < 0.42:
+                contact = 0.095 * (1.0 - above / 0.42)
+
+        delta = 0.36 * occ + contact
+        if abs(float(mesh.uvs[i0, 0]) - eye_u) < 0.05:
+            delta *= 0.25
+        if delta > 0.0:
+            ao_sum[i0] += delta
+            ao_sum[i1] += delta
+            ao_sum[i2] += delta
+        ao_cnt[i0] += 1
+        ao_cnt[i1] += 1
+        ao_cnt[i2] += 1
+
+    # Dihedral curvature pass: convex bevels catch edge-wear light, concave grooves drop dark.
+    for lst in edge_faces.values():
+        if len(lst) != 2:
+            continue
+        (f1, a1, b1), (f2, a2, b2) = lst
+        n1 = face_norms[f1]
+        n2 = face_norms[f2]
+        dot = n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2]
+        if dot > 0.95:
+            continue
+        c1 = face_cents[f1]
+        c2 = face_cents[f2]
+        sgn = n1[0] * (c2[0] - c1[0]) + n1[1] * (c2[1] - c1[1]) + n1[2] * (c2[2] - c1[2])
+        sharp = min(1.0, max(0.0, (1.0 - dot) * 0.9))
+        if sgn < -1e-6:
+            shift = 0.078 * sharp
+        elif sgn > 1e-6:
+            shift = -0.105 * sharp
+        else:
+            continue
+        for vi in (a1, b1, a2, b2):
+            if abs(float(mesh.uvs[vi, 0]) - eye_u) < 0.05:
+                continue
+            curv_sum[vi] += shift
+            curv_cnt[vi] += 1
+
+    mask = ao_cnt > 0
+    if np.any(mask):
+        mesh.uvs[mask, 1] -= ao_sum[mask] / ao_cnt[mask]
+    cmask = curv_cnt > 0
+    if np.any(cmask):
+        mesh.uvs[cmask, 1] += curv_sum[cmask] / curv_cnt[cmask]
+    mesh.uvs[:, 1] = np.clip(mesh.uvs[:, 1], V_MIN, V_MAX)
+
+
 def _bake_prop_colors(mesh, pack):
     prop_colors = COLOR_DIRECTION['packs'][pack]['props']
     palette = {**prop_colors['default'], **prop_colors['overrides'].get(mesh.name, {})}
@@ -418,6 +583,7 @@ def _bake_prop_colors(mesh, pack):
 
 
 def write_prop_glb(path, mesh, pack, *, contract=None, animations=None):
+    _bake_prop_bvh_ao(mesh)
     builder = GlbBuilder()
     if contract is not None:
         builder.add_custom_rig(contract, animations=animations, rig_name=f'{mesh.name}_Rig')
@@ -474,16 +640,21 @@ SKIN_HEAD = Skin(rigid={'Head': 1.0})
 SKIN_TORSO = Skin(allowed=SPINE + ('clavicle_l', 'clavicle_r'))
 SKIN_ARM_L = Skin(allowed=('clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l'))
 SKIN_SHOULDER_CAP_L = Skin(rigid={'clavicle_l': 0.42, 'upperarm_l': 0.58})
-SKIN_ELBOW_HI_L = Skin(rigid={'upperarm_l': 0.90, 'lowerarm_l': 0.10})
-SKIN_ELBOW_LO_L = Skin(rigid={'lowerarm_l': 0.90, 'upperarm_l': 0.10})
+SKIN_ELBOW_HI_L = Skin(rigid={'upperarm_l': 0.89, 'lowerarm_l': 0.11})
+SKIN_ELBOW_LO_L = Skin(rigid={'lowerarm_l': 0.89, 'upperarm_l': 0.11})
 SKIN_WRIST_L = Skin(rigid={'lowerarm_l': 0.65, 'hand_l': 0.35})
+SKIN_WRIST_HAND_L = Skin(rigid={'lowerarm_l': 0.42, 'hand_l': 0.58})
 SKIN_FOREARM_END_L = Skin(rigid={'lowerarm_l': 1.0})
 SKIN_HAND_ROOT_L = Skin(rigid={'hand_l': 1.0})
 SKIN_LEG_L = Skin(allowed=('thigh_l', 'calf_l', 'foot_l', 'ball_l'))
 SKIN_HIP_SOCKET_L = Skin(rigid={'thigh_l': 0.78, 'pelvis': 0.22})
+SKIN_KNEE_HI_L = Skin(rigid={'thigh_l': 0.84, 'calf_l': 0.16})
+SKIN_KNEE_LO_L = Skin(rigid={'calf_l': 0.84, 'thigh_l': 0.16})
 SKIN_ANKLE_HI_L = Skin(rigid={'calf_l': 0.85, 'foot_l': 0.15})
 SKIN_ANKLE_L = Skin(rigid={'calf_l': 0.50, 'foot_l': 0.50})
 SKIN_ANKLE_IN_L = Skin(rigid={'foot_l': 1.0})
+SKIN_FOOT_BALL_L = Skin(rigid={'foot_l': 0.45, 'ball_l': 0.55})
+SKIN_FOOT_TOE_L = Skin(rigid={'ball_l': 1.0})
 _FINGERS = [f'{finger}_0{segment}_l' for finger in ('index', 'ring', 'pinky') for segment in (1, 2, 3)]
 SKIN_MITTEN_L = Skin(allowed=('hand_l', 'middle_01_l', 'middle_02_l', 'middle_03_l'),
                      alias={name: 'middle_' + name.split('_', 1)[1] for name in _FINGERS})
@@ -1283,49 +1454,49 @@ class BodySpec:
 
 def make_body(body_id, label, *, chest=1.0, waist=1.0, belly=1.0, hips=1.0, depth=1.0, arm=1.0, leg=1.0, neck=1.0,
               shoulder=1.0, top_neck_cap=1.0):
-    """Heroic base body. The factors bend the athletic baseline into other archetypes."""
-    base_neck = 0.4 + 0.6 * neck
+    """Heroic Synty-proportioned base body: deep chiseled chest, squared shoulders, seated neck, strictly inside UAL1 clearances."""
+    base_neck = 0.45 + 0.55 * neck
     top_neck = min(neck, top_neck_cap)
     sh_width = 0.4 * chest + 0.6 * shoulder
     torso = {
-        'crotch': Station(0.990, 0.050 * hips, 0.054 * depth, 0.056 * depth, -0.012),
-        'hips': Station(1.045, 0.126 * hips, 0.090 * depth * belly, 0.084 * depth, -0.010),
-        'belt': Station(1.135, 0.103 * waist, 0.080 * depth * belly, 0.074 * depth, 0.000),
-        'waist': Station(1.235, 0.088 * waist, 0.074 * depth * belly, 0.051 * depth, 0.016),
-        'ribs': Station(1.355, 0.077 * chest, 0.066 * depth, 0.035 * depth, 0.028),
-        'chest': Station(1.488, 0.092 * chest, 0.0715 * depth, 0.042 * depth, 0.032),
-        'shoulder': Station(1.594, 0.098 * sh_width, 0.060 * depth, 0.042 * depth, 0.035),
-        'neck_base': Station(1.615, 0.052 * base_neck, 0.048 * base_neck, 0.046 * base_neck, 0.026),
-        'neck_top': Station(1.696, 0.044 * top_neck, 0.042 * top_neck, 0.040 * top_neck, HEAD_Z),
+        'crotch': Station(0.990, 0.050 * hips, 0.056 * depth, 0.060 * depth, -0.012),
+        'hips': Station(1.045, 0.126 * hips, 0.090 * depth * belly, 0.088 * depth, -0.010),
+        'belt': Station(1.135, 0.103 * waist, 0.080 * depth * belly, 0.075 * depth, 0.000),
+        'waist': Station(1.235, 0.088 * waist, 0.074 * depth * belly, 0.054 * depth, 0.016),
+        'ribs': Station(1.355, 0.077 * chest, 0.072 * depth, 0.036 * depth, 0.028),
+        'chest': Station(1.488, 0.092 * chest, 0.080 * depth, 0.043 * depth, 0.032),
+        'shoulder': Station(1.598, 0.102 * sh_width, 0.065 * depth, 0.045 * depth, 0.034),
+        'neck_base': Station(1.622, 0.054 * base_neck, 0.050 * base_neck, 0.047 * base_neck, 0.025),
+        'neck_top': Station(1.696, 0.045 * top_neck, 0.043 * top_neck, 0.041 * top_neck, HEAD_Z),
     }
     arms = (
         (0.082, 0.030 * arm, 0.027 * arm, 0.003),
-        (SHOULDER.x + 0.030, 0.039 * arm * shoulder, 0.039 * max(arm * shoulder, depth), 0.021),
-        (0.255, 0.028 * arm, 0.0295 * arm, 0.0165),
-        (0.392, 0.030 * arm, 0.031 * arm, 0.002),
-        (0.448, 0.034 * arm, 0.035 * arm, 0.001),
-        (0.565, 0.030 * arm, 0.032 * arm, 0.000),
-        (0.672, 0.028 * arm, 0.031 * arm, 0.000),
+        (SHOULDER.x + 0.031, 0.039 * arm * shoulder, 0.040 * max(arm * shoulder, depth), 0.021),
+        (0.255, 0.0280 * arm, 0.0295 * arm, 0.0165),
+        (0.396, 0.0265 * arm, 0.0275 * arm, 0.002),
+        (0.442, 0.0270 * arm, 0.0280 * arm, 0.001),
+        (0.565, 0.0260 * arm, 0.0275 * arm, 0.000),
+        (0.678, 0.025 * arm, 0.0285 * arm, 0.000),
     )
     legs = (
-        (1.060, 0.044 * leg, 0.049 * leg, 0.076, -0.018),
-        (0.920, 0.046 * leg, 0.052 * leg, 0.084, -0.016),
-        (0.685, 0.042 * leg, 0.047 * leg, 0.088, -0.018),
-        (0.585, 0.041 * leg, 0.046 * leg, 0.089, -0.026),
-        (0.430, 0.043 * leg, 0.049 * leg, 0.091, -0.038),
-        (0.215, 0.033 * leg, 0.038 * leg, ANKLE.x, -0.054),
-        (0.160, 0.029 * leg, 0.034 * leg, ANKLE.x, ANKLE.z),
-        (0.112, 0.021 * leg, 0.022 * leg, ANKLE.x, -0.046),
+        (1.060, 0.045 * leg, 0.050 * leg, 0.076, -0.018),
+        (0.920, 0.0465 * leg, 0.0525 * leg, 0.084, -0.016),
+        (0.676, 0.0405 * leg, 0.0455 * leg, 0.088, -0.018),
+        (0.590, 0.0400 * leg, 0.0445 * leg, 0.089, -0.025),
+        (0.430, 0.0425 * leg, 0.0475 * leg, 0.091, -0.037),
+        (0.215, 0.0380 * leg, 0.0430 * leg, ANKLE.x, -0.048),
+        (0.160, 0.0355 * leg, 0.0375 * leg, ANKLE.x, -0.048),
+        (0.108, 0.0345 * leg, 0.035 * leg, ANKLE.x, -0.044),
     )
-    return BodySpec(body_id, label, torso, arms, legs, hand=0.5 + 0.5 * arm, foot=0.5 + 0.5 * leg)
+    return BodySpec(body_id, label, torso, arms, legs, hand=0.50 + 0.5 * arm, foot=0.64 + 0.5 * leg)
 
 
 BODIES = {
     'body_athletic': make_body('body_athletic', 'Athletic'),
     'body_heavy': make_body('body_heavy', 'Heavy', chest=1.04, waist=1.12, belly=1.22, hips=1.03, depth=1.14, arm=1.02,
                             leg=1.02, neck=1.12, shoulder=1.07),
-    'body_slim': make_body('body_slim', 'Slim', chest=0.90, waist=0.86, belly=0.90, hips=0.92, depth=0.84, arm=0.86,
-                           leg=0.88, neck=0.90, shoulder=0.94),
+    'body_slim': make_body('body_slim', 'Slim', chest=0.90, waist=0.84, belly=0.88, hips=0.94, depth=0.87, arm=0.88,
+                           leg=0.90, neck=0.90, shoulder=0.94),
 }
 
 
@@ -1797,24 +1968,25 @@ def build_hand(part, body, region='skin', grow=0.0, *, cap_start=True):
                     half_z * target.hand + g, half_y * target.hand + g, ARM_SIDES)
 
     specs = (
-        (0.660, 0.016, 0.021, 0.000),
-        (0.688, 0.020, 0.029, 0.002),
-        (0.785, 0.021, 0.042, 0.004),
-        (0.840, 0.016, 0.038, 0.004),
-        (0.890, 0.011, 0.029, 0.002),
+        (0.660, 0.0185, 0.0215, 0.000),
+        (0.683, 0.0245, 0.0285, 0.0005),
+        (0.782, 0.022, 0.044, 0.003),
+        (0.845, 0.017, 0.040, 0.004),
+        (0.896, 0.012, 0.030, 0.002),
     )
     with part.tagged('hand'):
         rings = [section(body, x, hy, hz, lift, grow) for x, hy, hz, lift in specs]
         refs = [section(ref_body, x, hy, hz, lift, 0.0) for x, hy, hz, lift in specs]
         part.loft(rings, region, refs=refs, cap_start=cap_start, cap_end=True,
-                  ring_skins=[SKIN_HAND_ROOT_L, SKIN_HAND_ROOT_L, SKIN_PALM_L, SKIN_MITTEN_L, SKIN_MITTEN_L])
+                  ring_skins=[SKIN_HAND_ROOT_L, SKIN_WRIST_HAND_L, SKIN_HAND_ROOT_L, SKIN_MITTEN_L, SKIN_MITTEN_L],
+                  band_ao=[0.04, 0.0, 0.0, -0.03])
         with part.skinned(SKIN_THUMB_L):
             path = [
                 Vector((0.706, WRIST.y + 0.002, WRIST.z + 0.034)),
                 Vector((0.752, 1.505, 0.124)),
                 Vector((0.808, 1.474, 0.154)),
             ]
-            part.tube(path, [0.015 + grow, 0.012 + grow, 0.008 + grow], 4, region, up=Y,
+            part.tube(path, [0.014 + grow, 0.011 + grow, 0.008 + grow], 4, region, up=Y,
                       cap_end=True, phase=math.pi / 4)
 
 
@@ -1822,42 +1994,46 @@ SKIN_FOOT_L = Skin(allowed=('foot_l', 'ball_l', 'calf_l'))
 
 
 def build_foot(part, body, region='skin', grow=0.0, *, sole=0.0, toe=0.0, sole_region=None, top=1.0, ao=0.0):
-    """Left foot or shoe as a tapered wedge. `sole` adds a sole slab, `toe` adds toe length, `top` scales the height."""
-    width = 0.046 * body.foot + grow
+    """Left foot or shoe as a sturdy Synty tapered wedge. `sole` adds a sole slab, `toe` adds toe length, `top` scales the height."""
+    width = 0.048 * body.foot + grow
     cx = ANKLE.x
     base_low = max(sole - 0.007, 0.0)
 
     # The shoe body starts inside the sole slab, so no two faces share a plane (rule F4).
-    def section(z, half_w, height, low=base_low):
+    # Per-station top taper seats the octagonal ankle seamlessly inside a chiseled Synty boot/shoe vamp.
+    def section(z, half_w, height, top_taper, low=base_low):
         return [Vector((cx - half_w, low, z)), Vector((cx + half_w, low, z)),
-                Vector((cx + half_w * 0.84, low + height, z)), Vector((cx - half_w * 0.84, low + height, z))]
+                Vector((cx + half_w * top_taper, low + height, z)), Vector((cx - half_w * top_taper, low + height, z))]
 
     stations = (
-        (-0.096 - grow * 0.6, 0.64, 0.072 * top + grow, 0.005),
-        (-0.046, 0.76, 0.122 * top + grow, 0.006),
-        (0.096, 0.92, 0.058 * top + grow, 0.002),
-        (0.156 + grow + toe, 0.68, 0.036 * top + grow * 0.4, 0.013),
+        (-0.097 - grow * 0.55, 0.76, 0.072 * top + grow, 0.80, 0.005),
+        (-0.047, 0.82, 0.132 * top + grow, 0.76, 0.006),
+        (0.084, 0.94, 0.072 * top + grow, 0.84, 0.002),
+        (0.138 + grow + toe, 0.72, 0.046 * top + grow * 0.4, 0.76, 0.012),
     )
+    foot_skins = [SKIN_ANKLE_IN_L, SKIN_ANKLE_IN_L, SKIN_FOOT_BALL_L, SKIN_FOOT_TOE_L]
     # A value step from heel to toe keeps the planes of a dark boot apart: the toe cap is the brightest band.
-    bands = [ao - 0.05, ao + 0.02, ao + 0.09]
+    bands = [ao - 0.02, ao + 0.03, ao + 0.10]
     with part.tagged('foot'), part.skinned(SKIN_FOOT_L):
-        part.loft([section(z, width * scale, height, base_low + lift) for z, scale, height, lift in stations],
-                  region, cap_start=True, cap_end=True, ao=ao, band_ao=bands)
+        part.loft([section(z, width * scale, height, taper, base_low + lift) for z, scale, height, taper, lift in stations],
+                  region, cap_start=True, cap_end=True, ring_skins=foot_skins, ao=ao, band_ao=bands)
         if sole > 0:
             rim = 0.004
             slab = [[Vector((cx - width * scale - rim, lift, z)), Vector((cx + width * scale + rim, lift, z)),
                      Vector((cx + width * scale + rim, sole + lift, z)), Vector((cx - width * scale - rim, sole + lift, z))]
-                    for z, scale, lift in ((stations[0][0] - rim, 0.64, 0.005), (stations[2][0], 0.92, 0.002), (stations[3][0] + rim, 0.68, 0.013))]
+                    for z, scale, lift in ((stations[0][0] - rim, 0.76, 0.005), (stations[2][0], 0.94, 0.002), (stations[3][0] + rim, 0.72, 0.012))]
             # A sole in the boot region needs its own value step.
-            part.loft(slab, sole_region or region, cap_start=True, cap_end=True, ao=-0.1 if sole_region else ao - 0.16)
+            part.loft(slab, sole_region or region, cap_start=True, cap_end=True,
+                      ring_skins=[SKIN_ANKLE_IN_L, SKIN_FOOT_BALL_L, SKIN_FOOT_TOE_L],
+                      ao=-0.1 if sole_region else ao - 0.16)
 
 
 # ---- head -------------------------------------------------------------------
 
 HEAD_SIDES = 8
-HEAD_SQUARENESS = 0.88
+HEAD_SQUARENESS = 0.64
 HEAD_STATION_KEYS = ('plug', 'chin', 'jaw', 'cheek', 'brow', 'upper', 'crown')
-HEAD_Y = {'plug': 1.684, 'chin': 1.700, 'jaw': 1.760, 'cheek': 1.842, 'brow': 1.906, 'upper': 1.956, 'crown': 1.984}
+HEAD_Y = {'plug': 1.684, 'chin': 1.700, 'jaw': 1.758, 'cheek': 1.840, 'brow': 1.904, 'upper': 1.958, 'crown': 1.988}
 # Fraction of the half width / depth where the flat side and front planes sit.
 HEAD_PLANE = math.cos(math.pi / HEAD_SIDES) ** HEAD_SQUARENESS
 
@@ -1871,30 +2047,59 @@ class HeadSpec:
     eye: tuple        # (width, height, spacing, y)
     brow: tuple       # (width, height, depth, tilt)
     mouth: tuple      # (width, height, smile)
-    beard: bool = False
+    facial_hair: str = 'none'  # 'none' | 'full_beard' | 'mustache' | 'trimmed_beard'
+    style: str = 'hero'        # 'hero' | 'stern' | 'soft' | 'angular'
+
+    @property
+    def beard(self) -> bool:
+        return self.facial_hair == 'full_beard'
 
 
 def _head_shape(**changes):
-    shape = {'plug': (0.053, 0.053, 0.053), 'chin': (0.058, 0.084, 0.054), 'jaw': (0.088, 0.098, 0.086),
-             'cheek': (0.098, 0.104, 0.098), 'brow': (0.100, 0.108, 0.102), 'upper': (0.086, 0.088, 0.092),
-             'crown': (0.050, 0.048, 0.054)}
+    shape = {'plug': (0.056, 0.055, 0.054), 'chin': (0.062, 0.098, 0.060), 'jaw': (0.094, 0.106, 0.090),
+             'cheek': (0.102, 0.108, 0.100), 'brow': (0.106, 0.114, 0.104), 'upper': (0.092, 0.095, 0.096),
+             'crown': (0.054, 0.052, 0.058)}
     shape.update(changes)
     return shape
 
 
 HEADS = {
-    'head_hero': HeadSpec('head_hero', 'Hero', _head_shape(), nose=(0.032, 0.015, 0.068), eye=(0.028, 0.018, 0.036, 1.864),
-                          brow=(0.038, 0.012, 0.010, 0.10), mouth=(0.044, 0.010, 0.002)),
-    'head_stern': HeadSpec('head_stern', 'Stern',
-                           _head_shape(chin=(0.056, 0.084, 0.054), jaw=(0.084, 0.096, 0.084), cheek=(0.094, 0.102, 0.096),
-                                       brow=(0.099, 0.112, 0.102)),
-                           nose=(0.038, 0.015, 0.076), eye=(0.026, 0.013, 0.034, 1.862), brow=(0.040, 0.015, 0.014, -0.22),
-                           mouth=(0.036, 0.009, 0.0), beard=True),
-    'head_cheerful': HeadSpec('head_cheerful', 'Cheerful',
-                              _head_shape(chin=(0.062, 0.080, 0.054), jaw=(0.093, 0.098, 0.088), cheek=(0.103, 0.106, 0.099),
-                                          brow=(0.101, 0.105, 0.102)),
-                              nose=(0.026, 0.015, 0.052), eye=(0.031, 0.023, 0.038, 1.864), brow=(0.035, 0.010, 0.009, 0.28),
-                              mouth=(0.054, 0.012, 0.010)),
+    'head_hero': HeadSpec('head_hero', 'Hero',
+                          _head_shape(chin=(0.068, 0.097, 0.058), jaw=(0.099, 0.105, 0.088), cheek=(0.105, 0.108, 0.098),
+                                      brow=(0.108, 0.115, 0.104)),
+                          nose=(0.012, 0.014, 0.044), eye=(0.033, 0.014, 0.036, 1.848),
+                          brow=(0.047, 0.012, 0.007, 0.02), mouth=(0.030, 0.006, 0.001),
+                          facial_hair='none', style='hero'),
+    'head_stern': HeadSpec('head_stern', 'Bearded',
+                           _head_shape(chin=(0.068, 0.098, 0.060), jaw=(0.100, 0.106, 0.090), cheek=(0.106, 0.108, 0.100),
+                                       brow=(0.109, 0.117, 0.104)),
+                           nose=(0.013, 0.015, 0.045), eye=(0.033, 0.012, 0.036, 1.848),
+                           brow=(0.050, 0.014, 0.008, -0.09), mouth=(0.030, 0.005, 0.0),
+                           facial_hair='full_beard', style='stern'),
+    'head_cheerful': HeadSpec('head_cheerful', 'Soft',
+                              _head_shape(chin=(0.059, 0.092, 0.056), jaw=(0.090, 0.100, 0.086), cheek=(0.101, 0.105, 0.096),
+                                          brow=(0.102, 0.109, 0.100)),
+                              nose=(0.009, 0.011, 0.038), eye=(0.034, 0.016, 0.035, 1.848),
+                              brow=(0.041, 0.008, 0.005, 0.09), mouth=(0.032, 0.008, 0.002),
+                              facial_hair='none', style='soft'),
+    'head_mustache': HeadSpec('head_mustache', 'Mustache',
+                              _head_shape(chin=(0.066, 0.097, 0.059), jaw=(0.098, 0.105, 0.089), cheek=(0.104, 0.108, 0.098),
+                                          brow=(0.107, 0.115, 0.103)),
+                              nose=(0.013, 0.014, 0.044), eye=(0.033, 0.013, 0.036, 1.848),
+                              brow=(0.048, 0.013, 0.007, -0.03), mouth=(0.029, 0.006, 0.001),
+                              facial_hair='mustache', style='hero'),
+    'head_trimmed_beard': HeadSpec('head_trimmed_beard', 'Trimmed Beard',
+                                   _head_shape(chin=(0.067, 0.097, 0.059), jaw=(0.099, 0.106, 0.090), cheek=(0.105, 0.108, 0.099),
+                                               brow=(0.108, 0.116, 0.104)),
+                                   nose=(0.013, 0.015, 0.044), eye=(0.033, 0.012, 0.036, 1.848),
+                                   brow=(0.049, 0.013, 0.008, -0.06), mouth=(0.030, 0.005, 0.0),
+                                   facial_hair='trimmed_beard', style='stern'),
+    'head_angular': HeadSpec('head_angular', 'Angular',
+                             _head_shape(chin=(0.056, 0.096, 0.057), jaw=(0.088, 0.102, 0.086), cheek=(0.104, 0.109, 0.098),
+                                         brow=(0.104, 0.114, 0.101)),
+                             nose=(0.012, 0.010, 0.043), eye=(0.034, 0.013, 0.036, 1.849),
+                             brow=(0.046, 0.010, 0.006, 0.04), mouth=(0.030, 0.007, 0.001),
+                             facial_hair='none', style='angular'),
 }
 HEAD_ENVELOPE = {key: tuple(max(spec.shape[key][axis] for spec in HEADS.values()) for axis in range(3))
                  for key in HEAD_STATION_KEYS}
@@ -2053,12 +2258,28 @@ def held_entry(mesh, pack, label, hand, path, size):
             'label': label, 'hand': hand, 'triangles': mesh.triangles}
 
 
+def prop_budget_for_bounds(bounds):
+    size = bounds['size']
+    max_extent = max(size[0], size[1], size[2])
+    tiers = BUDGETS['propTiers']
+    if max_extent < tiers['small']['maxExtentM']:
+        return 'small', tiers['small']
+    if max_extent < tiers['module']['maxExtentM']:
+        return 'module', tiers['module']
+    return 'hero', tiers['hero']
+
+
 def prop_entry(mesh, pack, label, path, size, clips=None):
-    finish_budget('prop', mesh)
-    limit = BUDGETS['classes']['prop']['maxBytes']
-    if size > limit:
-        raise ValueError(f'{mesh.name}: {size} bytes exceed the prop budget ({limit}).')
     bounds = mesh.bounds()
+    tier, budget = prop_budget_for_bounds(bounds)
+    if mesh.triangles > budget['maxTriangles']:
+        raise ValueError(
+            f'{mesh.name}: {mesh.triangles} triangles exceed the {tier} prop budget ({budget["maxTriangles"]}).'
+        )
+    if size > budget['maxBytes']:
+        raise ValueError(
+            f'{mesh.name}: {size} bytes exceed the {tier} prop budget ({budget["maxBytes"]}).'
+        )
     if abs(bounds['min'][1]) > 0.001:
         raise ValueError(f'{mesh.name}: the prop is not on y = 0 (min y = {bounds["min"][1]}).')
     for axis in (0, 2):
@@ -2095,3 +2316,19 @@ def script_args(description, *names):
     for name in names:
         parser.add_argument(f'--{name}', type=Path, required=True)
     return parser.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
+
+
+# Re-export canonical Synty-grade pure-code-gen sculpting primitives for all packs.
+from polycraft import (  # noqa: E402, F401
+    catenary_strand,
+    faceted_arch_shell,
+    faceted_foliage_cluster,
+    fretwork_band,
+    geometric_emblem,
+    gothic_lancet_window,
+    jagged_flame_spire,
+    scale_mail_patch,
+    shingled_roof_slope,
+    stratified_rock_cluster,
+    streaming_pennant,
+)

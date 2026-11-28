@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "pack": "ww2",
+  "gain": { "halo": 0.5, "emissive": 0.6 },
+  "props": {
+    "prop_searchlight": {
+      "emissive": { "region": "accent", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 1.27, -0.11], "color": "#ffe7b0", "radius": 0.7, "intensity": 0.7 }
+      ]
+    },
+    "prop_bunker_lantern_post": {
+      "emissive": { "region": "accent", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 1.84, 0.11], "color": "#ffcf7a", "radius": 0.41, "intensity": 0.6 },
+        { "kind": "floor", "offset": [0, 0.02, 0.11], "color": "#ffcf7a", "radius": 1.5, "intensity": 0.32 }
+      ]
+    },
+    "prop_ww2_env_signals_set": {
+      "halos": [
+        { "kind": "glow", "offset": [0.76, 0.87, -0.14], "color": "#ffd58a", "radius": 0.26, "intensity": 0.6 },
+        { "kind": "floor", "offset": [0.76, 0.74, -0.14], "color": "#ffd58a", "radius": 0.6, "intensity": 0.25 }
+      ]
+    },
+    "prop_ww2_env_dugout_dress": {
+      "halos": [
+        { "kind": "glow", "offset": [-1.01, 0.2, 0.77], "color": "#ff9a4a", "radius": 0.3, "intensity": 0.6 },
+        { "kind": "floor", "offset": [-1.01, 0.02, 0.95], "color": "#ff9a4a", "radius": 0.9, "intensity": 0.3 }
+      ]
+    },
+    "prop_ww2_env_church_chancel": {
+      "halos": [
+        { "kind": "glow", "offset": [-1.6, 1.64, -2.64], "color": "#ffd27a", "radius": 0.18, "intensity": 0.6 },
+        { "kind": "glow", "offset": [1.6, 1.64, -2.64], "color": "#ffd27a", "radius": 0.18, "intensity": 0.6 },
+        { "kind": "wall", "offset": [0, 1.2, -3.24], "color": "#ffcf80", "radius": 1.0, "intensity": 0.2 }
+      ]
+    },
+    "prop_ww2_env_street_lamp": {
+      "emissive": { "region": "accent", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 3.55, 0], "color": "#ffd98f", "radius": 0.45, "intensity": 0.7 },
+        { "kind": "floor", "offset": [0, 0.02, 0], "color": "#ffd98f", "radius": 2.2, "intensity": 0.28 }
+      ]
+    },
+    "prop_ww2_env_pendant_lamp": {
+      "emissive": { "region": "accent", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.15, 0], "color": "#ffe2a0", "radius": 0.32, "intensity": 0.7 }
+      ]
+    },
+    "prop_ww2_env_brazier": {
+      "emissive": { "region": "accent", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [0.02, 1.2, 0], "color": "#ff8a3a", "radius": 0.5, "intensity": 0.8 },
+        { "kind": "floor", "offset": [0.02, 0.02, 0], "color": "#ff8a3a", "radius": 1.4, "intensity": 0.35 }
+      ]
+    },
+    "prop_ww2_env_fire_wreck": {
+      "emissive": { "region": "accent", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.03, 0.85, 0], "color": "#ff9a40", "radius": 1.3, "intensity": 0.8 },
+        { "kind": "glow", "offset": [0.15, 1.8, 0], "color": "#ffb85a", "radius": 0.9, "intensity": 0.5 },
+        { "kind": "floor", "offset": [0, 0.02, 0], "color": "#ff8a3a", "radius": 2.6, "intensity": 0.4 }
+      ]
+    },
+    "prop_ww2_env_smoulder_rubble": {
+      "emissive": { "region": "accent", "strength": 1 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.06, 0.55, 0.07], "color": "#ff8a3a", "radius": 0.55, "intensity": 0.6 },
+        { "kind": "floor", "offset": [0, 0.02, 0], "color": "#ff7a30", "radius": 1.4, "intensity": 0.3 }
+      ]
+    }
+  }
+}
