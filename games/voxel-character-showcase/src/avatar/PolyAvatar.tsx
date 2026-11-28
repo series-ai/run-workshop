@@ -1,4 +1,4 @@
-import { useFrame, type GroupProps } from '@react-three/fiber'
+import { useFrame, useThree, type GroupProps } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import {
   AnimationMixer,
@@ -17,7 +17,7 @@ import {
   type MeshStandardMaterial,
 } from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import type { AvatarPartEntry, HeldItemEntry, WorldPropEntry } from '@voxchar/contracts/catalog'
+import type { AvatarPartEntry, HeldItemEntry, LevelPropEntry, WorldPropEntry } from '@voxchar/contracts/catalog'
 import type { PaletteColors } from '@voxchar/contracts/palette'
 import { RIG_SPECS, UAL1_RIG, type RigId } from '@voxchar/contracts/rig'
 import type { AssetRef } from '../assetSource'
@@ -337,6 +337,7 @@ function LoadedAvatar({
 
   // Animation: shared clips, one mixer for each avatar.
   const mixer = useMemo(() => new AnimationMixer(rig.root), [rig])
+  const invalidate = useThree((state) => state.invalidate)
   const action = useRef<AnimationAction | null>(null)
   const lastSetup = useRef<{ clipName: string; replayKey: number; loopMode: 'auto' | 'repeat' | 'once' } | null>(null)
   const onProgressRef = useRef(onProgress)
@@ -386,7 +387,8 @@ function LoadedAvatar({
     action.current = next
     lastSetup.current = { clipName: clip.name, replayKey, loopMode }
     lastProgressEmit.current.time = -1
-  }, [mixer, core, plan.rigId, selection.clip, timeOffset, loopMode, replayKey])
+    invalidate()
+  }, [mixer, core, plan.rigId, selection.clip, timeOffset, loopMode, replayKey, invalidate])
 
   useEffect(
     () => () => {
@@ -530,9 +532,10 @@ type PolyPropLook =
 
 export type PolyPropProps = Placement &
   PolyPropLook & {
-    item: WorldPropEntry | HeldItemEntry
+    item: WorldPropEntry | HeldItemEntry | LevelPropEntry
     blobShadow?: boolean
     castShadow?: boolean
+    receiveShadow?: boolean
   }
 
 /** A static pack model (world prop or held item) with the palette shader. */
@@ -546,7 +549,7 @@ export function PolyProp(props: PolyPropProps) {
   return <LoadedProp {...props} url={urls[0]} />
 }
 
-function LoadedProp({ item, url, palette, material: sharedMaterial, blobShadow = false, castShadow = false, position, rotation, scale }: PolyPropProps & { url: string }) {
+function LoadedProp({ item, url, palette, material: sharedMaterial, blobShadow = false, castShadow = false, receiveShadow = false, position, rotation, scale }: PolyPropProps & { url: string }) {
   const gltf = readGltf(url)
   const geometry = findStaticMesh(gltf, item.nodeName).geometry
   const ownMaterial = useMemo(() => (sharedMaterial ? null : createPolyMaterial(palette)), [sharedMaterial]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -561,7 +564,7 @@ function LoadedProp({ item, url, palette, material: sharedMaterial, blobShadow =
   const blob = blobShadow ? getSharedBlobShadowResources() : null
   return (
     <group position={position} rotation={rotation} scale={scale}>
-      <mesh geometry={geometry} material={sharedMaterial ?? ownMaterial!} castShadow={castShadow} />
+      <mesh geometry={geometry} material={sharedMaterial ?? ownMaterial!} castShadow={castShadow} receiveShadow={receiveShadow} />
       {blob && <mesh geometry={blob.geometry} material={blob.material} position={[0, BLOB_Y, 0]} scale={footprint} />}
     </group>
   )
