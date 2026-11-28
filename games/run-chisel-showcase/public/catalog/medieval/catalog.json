@@ -50401,7 +50401,7 @@
             "position": [
               1.5,
               1.65,
-              3.2
+              16.8
             ],
             "rotationY": 0
           },
@@ -50453,7 +50453,7 @@
           {
             "id": "prop_medieval_env_craft_castle_crag",
             "position": [
-              9.6,
+              16.4,
               1.2,
               -4.2
             ],
