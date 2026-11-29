@@ -688,7 +688,7 @@ export function HudOverlay({
               type="button"
               className={`icon-btn ${paused ? 'active' : ''}`}
               onClick={onTogglePause}
-              title={paused ? 'Resume (Space)' : 'Pause (Space)'}
+              title={paused ? 'Resume (P)' : 'Pause (P)'}
               aria-label={paused ? 'Resume' : 'Pause'}
             >
               <HudIcon name={paused ? 'play' : 'pause'} size={14} />
@@ -1457,7 +1457,7 @@ export function HudOverlay({
                 {STRATAGEM_DOCTRINE_BY_ID[focusDef.faction].label}
               </span>
               <span className="card-tip-name">{focusDef.name}</span>
-              <span className="card-tip-code" title="Directional Stratagem dial code (Arrow Keys / WASD)">
+              <span className="card-tip-code" title="Optional directional Stratagem dial code (Arrow Keys)">
                 {focusDef.dialCode.map((dir, i) => (
                   <ArrowGlyph key={i} dir={dir} size={9} />
                 ))}
@@ -1660,11 +1660,11 @@ export function HudOverlay({
                       if (e.pointerType === 'mouse') setHoverSlot(idx)
                     }}
                     onPointerLeave={() => setHoverSlot((h) => (h === idx ? null : h))}
-                    title={`${def.name}: ${def.summary}`}
+                    title={`${def.name}: ${def.summary} — Hold ${(['Q', 'E', 'R', 'F'][idx] ?? String(idx + 1))} (or ${idx + 1}) to aim & release, or drag onto battlefield`}
                     aria-label={`${def.name}${counterText ? `, ${counterText}` : ''}${lethal ? ', friendly fire hazard' : ''}`}
                   >
                     <span className="card-sheen" />
-                    <span className="card-hotkey tnum">{idx + 1}</span>
+                    <span className="card-hotkey tnum">{['Q', 'E', 'R', 'F'][idx] ?? idx + 1}</span>
                     {counterText && (
                       <span className={`card-count tnum ${isWing ? 'wing' : 'limited'}`}>{counterText}</span>
                     )}

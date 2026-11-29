@@ -27,6 +27,8 @@ import { createHotfSyncplaySession, type HotfSyncplaySession } from './sim/runti
 import { generateSectorMap, WORLD_H, WORLD_W } from './sim/sectorGen'
 import {
   EMPTY_INPUT,
+  ENEMY_FRONT_BY_THEME,
+  getHeroProximityInfo,
   getSpecialStratagems,
   isWorldPxExplored,
   resolveHeroThrowInfo,
@@ -44,6 +46,16 @@ import {
   type StratagemArrow,
   type StratagemId,
 } from './sim/stratagems'
+import {
+  FTUE_FUNNEL_NAME,
+  FTUE_STEPS,
+  MISSION_FUNNEL_NAME,
+  MISSION_STEPS,
+  recordGameEvent,
+  resetFunnelTracking,
+  trackFtueStep,
+  trackMissionStep,
+} from './telemetry'
 import { HudOverlay } from './ui/HudOverlay'
 import { clearTerminalProgressCache, type ActiveTerminalSession } from './ui/TerminalOverlay'
 import { TUTORIAL_STEP_COUNT } from './ui/TutorialOverlay'
@@ -102,6 +114,14 @@ export function App() {
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const screenToWorldRef = useRef<(clientX: number, clientY: number) => { x: number; y: number } | null>(() => null)
+  const hoverWorldRef = useRef<{ x: number; y: number } | null>(null)
+  const wasdHeldRef = useRef({ w: false, a: false, s: false, d: false })
+  const joyVecRef = useRef({ x: 0, y: 0 })
+  const directMoveTicksRef = useRef(0)
+  const heldCastRef = useRef<{ slotIdx: number; stratagemId: StratagemId; code: string } | null>(null)
+  const lastSmartTapMsRef = useRef<number>(0)
+  const tutorialStepEnteredAtRef = useRef<number>(Date.now())
+  const terminalOpenedAtRef = useRef<number>(Date.now())
 
   // Load RUN Micro-RTS catalog with retry support
   useEffect(() => {
@@ -179,7 +199,18 @@ export function App() {
     })
   }, [bootReady, chassis, passive, theme, seed])
 
-  const finishDrillDrop = useCallback(() => {
+  const TUTORIAL_STEP_NAMES = ['move', 'strike', 'support_or_rearm', 'terminal_refinery', 'graduate'] as const
+
+  const finishDrillDrop = useCallback((skipped = false) => {
+    const curStep = tutorialStepRef.current
+    if (skipped && curStep !== null && curStep < TUTORIAL_STEP_COUNT - 1) {
+      recordGameEvent('tutorial_step_skipped', {
+        from_step_index: curStep,
+        from_step_name: TUTORIAL_STEP_NAMES[curStep] ?? `step_${curStep}`,
+        dwell_ms: Math.max(0, Date.now() - tutorialStepEnteredAtRef.current),
+      })
+    }
+    trackFtueStep(FTUE_STEPS.LIVE_SECTOR_DEPLOYED, { skipped })
     saveTutorialProgress({ seen: true, step: TUTORIAL_STEP_COUNT - 1 })
     setTutorialStep(null)
     startInTutorialRef.current = false
@@ -190,27 +221,64 @@ export function App() {
     setSessionNonce((n) => n + 1)
   }, [])
 
-  const advanceTutorial = useCallback(() => {
+  const advanceTutorial = useCallback((extra?: Record<string, string | number | boolean>) => {
     setTutorialStep((s) => {
       if (s === null) return null
+      const dwellMs = Math.max(0, Date.now() - tutorialStepEnteredAtRef.current)
+      if (s === 0) trackFtueStep(FTUE_STEPS.STEP1_MOVED, { dwell_ms: dwellMs, ...extra })
+      else if (s === 1) trackFtueStep(FTUE_STEPS.STEP2_STRIKE_CAST, { dwell_ms: dwellMs, ...extra })
+      else if (s === 2) trackFtueStep(FTUE_STEPS.STEP3_SUPPORT_OR_REARM, { dwell_ms: dwellMs, ...extra })
+      else if (s === 3) trackFtueStep(FTUE_STEPS.STEP4_TERMINAL_SOLVED, { dwell_ms: dwellMs, ...extra })
+
       if (s + 1 >= TUTORIAL_STEP_COUNT) {
+        trackFtueStep(FTUE_STEPS.LIVE_SECTOR_DEPLOYED, { skipped: false })
         saveTutorialProgress({ seen: true, step: TUTORIAL_STEP_COUNT - 1 })
         startInTutorialRef.current = false
         pendingInputRef.current = { ...pendingInputRef.current, endTutorialMode: true }
         return null
       }
       const next = s + 1
+      if (next === TUTORIAL_STEP_COUNT - 1) {
+        trackFtueStep(FTUE_STEPS.TUTORIAL_GRADUATED)
+      }
       saveTutorialProgress({ seen: false, step: next })
       return next
     })
   }, [])
 
   const completeTutorialAction = useCallback(
-    (step: number) => {
-      if (tutorialStepRef.current === step) advanceTutorial()
+    (step: number, extra?: Record<string, string | number | boolean>) => {
+      if (tutorialStepRef.current === step) advanceTutorial(extra)
     },
     [advanceTutorial],
   )
+
+  // Funnel Telemetry: track boot ready, tutorial step entry + 15s stall watchdog!
+  useEffect(() => {
+    if (!bootReady || !preloadState.ready) return
+    trackFtueStep(FTUE_STEPS.BOOT_LOADED, { theme, chassis })
+  }, [bootReady, preloadState.ready, theme, chassis])
+
+  useEffect(() => {
+    if (tutorialStep === null || !bootReady || !preloadState.ready) return
+    tutorialStepEnteredAtRef.current = Date.now()
+    const stepName = TUTORIAL_STEP_NAMES[tutorialStep] ?? `step_${tutorialStep}`
+    if (tutorialStep === 0) {
+      trackFtueStep(FTUE_STEPS.TUTORIAL_STARTED)
+    }
+    recordGameEvent('tutorial_step_entered', { step_index: tutorialStep, step_name: stepName })
+    if (tutorialStep >= TUTORIAL_STEP_COUNT - 1) return
+    const stallTimer = window.setTimeout(() => {
+      if (tutorialStepRef.current === tutorialStep) {
+        recordGameEvent('tutorial_step_dwell_stall', {
+          step_index: tutorialStep,
+          step_name: stepName,
+          dwell_ms: 15000,
+        })
+      }
+    }, 15000)
+    return () => window.clearTimeout(stallTimer)
+  }, [tutorialStep, bootReady, preloadState.ready])
 
   const biome = useMemo(
     () => catalog?.biomes.find((b) => b.theme === theme) ?? catalog?.biomes[0] ?? null,
@@ -269,6 +337,19 @@ export function App() {
     cameraRef.current.x = p0Hero ? p0Hero.xFx >> 8 : sector.dropzone.x + 28
     cameraRef.current.y = p0Hero ? p0Hero.yFx >> 8 : sector.dropzone.y
     cameraRef.current.manualUntil = 0
+    wasdHeldRef.current = { w: false, a: false, s: false, d: false }
+    joyVecRef.current = { x: 0, y: 0 }
+    heldCastRef.current = null
+    directMoveTicksRef.current = 0
+    if (!init.tutorialMode) {
+      resetFunnelTracking(MISSION_FUNNEL_NAME)
+      trackMissionStep(MISSION_STEPS.MISSION_STARTED, {
+        theme: sector.theme,
+        enemy_front: ENEMY_FRONT_BY_THEME[sector.theme].id,
+        chassis,
+        seed: sector.seed,
+      })
+    }
   }, [sector, chassis, passive, sessionNonce])
 
   // Auto-disarm any armed Special Stratagem if it disappears or becomes unavailable
@@ -300,10 +381,22 @@ export function App() {
   const openTerminalForSpecial = useCallback(
     (sp: Extract<SpecialStratagemSlot, { readonly kind: 'instant' }>) => {
       if (!sp.terminalGame || sp.action.type !== 'redeem') return
+      wasdHeldRef.current = { w: false, a: false, s: false, d: false }
+      joyVecRef.current = { x: 0, y: 0 }
+      heldCastRef.current = null
       setArmedSlot(null)
       setArmedSpecialId(null)
       setDragPreview(null)
       setDialBuffer([])
+      terminalOpenedAtRef.current = Date.now()
+      if (tutorialStepRef.current === 3) {
+        trackFtueStep(FTUE_STEPS.STEP4_TERMINAL_OPENED, { terminal_game: sp.terminalGame })
+      }
+      recordGameEvent('terminal_opened', {
+        terminal_id: sp.id,
+        terminal_game: sp.terminalGame,
+        in_tutorial: tutorialStepRef.current !== null,
+      })
       setActiveTerminal({
         key: `${seed}-${sp.id}-${sp.terminalTargetId ?? 0}`,
         kind: sp.terminalGame,
@@ -355,12 +448,49 @@ export function App() {
       while (accum >= STEP_MS && stepped < 3) {
         accum -= STEP_MS
         stepped++
-        const inp = pendingInputRef.current
+        let inp = pendingInputRef.current
         pendingInputRef.current = EMPTY_INPUT
+
+        // Stream direct Casual-MOBA movement (Mobile Virtual Thumbstick or Desktop WASD) into deterministic integer axis!
+        const joy = joyVecRef.current
+        const keys = wasdHeldRef.current
+        const wasdX = (keys.d ? 127 : 0) - (keys.a ? 127 : 0)
+        const wasdY = (keys.s ? 127 : 0) - (keys.w ? 127 : 0)
+        const activeJoy = joy.x !== 0 || joy.y !== 0
+        const moveDirX = activeJoy ? joy.x : wasdX
+        const moveDirY = activeJoy ? joy.y : wasdY
+        if ((moveDirX !== 0 || moveDirY !== 0) && !activeTerminalRef.current) {
+          inp = { ...inp, moveDirX, moveDirY }
+          directMoveTicksRef.current++
+          if (tutorialStepRef.current === 0 && directMoveTicksRef.current >= 4) {
+            completeTutorialAction(0, { control_method: activeJoy ? 'joystick' : 'wasd' })
+          }
+        }
+
         const next = sessionRef.current.stepWithLocalInput(inp)
         stateRef.current = next
         latest = next
         if (next.events.length > 0) hadEvents = true
+
+        // Funnel Telemetry: Boot Camp Refinery arrival + Live Mission milestones!
+        if (sector && tutorialStepRef.current === 3 && next.frame % 6 === 0) {
+          if (getHeroProximityInfo(next, sector).nearRefinery) {
+            trackFtueStep(FTUE_STEPS.STEP4_REACHED_REFINERY, {
+              dwell_ms: Math.max(0, Date.now() - tutorialStepEnteredAtRef.current),
+            })
+          }
+        }
+        if (!next.tutorialMode && next.frame % 15 === 0) {
+          if (next.phase === 'extracting') trackMissionStep(MISSION_STEPS.EXTRACTION_UNLOCKED)
+          if (next.extractionArmed) trackMissionStep(MISSION_STEPS.EXTRACTION_CALIBRATED)
+          if (
+            next.bossesSlain > 0 ||
+            next.units.some((u) => u.isColossal && (u.bossArmorBroken || u.hp < u.maxHp))
+          ) {
+            trackMissionStep(MISSION_STEPS.FIRST_BOSS_ENGAGED)
+          }
+        }
+
         if (next.frame % 150 === 0 && (next.phase === 'active' || next.phase === 'extracting')) {
           saveRunCheckpoint(next, chassis, passive, squadCode)
         }
@@ -368,6 +498,20 @@ export function App() {
           recordedOutcomeFrameRef.current = next.frame
           clearRunCheckpoint()
           const elapsedSec = Math.floor(next.frame / SIM_TICK_RATE)
+          const s0 = next.seats[0]
+          if (next.phase === 'victory') {
+            trackMissionStep(MISSION_STEPS.MISSION_COMPLETED, { duration_sec: elapsedSec })
+          }
+          recordGameEvent('mission_outcome', {
+            outcome: next.phase,
+            duration_sec: elapsedSec,
+            kills: next.totalEldritchSlain,
+            bosses_slain: next.bossesSlain,
+            stratagems_dropped: s0?.stratagemsDropped ?? 0,
+            friendly_fire_hits: s0?.friendlyFireHits ?? 0,
+            theme: next.theme,
+            enemy_front: ENEMY_FRONT_BY_THEME[next.theme].id,
+          })
           void recordMissionOutcome(next.phase === 'victory', next.seed, elapsedSec, next.totalEldritchSlain).then(setCareer)
         }
       }
@@ -379,31 +523,177 @@ export function App() {
 
     raf = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(raf)
-  }, [chassis, passive, squadCode])
+  }, [chassis, passive, squadCode, sector, completeTutorialAction])
 
-  // Keyboard shortcuts: 1-4 loadout, 5/F/G/T/R Special & POI Terminals, WASD/Arrows Helldivers Stratagem Dial, Escape, Space
+  const checkTargetExplored = useCallback(
+    (stratagemId: StratagemId, wx: number, wy: number): boolean => {
+      const st = stateRef.current
+      if (!st || !sector) return true
+      const throwInfo = resolveHeroThrowInfo(st, 0, sector, stratagemId)
+      const clamped = clampStratagemTarget(
+        throwInfo.originX,
+        throwInfo.originY,
+        wx,
+        wy,
+        throwInfo.rangePx,
+        WORLD_W,
+        WORLD_H,
+      )
+      return isWorldPxExplored(st, wx, wy) && isWorldPxExplored(st, clamped.x, clamped.y)
+    },
+    [sector],
+  )
+
+  /** Smart-cast target resolver for mobile quick-tap & keyboard fallback (locks onto nearest Boss/enemy in explored throw range!). */
+  const resolveSmartCastTarget = useCallback(
+    (stratagemId: StratagemId): { x: number; y: number } => {
+      const st = stateRef.current
+      if (!st || !sector) return { x: 160, y: 256 }
+      const throwInfo = resolveHeroThrowInfo(st, 0, sector, stratagemId)
+      const ox = throwInfo.originX
+      const oy = throwInfo.originY
+      const maxR = throwInfo.rangePx
+
+      if (stratagemId === 'nano-repair') {
+        return { x: ox, y: oy }
+      }
+
+      const def = STRATAGEM_BY_ID[stratagemId]
+      const wantsEnemy =
+        def.category === 'orbital' || stratagemId === 'recon-flare' || stratagemId === 'tesla-spire'
+
+      if (wantsEnemy) {
+        let bestPt: { x: number; y: number } | null = null
+        let bestScore = -1
+        for (const u of st.units) {
+          if (u.team !== 'eldritch' || u.hp <= 0) continue
+          const ux = u.xFx >> 8
+          const uy = u.yFx >> 8
+          const d = Math.hypot(ux - ox, uy - oy)
+          if (d > maxR || !isWorldPxExplored(st, ux, uy)) continue
+          const score = (u.isColossal ? 5000 : u.hp) - d * 2
+          if (score > bestScore) {
+            bestScore = score
+            bestPt = { x: ux, y: uy }
+          }
+        }
+        if (bestPt) return bestPt
+      }
+
+      // Default explored spot 26px ahead of Hero (in facing direction)
+      const hero = st.units.find((u) => u.id === st.seats[0]?.heroUnitId && u.hp > 0)
+      const dir = hero?.hullDir ?? 2
+      const dxTab = [0, 1, 1, 1, 0, -1, -1, -1]
+      const dyTab = [-1, -1, 0, 1, 1, 1, 0, -1]
+      const candX = Math.max(16, Math.min(WORLD_W - 16, ox + (dxTab[dir] ?? 1) * 26))
+      const candY = Math.max(16, Math.min(WORLD_H - 16, oy + (dyTab[dir] ?? 0) * 26))
+      return isWorldPxExplored(st, candX, candY) ? { x: candX, y: candY } : { x: ox, y: oy }
+    },
+    [sector],
+  )
+
+  const issueCardPlay = useCallback(
+    (slotIdx: number, wx: number, wy: number, castMethod: 'quick-cast' | 'drag' | 'smart-tap' | 'click-click' | 'dial' = 'click-click') => {
+      const sid = stateRef.current?.seats[0]?.loadout[slotIdx]
+      if (sid && !checkTargetExplored(sid, wx, wy)) {
+        setDragPreview(null)
+        recordGameEvent('stratagem_blocked_fog', {
+          stratagem_id: sid,
+          cast_method: castMethod,
+          in_tutorial: tutorialStepRef.current !== null,
+        })
+        setInviteBanner('Unexplored space — scout the area before dropping Stratagems!')
+        return
+      }
+      pendingInputRef.current = {
+        ...pendingInputRef.current,
+        playCardSlot: (slotIdx + 1) as 1 | 2 | 3 | 4 | 5,
+        playSpecialId: '',
+        targetX: Math.round(wx),
+        targetY: Math.round(wy),
+      }
+      setArmedSlot(null)
+      setArmedSpecialId(null)
+      setDragPreview(null)
+      if (stateRef.current && !stateRef.current.tutorialMode) {
+        trackMissionStep(MISSION_STEPS.FIRST_STRATAGEM_CAST, { stratagem_id: sid ?? '', cast_method: castMethod })
+      }
+      if (tutorialStepRef.current === 1) {
+        completeTutorialAction(1, { cast_method: castMethod, stratagem_id: sid ?? '' })
+      } else if (tutorialStepRef.current === 2) {
+        completeTutorialAction(2, { cast_method: castMethod, stratagem_id: sid ?? '' })
+      }
+    },
+    [checkTargetExplored, completeTutorialAction],
+  )
+
+  const issueSpecialPlay = useCallback(
+    (stratagemId: StratagemId, wx: number, wy: number, castMethod: 'quick-cast' | 'drag' | 'smart-tap' | 'click-click' = 'click-click') => {
+      if (!checkTargetExplored(stratagemId, wx, wy)) {
+        setDragPreview(null)
+        recordGameEvent('stratagem_blocked_fog', {
+          stratagem_id: stratagemId,
+          cast_method: castMethod,
+          in_tutorial: tutorialStepRef.current !== null,
+        })
+        setInviteBanner('Unexplored space — scout the area before dropping Stratagems!')
+        return
+      }
+      pendingInputRef.current = {
+        ...pendingInputRef.current,
+        playCardSlot: 0,
+        playSpecialId: stratagemId,
+        targetX: Math.round(wx),
+        targetY: Math.round(wy),
+      }
+      setArmedSlot(null)
+      setArmedSpecialId(null)
+      setDragPreview(null)
+      if (stateRef.current && !stateRef.current.tutorialMode) {
+        trackMissionStep(MISSION_STEPS.FIRST_STRATAGEM_CAST, { stratagem_id: stratagemId, cast_method: castMethod })
+      }
+      if (tutorialStepRef.current === 1) {
+        completeTutorialAction(1, { cast_method: castMethod, stratagem_id: stratagemId })
+      } else if (tutorialStepRef.current === 2) {
+        completeTutorialAction(2, { cast_method: castMethod, stratagem_id: stratagemId })
+      }
+    },
+    [checkTargetExplored, completeTutorialAction],
+  )
+
+  // Casual MOBA Desktop Controls:
+  //  - WASD: Direct continuous Hero movement & Boss-hazard dodging
+  //  - Q/E/R/F (or 1-4): Hold-to-Preview, Release-to-Quick-Cast at live cursor!
+  //  - Space: Contextual Quick-Interact with ready POI Terminal / Recenter Camera on Hero
+  //  - Arrow Keys: Optional Helldivers Stratagem Dialer (never fights WASD!)
+  //  - P: Pause toggle | Esc / Right-Click: Cancel held or armed Stratagem
   useEffect(() => {
+    const isSlotReady = (slotIdx: number): StratagemId | null => {
+      const seat0 = stateRef.current?.seats[0]
+      if (!seat0) return null
+      const sid = seat0.loadout[slotIdx]
+      if (!sid) return null
+      const def = STRATAGEM_BY_ID[sid]
+      const cd = seat0.cardCooldowns[sid] ?? 0
+      const uses = def.maxUses !== null ? (seat0.usesLeft[sid] ?? 0) : 1
+      const wingRem = def.strikeWing ? (seat0.wingCharges[sid] ?? 0) : 1
+      const wingRearming = Boolean(def.strikeWing) && seat0.wingRearmTicks > 0
+      return cd <= 0 && uses > 0 && wingRem > 0 && !wingRearming ? sid : null
+    }
+
     const pushDialArrow = (arrow: StratagemArrow) => {
       const st = stateRef.current
       if (!st || !sector) return
       const seat0 = st.seats[0]
       if (!seat0) return
 
-      // Gather all ready loadout + targeted special stratagems that can be dialed
       const candidates: Array<{
         readonly code: readonly StratagemArrow[]
         readonly slotIdx: number | null
         readonly stratagemId: StratagemId
       }> = []
       seat0.loadout.forEach((sid, idx) => {
-        const def = STRATAGEM_BY_ID[sid]
-        const cd = seat0.cardCooldowns[sid] ?? 0
-        const uses = def.maxUses !== null ? (seat0.usesLeft[sid] ?? 0) : 1
-        const wingRem = def.strikeWing ? (seat0.wingCharges[sid] ?? 0) : 1
-        const wingRearming = Boolean(def.strikeWing) && seat0.wingRearmTicks > 0
-        if (cd <= 0 && uses > 0 && wingRem > 0 && !wingRearming) {
-          candidates.push({ code: def.dialCode, slotIdx: idx, stratagemId: sid })
-        }
+        if (isSlotReady(idx)) candidates.push({ code: STRATAGEM_BY_ID[sid].dialCode, slotIdx: idx, stratagemId: sid })
       })
       for (const sp of getSpecialStratagems(st, sector)) {
         if (sp.kind === 'targeted' && sp.ready) {
@@ -418,7 +708,6 @@ export function App() {
         let next: readonly StratagemArrow[] = [...prev, arrow]
         let matching = matchesPrefix(next)
         if (matching.length === 0) {
-          // If mistyped, check if the newly pressed arrow starts a fresh code
           const fresh = [arrow]
           const freshMatch = matchesPrefix(fresh)
           next = freshMatch.length > 0 ? fresh : []
@@ -434,7 +723,7 @@ export function App() {
             setArmedSlot(null)
             setArmedSpecialId(exact.stratagemId)
           }
-          setInviteBanner(`Dialed ${STRATAGEM_BY_ID[exact.stratagemId].shortName} — tap battlefield to drop!`)
+          setInviteBanner(`Dialed ${STRATAGEM_BY_ID[exact.stratagemId].shortName} — click battlefield to drop!`)
           return []
         }
         return next
@@ -444,39 +733,101 @@ export function App() {
       dialTimerRef.current = window.setTimeout(() => setDialBuffer([]), 2200)
     }
 
+    const QUICK_SLOT_MAP: Readonly<Record<string, number>> = {
+      q: 0,
+      e: 1,
+      r: 2,
+      f: 3,
+      '1': 0,
+      '2': 1,
+      '3': 2,
+      '4': 3,
+    }
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
-      // When inside a full-screen POI terminal, TerminalOverlay handles Arrow/WASD/Space/Esc directly!
       if (activeTerminalRef.current) return
+      const lower = e.key.toLowerCase()
 
-      if (e.key >= '1' && e.key <= '4') {
-        const idx = Number(e.key) - 1
-        const loadoutLen = stateRef.current?.seats[0]?.loadout.length ?? 4
-        if (idx < loadoutLen) {
-          setArmedSpecialId(null)
-          setArmedSlot((prev) => (prev === idx ? null : idx))
-          setDialBuffer([])
+      // 1. Direct WASD Casual-MOBA Movement!
+      if (lower === 'w' || lower === 'a' || lower === 's' || lower === 'd') {
+        if (!pausedRef.current) {
+          e.preventDefault()
+          wasdHeldRef.current[lower] = true
         }
-      } else if (
-        e.key === '5' ||
-        e.key === 'f' ||
-        e.key === 'F' ||
-        e.key === 'g' ||
-        e.key === 'G' ||
-        e.key === 't' ||
-        e.key === 'T' ||
-        e.key === 'r' ||
-        e.key === 'R'
-      ) {
+        return
+      }
+
+      // 2. Q/E/R/F (or 1-4): Hold-to-Preview, Release-to-Quick-Cast at live cursor!
+      const quickSlot = QUICK_SLOT_MAP[lower]
+      if (quickSlot !== undefined && !pausedRef.current) {
+        if (e.repeat) return
+        // If 'r' pressed and slot 2 isn't ready, allow Eagle Rearm fallback when available!
+        const readySid = isSlotReady(quickSlot)
+        if (!readySid) {
+          if (lower === 'r' && stateRef.current && sector) {
+            const rearmSp = getSpecialStratagems(stateRef.current, sector).find(
+              (sp) => sp.kind === 'instant' && sp.id === 'eagle-rearm' && sp.ready,
+            )
+            if (rearmSp) {
+              pendingInputRef.current = { ...pendingInputRef.current, rearmWing: true }
+              completeTutorialAction(2, { cast_method: 'hotkey' })
+            }
+          }
+          return
+        }
+        e.preventDefault()
+        setArmedSlot(null)
+        setArmedSpecialId(null)
+        setDialBuffer([])
+        heldCastRef.current = { slotIdx: quickSlot, stratagemId: readySid, code: e.code }
+        const pt = hoverWorldRef.current ?? resolveSmartCastTarget(readySid)
+        setDragPreview({ slotIndex: quickSlot, stratagemId: readySid, worldX: pt.x, worldY: pt.y })
+        return
+      }
+
+      // 3. Space: Contextual Quick-Interact (nearest POI Terminal / Special) OR Recenter Camera on Hero!
+      if (e.key === ' ') {
+        e.preventDefault()
+        if (pausedRef.current) return
+        const st = stateRef.current
+        if (st && sector) {
+          const specials = getSpecialStratagems(st, sector)
+          const readyTerm = specials.find((sp) => sp.kind === 'instant' && sp.ready && sp.terminalGame)
+          if (readyTerm && readyTerm.kind === 'instant') {
+            openTerminalForSpecial(readyTerm)
+            return
+          }
+          const readyInstant = specials.find((sp) => sp.kind === 'instant' && sp.ready)
+          if (readyInstant && readyInstant.kind === 'instant') {
+            if (readyInstant.action.type === 'rearm') {
+              pendingInputRef.current = { ...pendingInputRef.current, rearmWing: true }
+              completeTutorialAction(2, { cast_method: 'space-interact' })
+            } else {
+              pendingInputRef.current = { ...pendingInputRef.current, redeemAction: readyInstant.action.redeemAction }
+            }
+            return
+          }
+        }
+        // Recenter camera cleanly onto Hero Commander (classic MOBA Spacebar!)
+        cameraRef.current.manualUntil = 0
+        return
+      }
+
+      // 4. Special Stratagem & Terminal Hotkeys (5 / G / T / X)
+      if (lower === '5' || lower === 'g' || lower === 't' || lower === 'x') {
         const st = stateRef.current
         if (!st || !sector) return
         const upper = e.key.toUpperCase()
-        const match = getSpecialStratagems(st, sector).find((sp) => sp.hotkey === upper)
+        const specials = getSpecialStratagems(st, sector)
+        const match =
+          specials.find((sp) => sp.hotkey === upper) ??
+          (lower === 't' ? specials.find((sp) => sp.kind === 'instant' && sp.ready && Boolean(sp.terminalGame)) : undefined)
         if (!match || !match.ready) return
         if (match.kind === 'instant') {
           if (match.action.type === 'rearm') {
             pendingInputRef.current = { ...pendingInputRef.current, rearmWing: true }
-            completeTutorialAction(2)
+            completeTutorialAction(2, { cast_method: 'hotkey' })
           } else if (match.terminalGame) {
             openTerminalForSpecial(match)
           } else {
@@ -486,49 +837,73 @@ export function App() {
           setArmedSlot(null)
           setArmedSpecialId((prev) => (prev === match.stratagemId ? null : match.stratagemId))
         }
-      } else if (
+        return
+      }
+
+      // 5. Dedicated Arrow Keys for optional Helldivers Stratagem Dialing!
+      if (
         !pausedRef.current &&
-        (e.key === 'ArrowUp' ||
-          e.key === 'ArrowDown' ||
-          e.key === 'ArrowLeft' ||
-          e.key === 'ArrowRight' ||
-          e.key === 'w' ||
-          e.key === 'W' ||
-          e.key === 'a' ||
-          e.key === 'A' ||
-          e.key === 's' ||
-          e.key === 'S' ||
-          e.key === 'd' ||
-          e.key === 'D')
+        (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')
       ) {
         e.preventDefault()
         const arrow: StratagemArrow =
-          e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W'
-            ? 'U'
-            : e.key === 'ArrowDown' || e.key === 's' || e.key === 'S'
-              ? 'D'
-              : e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A'
-                ? 'L'
-                : 'R'
+          e.key === 'ArrowUp' ? 'U' : e.key === 'ArrowDown' ? 'D' : e.key === 'ArrowLeft' ? 'L' : 'R'
         pushDialArrow(arrow)
+        return
+      }
+
+      // 6. Pause (P) & Cancel (Escape)
+      if (lower === 'p') {
+        setPaused((p) => !p)
       } else if (e.key === 'Escape') {
+        heldCastRef.current = null
         setArmedSlot(null)
         setArmedSpecialId(null)
         setDragPreview(null)
         setDialBuffer([])
         setSquadModalOpen(false)
-      } else if (e.key === ' ') {
-        e.preventDefault()
-        setPaused((p) => !p)
       }
     }
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      const lower = e.key.toLowerCase()
+      if (lower === 'w' || lower === 'a' || lower === 's' || lower === 'd') {
+        wasdHeldRef.current[lower] = false
+      }
+      const held = heldCastRef.current
+      if (held && held.code === e.code) {
+        heldCastRef.current = null
+        if (!pausedRef.current && !activeTerminalRef.current) {
+          const pt = hoverWorldRef.current ?? resolveSmartCastTarget(held.stratagemId)
+          issueCardPlay(held.slotIdx, pt.x, pt.y, 'quick-cast')
+        } else {
+          setDragPreview(null)
+        }
+      }
+    }
+
+    const onBlur = () => {
+      wasdHeldRef.current = { w: false, a: false, s: false, d: false }
+      joyVecRef.current = { x: 0, y: 0 }
+      if (heldCastRef.current) {
+        heldCastRef.current = null
+        setDragPreview(null)
+      }
+    }
+
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [sector, completeTutorialAction, openTerminalForSpecial])
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [sector, completeTutorialAction, openTerminalForSpecial, resolveSmartCastTarget, issueCardPlay])
 
   const handleRearmWing = useCallback(() => {
     pendingInputRef.current = { ...pendingInputRef.current, rearmWing: true }
-    completeTutorialAction(2)
+    completeTutorialAction(2, { cast_method: 'button' })
   }, [completeTutorialAction])
 
   const handleRedeemAction = useCallback((action: RedeemActionId) => {
@@ -550,98 +925,82 @@ export function App() {
     })
   }, [chassis, passive, theme, seed])
 
-  const checkTargetExplored = useCallback(
-    (stratagemId: StratagemId, wx: number, wy: number): boolean => {
-      const st = stateRef.current
-      if (!st || !sector) return true
-      const throwInfo = resolveHeroThrowInfo(st, 0, sector, stratagemId)
-      const clamped = clampStratagemTarget(
-        throwInfo.originX,
-        throwInfo.originY,
-        wx,
-        wy,
-        throwInfo.rangePx,
-        WORLD_W,
-        WORLD_H,
-      )
-      return isWorldPxExplored(st, wx, wy) && isWorldPxExplored(st, clamped.x, clamped.y)
-    },
-    [sector],
-  )
-
-  const issueCardPlay = useCallback(
-    (slotIdx: number, wx: number, wy: number) => {
-      const sid = stateRef.current?.seats[0]?.loadout[slotIdx]
-      if (sid && !checkTargetExplored(sid, wx, wy)) {
-        setDragPreview(null)
-        setInviteBanner('Unexplored space — scout the area before dropping Stratagems!')
-        return
-      }
-      pendingInputRef.current = {
-        ...pendingInputRef.current,
-        playCardSlot: (slotIdx + 1) as 1 | 2 | 3 | 4 | 5,
-        playSpecialId: '',
-        targetX: Math.round(wx),
-        targetY: Math.round(wy),
-      }
-      setArmedSlot(null)
-      setArmedSpecialId(null)
-      setDragPreview(null)
-      if (tutorialStepRef.current === 1) {
-        completeTutorialAction(1)
-      } else if (tutorialStepRef.current === 2) {
-        completeTutorialAction(2)
-      }
-    },
-    [checkTargetExplored, completeTutorialAction],
-  )
-
-  const issueSpecialPlay = useCallback(
-    (stratagemId: StratagemId, wx: number, wy: number) => {
-      if (!checkTargetExplored(stratagemId, wx, wy)) {
-        setDragPreview(null)
-        setInviteBanner('Unexplored space — scout the area before dropping Stratagems!')
-        return
-      }
-      pendingInputRef.current = {
-        ...pendingInputRef.current,
-        playCardSlot: 0,
-        playSpecialId: stratagemId,
-        targetX: Math.round(wx),
-        targetY: Math.round(wy),
-      }
-      setArmedSlot(null)
-      setArmedSpecialId(null)
-      setDragPreview(null)
-      if (tutorialStepRef.current === 1) {
-        completeTutorialAction(1)
-      } else if (tutorialStepRef.current === 2) {
-        completeTutorialAction(2)
-      }
-    },
-    [checkTargetExplored, completeTutorialAction],
-  )
-
   const handleTapWorld = useCallback(
     (wx: number, wy: number) => {
       if (pausedRef.current) return
       if (armedSpecialId !== null) {
-        issueSpecialPlay(armedSpecialId, wx, wy)
+        issueSpecialPlay(armedSpecialId, wx, wy, 'click-click')
         return
       }
       if (armedSlot !== null) {
-        issueCardPlay(armedSlot, wx, wy)
+        issueCardPlay(armedSlot, wx, wy, 'click-click')
         return
+      }
+      // If clicking directly on a nearby ready POI Terminal, open it immediately!
+      const st = stateRef.current
+      if (st && sector) {
+        const readyTerms = getSpecialStratagems(st, sector).filter(
+          (sp): sp is Extract<SpecialStratagemSlot, { readonly kind: 'instant' }> =>
+            sp.kind === 'instant' && sp.ready && Boolean(sp.terminalGame),
+        )
+        for (const sp of readyTerms) {
+          const hitPoi =
+            (sp.id === 'refinery-overclock' && Math.hypot(wx - sector.refineryPad.x, wy - sector.refineryPad.y) <= 26) ||
+            (sp.id === 'activate-seaf' && Math.hypot(wx - sector.seafBattery.x, wy - sector.seafBattery.y) <= 26) ||
+            (sp.id === 'activate-extraction' && Math.hypot(wx - sector.extractionPad.x, wy - sector.extractionPad.y) <= 28) ||
+            (sp.id === 'activate-watchtower' &&
+              st.structures.some((s) => s.kind === 'watchtower' && s.team !== 'ally' && Math.hypot(wx - s.x, wy - s.y) <= 22)) ||
+            (sp.id === 'activate-medpad' &&
+              st.structures.some((s) => s.kind === 'medpad' && Math.hypot(wx - s.x, wy - s.y) <= 22)) ||
+            (sp.id === 'arm-hellbomb' &&
+              st.structures.some((s) => s.kind === 'monolith' && !s.destroyed && Math.hypot(wx - s.x, wy - s.y) <= 26))
+          if (hitPoi) {
+            openTerminalForSpecial(sp)
+            return
+          }
+        }
       }
       pendingInputRef.current = {
         ...pendingInputRef.current,
         moveX: Math.round(wx),
         moveY: Math.round(wy),
       }
-      completeTutorialAction(0)
+      completeTutorialAction(0, { control_method: 'tap' })
     },
-    [armedSpecialId, armedSlot, issueSpecialPlay, issueCardPlay, completeTutorialAction],
+    [armedSpecialId, armedSlot, sector, issueSpecialPlay, issueCardPlay, openTerminalForSpecial, completeTutorialAction],
   )
+
+  // Desktop Casual MOBA Right-Click: moves/kites Hero continuously AND cleanly cancels any held/armed Stratagem!
+  const handleRightClickWorld = useCallback(
+    (wx: number, wy: number) => {
+      if (pausedRef.current) return
+      if (heldCastRef.current || armedSlot !== null || armedSpecialId !== null) {
+        heldCastRef.current = null
+        setArmedSlot(null)
+        setArmedSpecialId(null)
+        setDragPreview(null)
+      }
+      pendingInputRef.current = {
+        ...pendingInputRef.current,
+        moveX: Math.round(wx),
+        moveY: Math.round(wy),
+      }
+      completeTutorialAction(0, { control_method: 'right-click' })
+    },
+    [armedSlot, armedSpecialId, completeTutorialAction],
+  )
+
+  const handleHoverWorldChange = useCallback((pt: { x: number; y: number } | null) => {
+    hoverWorldRef.current = pt
+    const held = heldCastRef.current
+    if (held && pt) {
+      setDragPreview({ slotIndex: held.slotIdx, stratagemId: held.stratagemId, worldX: pt.x, worldY: pt.y })
+    }
+  }, [])
+
+  const handleJoystickChange = useCallback((dx: number, dy: number) => {
+    joyVecRef.current = { x: dx, y: dy }
+  }, [])
 
   const isReleasedOverDock = (clientX: number, clientY: number): boolean => {
     const dock = document.querySelector('.dock-stack')
@@ -650,15 +1009,19 @@ export function App() {
     return clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom
   }
 
-  // Drag-and-Drop directly from a Loadout Card onto the Battlefield (cancels cleanly if released over dock!)
+  // Twin-Stick Casual MOBA Card Interaction:
+  //  - Drag off card -> aims live AoE blast ring on battlefield (release over dock cancels cleanly!)
+  //  - Quick-Tap on Touch (< 260ms, < 10px drag) -> Smart-Casts straight onto nearest Boss/enemy cluster!
   const handleStartCardDrag = useCallback(
     (slotIdx: number, stratagemId: StratagemId, startEvt: React.PointerEvent) => {
       const startX = startEvt.clientX
       const startY = startEvt.clientY
+      const startMs = performance.now()
+      const isTouch = startEvt.pointerType === 'touch'
       let dragged = false
 
       const onMove = (e: PointerEvent) => {
-        if (!dragged && Math.hypot(e.clientX - startX, e.clientY - startY) > 6) {
+        if (!dragged && Math.hypot(e.clientX - startX, e.clientY - startY) > 8) {
           dragged = true
           setArmedSlot(null)
           setArmedSpecialId(null)
@@ -688,10 +1051,15 @@ export function App() {
         if (dragged) {
           const pt = screenToWorldRef.current(e.clientX, e.clientY)
           if (pt && !isReleasedOverDock(e.clientX, e.clientY)) {
-            issueCardPlay(slotIdx, pt.x, pt.y)
+            issueCardPlay(slotIdx, pt.x, pt.y, 'drag')
           } else {
             setDragPreview(null)
           }
+        } else if (isTouch && performance.now() - startMs < 260) {
+          // Brawl-Stars / Wild-Rift Touch Smart-Cast on quick-tap!
+          lastSmartTapMsRef.current = performance.now()
+          const smartPt = resolveSmartCastTarget(stratagemId)
+          issueCardPlay(slotIdx, smartPt.x, smartPt.y, 'smart-tap')
         }
       }
 
@@ -699,7 +1067,7 @@ export function App() {
       window.addEventListener('pointerup', onUp)
       window.addEventListener('pointercancel', onCancel)
     },
-    [issueCardPlay],
+    [issueCardPlay, resolveSmartCastTarget],
   )
 
   const handleStartSpecialDrag = useCallback(
@@ -711,10 +1079,12 @@ export function App() {
     ) => {
       const startX = startEvt.clientX
       const startY = startEvt.clientY
+      const startMs = performance.now()
+      const isTouch = startEvt.pointerType === 'touch'
       let dragged = false
 
       const onMove = (e: PointerEvent) => {
-        if (!dragged && Math.hypot(e.clientX - startX, e.clientY - startY) > 6) {
+        if (!dragged && Math.hypot(e.clientX - startX, e.clientY - startY) > 8) {
           dragged = true
           setArmedSlot(null)
           setArmedSpecialId(null)
@@ -744,10 +1114,14 @@ export function App() {
         if (dragged) {
           const pt = screenToWorldRef.current(e.clientX, e.clientY)
           if (pt && !isReleasedOverDock(e.clientX, e.clientY)) {
-            issueSpecialPlay(stratagemId, pt.x, pt.y)
+            issueSpecialPlay(stratagemId, pt.x, pt.y, 'drag')
           } else {
             setDragPreview(null)
           }
+        } else if (isTouch && performance.now() - startMs < 260) {
+          lastSmartTapMsRef.current = performance.now()
+          const smartPt = zoneAnchor ? { x: zoneAnchor.x, y: zoneAnchor.y } : resolveSmartCastTarget(stratagemId)
+          issueSpecialPlay(stratagemId, smartPt.x, smartPt.y, 'smart-tap')
         }
       }
 
@@ -755,7 +1129,7 @@ export function App() {
       window.addEventListener('pointerup', onUp)
       window.addEventListener('pointercancel', onCancel)
     },
-    [issueSpecialPlay],
+    [issueSpecialPlay, resolveSmartCastTarget],
   )
 
   const handlePeekMinimap = useCallback((wx: number, wy: number) => {
@@ -817,6 +1191,7 @@ export function App() {
   }, [])
 
   const handleReplayTutorial = useCallback(() => {
+    resetFunnelTracking(FTUE_FUNNEL_NAME)
     clearRunCheckpoint()
     setResumePrompt(null)
     startInTutorialRef.current = true
@@ -828,6 +1203,8 @@ export function App() {
 
   const handleResetAccount = useCallback(() => {
     void resetAccountData().then(() => {
+      resetFunnelTracking()
+      recordGameEvent('account_reset')
       clearTerminalProgressCache()
       setResumePrompt(null)
       setSquadModalOpen(false)
@@ -939,6 +1316,9 @@ export function App() {
         paused={paused || overlayPaused || Boolean(resumePrompt) || squadModalOpen}
         tutorialStep={tutorialStep}
         onTapWorld={handleTapWorld}
+        onRightClickWorld={handleRightClickWorld}
+        onHoverWorldChange={handleHoverWorldChange}
+        onJoystickChange={handleJoystickChange}
         canvasRefOut={canvasRef}
         screenToWorldRef={screenToWorldRef}
       />
@@ -974,10 +1354,12 @@ export function App() {
         onRetrySector={handleRetrySameSector}
         onRestart={handleNextSector}
         onArmSlot={(slot) => {
+          if (performance.now() - lastSmartTapMsRef.current < 350) return
           setArmedSpecialId(null)
           setArmedSlot(slot)
         }}
         onArmSpecial={(sid) => {
+          if (performance.now() - lastSmartTapMsRef.current < 350) return
           setArmedSlot(null)
           setArmedSpecialId(sid)
         }}
@@ -988,7 +1370,7 @@ export function App() {
         onPeekMinimap={handlePeekMinimap}
         onOpenTutorial={handleReplayTutorial}
         onResetAccount={handleResetAccount}
-        onTutorialNext={advanceTutorial}
+        onTutorialNext={() => advanceTutorial({ manual_next: true })}
         onTutorialBack={() =>
           setTutorialStep((s) => {
             if (s === null) return null
@@ -997,7 +1379,7 @@ export function App() {
             return prev
           })
         }
-        onTutorialSkip={finishDrillDrop}
+        onTutorialSkip={() => finishDrillDrop(true)}
         onContinueSavedRun={handleContinueSavedRun}
         onDiscardSavedRun={handleDiscardSavedRun}
         onOpenSquadModal={() => {
@@ -1010,11 +1392,33 @@ export function App() {
         activeTerminal={activeTerminal}
         dialBuffer={dialBuffer}
         onOpenTerminal={openTerminalForSpecial}
-        onCloseTerminal={() => setActiveTerminal(null)}
+        onCloseTerminal={() => {
+          if (activeTerminal) {
+            recordGameEvent('terminal_abandoned', {
+              terminal_game: activeTerminal.kind,
+              terminal_title: activeTerminal.title,
+              dwell_ms: Math.max(0, Date.now() - terminalOpenedAtRef.current),
+              in_tutorial: tutorialStepRef.current !== null,
+            })
+          }
+          setActiveTerminal(null)
+        }}
         onCompleteTerminal={(redeemAction) => {
+          const solved = activeTerminal
           setActiveTerminal(null)
           pendingInputRef.current = { ...pendingInputRef.current, redeemAction }
-          completeTutorialAction(3)
+          if (solved) {
+            recordGameEvent('terminal_solved', {
+              terminal_game: solved.kind,
+              terminal_title: solved.title,
+              dwell_ms: Math.max(0, Date.now() - terminalOpenedAtRef.current),
+              in_tutorial: tutorialStepRef.current !== null,
+            })
+            if (stateRef.current && !stateRef.current.tutorialMode) {
+              trackMissionStep(MISSION_STEPS.FIRST_TERMINAL_SOLVED, { terminal_game: solved.kind })
+            }
+          }
+          completeTutorialAction(3, { terminal_game: solved?.kind ?? '' })
         }}
       />
     </main>

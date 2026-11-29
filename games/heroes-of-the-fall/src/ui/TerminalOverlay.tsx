@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { HeroesFallState, RedeemActionId, TerminalMiniGameKind } from '../sim/step'
 import { SIM_TICK_RATE, type StratagemArrow } from '../sim/stratagems'
+import { recordGameEvent } from '../telemetry'
 import { ArrowGlyph } from './Icons'
 import './terminal.css'
 
@@ -178,10 +179,18 @@ export function TerminalOverlay({ session, state, onComplete, onExit }: Terminal
   // Any mistake in ANY mini-game wipes progress, triggers CRT static fault, and reshuffles the puzzle!
   const triggerFault = useCallback(() => {
     progressCache.delete(session.key)
-    setFaultCount((n) => n + 1)
+    setFaultCount((n) => {
+      const next = n + 1
+      recordGameEvent('terminal_fault', {
+        terminal_game: session.kind,
+        terminal_title: session.title,
+        fault_count: next,
+      })
+      return next
+    })
     setFaultFlash(true)
     window.setTimeout(() => setFaultFlash(false), 450)
-  }, [session.key])
+  }, [session.key, session.kind, session.title])
 
   const finishSuccess = useCallback(() => {
     if (completedRef.current) return

@@ -66,9 +66,12 @@ export type RedeemActionId =
   | 'upgrade-overdrive'
 
 export interface HeroesFallInput {
-  /** Tap-to-march Hero Commander destination in world px (-1 = no new order) */
+  /** Tap/Right-click-to-march Hero Commander destination in world px (-1 = no new order) */
   readonly moveX: number
   readonly moveY: number
+  /** Direct casual-MOBA continuous movement vector in [-127..127] (WASD / mobile floating thumbstick; integer fixed-point!) */
+  readonly moveDirX?: number
+  readonly moveDirY?: number
   /** Loadout Stratagem slot played this frame (0 = none, 1..4 = loadout, 5 = legacy SEAF alias) */
   readonly playCardSlot: 0 | 1 | 2 | 3 | 4 | 5
   /** Targeted Special Stratagem played this frame (mission-granted or location-specific, e.g. seaf-barrage, hellbomb-nuke) */
@@ -88,6 +91,8 @@ export interface HeroesFallInput {
 export const EMPTY_INPUT: HeroesFallInput = {
   moveX: -1,
   moveY: -1,
+  moveDirX: 0,
+  moveDirY: 0,
   playCardSlot: 0,
   playSpecialId: '',
   targetX: 0,
@@ -631,7 +636,7 @@ export function getSpecialStratagems(
       shortName: 'Call Shuttle',
       summary: 'Calibrate all 3 frequency channels to call in the Extraction Shuttle (battle continues live!).',
       accentColor: '#ffd24c',
-      hotkey: 'F',
+      hotkey: 'SPC',
       ready: true,
       activeTicks: 0,
       activeTotal: 1,
@@ -656,7 +661,7 @@ export function getSpecialStratagems(
       shortName: 'Arm Nuke',
       summary: 'Purge 4 corrupted 5x5 ROM cells to arm a fast-fuse Hellbomb directly on this Monolith.',
       accentColor: '#ff7a59',
-      hotkey: 'T',
+      hotkey: 'SPC',
       ready: cd <= 0,
       activeTicks: cd,
       activeTotal: def.cooldownTicks,
@@ -672,7 +677,7 @@ export function getSpecialStratagems(
       stratagemId: 'hellbomb-nuke',
       source: 'location',
       sourceTag: 'ZONE',
-      hotkey: 'F',
+      hotkey: 'X',
       ready: cd <= 0,
       cooldownTicks: cd,
       cooldownTotal: def.cooldownTicks,
@@ -697,7 +702,7 @@ export function getSpecialStratagems(
       shortName: 'SEAF Uplink',
       summary: 'Enter the directional uplink code to bring the SEAF Artillery Battery online (grants 5 siege shells).',
       accentColor: '#ffe066',
-      hotkey: 'F',
+      hotkey: 'SPC',
       ready: true,
       activeTicks: 0,
       activeTotal: 1,
@@ -720,7 +725,7 @@ export function getSpecialStratagems(
       shortName: 'Align Dish',
       summary: 'Rotate the radar dish to >=95% signal lock to permanently reveal this quadrant (+25 Salvage).',
       accentColor: '#5fe7ff',
-      hotkey: 'F',
+      hotkey: 'SPC',
       ready: true,
       activeTicks: 0,
       activeTotal: 1,
@@ -743,7 +748,7 @@ export function getSpecialStratagems(
       shortName: 'Patch Grid',
       summary: 'Patch all 4 Refinery circuit wires for an immediate +40 Salvage & +30 Resource surge.',
       accentColor: '#4df5b4',
-      hotkey: 'T',
+      hotkey: 'SPC',
       ready: true,
       activeTicks: 0,
       activeTotal: 1,
@@ -766,7 +771,7 @@ export function getSpecialStratagems(
       shortName: 'Nano Surge',
       summary: 'Lock 4 turbine frequency channels to trigger an instant +120 HP squad-wide heal burst.',
       accentColor: '#5ee88d',
-      hotkey: 'G',
+      hotkey: 'SPC',
       ready: true,
       activeTicks: 0,
       activeTotal: 1,
@@ -789,7 +794,7 @@ export function getSpecialStratagems(
       shortName: 'Harvester',
       summary: `Patch the deposit relay to drop a replacement Hover-Mule Harvester (${HARVESTER_REBUILD_COST} Salvage).`,
       accentColor: '#8eeeff',
-      hotkey: 'G',
+      hotkey: 'SPC',
       ready: state.salvage >= HARVESTER_REBUILD_COST,
       activeTicks: 0,
       activeTotal: 1,
@@ -835,7 +840,7 @@ export function getSpecialStratagems(
       shortName: 'Rearm',
       summary: 'Recall Eagle Strike Wing early to refill all Eagle sorties.',
       accentColor: '#ffd24c',
-      hotkey: 'R',
+      hotkey: 'G',
       ready: canRearm,
       activeTicks: seat0.wingRearmTicks,
       activeTotal: Math.max(1, seat0.wingRearmTotal),
@@ -1966,6 +1971,7 @@ export function stepHeroesFall(
   // 1. Process Seat Cooldowns, Eagle Strike Wing Rearms, Respawns, Proximity Redemptions & Stratagem Inputs!
   const rearmUpgradePct = upgrades['rearm-bay'] ? 75 : 100
   const overdriveHpBonus = upgrades['hero-overdrive'] ? 60 : 0
+  const seatDirectMove: Array<readonly [number, number] | null> = seats.map(() => null)
 
   for (let sIdx = 0; sIdx < seats.length; sIdx++) {
     const seat = seats[sIdx]!
@@ -2214,8 +2220,21 @@ export function stepHeroesFall(
       }
     }
 
-    // Tap-to-March Hero Commander
-    if (inp.moveX >= 0 && inp.moveY >= 0) {
+    // Direct Casual-MOBA Movement (WASD / Mobile Virtual Thumbstick — integer vector [-127..127])
+    const mdx = Math.max(-127, Math.min(127, (inp.moveDirX ?? 0) | 0))
+    const mdy = Math.max(-127, Math.min(127, (inp.moveDirY ?? 0) | 0))
+    if (mdx !== 0 || mdy !== 0) {
+      seatDirectMove[sIdx] = [mdx, mdy]
+      const hero = units.find((u) => u.id === seat.heroUnitId)
+      if (hero) {
+        // Direct steering overrides any stale click-move waypoint immediately!
+        hero.orderXFx = -1
+        hero.orderYFx = -1
+        seat.rallyX = hero.xFx >> 8
+        seat.rallyY = hero.yFx >> 8
+      }
+    } else if (inp.moveX >= 0 && inp.moveY >= 0) {
+      // Tap / Right-Click MOBA March Hero Commander
       const mx = Math.max(16, Math.min(WORLD_W - 16, inp.moveX | 0))
       const my = Math.max(16, Math.min(WORLD_H - 16, inp.moveY | 0))
       seat.rallyX = mx
@@ -3368,11 +3387,14 @@ export function stepHeroesFall(
       armorPen = u.kind === 'E08' || u.isColossal ? 'siege' : u.kind === 'E07' ? 'heavy' : 'light'
     }
 
-    // Movement destination (with calm formation offsets & stopping hysteresis to prevent unit jitter)
+    // Movement destination (with direct MOBA steering, calm formation offsets & stopping hysteresis)
     let destX = -1
     let destY = -1
+    let directVec: readonly [number, number] | null = null
     if (!isStatic) {
-      if (u.kind === 'hero' && u.orderXFx >= 0) {
+      if (u.kind === 'hero' && u.seatIndex >= 0 && seatDirectMove[u.seatIndex]) {
+        directVec = seatDirectMove[u.seatIndex]!
+      } else if (u.kind === 'hero' && u.orderXFx >= 0) {
         const ox = u.orderXFx >> 8
         const oy = u.orderYFx >> 8
         if ((ox - ux) * (ox - ux) + (oy - uy) * (oy - uy) <= 6 * 6) {
@@ -3438,9 +3460,9 @@ export function stepHeroesFall(
       }
     }
 
-    if (destX >= 0 && destY >= 0) {
-      const dx = destX - ux
-      const dy = destY - uy
+    if (directVec !== null || (destX >= 0 && destY >= 0)) {
+      const dx = directVec !== null ? directVec[0] : destX - ux
+      const dy = directVec !== null ? directVec[1] : destY - uy
       const dist = isqrt(dx * dx + dy * dy) || 1
       const goalVxFx = Math.trunc((dx * speedFx) / dist)
       const goalVyFx = Math.trunc((dy * speedFx) / dist)
@@ -3489,7 +3511,7 @@ export function stepHeroesFall(
         u.yFx = nyFx
       }
       // Face along desired travel direction (ignoring micro separation nudges) so sprites never flicker facing
-      if (dist >= 4) {
+      if (directVec !== null || dist >= 4) {
         u.hullDir = dir8FromDelta(goalVxFx, goalVyFx)
         if (!u.twoLayer) u.turretDir = u.hullDir
       }

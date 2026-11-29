@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { EnvObjectEntry, PlanetThemeId } from '../../catalog'
 import { formatSquadCode, parseSquadCode } from '../../persist'
+import { FTUE_STEPS, MISSION_STEPS } from '../../telemetry'
 import { FOG_EXPLORED, FOG_UNEXPLORED, FOG_VISIBLE } from '../fogOfWar'
 import { getPrimaryOperationId, resolveMissionQuests } from '../quests'
 import { createHotfSyncplaySession, hydrateGameState, serializeGameState } from '../runtime'
@@ -701,5 +702,52 @@ describe('Heroes of the Fall — Zero-Mana Helldivers Stratagems, Harvesters, SE
     expect(st.salvage).toBeGreaterThanOrEqual(salvageBefore + 50)
     expect(st.bossesSlain).toBe(1)
     expect(st.events.some((e) => e.text?.includes('COLOSSAL DOWN'))).toBe(true)
+  })
+
+  it('supports deterministic direct MOBA movement (WASD / thumbstick) and conflict-free funnel & hotkey maps', () => {
+    const sector = generateSectorMap('temperate', 17, MOCK_OBJECTS)
+    let stA = createInitialGameState(sector, 'marshal', 0)
+    let stB = createInitialGameState(sector, 'marshal', 0)
+
+    const hero0 = stA.units.find((u) => u.id === stA.seats[0]!.heroUnitId)!
+    const startX = hero0.xFx >> 8
+    const startY = hero0.yFx >> 8
+
+    // Give a click waypoint north first, then override immediately with direct east MOBA steering
+    stA = stepHeroesFall(stA, [{ ...EMPTY_INPUT, moveX: startX, moveY: Math.max(16, startY - 60) }], sector)
+    stB = stepHeroesFall(stB, [{ ...EMPTY_INPUT, moveX: startX, moveY: Math.max(16, startY - 60) }], sector)
+    for (let i = 0; i < 15; i++) {
+      stA = stepHeroesFall(stA, [{ ...EMPTY_INPUT, moveDirX: 127, moveDirY: 0 }], sector)
+      stB = stepHeroesFall(stB, [{ ...EMPTY_INPUT, moveDirX: 127, moveDirY: 0 }], sector)
+    }
+
+    const heroMoved = stA.units.find((u) => u.id === stA.seats[0]!.heroUnitId)!
+    expect(heroMoved.xFx >> 8).toBeGreaterThan(startX + 6)
+    expect(heroMoved.orderXFx).toBe(-1)
+    expect(heroMoved.orderYFx).toBe(-1)
+    expect(stA.runningChecksum).toBe(stB.runningChecksum)
+
+    // Releasing stick/WASD stops cleanly on the next tick without drifting back to old waypoint
+    const stoppedX = heroMoved.xFx
+    const stoppedY = heroMoved.yFx
+    stA = stepHeroesFall(stA, [EMPTY_INPUT], sector)
+    const heroStopped = stA.units.find((u) => u.id === stA.seats[0]!.heroUnitId)!
+    expect(heroStopped.xFx).toBe(stoppedX)
+    expect(heroStopped.yFx).toBe(stoppedY)
+
+    // Special Stratagem hotkeys never collide with Q / E / R / F quick-cast row
+    const forbidden = new Set(['Q', 'E', 'R', 'F'])
+    for (const sp of getSpecialStratagems(stA, sector)) {
+      expect(forbidden.has(sp.hotkey)).toBe(false)
+    }
+
+    // Funnel telemetry steps are strictly sequential and uniquely named
+    const ftueList = Object.values(FTUE_STEPS)
+    expect(ftueList.map((s) => s.num)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+    expect(new Set(ftueList.map((s) => s.name)).size).toBe(10)
+
+    const missionList = Object.values(MISSION_STEPS)
+    expect(missionList.map((s) => s.num)).toEqual([1, 2, 3, 4, 5, 6, 7])
+    expect(new Set(missionList.map((s) => s.name)).size).toBe(7)
   })
 })

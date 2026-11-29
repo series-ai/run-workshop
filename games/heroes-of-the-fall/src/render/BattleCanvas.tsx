@@ -49,6 +49,9 @@ interface BattleCanvasProps {
   readonly paused?: boolean
   readonly tutorialStep?: number | null
   readonly onTapWorld: (wx: number, wy: number) => void
+  readonly onRightClickWorld?: (wx: number, wy: number) => void
+  readonly onHoverWorldChange?: (pt: { x: number; y: number } | null) => void
+  readonly onJoystickChange?: (dx: number, dy: number) => void
   readonly canvasRefOut: React.MutableRefObject<HTMLCanvasElement | null>
   readonly screenToWorldRef: React.MutableRefObject<(clientX: number, clientY: number) => { x: number; y: number } | null>
 }
@@ -213,10 +216,25 @@ export function BattleCanvas({
   paused = false,
   tutorialStep = null,
   onTapWorld,
+  onRightClickWorld,
+  onHoverWorldChange,
+  onJoystickChange,
   canvasRefOut,
   screenToWorldRef,
 }: BattleCanvasProps) {
   const localCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const rightDragActiveRef = useRef(false)
+  const lastRightMoveMsRef = useRef(0)
+  const joyRef = useRef<{
+    pointerId: number
+    baseX: number
+    baseY: number
+    curX: number
+    curY: number
+    active: boolean
+    movedPx: number
+    startMs: number
+  } | null>(null)
   const bakedTerrainRef = useRef<HTMLCanvasElement | null>(null)
   const fxRef = useRef<RenderFx[]>([])
   const stratVfxRef = useRef<StratagemVfxSystem>(new StratagemVfxSystem())
@@ -1547,6 +1565,38 @@ export function BattleCanvas({
 
       ctx.restore()
       stratVfx.drawScreenFlash(ctx, canvas.width, canvas.height)
+
+      // Mobile Floating Virtual Thumbstick overlay (drawn crisp in screen space whenever left thumb drags!)
+      const joy = joyRef.current
+      if (joy && joy.active) {
+        const dpr = Math.max(1, window.devicePixelRatio || 1)
+        const bx = joy.baseX * dpr
+        const by = joy.baseY * dpr
+        const dx = joy.curX - joy.baseX
+        const dy = joy.curY - joy.baseY
+        const maxR = 46
+        const len = Math.hypot(dx, dy)
+        const clampScale = len > maxR ? maxR / len : 1
+        const kx = (joy.baseX + dx * clampScale) * dpr
+        const ky = (joy.baseY + dy * clampScale) * dpr
+        ctx.save()
+        ctx.beginPath()
+        ctx.arc(bx, by, maxR * dpr, 0, Math.PI * 2)
+        ctx.fillStyle = 'rgba(10, 18, 32, 0.42)'
+        ctx.fill()
+        ctx.lineWidth = 2 * dpr
+        ctx.strokeStyle = 'rgba(98, 242, 255, 0.72)'
+        ctx.stroke()
+        ctx.beginPath()
+        ctx.arc(kx, ky, 18 * dpr, 0, Math.PI * 2)
+        ctx.fillStyle = 'rgba(98, 242, 255, 0.82)'
+        ctx.fill()
+        ctx.lineWidth = 2 * dpr
+        ctx.strokeStyle = '#ffffff'
+        ctx.stroke()
+        ctx.restore()
+      }
+
       raf = requestAnimationFrame(render)
     }
 
@@ -1554,30 +1604,124 @@ export function BattleCanvas({
     return () => cancelAnimationFrame(raf)
   }, [biome, catalog, sector, stateRef, cameraRef, canvasRefOut])
 
+  const emitJoyVector = (dx: number, dy: number) => {
+    const len = Math.hypot(dx, dy)
+    if (len < 8) {
+      onJoystickChange?.(0, 0)
+      return
+    }
+    const clamped = Math.min(46, len)
+    const scale = Math.round((clamped / 46) * 127)
+    onJoystickChange?.(Math.round((dx / len) * scale), Math.round((dy / len) * scale))
+  }
+
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const joy = joyRef.current
+    if (e.pointerType === 'touch' && joy && joy.pointerId === e.pointerId) {
+      const rect = e.currentTarget.getBoundingClientRect()
+      joy.curX = e.clientX - rect.left
+      joy.curY = e.clientY - rect.top
+      const dist = Math.hypot(joy.curX - joy.baseX, joy.curY - joy.baseY)
+      if (dist > joy.movedPx) joy.movedPx = dist
+      if (dist >= 10) {
+        joy.active = true
+        emitJoyVector(joy.curX - joy.baseX, joy.curY - joy.baseY)
+      }
+      return
+    }
     if (e.pointerType === 'touch') return
     const pt = screenToWorldRef.current(e.clientX, e.clientY)
     hoverWorldRef.current = pt
+    onHoverWorldChange?.(pt)
+    // Hold Right-Click to continuously kite / steer Hero like a PC MOBA!
+    if (rightDragActiveRef.current && pt) {
+      const tNow = performance.now()
+      if (tNow - lastRightMoveMsRef.current >= 65) {
+        lastRightMoveMsRef.current = tNow
+        onRightClickWorld?.(pt.x, pt.y)
+      }
+    }
   }
 
   const handlePointerLeave = () => {
     hoverWorldRef.current = null
+    onHoverWorldChange?.(null)
+    rightDragActiveRef.current = false
   }
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect()
     const pt = screenToWorldRef.current(e.clientX, e.clientY)
     if (!pt) return
+
+    // Desktop Right-Click (button 2): MOBA move/kite + cancel any armed Stratagem!
+    if (e.pointerType !== 'touch' && e.button === 2) {
+      e.preventDefault()
+      rightDragActiveRef.current = true
+      lastRightMoveMsRef.current = performance.now()
+      pingsRef.current.push({ x: pt.x, y: pt.y, age: 0 })
+      if (onRightClickWorld) {
+        onRightClickWorld(pt.x, pt.y)
+      } else {
+        onTapWorld(pt.x, pt.y)
+      }
+      return
+    }
+
+    // Touch on Left 55% of canvas (when no Stratagem is armed): arm Floating Virtual Thumbstick (quick tap still marches!)
+    if (
+      e.pointerType === 'touch' &&
+      !armedStratagemRef.current.stratagemId &&
+      e.clientX - rect.left <= rect.width * 0.58 &&
+      !joyRef.current
+    ) {
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId)
+      } catch {}
+      joyRef.current = {
+        pointerId: e.pointerId,
+        baseX: e.clientX - rect.left,
+        baseY: e.clientY - rect.top,
+        curX: e.clientX - rect.left,
+        curY: e.clientY - rect.top,
+        active: false,
+        movedPx: 0,
+        startMs: performance.now(),
+      }
+      return
+    }
+
     pingsRef.current.push({ x: pt.x, y: pt.y, age: 0 })
     onTapWorld(pt.x, pt.y)
+  }
+
+  const handlePointerUpOrCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button === 2) rightDragActiveRef.current = false
+    const joy = joyRef.current
+    if (joy && joy.pointerId === e.pointerId) {
+      const wasTap = !joy.active && joy.movedPx < 10
+      joyRef.current = null
+      onJoystickChange?.(0, 0)
+      if (wasTap) {
+        const pt = screenToWorldRef.current(e.clientX, e.clientY)
+        if (pt) {
+          pingsRef.current.push({ x: pt.x, y: pt.y, age: 0 })
+          onTapWorld(pt.x, pt.y)
+        }
+      }
+    }
   }
 
   return (
     <canvas
       ref={localCanvasRef}
       className="battle-canvas"
+      onContextMenu={(e) => e.preventDefault()}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUpOrCancel}
+      onPointerCancel={handlePointerUpOrCancel}
     />
   )
 }

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { detectInputMode } from '../telemetry'
 import { HudIcon, StratagemIcon } from './Icons'
 
 export const TUTORIAL_STEP_COUNT = 5
@@ -45,18 +46,25 @@ export function TutorialOverlay({
 }: TutorialOverlayProps) {
   const idx = Math.max(0, Math.min(TUTORIAL_STEP_COUNT - 1, step))
   const last = idx === TUTORIAL_STEP_COUNT - 1
+  const isTouch = detectInputMode() === 'touch'
 
   const steps: readonly TutorialStepSpec[] = [
     {
       key: 'move',
       badge: 'BOOT CAMP 1/5 · MOVEMENT',
-      title: 'March Your Hero',
+      title: 'Move Your Hero',
       icon: <HudIcon name="hero" size={14} />,
       tone: 'cyan',
-      objectiveLabel: 'TAP THE CYAN WAYPOINT ON THE MAP',
-      text: (
+      objectiveLabel: isTouch
+        ? 'DRAG LEFT THUMBSTICK (OR TAP CYAN BEACON)'
+        : 'MOVE WITH WASD OR RIGHT-CLICK TO CYAN BEACON',
+      text: isTouch ? (
         <>
-          <b>Tap the glowing cyan beacon</b> on the battlefield to move your Hero Commander. Your Stratagem throw range moves with you.
+          <b>Drag on the left side</b> for the virtual thumbstick — or <b>tap the cyan beacon</b>. Your Stratagem throw range moves with you.
+        </>
+      ) : (
+        <>
+          Steer directly with <b>WASD</b> or <b>Right-Click</b> (click/hold) toward the cyan beacon. Your Stratagem throw range moves with you.
         </>
       ),
     },
@@ -66,10 +74,16 @@ export function TutorialOverlay({
       title: 'Drop Cluster Airburst',
       icon: <StratagemIcon id="cluster-airburst" size={14} />,
       tone: 'red',
-      objectiveLabel: 'DRAG OR TAP CLUSTER -> RED TARGET ZONE',
-      text: (
+      objectiveLabel: isTouch
+        ? 'TAP TO SMART-CAST OR DRAG CLUSTER -> RED RING'
+        : 'HOLD Q (OR 1) TO AIM -> RELEASE ON RED RING',
+      text: isTouch ? (
         <>
-          <b>Drag Cluster Airburst</b> (slot 1) onto the Eldritch pack — or tap the card, then tap the red ring. Zero mana, just cooldowns &amp; WASD/Arrow dials!
+          <b>Tap Cluster Airburst</b> to Smart-Cast onto the nearest pack — or <b>drag it</b> onto the red ring for manual AoE aim.
+        </>
+      ) : (
+        <>
+          <b>Hold Q</b> (or <b>1</b>) to preview the blast ring and <b>release</b> on the Eldritch pack — or drag the card. Right-Click cancels!
         </>
       ),
     },
@@ -79,10 +93,16 @@ export function TutorialOverlay({
       title: 'Call Squad or Rearm',
       icon: <HudIcon name="rearm" size={14} />,
       tone: 'lime',
-      objectiveLabel: 'DEPLOY SLOTS 2-4 OR TAP REARM (R)',
-      text: (
+      objectiveLabel: isTouch
+        ? 'TAP/DRAG SUPPORT CARDS OR TAP REARM'
+        : 'HOLD E / R / F TO DROP SUPPORT, OR PRESS G (REARM)',
+      text: isTouch ? (
         <>
-          Drop a <b>Squad / Turret</b> from your deck to fight beside you — or tap <b>Rearm (R)</b> in the gold SPECIAL rail above your cards.
+          <b>Tap or drag</b> a Squad / Turret card to deploy allies — or tap <b>Rearm</b> in the gold SPECIAL rail above your deck.
+        </>
+      ) : (
+        <>
+          Hold <b>E / R / F</b> to drop a Squad or Turret beside you — or press <b>G</b> (or click <b>Rearm</b>) in the gold SPECIAL rail.
         </>
       ),
     },
@@ -93,15 +113,25 @@ export function TutorialOverlay({
       icon: <HudIcon name="crystal" size={14} />,
       tone: 'violet',
       objectiveLabel: heroNearRefinery
-        ? 'STEP 2/2 · TAP PATCH GRID BELOW & SOLVE'
-        : 'STEP 1/2 · MARCH HERO TO GOLD REFINERY PAD',
+        ? isTouch
+          ? 'STEP 2/2 · TAP PATCH GRID BELOW & SOLVE'
+          : 'STEP 2/2 · PRESS SPACE (OR CLICK PATCH GRID) & SOLVE'
+        : isTouch
+          ? 'STEP 1/2 · MOVE TO GOLD REFINERY PAD'
+          : 'STEP 1/2 · MARCH TO GOLD REFINERY PAD (WASD / RIGHT-CLICK)',
       text: heroNearRefinery ? (
-        <>
-          Signal locked! Tap <b>Patch Grid (T)</b> in the gold SPECIAL rail above your deck and complete the field circuit puzzle.
-        </>
+        isTouch ? (
+          <>
+            Signal locked! Tap <b>Patch Grid</b> in the gold SPECIAL rail above your deck and complete the field circuit puzzle.
+          </>
+        ) : (
+          <>
+            Signal locked! Press <b>Space</b> (or click <b>Patch Grid</b> / the Refinery pad) to open and solve the field circuit puzzle.
+          </>
+        )
       ) : (
         <>
-          POIs require live field terminals. <b>Tap the glowing gold Refinery Pad</b> to march into range and unlock its terminal.
+          POIs use live field terminals. Move into the <b>glowing gold Refinery Pad</b> to unlock its terminal.
         </>
       ),
     },
