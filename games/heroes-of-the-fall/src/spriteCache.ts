@@ -101,6 +101,38 @@ export function useSpriteBatch(refs: readonly AssetRef[]): ReadonlyMap<string, H
   return map
 }
 
+const cursorCssCache = new Map<string, string>()
+
+/**
+ * Render frame 0 of a pixel-art RTS cursor sprite at crisp 2x integer scale into a
+ * cached CSS `cursor: url(...) x y, fallback` value for zero-latency desktop cursors.
+ */
+export function buildPixelCursorCss(
+  key: string,
+  img: HTMLImageElement | undefined,
+  cellW: number,
+  cellH: number,
+  hotX: number,
+  hotY: number,
+  fallback: string,
+  scale = 2,
+): string {
+  if (!img || typeof document === 'undefined') return fallback
+  const cacheKey = `${key}@${scale}`
+  const cached = cursorCssCache.get(cacheKey)
+  if (cached) return cached
+  const c = document.createElement('canvas')
+  c.width = cellW * scale
+  c.height = cellH * scale
+  const ctx = c.getContext('2d')
+  if (!ctx) return fallback
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(img, 0, 0, cellW, cellH, 0, 0, c.width, c.height)
+  const css = `url("${c.toDataURL('image/png')}") ${Math.round(hotX * scale)} ${Math.round(hotY * scale)}, ${fallback}`
+  cursorCssCache.set(cacheKey, css)
+  return css
+}
+
 export function drawPixelLine(
   ctx: CanvasRenderingContext2D,
   x0: number,

@@ -24,16 +24,19 @@ import {
 import { BattleCanvas, collectBattleAssetRefs, type DragTargetPreview } from './render/BattleCanvas'
 import { preloadSpriteBatch } from './spriteCache'
 import { createHotfSyncplaySession, type HotfSyncplaySession } from './sim/runtime'
-import { generateSectorMap } from './sim/sectorGen'
+import { generateSectorMap, WORLD_H, WORLD_W } from './sim/sectorGen'
 import {
   EMPTY_INPUT,
   getSpecialStratagems,
+  isWorldPxExplored,
+  resolveHeroThrowInfo,
   type HeroesFallInput,
   type HeroesFallState,
   type RedeemActionId,
   type SpecialStratagemSlot,
 } from './sim/step'
 import {
+  clampStratagemTarget,
   SIM_TICK_RATE,
   STRATAGEM_BY_ID,
   type HeroChassisId,
@@ -547,8 +550,33 @@ export function App() {
     })
   }, [chassis, passive, theme, seed])
 
+  const checkTargetExplored = useCallback(
+    (stratagemId: StratagemId, wx: number, wy: number): boolean => {
+      const st = stateRef.current
+      if (!st || !sector) return true
+      const throwInfo = resolveHeroThrowInfo(st, 0, sector, stratagemId)
+      const clamped = clampStratagemTarget(
+        throwInfo.originX,
+        throwInfo.originY,
+        wx,
+        wy,
+        throwInfo.rangePx,
+        WORLD_W,
+        WORLD_H,
+      )
+      return isWorldPxExplored(st, wx, wy) && isWorldPxExplored(st, clamped.x, clamped.y)
+    },
+    [sector],
+  )
+
   const issueCardPlay = useCallback(
     (slotIdx: number, wx: number, wy: number) => {
+      const sid = stateRef.current?.seats[0]?.loadout[slotIdx]
+      if (sid && !checkTargetExplored(sid, wx, wy)) {
+        setDragPreview(null)
+        setInviteBanner('Unexplored space — scout the area before dropping Stratagems!')
+        return
+      }
       pendingInputRef.current = {
         ...pendingInputRef.current,
         playCardSlot: (slotIdx + 1) as 1 | 2 | 3 | 4 | 5,
@@ -565,11 +593,16 @@ export function App() {
         completeTutorialAction(2)
       }
     },
-    [completeTutorialAction],
+    [checkTargetExplored, completeTutorialAction],
   )
 
   const issueSpecialPlay = useCallback(
     (stratagemId: StratagemId, wx: number, wy: number) => {
+      if (!checkTargetExplored(stratagemId, wx, wy)) {
+        setDragPreview(null)
+        setInviteBanner('Unexplored space — scout the area before dropping Stratagems!')
+        return
+      }
       pendingInputRef.current = {
         ...pendingInputRef.current,
         playCardSlot: 0,
@@ -586,7 +619,7 @@ export function App() {
         completeTutorialAction(2)
       }
     },
-    [completeTutorialAction],
+    [checkTargetExplored, completeTutorialAction],
   )
 
   const handleTapWorld = useCallback(
@@ -883,6 +916,15 @@ export function App() {
     )
   }
 
+  const armedStratagemId: StratagemId | null =
+    armedSpecialId ?? (armedSlot !== null ? (hudState.seats[0]?.loadout[armedSlot] ?? null) : null)
+  const armedZoneAnchor = armedSpecialId
+    ? getSpecialStratagems(hudState, sector).find(
+        (sp): sp is Extract<SpecialStratagemSlot, { readonly kind: 'targeted' }> =>
+          sp.kind === 'targeted' && sp.stratagemId === armedSpecialId,
+      )?.zoneAnchor
+    : undefined
+
   return (
     <main className="game-shell">
       <BattleCanvas
@@ -892,6 +934,9 @@ export function App() {
         stateRef={stateRef as React.MutableRefObject<HeroesFallState>}
         cameraRef={cameraRef}
         dragPreview={dragPreview}
+        armedStratagemId={armedStratagemId}
+        armedZoneAnchor={armedZoneAnchor}
+        paused={paused || overlayPaused || Boolean(resumePrompt) || squadModalOpen}
         tutorialStep={tutorialStep}
         onTapWorld={handleTapWorld}
         canvasRefOut={canvasRef}

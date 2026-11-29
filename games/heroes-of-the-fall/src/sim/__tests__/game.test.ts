@@ -142,6 +142,8 @@ describe('Heroes of the Fall — Zero-Mana Helldivers Stratagems, Harvesters, SE
       ...st,
       units: st.units.map((u, idx) => (idx === heroIdx ? { ...u, xFx: (mono.x - 18) * 256, yFx: mono.y * 256 } : u)),
     }
+    // Step 3 ticks so Fog of War updates around the Hero's new position before deploying the Hellbomb
+    for (let i = 0; i < 3; i++) st = stepHeroesFall(st, [EMPTY_INPUT], sector)
     const monoSpecials = getSpecialStratagems(st, sector)
     expect(monoSpecials.some((sp) => sp.kind === 'targeted' && sp.stratagemId === 'hellbomb-nuke' && sp.source === 'location')).toBe(true)
     st = stepHeroesFall(
@@ -268,22 +270,24 @@ describe('Heroes of the Fall — Zero-Mana Helldivers Stratagems, Harvesters, SE
     const expected = clampStratagemTarget(throwInfo.originX, throwInfo.originY, 700, 480, throwInfo.rangePx, 768, 512)
     expect(expected.clamped).toBe(true)
 
-    st = stepHeroesFall(
-      st,
+    // Pre-explore map for the range-clamping check (unexplored fog blocking is verified in its own dedicated test)
+    const exploredAll = new Uint8Array(st.fogExplored.length).fill(0xff)
+    const stScouted = stepHeroesFall(
+      { ...st, fogExplored: exploredAll },
       [{ moveX: -1, moveY: -1, playCardSlot: 3, targetX: 700, targetY: 480 }],
       sector,
     )
-    const novaBeacon = st.beacons.find((b) => b.stratagemId === 'micro-nova')!
+    const novaBeacon = stScouted.beacons.find((b) => b.stratagemId === 'micro-nova')!
     expect(novaBeacon.x).toBe(expected.x)
     expect(novaBeacon.y).toBe(expected.y)
 
-    // Verify Recon Flare reveals unexplored Fog of War!
-    const farTx = 28
+    // Verify Recon Flare thrown at the edge of explored space reveals deep unexplored Fog of War!
+    const farTx = 26
     const farTy = 30
     expect(st.fogLive[farTy * 96 + farTx]).toBe(FOG_UNEXPLORED)
     st = stepHeroesFall(
       st,
-      [{ moveX: -1, moveY: -1, playCardSlot: 4, targetX: farTx * 8, targetY: farTy * 8 }],
+      [{ moveX: -1, moveY: -1, playCardSlot: 4, targetX: throwInfo.originX + 64, targetY: throwInfo.originY }],
       sector,
     )
     for (let i = 0; i < 45; i++) st = stepHeroesFall(st, [EMPTY_INPUT], sector)
@@ -550,5 +554,38 @@ describe('Heroes of the Fall — Zero-Mana Helldivers Stratagems, Harvesters, SE
     }
     expect(maxDriftPx).toBe(0)
     expect(dirFlips).toBe(0)
+  })
+
+  it('blocks Stratagem casting in unexplored Fog of War without spending charges or cooldowns', () => {
+    const sector = generateSectorMap('temperate', 17, MOCK_OBJECTS)
+    const st0 = createInitialGameState(sector, 'marshal', 0)
+    const hero = st0.units.find((u) => u.id === st0.seats[0]!.heroUnitId)!
+    const hx = hero.xFx >> 8
+    const hy = hero.yFx >> 8
+
+    // Find a coordinate inside throw range (118px) that is still unexplored Fog of War (sight is 80px)
+    const unx = Math.min(760, hx + 112)
+    const uny = hy
+    const chargesBefore = st0.seats[0]!.wingCharges['cluster-airburst'] ?? 0
+
+    // Attempt to cast Cluster Airburst (slot 1) into unexplored space -> must be rejected with 0 charges spent!
+    const stBlocked = stepHeroesFall(
+      st0,
+      [{ ...EMPTY_INPUT, playCardSlot: 1, targetX: unx, targetY: uny }],
+      sector,
+    )
+    expect(stBlocked.beacons.length).toBe(0)
+    expect(stBlocked.seats[0]!.wingCharges['cluster-airburst']).toBe(chargesBefore)
+    expect(stBlocked.seats[0]!.cardCooldowns['cluster-airburst']).toBeUndefined()
+    expect(stBlocked.events.some((e) => e.text?.includes('UNEXPLORED'))).toBe(true)
+
+    // Cast onto explored ground right near Hero -> must succeed and spawn beacon!
+    const stAllowed = stepHeroesFall(
+      stBlocked,
+      [{ ...EMPTY_INPUT, playCardSlot: 1, targetX: hx + 28, targetY: hy }],
+      sector,
+    )
+    expect(stAllowed.beacons.length).toBe(1)
+    expect(stAllowed.seats[0]!.wingCharges['cluster-airburst']).toBe(chargesBefore - 1)
   })
 })

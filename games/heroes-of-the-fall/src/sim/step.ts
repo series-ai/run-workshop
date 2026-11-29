@@ -9,7 +9,7 @@
  */
 
 import type { PlanetThemeId } from '../catalog'
-import { computeCoopFog, FOG_VISIBLE, type VisionEmitter } from './fogOfWar'
+import { computeCoopFog, FOG_UNEXPLORED, FOG_VISIBLE, type VisionEmitter } from './fogOfWar'
 import { isPrimaryReadyForExtraction } from './quests'
 import {
   isSectorWalkable,
@@ -737,6 +737,14 @@ export function canManualRearmWing(seat: SeatState): boolean {
   })
 }
 
+/** Returns true when world coordinate (wx, wy) has been scouted/explored (not hidden under unexplored Fog of War). */
+export function isWorldPxExplored(state: Pick<HeroesFallState, 'fogExplored'>, wx: number, wy: number): boolean {
+  const tx = Math.max(0, Math.min(MAP_TILES_W - 1, Math.trunc(wx / TILE_PX)))
+  const ty = Math.max(0, Math.min(MAP_TILES_H - 1, Math.trunc(wy / TILE_PX)))
+  const ti = ty * MAP_TILES_W + tx
+  return ((state.fogExplored[ti >> 3] ?? 0) & (1 << (ti & 7))) !== 0
+}
+
 export function resolveHeroThrowInfo(
   state: Pick<HeroesFallState, 'seats' | 'units' | 'beacons'>,
   seatIndex: number,
@@ -1302,6 +1310,15 @@ export function createInitialGameState(
           ? CHASSIS_BY_ID[seats[u.seatIndex]!.chassis].sightTiles + PASSIVE_BY_ID[seats[u.seatIndex]!.passive].sightBonusTiles
           : 7,
     }))
+  if (tutorialMode) {
+    // Keep Boot Camp firing range around the scripted target pack lit so players can practice dropping Cluster immediately
+    emitters.push({
+      tx: Math.min(MAP_TILES_W - 2, (dz.x + 84) >> 3),
+      ty: dz.y >> 3,
+      radiusTiles: 7,
+      ignoresOcclusion: true,
+    })
+  }
   const initFog = computeCoopFog(sector, new Uint8Array((MAP_TILES_W * MAP_TILES_H) >> 3), emitters)
 
   const partial: Omit<HeroesFallState, 'runningChecksum'> = {
@@ -1417,7 +1434,7 @@ function computeBotInput(
       if (cd > 0 || uses <= 0 || wingLeft <= 0 || (def.strikeWing && seat.wingRearmTicks > 0)) continue
       if (def.category === 'tactical' && sid === 'recon-flare') {
         playCardSlot = (slot + 1) as 1 | 2 | 3 | 4 | 5
-        targetX = Math.min(WORLD_W - 24, hx + 90)
+        targetX = Math.min(WORLD_W - 24, hx + 64)
         targetY = hy
         break
       }
@@ -1905,6 +1922,39 @@ export function stepHeroesFall(
       }
 
       if (specialAllowed && cd <= 0 && uses > 0 && wingLeft > 0 && !wingBusy) {
+        // Clamp target deterministically inside Hero Commander's live Stratagem throw/summon range (and location zone if applicable)!
+        const throwInfo = resolveHeroThrowInfo({ seats, units, beacons }, sIdx, sector, castSid)
+        let clamped = clampStratagemTarget(
+          throwInfo.originX,
+          throwInfo.originY,
+          inp.targetX,
+          inp.targetY,
+          throwInfo.rangePx,
+          WORLD_W,
+          WORLD_H,
+        )
+        if (locationZone) {
+          clamped = clampStratagemTarget(
+            locationZone.x,
+            locationZone.y,
+            clamped.x,
+            clamped.y,
+            locationZone.radiusPx,
+            WORLD_W,
+            WORLD_H,
+          )
+        }
+        const tx = clamped.x
+        const ty = clamped.y
+
+        // Reject casts targeting unexplored Fog of War (raw aim OR clamped landing) without spending charges/cooldowns!
+        if (!isWorldPxExplored(prev, inp.targetX, inp.targetY) || !isWorldPxExplored(prev, tx, ty)) {
+          if (sIdx === 0) {
+            events.push({ kind: 'ff-warn', x: tx, y: ty - 8, text: 'UNEXPLORED — SCOUT FIRST!' })
+          }
+          continue
+        }
+
         seat.stratagemsDropped++
         if (def.maxUses !== null) {
           seat.usesLeft[castSid] = Math.max(0, uses - 1)
@@ -1930,30 +1980,6 @@ export function stepHeroesFall(
           seat.cardCooldowns[castSid] = Math.max(60, Math.trunc((def.cooldownTicks * effectiveCdPct) / 100))
         }
 
-        // Clamp target deterministically inside Hero Commander's live Stratagem throw/summon range (and location zone if applicable)!
-        const throwInfo = resolveHeroThrowInfo({ seats, units, beacons }, sIdx, sector, castSid)
-        let clamped = clampStratagemTarget(
-          throwInfo.originX,
-          throwInfo.originY,
-          inp.targetX,
-          inp.targetY,
-          throwInfo.rangePx,
-          WORLD_W,
-          WORLD_H,
-        )
-        if (locationZone) {
-          clamped = clampStratagemTarget(
-            locationZone.x,
-            locationZone.y,
-            clamped.x,
-            clamped.y,
-            locationZone.radiusPx,
-            WORLD_W,
-            WORLD_H,
-          )
-        }
-        const tx = clamped.x
-        const ty = clamped.y
         const calldown = Math.max(15, Math.trunc((def.calldownTicks * effectiveCalldownPct) / 100))
         beacons.push({
           id: nextId++,
@@ -3171,6 +3197,14 @@ export function stepHeroesFall(
     }
     for (const fl of liveFlares) {
       emitters.push({ tx: fl.x >> 3, ty: fl.y >> 3, radiusTiles: 18, ignoresOcclusion: true })
+    }
+    if (tutorialMode) {
+      emitters.push({
+        tx: Math.min(MAP_TILES_W - 2, (sector.dropzone.x + 84) >> 3),
+        ty: sector.dropzone.y >> 3,
+        radiusTiles: 7,
+        ignoresOcclusion: true,
+      })
     }
     const nextFog = computeCoopFog(sector, prev.fogExplored, emitters)
     fogExplored = nextFog.explored

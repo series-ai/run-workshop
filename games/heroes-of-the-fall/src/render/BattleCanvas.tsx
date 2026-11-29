@@ -8,10 +8,11 @@ import {
   type RosterUnitEntry,
 } from '../catalog'
 import { FOG_EXPLORED, FOG_UNEXPLORED, FOG_VISIBLE } from '../sim/fogOfWar'
-import { MAP_TILES_H, MAP_TILES_W, TILE_PX, WORLD_H, WORLD_W, type GeneratedSector } from '../sim/sectorGen'
-import { resolveHeroThrowInfo, type HeroesFallState, type SimUnit } from '../sim/step'
+import { isSectorWalkable, MAP_TILES_H, MAP_TILES_W, TILE_PX, WORLD_H, WORLD_W, type GeneratedSector } from '../sim/sectorGen'
+import { isWorldPxExplored, resolveHeroThrowInfo, type HeroesFallState, type SimUnit } from '../sim/step'
 import { CHASSIS_BY_ID, clampStratagemTarget, HERO_CHASSIS, STRATAGEM_BY_ID, type StratagemId } from '../sim/stratagems'
 import {
+  buildPixelCursorCss,
   drawPixelCircle,
   drawPixelDashedLine,
   drawPixelDitherDisc,
@@ -22,6 +23,8 @@ import {
   useSpriteBatch,
 } from '../spriteCache'
 import { bakeSectorTerrain } from './terrainBaker'
+
+export type DesktopCursorAction = 'default' | 'move' | 'attack' | 'ability' | 'terminal' | 'invalid'
 
 export interface DragTargetPreview {
   readonly slotIndex: number | null
@@ -39,6 +42,9 @@ interface BattleCanvasProps {
   readonly stateRef: React.MutableRefObject<HeroesFallState>
   readonly cameraRef: React.MutableRefObject<{ x: number; y: number; zoom: number; shake: number; manualUntil: number }>
   readonly dragPreview: DragTargetPreview | null
+  readonly armedStratagemId?: StratagemId | null
+  readonly armedZoneAnchor?: DragTargetPreview['zoneAnchor']
+  readonly paused?: boolean
   readonly tutorialStep?: number | null
   readonly onTapWorld: (wx: number, wy: number) => void
   readonly canvasRefOut: React.MutableRefObject<HTMLCanvasElement | null>
@@ -195,6 +201,9 @@ export function BattleCanvas({
   stateRef,
   cameraRef,
   dragPreview,
+  armedStratagemId = null,
+  armedZoneAnchor,
+  paused = false,
   tutorialStep = null,
   onTapWorld,
   canvasRefOut,
@@ -210,6 +219,15 @@ export function BattleCanvas({
   >(new Map())
   const dragPreviewRef = useRef(dragPreview)
   dragPreviewRef.current = dragPreview
+  const armedStratagemRef = useRef<{
+    readonly stratagemId: StratagemId | null
+    readonly zoneAnchor?: DragTargetPreview['zoneAnchor']
+  }>({ stratagemId: armedStratagemId, zoneAnchor: armedZoneAnchor })
+  armedStratagemRef.current = { stratagemId: armedStratagemId, zoneAnchor: armedZoneAnchor }
+  const pausedPropRef = useRef(paused)
+  pausedPropRef.current = paused
+  const hoverWorldRef = useRef<{ x: number; y: number } | null>(null)
+  const lastCursorActionRef = useRef<DesktopCursorAction | null>(null)
   const tutorialStepRef = useRef(tutorialStep)
   tutorialStepRef.current = tutorialStep
 
@@ -1071,146 +1089,274 @@ export function BattleCanvas({
         }
       }
 
-      // 9. Pixel-Art Stratagem Range Markers — ONLY visible while actively dragging out a Stratagem!
+      // 9. Pixel-Art Stratagem Range Markers + Live Desktop Action Cursors!
       const drag = dragPreviewRef.current
-      if (drag && p0Seat) {
-        const throwInfo = resolveHeroThrowInfo(st, 0, sector, drag.stratagemId)
-        const ch = CHASSIS_BY_ID[p0Seat.chassis]
-        const ringColor = drag.zoneAnchor
-          ? '#ffd24c'
-          : throwInfo.isOrbitalLoft
-            ? '#a8ff60'
-            : throwInfo.onHighGround
-              ? '#ffd24c'
-              : ch.accent
-        const auraColor = drag.zoneAnchor
-          ? 'rgba(255, 210, 76, 0.22)'
-          : throwInfo.isOrbitalLoft
-            ? 'rgba(168, 255, 96, 0.24)'
-            : throwInfo.onHighGround
-              ? 'rgba(255, 210, 76, 0.24)'
-              : 'rgba(95, 231, 255, 0.22)'
-        const arcPhase = (now / 420) % 1
+      const hoverPt = hoverWorldRef.current
+      const armed = armedStratagemRef.current
+      const activeAim: DragTargetPreview | null =
+        drag ??
+        (armed.stratagemId && hoverPt
+          ? {
+              slotIndex: null,
+              stratagemId: armed.stratagemId,
+              worldX: hoverPt.x,
+              worldY: hoverPt.y,
+              zoneAnchor: armed.zoneAnchor,
+            }
+          : null)
 
-        // If location-specific Special Stratagem (e.g. Monolith Hellbomb), show its pixel-art location zone perimeter!
-        if (drag.zoneAnchor) {
-          drawPixelCircle(ctx, drag.zoneAnchor.x, drag.zoneAnchor.y, drag.zoneAnchor.radiusPx, '#ffd24c', {
-            dashOn: 5,
-            dashOff: 3,
-            phase: -marchPhase,
-            shadowColor: 'rgba(6, 8, 14, 0.8)',
-            cardinalTicks: true,
+      let cursorAction: DesktopCursorAction = 'default'
+      if (!pausedPropRef.current && st.phase !== 'victory' && st.phase !== 'defeat') {
+        if (activeAim && p0Seat) {
+          const throwInfo = resolveHeroThrowInfo(st, 0, sector, activeAim.stratagemId)
+          const ch = CHASSIS_BY_ID[p0Seat.chassis]
+          const ringColor = activeAim.zoneAnchor
+            ? '#ffd24c'
+            : throwInfo.isOrbitalLoft
+              ? '#a8ff60'
+              : throwInfo.onHighGround
+                ? '#ffd24c'
+                : ch.accent
+          const auraColor = activeAim.zoneAnchor
+            ? 'rgba(255, 210, 76, 0.22)'
+            : throwInfo.isOrbitalLoft
+              ? 'rgba(168, 255, 96, 0.24)'
+              : throwInfo.onHighGround
+                ? 'rgba(255, 210, 76, 0.24)'
+                : 'rgba(95, 231, 255, 0.22)'
+          const arcPhase = (now / 420) % 1
+
+          // If location-specific Special Stratagem (e.g. Monolith Hellbomb), show its pixel-art location zone perimeter!
+          if (activeAim.zoneAnchor) {
+            drawPixelCircle(ctx, activeAim.zoneAnchor.x, activeAim.zoneAnchor.y, activeAim.zoneAnchor.radiusPx, '#ffd24c', {
+              dashOn: 5,
+              dashOff: 3,
+              phase: -marchPhase,
+              shadowColor: 'rgba(6, 8, 14, 0.8)',
+              cardinalTicks: true,
+            })
+            drawPixelTag(
+              ctx,
+              activeAim.zoneAnchor.x,
+              activeAim.zoneAnchor.y - activeAim.zoneAnchor.radiusPx - 4,
+              activeAim.zoneAnchor.label,
+              '#ffe875',
+              '#ffd24c',
+            )
+          }
+
+          // Subtle 4x4 pixel-stipple throw-range field around the Hero Commander
+          drawPixelDitherDisc(ctx, throwInfo.originX, throwInfo.originY, throwInfo.rangePx, auraColor, 4, 2)
+
+          // Crisp Bresenham pixel-art dashed Hero throw/summon perimeter with cardinal ticks
+          drawPixelCircle(ctx, throwInfo.originX, throwInfo.originY, throwInfo.rangePx, ringColor, {
+            dashOn: 4,
+            dashOff: 4,
+            phase: marchPhase,
+            shadowColor: 'rgba(6, 8, 14, 0.78)',
+            cardinalTicks: !activeAim.zoneAnchor,
           })
-          drawPixelTag(
-            ctx,
-            drag.zoneAnchor.x,
-            drag.zoneAnchor.y - drag.zoneAnchor.radiusPx - 4,
-            drag.zoneAnchor.label,
-            '#ffe875',
-            '#ffd24c',
-          )
-        }
 
-        // Subtle 4x4 pixel-stipple throw-range field around the Hero Commander
-        drawPixelDitherDisc(ctx, throwInfo.originX, throwInfo.originY, throwInfo.rangePx, auraColor, 4, 2)
+          // Compact pixel-boxed modifier badge on the top rim of the Hero's summon ring
+          const rimTag = activeAim.zoneAnchor
+            ? null
+            : throwInfo.isOrbitalLoft
+              ? throwInfo.onHighGround
+                ? 'ORBITAL LOFT + HIGH GROUND'
+                : 'ORBITAL LOFT'
+              : throwInfo.onHighGround
+                ? 'HIGH GROUND +32'
+                : null
+          if (rimTag) {
+            drawPixelTag(ctx, throwInfo.originX, throwInfo.originY - throwInfo.rangePx - 4, rimTag, ringColor, ringColor)
+          }
 
-        // Crisp Bresenham pixel-art dashed Hero throw/summon perimeter with cardinal ticks
-        drawPixelCircle(ctx, throwInfo.originX, throwInfo.originY, throwInfo.rangePx, ringColor, {
-          dashOn: 4,
-          dashOff: 4,
-          phase: marchPhase,
-          shadowColor: 'rgba(6, 8, 14, 0.78)',
-          cardinalTicks: !drag.zoneAnchor,
-        })
-
-        // Compact pixel-boxed modifier badge on the top rim of the Hero's summon ring
-        const rimTag = drag.zoneAnchor
-          ? null
-          : throwInfo.isOrbitalLoft
-            ? throwInfo.onHighGround
-              ? 'ORBITAL LOFT + HIGH GROUND'
-              : 'ORBITAL LOFT'
-            : throwInfo.onHighGround
-              ? 'HIGH GROUND +32'
-              : null
-        if (rimTag) {
-          drawPixelTag(ctx, throwInfo.originX, throwInfo.originY - throwInfo.rangePx - 4, rimTag, ringColor, ringColor)
-        }
-
-        const def = STRATAGEM_BY_ID[drag.stratagemId]
-        const isLethal = def.friendlyFire === 'lethal'
-        let clamped = clampStratagemTarget(
-          throwInfo.originX,
-          throwInfo.originY,
-          drag.worldX,
-          drag.worldY,
-          throwInfo.rangePx,
-          WORLD_W,
-          WORLD_H,
-        )
-        if (drag.zoneAnchor) {
-          const zc = clampStratagemTarget(
-            drag.zoneAnchor.x,
-            drag.zoneAnchor.y,
-            clamped.x,
-            clamped.y,
-            drag.zoneAnchor.radiusPx,
+          const def = STRATAGEM_BY_ID[activeAim.stratagemId]
+          const isLethal = def.friendlyFire === 'lethal'
+          let clamped = clampStratagemTarget(
+            throwInfo.originX,
+            throwInfo.originY,
+            activeAim.worldX,
+            activeAim.worldY,
+            throwInfo.rangePx,
             WORLD_W,
             WORLD_H,
           )
-          clamped = { x: zc.x, y: zc.y, clamped: clamped.clamped || zc.clamped, distPx: clamped.distPx }
-        }
-        const targetX = clamped.x
-        const targetY = clamped.y
+          if (activeAim.zoneAnchor) {
+            const zc = clampStratagemTarget(
+              activeAim.zoneAnchor.x,
+              activeAim.zoneAnchor.y,
+              clamped.x,
+              clamped.y,
+              activeAim.zoneAnchor.radiusPx,
+              WORLD_W,
+              WORLD_H,
+            )
+            clamped = { x: zc.x, y: zc.y, clamped: clamped.clamped || zc.clamped, distPx: clamped.distPx }
+          }
+          const targetX = clamped.x
+          const targetY = clamped.y
+          const targetExplored =
+            isWorldPxExplored(st, activeAim.worldX, activeAim.worldY) && isWorldPxExplored(st, targetX, targetY)
 
-        // Stepped pixel-art parabolic beacon-throw arc from Hero Commander -> clamped drop point
-        const midX = (throwInfo.originX + targetX) / 2
-        const arcLift = Math.min(34, 10 + Math.hypot(targetX - throwInfo.originX, targetY - throwInfo.originY) * 0.16)
-        const midY = (throwInfo.originY + targetY) / 2 - arcLift
-        drawPixelParabola(
-          ctx,
-          throwInfo.originX,
-          throwInfo.originY - 4,
-          midX,
-          midY,
-          targetX,
-          targetY,
-          isLethal ? '#ff606e' : ringColor,
-          'rgba(6, 8, 14, 0.78)',
-          arcPhase,
-        )
+          cursorAction = !targetExplored
+            ? 'invalid'
+            : isLethal || def.category === 'orbital'
+              ? 'attack'
+              : 'ability'
 
-        // Pixel-dashed overflow tether when dragging past the Hero's throw ring
-        if (clamped.clamped) {
-          drawPixelDashedLine(ctx, targetX, targetY, drag.worldX, drag.worldY, 'rgba(255, 210, 76, 0.65)', 2, 3, marchPhase)
-        }
-
-        const allyInBlast =
-          st.friendlyFireEnabled &&
-          isLethal &&
-          st.units.some(
-            (u) =>
-              u.team === 'ally' &&
-              Math.hypot(u.xFx / 256 - targetX, u.yFx / 256 - targetY) <= def.radiusPx + 4,
+          // Stepped pixel-art parabolic beacon-throw arc from Hero Commander -> clamped drop point
+          const midX = (throwInfo.originX + targetX) / 2
+          const arcLift = Math.min(34, 10 + Math.hypot(targetX - throwInfo.originX, targetY - throwInfo.originY) * 0.16)
+          const midY = (throwInfo.originY + targetY) / 2 - arcLift
+          drawPixelParabola(
+            ctx,
+            throwInfo.originX,
+            throwInfo.originY - 4,
+            midX,
+            midY,
+            targetX,
+            targetY,
+            !targetExplored ? '#ff3b52' : isLethal ? '#ff606e' : ringColor,
+            'rgba(6, 8, 14, 0.78)',
+            arcPhase,
           )
-        const blastColor = isLethal ? '#ff5464' : def.accentColor
-        const blastFill = isLethal ? 'rgba(255, 70, 85, 0.34)' : 'rgba(86, 224, 255, 0.28)'
 
-        // 2x2 pixel-dithered blast/drop zone + Bresenham dashed perimeter + pixel reticle
-        drawPixelDitherDisc(ctx, targetX, targetY, def.radiusPx, blastFill, 2, 1)
-        drawPixelCircle(ctx, targetX, targetY, def.radiusPx, blastColor, {
-          dashOn: 3,
-          dashOff: 3,
-          phase: -marchPhase,
-          shadowColor: 'rgba(6, 8, 14, 0.85)',
-        })
-        drawPixelReticle(ctx, targetX, targetY, blastColor, Math.min(6, Math.max(4, Math.round(def.radiusPx * 0.22))))
+          // Pixel-dashed overflow tether when dragging past the Hero's throw ring
+          if (clamped.clamped) {
+            drawPixelDashedLine(
+              ctx,
+              targetX,
+              targetY,
+              activeAim.worldX,
+              activeAim.worldY,
+              'rgba(255, 210, 76, 0.65)',
+              2,
+              3,
+              marchPhase,
+            )
+          }
 
-        if (allyInBlast) {
-          drawPixelTag(ctx, targetX, targetY - def.radiusPx - 4, '! ALLY IN BLAST !', '#ff8a94', '#ff4d5a', 'rgba(48, 6, 12, 0.92)')
-        } else if (clamped.clamped) {
-          drawPixelTag(ctx, targetX, targetY - def.radiusPx - 4, 'MAX RANGE', '#ffd24c', '#ffd24c')
+          if (!targetExplored) {
+            // Unexplored Fog of War block reticle + pixel X
+            drawPixelCircle(ctx, targetX, targetY, Math.min(20, def.radiusPx), '#ff3b52', {
+              dashOn: 2,
+              dashOff: 2,
+              phase: marchPhase,
+              shadowColor: 'rgba(6, 8, 14, 0.9)',
+            })
+            drawPixelLine(ctx, targetX - 5, targetY - 5, targetX + 5, targetY + 5, '#ff3b52', 2)
+            drawPixelLine(ctx, targetX + 5, targetY - 5, targetX - 5, targetY + 5, '#ff3b52', 2)
+            drawPixelTag(
+              ctx,
+              targetX,
+              targetY - Math.min(20, def.radiusPx) - 5,
+              'UNEXPLORED — SCOUT FIRST',
+              '#ffb3bc',
+              '#ff3b52',
+              'rgba(48, 6, 14, 0.94)',
+            )
+          } else {
+            const allyInBlast =
+              st.friendlyFireEnabled &&
+              isLethal &&
+              st.units.some(
+                (u) =>
+                  u.team === 'ally' &&
+                  Math.hypot(u.xFx / 256 - targetX, u.yFx / 256 - targetY) <= def.radiusPx + 4,
+              )
+            const blastColor = isLethal ? '#ff5464' : def.accentColor
+            const blastFill = isLethal ? 'rgba(255, 70, 85, 0.34)' : 'rgba(86, 224, 255, 0.28)'
+
+            // 2x2 pixel-dithered blast/drop zone + Bresenham dashed perimeter + pixel reticle
+            drawPixelDitherDisc(ctx, targetX, targetY, def.radiusPx, blastFill, 2, 1)
+            drawPixelCircle(ctx, targetX, targetY, def.radiusPx, blastColor, {
+              dashOn: 3,
+              dashOff: 3,
+              phase: -marchPhase,
+              shadowColor: 'rgba(6, 8, 14, 0.85)',
+            })
+            drawPixelReticle(ctx, targetX, targetY, blastColor, Math.min(6, Math.max(4, Math.round(def.radiusPx * 0.22))))
+
+            if (allyInBlast) {
+              drawPixelTag(
+                ctx,
+                targetX,
+                targetY - def.radiusPx - 4,
+                '! ALLY IN BLAST !',
+                '#ff8a94',
+                '#ff4d5a',
+                'rgba(48, 6, 12, 0.92)',
+              )
+            } else if (clamped.clamped) {
+              drawPixelTag(ctx, targetX, targetY - def.radiusPx - 4, 'MAX RANGE', '#ffd24c', '#ffd24c')
+            }
+          }
+        } else if (hoverPt) {
+          const hx = hoverPt.x
+          const hy = hoverPt.y
+          const hoverExplored = isWorldPxExplored(st, hx, hy)
+          let hoverPoiLabel: string | null = null
+          if (hoverExplored) {
+            if (!st.refineryOverclocked && Math.hypot(hx - sector.refineryPad.x, hy - sector.refineryPad.y) <= 22) {
+              hoverPoiLabel = 'REFINERY TERMINAL'
+            } else if (!st.seafUnlocked && Math.hypot(hx - sector.seafBattery.x, hy - sector.seafBattery.y) <= 22) {
+              hoverPoiLabel = 'SEAF TERMINAL'
+            } else if (
+              st.phase === 'extracting' &&
+              !st.extractionArmed &&
+              Math.hypot(hx - sector.extractionPad.x, hy - sector.extractionPad.y) <= 24
+            ) {
+              hoverPoiLabel = 'EXTRACTION BEACON'
+            } else {
+              for (const s of st.structures) {
+                if (s.destroyed) continue
+                if (s.kind === 'watchtower' && s.team !== 'ally' && Math.hypot(hx - s.x, hy - s.y) <= 18) {
+                  hoverPoiLabel = 'RADAR TERMINAL'
+                  break
+                }
+                if (s.kind === 'medpad' && s.atkCd <= 0 && Math.hypot(hx - s.x, hy - s.y) <= 18) {
+                  hoverPoiLabel = 'MED-BAY TERMINAL'
+                  break
+                }
+                if (s.kind === 'monolith' && Math.hypot(hx - s.x, hy - s.y) <= 22) {
+                  hoverPoiLabel = 'HELLBOMB SITE'
+                  break
+                }
+              }
+            }
+          }
+
+          if (hoverPoiLabel) {
+            cursorAction = 'terminal'
+            drawPixelTag(ctx, hx, hy - 14, hoverPoiLabel, '#fff2b2', '#ffd24c', 'rgba(28, 20, 6, 0.92)')
+          } else if (hoverExplored && !p0Hero?.isAir && !isSectorWalkable(sector, hx, hy)) {
+            cursorAction = 'invalid'
+          } else {
+            cursorAction = 'move'
+          }
+        } else {
+          cursorAction = 'move'
         }
+      }
+
+      // Apply crisp 2x native pixel-art desktop cursor matching the live click action!
+      if (lastCursorActionRef.current !== cursorAction) {
+        lastCursorActionRef.current = cursorAction
+        canvas.dataset.cursorAction = cursorAction
+        const cursorSpec: Record<
+          DesktopCursorAction,
+          { readonly path: string; readonly w: number; readonly h: number; readonly hx: number; readonly hy: number; readonly fb: string }
+        > = {
+          default: { path: 'cursors/cursor-default.png', w: 12, h: 12, hx: 1, hy: 1, fb: 'default' },
+          move: { path: 'cursors/cursor-move.png', w: 12, h: 10, hx: 6, hy: 5, fb: 'pointer' },
+          attack: { path: 'cursors/cursor-attack.png', w: 12, h: 10, hx: 6, hy: 5, fb: 'crosshair' },
+          ability: { path: 'cursors/cursor-ability.png', w: 12, h: 10, hx: 6, hy: 5, fb: 'crosshair' },
+          terminal: { path: 'cursors/cursor-repair.png', w: 12, h: 10, hx: 6, hy: 5, fb: 'pointer' },
+          invalid: { path: 'cursors/cursor-invalid.png', w: 10, h: 10, hx: 5, hy: 5, fb: 'not-allowed' },
+        }
+        const cs = cursorSpec[cursorAction]
+        canvas.style.cursor = buildPixelCursorCss(cs.path, mui.get(cs.path), cs.w, cs.h, cs.hx, cs.hy, cs.fb, 2)
       }
 
       ctx.restore()
@@ -1220,6 +1366,16 @@ export function BattleCanvas({
     raf = requestAnimationFrame(render)
     return () => cancelAnimationFrame(raf)
   }, [biome, catalog, sector, stateRef, cameraRef, canvasRefOut])
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === 'touch') return
+    const pt = screenToWorldRef.current(e.clientX, e.clientY)
+    hoverWorldRef.current = pt
+  }
+
+  const handlePointerLeave = () => {
+    hoverWorldRef.current = null
+  }
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const pt = screenToWorldRef.current(e.clientX, e.clientY)
@@ -1232,6 +1388,8 @@ export function BattleCanvas({
     <canvas
       ref={localCanvasRef}
       className="battle-canvas"
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
       onPointerDown={handlePointerDown}
     />
   )
