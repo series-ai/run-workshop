@@ -118,10 +118,14 @@ def build_palette_material() -> bpy.types.Material:
     mix_ao = nt.nodes.new('ShaderNodeMix')
     mix_ao.data_type = 'RGBA'
     mix_ao.blend_type = 'MULTIPLY'
-    mix_ao.inputs['Factor'].default_value = 0.28
-    links(mul.outputs['Vector'], mix_ao.inputs['A'])
-    links(ao.outputs['AO'], mix_ao.inputs['B'])
-    links(mix_ao.outputs['Result'], bsdf.inputs['Base Color'])
+    mix_factor = next(s for s in mix_ao.inputs if s.identifier == 'Factor_Float')
+    mix_a = next(s for s in mix_ao.inputs if s.identifier == 'A_Color')
+    mix_b = next(s for s in mix_ao.inputs if s.identifier == 'B_Color')
+    mix_result = next(s for s in mix_ao.outputs if s.identifier == 'Result_Color')
+    mix_factor.default_value = 0.28
+    links(mul.outputs['Vector'], mix_a)
+    links(ao.outputs['AO'], mix_b)
+    links(mix_result, bsdf.inputs['Base Color'])
 
     # Emissive glow when v >= 0.90 (flares, generator gauges, pipe bomb LEDs, turret sensors, burn embers)
     is_emissive = nt.nodes.new('ShaderNodeMath')
