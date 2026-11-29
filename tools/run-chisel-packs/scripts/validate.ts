@@ -3,8 +3,9 @@ import { join, relative } from 'node:path'
 import { AnimationMixer, Euler, Matrix4, Mesh, Quaternion, SkinnedMesh, Vector3, type Object3D } from 'three'
 import { z } from 'zod'
 import { BUDGETS, propTierForBounds } from '../contracts/budgets'
-import { buildManifestSchema, type AvatarPartEntry, type AvatarProportions, type CharacterPreset, type HeldItemEntry, type PackCatalog } from '../contracts/catalog'
+import { buildManifestSchema, type AvatarPartEntry, type AvatarProportions, type CharacterPreset, type HeldItemEntry, type PackCatalog, type WorldPropEntry } from '../contracts/catalog'
 import { propPaletteFor } from '../contracts/colorDirection'
+import { fragmentedStructureDefSchema } from '../contracts/destructible'
 import { leavesFor, POLY_PACK_KEYS } from '../contracts/packs'
 import { PALETTE_REGION_U } from '../contracts/palette'
 import { armThicknessFactorFor, heldSocketOffsetFor, isArmShieldHeldItem } from '../contracts/proportions'
@@ -1641,7 +1642,17 @@ async function assertHeldBodyCollisionFree(
         set.add('Sword_Attack')
       } else if (heldId === 'held_torch') {
         set.add('Idle_Torch_Loop')
-      } else if (heldId === 'held_rifle' || heldId === 'held_sniper_rifle' || heldId === 'held_bazooka' || heldId === 'held_cyber_plasma_rifle') {
+      } else if (
+        heldId === 'held_rifle'
+        || heldId === 'held_sniper_rifle'
+        || heldId === 'held_bazooka'
+        || heldId === 'held_cyber_plasma_rifle'
+        || heldId === 'held_repeating_crossbow'
+        || heldId === 'held_heavy_arbalest'
+        || heldId === 'held_handgonne'
+        || heldId === 'held_blunderbuss'
+        || heldId === 'held_siege_hand_mortar'
+      ) {
         set.add('Idle_Loop')
         set.add('Walk_Loop')
         set.add('Ranged_2H_Aiming')
@@ -1654,6 +1665,7 @@ async function assertHeldBodyCollisionFree(
         heldId === 'held_smg'
         || heldId === 'held_smart_smg'
         || heldId === 'held_pistol'
+        || heldId === 'held_pistol_crossbow'
         || heldId === 'held_sim_flashlight'
         || heldId === 'held_cyber_energy_pistol'
         || heldId === 'held_cyber_med_injector'
@@ -2215,6 +2227,98 @@ async function assertNeckHeadAlignment(
   }
 }
 
+function assertDestructibleProp(glb: ParsedGlb, prop: WorldPropEntry, leafDir: string): void {
+  if (!prop.fragmentsMetadataPath) {
+    throw new Error(`Destructible prop "${prop.id}" is missing fragmentsMetadataPath`)
+  }
+  const metaPath = join(leafDir, prop.fragmentsMetadataPath)
+  if (!existsSync(metaPath)) {
+    throw new Error(`Destructible prop "${prop.id}" missing sibling metadata file ${metaPath}`)
+  }
+  const def = fragmentedStructureDefSchema.parse(JSON.parse(readFileSync(metaPath, 'utf8')))
+  if (def.id !== prop.id || def.pack !== prop.pack || def.glbPath !== prop.relativePath) {
+    throw new Error(`Destructible "${prop.id}" metadata identity mismatch in ${metaPath}`)
+  }
+  if (prop.fragmentCount !== undefined && prop.fragmentCount !== def.fragmentCount) {
+    throw new Error(`Destructible "${prop.id}" catalog fragmentCount (${prop.fragmentCount}) != metadata (${def.fragmentCount})`)
+  }
+  if ((glb.doc.materials?.length ?? 0) !== 1) {
+    throw new Error(`Destructible "${prop.id}" must use exactly 1 material (got ${glb.doc.materials?.length ?? 0})`)
+  }
+  const skin = glb.doc.skins?.[0]
+  if (!skin) throw new Error(`Destructible "${prop.id}" is missing glTF skin`)
+  const expectedJointNames = ['root', ...def.fragments.map((f) => f.boneName)]
+  const actualJointNames = skin.joints.map((ni) => glb.doc.nodes?.[ni]?.name ?? '')
+  if (
+    actualJointNames.length !== expectedJointNames.length ||
+    actualJointNames.some((name, idx) => name !== expectedJointNames[idx])
+  ) {
+    throw new Error(
+      `Destructible "${prop.id}" skin joints mismatch: expected [${expectedJointNames.join(', ')}], got [${actualJointNames.join(', ')}]`,
+    )
+  }
+  const node = glb.doc.nodes?.find((n) => n.name === prop.nodeName)
+  if (!node || node.mesh === undefined) throw new Error(`Destructible "${prop.id}" missing mesh node`)
+  const mesh = glb.doc.meshes?.[node.mesh]
+  if (!mesh || mesh.primitives.length !== 1) {
+    throw new Error(`Destructible "${prop.id}" must have exactly 1 primitive (1 draw call)`)
+  }
+  const prim = mesh.primitives[0]!
+  const positions = readAccessor(glb, prim.attributes.POSITION!)
+  const joints = readAccessor(glb, prim.attributes.JOINTS_0!)
+  const weights = readAccessor(glb, prim.attributes.WEIGHTS_0!)
+  const mins = new Map<number, [number, number, number]>()
+  const maxs = new Map<number, [number, number, number]>()
+  const counts = new Map<number, number>()
+
+  for (let i = 0; i < positions.length; i++) {
+    const pos = positions[i]!
+    const j = joints[i]!
+    const w = weights[i]!
+    let primaryBone = -1
+    for (let slot = 0; slot < 4; slot++) {
+      const ws = w[slot]!
+      if (ws > 1e-4) {
+        if (Math.abs(ws - 1.0) > 1e-4 || primaryBone !== -1) {
+          throw new Error(`Destructible "${prop.id}" vertex ${i} is not rigid-weighted (1.0) to a single fragment bone`)
+        }
+        primaryBone = j[slot]!
+      }
+    }
+    if (primaryBone < 1 || primaryBone > def.fragmentCount) {
+      throw new Error(`Destructible "${prop.id}" vertex ${i} weighted to invalid boneIndex ${primaryBone}`)
+    }
+    counts.set(primaryBone, (counts.get(primaryBone) ?? 0) + 1)
+    let lo = mins.get(primaryBone)
+    let hi = maxs.get(primaryBone)
+    if (!lo || !hi) {
+      lo = [pos[0]!, pos[1]!, pos[2]!]
+      hi = [pos[0]!, pos[1]!, pos[2]!]
+      mins.set(primaryBone, lo)
+      maxs.set(primaryBone, hi)
+    } else {
+      for (const a of [0, 1, 2] as const) {
+        if (pos[a]! < lo[a]!) lo[a] = pos[a]!
+        if (pos[a]! > hi[a]!) hi[a] = pos[a]!
+      }
+    }
+  }
+
+  for (const frag of def.fragments) {
+    const vCount = counts.get(frag.boneIndex) ?? 0
+    if (vCount < 3) {
+      throw new Error(`Destructible "${prop.id}" fragment ${frag.boneName} has fewer than 3 vertices (${vCount})`)
+    }
+    const lo = mins.get(frag.boneIndex)!
+    const hi = maxs.get(frag.boneIndex)!
+    for (const a of [0, 1, 2] as const) {
+      if (Math.abs(lo[a]! - frag.aabb.min[a]!) > 0.002 || Math.abs(hi[a]! - frag.aabb.max[a]!) > 0.002) {
+        throw new Error(`Destructible "${prop.id}" fragment ${frag.boneName} AABB axis ${a} differs from GLB geometry`)
+      }
+    }
+  }
+}
+
 function assertRigSkeleton(glb: ParsedGlb, fileLabel: string, rigId: RigId): void {
   const expected = RIG_SPECS[rigId].joints
   const skins = glb.doc.skins ?? []
@@ -2404,20 +2508,26 @@ async function main(): Promise<void> {
       totalModels++
       const glb = loadCached(prop.leaf, prop.relativePath)
       const isAnimated = Boolean(prop.clips && prop.clips.length > 0)
-      const jointCount = isAnimated ? (glb.doc.skins?.[0]?.joints.length ?? 0) : 0
-      if (isAnimated && jointCount === 0) {
-        throw new Error(`Animated prop "${prop.id}" has no glTF skin`)
+      const isDestructible = Boolean(prop.isDestructible)
+      const isSkinned = isAnimated || isDestructible
+      const jointCount = isSkinned ? (glb.doc.skins?.[0]?.joints.length ?? 0) : 0
+      if (isSkinned && jointCount === 0) {
+        throw new Error(`Skinned prop "${prop.id}" has no glTF skin`)
       }
-      assertFiniteWeightsAndPositions(glb, prop.nodeName, isAnimated, jointCount)
+      assertFiniteWeightsAndPositions(glb, prop.nodeName, isSkinned, jointCount)
       const node = glb.doc.nodes!.find((n) => n.name === prop.nodeName)!
       assertPropColors(glb, prop.nodeName, propPaletteFor(prop.pack, prop.id))
       assertPropScale(glb, prop)
+      const leafDir = join(STAGE_DIR, leavesFor(cat.pack).find((l) => l.kind === prop.leaf)!.id)
+      if (isDestructible) {
+        assertDestructibleProp(glb, prop, leafDir)
+      }
       const tris = nodeTriangleCount(glb, node)
       const propBudget = propTierForBounds(prop.bounds.size)
       if (tris > propBudget.maxTriangles) {
         throw new Error(`Prop "${prop.id}" (${propBudget.tier} tier) has ${tris} tris > budget ${propBudget.maxTriangles}`)
       }
-      const bytes = statSync(join(STAGE_DIR, leavesFor(cat.pack).find((l) => l.kind === prop.leaf)!.id, prop.relativePath)).size
+      const bytes = statSync(join(leafDir, prop.relativePath)).size
       if (bytes > propBudget.maxBytes) {
         throw new Error(`Prop "${prop.id}" (${propBudget.tier} tier) is ${bytes} bytes > budget ${propBudget.maxBytes}`)
       }
@@ -2561,6 +2671,12 @@ async function main(): Promise<void> {
         'Ranged_2H_Reload',
         'Ranged_2H_Shoot',
         'Ranged_2H_Shooting',
+        'Prone_Idle_Loop',
+        'Prone_Crawl_Fwd',
+        'Downed_Idle_Loop',
+        'Drag_Ally_Loop',
+        'Bow_Draw_Hold',
+        'Bow_Shoot',
       ],
     },
     { presetId: 'medieval_knight', clips: ['A_TPose', 'Sword_Idle', 'Sword_Attack', 'Sword_Regular_A_Rec', 'Idle_Shield_Loop', 'Idle_Loop', 'Walk_Loop'] },

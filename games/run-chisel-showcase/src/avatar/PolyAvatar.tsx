@@ -516,7 +516,11 @@ export function PolyProp(props: PolyPropProps) {
 
 function LoadedProp(props: PolyPropProps & { url: string }) {
   const gltf = readGltf(props.url)
-  if (gltf.animations.length > 0) {
+  let hasSkinned = false
+  gltf.scene.traverse((obj) => {
+    if ((obj as SkinnedMesh).isSkinnedMesh) hasSkinned = true
+  })
+  if (gltf.animations.length > 0 || hasSkinned) {
     return <LoadedAnimatedProp {...props} gltf={gltf} />
   }
   return <LoadedStaticProp {...props} gltf={gltf} />

@@ -36,7 +36,7 @@ const direction = z.strictObject({
   avatar: palette,
   props: z.strictObject({
     default: palette,
-    overrides: z.record(z.string().regex(/^prop_[a-z0-9_]+$/), palettePatch),
+    overrides: z.record(z.string().regex(/^(?:prop|dest)_[a-z0-9_]+$/), palettePatch),
   }),
   stage: z.strictObject({
     look,

@@ -56,3 +56,64 @@ export const EYE_PRESETS = [
   { name: 'Amber', hex: '#8a5628' },
   { name: 'Violet', hex: '#5a4673' },
 ] as const
+
+export interface MedievalFactionPalettePreset {
+  readonly id: 'azure_silver' | 'crimson_gold'
+  readonly label: string
+  readonly avatar: PaletteColors
+  readonly banner: PaletteColors
+}
+
+/**
+ * 2-Faction medieval team palette presets built strictly on Chisel's 7 semantic UV regions:
+ * - Avatars/armor: `primary` drives surcoat/cloak/shield field, `accent` drives heraldic trim/crest,
+ *   `metal` drives forged steel plate, `secondary` drives leather belts/boots.
+ * - `prop_war_banner`: `accent` drives the waving banner cloth, `metal` drives the heraldic emblem
+ *   & fringe, while `primary` (oak pole) and `skin` (stone plinth) stay grounded.
+ */
+export const MEDIEVAL_FACTION_PALETTES: readonly MedievalFactionPalettePreset[] = [
+  {
+    id: 'azure_silver',
+    label: 'Azure Vanguard (Azure / Silver)',
+    avatar: {
+      skin: '#d8a67e',
+      hair: '#3e2d24',
+      primary: '#265394',
+      secondary: '#3c4554',
+      accent: '#d4dde8',
+      metal: '#a8b4c2',
+      eye: '#2e5d8c',
+    },
+    banner: {
+      skin: '#a39c8c',
+      hair: '#63733b',
+      primary: '#785432',
+      secondary: '#4a3628',
+      accent: '#265394',
+      metal: '#d4dde8',
+      eye: '#1f2634',
+    },
+  },
+  {
+    id: 'crimson_gold',
+    label: 'Crimson Order (Crimson / Gold)',
+    avatar: {
+      skin: '#d8a67e',
+      hair: '#2b2422',
+      primary: '#9e262b',
+      secondary: '#4e3422',
+      accent: '#e0ad38',
+      metal: '#949ca6',
+      eye: '#63462c',
+    },
+    banner: {
+      skin: '#a39c8c',
+      hair: '#63733b',
+      primary: '#785432',
+      secondary: '#4a3628',
+      accent: '#9e262b',
+      metal: '#e0ad38',
+      eye: '#1f2634',
+    },
+  },
+] as const

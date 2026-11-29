@@ -709,6 +709,30 @@
     {
       "name": "Ranged_2H_Shooting",
       "duration": 1.0667
+    },
+    {
+      "name": "Prone_Idle_Loop",
+      "duration": 2.0
+    },
+    {
+      "name": "Prone_Crawl_Fwd",
+      "duration": 1.6
+    },
+    {
+      "name": "Downed_Idle_Loop",
+      "duration": 2.0
+    },
+    {
+      "name": "Drag_Ally_Loop",
+      "duration": 1.4
+    },
+    {
+      "name": "Bow_Draw_Hold",
+      "duration": 1.6
+    },
+    {
+      "name": "Bow_Shoot",
+      "duration": 1.1
     }
   ]
 }

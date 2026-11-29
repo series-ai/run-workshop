@@ -93,7 +93,13 @@
     "Ranged_2H_Aiming",
     "Ranged_2H_Reload",
     "Ranged_2H_Shoot",
-    "Ranged_2H_Shooting"
+    "Ranged_2H_Shooting",
+    "Prone_Idle_Loop",
+    "Prone_Crawl_Fwd",
+    "Downed_Idle_Loop",
+    "Drag_Ally_Loop",
+    "Bow_Draw_Hold",
+    "Bow_Shoot"
   ],
   "parts": [
     {

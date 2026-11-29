@@ -1634,25 +1634,32 @@ ANIMATED_PROPS = {
 
 def build_extra_props_for_pack(pack, world_dir):
     from collectibles import COLLECTIBLES_BY_PACK
+    from destructible_kit import build_destructible_prop
+    from medieval_shooter_gear import MEDIEVAL_SHOOTER_PROPS
+    from props_destructibles_medieval import MEDIEVAL_DESTRUCTIBLE_PROPS
     from props_level_cyberpunk import CYBERPUNK_LEVEL_ANIMATED, CYBERPUNK_LEVEL_STATIC
     from props_level_medieval import MEDIEVAL_LEVEL_ANIMATED, MEDIEVAL_LEVEL_STATIC
     from props_level_monsters import MONSTERS_LEVEL_ANIMATED, MONSTERS_LEVEL_STATIC
     from props_level_sim import SIM_LEVEL_ANIMATED, SIM_LEVEL_STATIC
     from props_level_ww2 import WW2_LEVEL_ANIMATED, WW2_LEVEL_STATIC
+    from props_siege_rigged_medieval import MEDIEVAL_SIEGE_RIGGED
 
     level_static = {
-        'medieval': MEDIEVAL_LEVEL_STATIC,
+        'medieval': [*MEDIEVAL_LEVEL_STATIC, *MEDIEVAL_SHOOTER_PROPS],
         'ww2': WW2_LEVEL_STATIC,
         'sim': SIM_LEVEL_STATIC,
         'cyberpunk': CYBERPUNK_LEVEL_STATIC,
         'monsters': MONSTERS_LEVEL_STATIC,
     }
     level_animated = {
-        'medieval': MEDIEVAL_LEVEL_ANIMATED,
+        'medieval': [*MEDIEVAL_LEVEL_ANIMATED, *MEDIEVAL_SIEGE_RIGGED],
         'ww2': WW2_LEVEL_ANIMATED,
         'sim': SIM_LEVEL_ANIMATED,
         'cyberpunk': CYBERPUNK_LEVEL_ANIMATED,
         'monsters': MONSTERS_LEVEL_ANIMATED,
+    }
+    destructibles = {
+        'medieval': MEDIEVAL_DESTRUCTIBLE_PROPS,
     }
 
     collectibles = COLLECTIBLES_BY_PACK.get(pack)
@@ -1662,4 +1669,6 @@ def build_extra_props_for_pack(pack, world_dir):
         entries.append(build_static_prop(pack, world_dir, builder, label))
     for builder, clips_builder, label in [*ANIMATED_PROPS.get(pack, ()), *level_animated.get(pack, ())]:
         entries.append(build_animated_prop(pack, world_dir, builder, clips_builder, label))
+    for builder, label in destructibles.get(pack, ()):
+        entries.append(build_destructible_prop(pack, world_dir, builder, label))
     return entries

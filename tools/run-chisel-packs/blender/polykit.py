@@ -2269,7 +2269,7 @@ def prop_budget_for_bounds(bounds):
     return 'hero', tiers['hero']
 
 
-def prop_entry(mesh, pack, label, path, size, clips=None):
+def prop_entry(mesh, pack, label, path, size, clips=None, *, is_destructible=False, fragment_count=None, fragments_metadata_path=None):
     bounds = mesh.bounds()
     tier, budget = prop_budget_for_bounds(bounds)
     if mesh.triangles > budget['maxTriangles']:
@@ -2289,6 +2289,12 @@ def prop_entry(mesh, pack, label, path, size, clips=None):
              'label': label, 'triangles': mesh.triangles, 'bounds': bounds}
     if clips:
         entry['clips'] = list(clips)
+    if is_destructible:
+        entry['isDestructible'] = True
+    if fragment_count is not None:
+        entry['fragmentCount'] = int(fragment_count)
+    if fragments_metadata_path:
+        entry['fragmentsMetadataPath'] = fragments_metadata_path
     return entry
 
 
