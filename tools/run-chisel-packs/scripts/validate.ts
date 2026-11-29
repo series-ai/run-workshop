@@ -2813,14 +2813,15 @@ function assertRiggedSiegeProp(glb: ParsedGlb, prop: WorldPropEntry): void {
         }
       }
       if (check.requireScaleHide && check.path === 'scale') {
-        // Ordered 3-axis projectile release handoff: visible at start (>=0.95) -> all 3 axes hidden mid-clip (<=0.01) -> visible at reload (>=0.95)
-        const startMin = Math.min(first[0]!, first[1]!, first[2]!)
+        // Ordered 3-axis projectile release handoff using absolute scale magnitude:
+        // visible at start (>=0.95) -> all 3 axes hidden mid-clip (<=0.01) -> visible at reload (>=0.95)
+        const startMin = Math.min(Math.abs(first[0]!), Math.abs(first[1]!), Math.abs(first[2]!))
         const last = vals[vals.length - 1]!
-        const endMin = Math.min(last[0]!, last[1]!, last[2]!)
+        const endMin = Math.min(Math.abs(last[0]!), Math.abs(last[1]!), Math.abs(last[2]!))
         let hasFullMidHide = false
         for (let k = 1; k < vals.length - 1; k++) {
           const cur = vals[k]!
-          if (Math.max(cur[0]!, cur[1]!, cur[2]!) <= 0.01) {
+          if (Math.max(Math.abs(cur[0]!), Math.abs(cur[1]!), Math.abs(cur[2]!)) <= 0.01) {
             hasFullMidHide = true
             break
           }

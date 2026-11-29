@@ -65,9 +65,10 @@ def _point_to_tris_min_sq(points: np.ndarray, tri_v0: np.ndarray, tri_v1: np.nda
         vb = d5 * d2 - d1 * d6
         va = d3 * d6 - d5 * d4
 
-        # Start with interior face projection (Voronoi region ABC)
+        # Start with interior face projection (Voronoi region ABC); denom has units m^4 so use scale-aware threshold
         denom = va + vb + vc
-        safe_denom = np.where(np.abs(denom) > 1e-12, denom, 1.0)
+        edge_scale = np.maximum(np.einsum('ij,ij->i', ab, ab) * np.einsum('ij,ij->i', ac, ac), 1e-30)
+        safe_denom = np.where(np.abs(denom) > 1e-12 * edge_scale, denom, 1.0)
         v_face = vb / safe_denom
         w_face = vc / safe_denom
         closest = tri_v0 + ab * v_face[:, None] + ac * w_face[:, None]
