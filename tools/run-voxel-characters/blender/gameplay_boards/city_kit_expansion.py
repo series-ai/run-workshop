@@ -44,7 +44,8 @@ def modular_boarded_window_wall():
     box(18, 2, 6, STONE, y=24, sculpt=shape)
     for side in (-9, 9):
         box(2, 16, 6, STONE, x=side, y=9, sculpt=shape)
-    box(14, 3, 1, GLASS, y=19, z=0, sculpt=shape)
+    # Recessed remaining upper glass pane seated directly into both stone jambs and top header
+    shape.box((-8, 7), (19, 23), (0, 0), GLASS)
     # Crossed timber boarding planks
     for y in (11, 16, 21):
         box(20, 2, 1, WOOD, y=y, z=3, sculpt=shape)
@@ -55,17 +56,24 @@ def modular_boarded_window_wall():
 
 
 def modular_reinforced_door_wall():
-    """Snap-ready 4.0 m x 3.0 m entry wall with steel jambs and reinforced timber door."""
+    """Snap-ready 4.0 m x 3.0 m entry wall with exterior storm hood, steel jambs, and interior open hinged door."""
     shape = modular_brick_wall()
     shape.cut(span(14), (0, 23), (-4, 4))
-    for side in (-8, 8):
-        box(2, 24, 6, METAL, x=side, y=0, sculpt=shape)
-    box(18, 2, 6, METAL, y=23, sculpt=shape)
-    # Recessed reinforced door leaf (left side partially open for clear read)
-    box(9, 22, 2, WOOD, x=-2, y=0, z=-1, sculpt=shape)
+    # Heavy welded steel door jambs + header lintel flush with brick plinth (-3..+2) so y=0..1 clears adjacent floor slab
+    shape.box((-9, -8), (0, 23), (-3, 2), METAL)
+    shape.box((7, 8), (0, 23), (-3, 2), METAL)
+    shape.box((-9, 8), (23, 24), (-3, 2), METAL)
+    # Exterior (-Z) corrugated storm awning, steel gusset brackets, and entry threshold step (z=-5..-3)
+    shape.box((-10, 9), (25, 26), (-4, -3), RUST)
+    shape.box((-10, 9), (24, 25), (-5, -4), METAL)
+    for sx in (-9, 8):
+        shape.box((sx, sx), (21, 24), (-4, -3), DARK)
+    shape.box((-8, 7), (0, 1), (-5, -3), STONE)
+    # Interior (+Z) full reinforced timber door leaf swung open against inner wall (y>=2 clears 0.2 m floor slab)
+    shape.box((-19, -7), (2, 22), (4, 5), WOOD)
     for y in (5, 12, 19):
-        box(9, 2, 3, METAL, x=-2, y=y, z=-1, sculpt=shape)
-    box(2, 2, 3, MARK, x=1, y=11, z=0, sculpt=shape)
+        shape.box((-19, -8), (y, y + 1), (2, 5), METAL)        # Steel strap hinges welded into x=-9..-8 jamb
+    shape.box((-18, -17), (10, 12), (5, 5), MARK)              # Brass lever handle near free edge
     return shape
 
 
@@ -133,36 +141,38 @@ def scrap_fortification_gate():
 
 
 def watchtower_deck():
-    """3.2 m x 4.8 m braced timber-and-steel outpost watchtower with parapet and searchlight."""
+    """3.2 m x 5.4 m braced timber-and-steel watchtower with connected cross-braces, 2.1 m standing headroom, and searchlight."""
     shape = Sculpt()
+    # Continuous corner posts from ground (y=0) up to canopy roof (y=52)
     for x in (-13, 13):
         for z in (-13, 13):
-            box(3, 34, 3, WOOD, x=x, y=0, z=z, sculpt=shape)
-    # Cross bracing
-    for step in range(10):
-        y = 3 + step * 3
-        x = -11 + step * 2
-        box(3, 2, 2, WOOD, x=x, y=y, z=13, sculpt=shape)
-        box(3, 2, 2, WOOD, x=-x, y=y, z=-13, sculpt=shape)
-    # Access ladder on -X face
+            box(3, 52, 3, WOOD, x=x, y=0, z=z, sculpt=shape)
+    # Continuous 6-face-connected diagonal cross bracing spanning between x=-13 and x=+13 posts
+    for step in range(13):
+        y = 2 + step * 2
+        x = -12 + step * 2
+        box(3, 3, 2, WOOD, x=x, y=y, z=13, sculpt=shape)
+        box(3, 3, 2, WOOD, x=-x, y=y, z=-13, sculpt=shape)
+    # Access ladder on -X face solidly anchored to deck and rungs
     for z in (-4, 4):
-        box(2, 34, 2, METAL, x=-15, y=0, z=z, sculpt=shape)
-    for y in range(3, 33, 4):
+        box(2, 31, 2, METAL, x=-15, y=0, z=z, sculpt=shape)
+    for y in range(3, 31, 4):
         box(2, 1, 9, METAL, x=-15, y=y, sculpt=shape)
-    # Platform deck + armored parapet walls
-    box(32, 3, 32, WOOD, y=32, sculpt=shape)
+    # Platform deck at y=28..30 (2.8 m elevation) + 1.0 m waist-high armored parapet (y=31..40)
+    box(32, 3, 32, WOOD, y=28, sculpt=shape)
     for z in (-15, 15):
-        box(32, 11, 2, RUST, y=35, z=z, sculpt=shape)
+        box(32, 10, 2, RUST, y=31, z=z, sculpt=shape)
     for x in (-15, 15):
-        box(2, 11, 28, METAL, x=x, y=35, sculpt=shape)
-    shape.cut((-16, -13), (35, 45), (-5, 5))               # Ladder hatch opening
-    # Corner canopy roof + searchlight
-    for x in (-14, 14):
-        for z in (-14, 14):
-            box(2, 14, 2, DARK, x=x, y=35, z=z, sculpt=shape)
-    box(34, 2, 34, DARK, y=47, sculpt=shape)
-    box(6, 4, 4, METAL, x=8, y=45, z=15, sculpt=shape)
-    box(4, 3, 1, GLOW, x=8, y=45, z=17, sculpt=shape)
+        box(2, 10, 28, METAL, x=x, y=31, sculpt=shape)
+    shape.cut((-16, -13), (31, 40), (-5, 5))                  # Open ladder hatchway
+    # Upper corner steel reinforcements + high canopy roof at y=52..53 (2.1 m clear standing headroom + 1.1 m lookout window)
+    for x in (-13, 13):
+        for z in (-13, 13):
+            box(3, 12, 3, DARK, x=x, y=40, z=z, sculpt=shape)
+    box(34, 2, 34, DARK, y=52, sculpt=shape)
+    # Searchlight mounted under canopy front eave
+    box(6, 4, 4, METAL, x=8, y=49, z=15, sculpt=shape)
+    box(4, 3, 1, GLOW, x=8, y=49, z=17, sculpt=shape)
     return shape
 
 
@@ -182,16 +192,26 @@ def sandbag_emplacement():
 
 
 def razor_wire_roadblock():
-    """Crossed steel Czech hedgehogs wrapped with coiled razor wire."""
+    """Crossed steel Czech hedgehogs wrapped with continuous 6-face-connected coiled razor wire."""
     shape = Sculpt()
     for cx in (-12, 0, 12):
         for step in range(9):
             box(2, 2, 2, DARK, x=cx - 4 + step, y=step, z=-4 + step, sculpt=shape)
             box(2, 2, 2, DARK, x=cx + 4 - step, y=step, z=-4 + step, sculpt=shape)
             box(2, 2, 2, METAL, x=cx, y=step, z=4 - step, sculpt=shape)
-    for x in range(-18, 19, 3):
-        box(2, 2, 2, METAL, x=x, y=6 + (x % 3), z=4 if x % 2 else -4, sculpt=shape)
-        box(2, 2, 2, METAL, x=x, y=9 - (x % 2), z=0, sculpt=shape)
+    # Continuous steel spine cable + coiled concertina loops anchored across all three hedgehogs
+    shape.box((-17, 17), (5, 6), (-1, 0), DARK)
+    coil_ring = ((5, -4), (6, -3), (8, -2), (9, 0), (8, 2), (6, 3), (5, 4), (4, 2), (4, -2))
+    prev = None
+    for idx, x in enumerate(range(-17, 18)):
+        cy, cz = coil_ring[idx % len(coil_ring)]
+        shape.box((x, x + 1), (cy, cy + 1), (cz, cz + 1), METAL)
+        if prev is not None:
+            py, pz = prev
+            y0, y1 = min(py, cy), max(py, cy) + 1
+            z0, z1 = min(pz, cz), max(pz, cz) + 1
+            shape.box((x, x), (y0, y1), (z0, z1), METAL)
+        prev = (cy, cz)
     return shape
 
 
@@ -362,40 +382,40 @@ def hazard_barrel_cluster():
 def highway_overhead_sign():
     shape = Sculpt()
     for x in (-22, 22):
-        box(3, 39, 3, METAL, x=x, y=0, sculpt=shape)
+        box(3, 43, 3, METAL, x=x, y=0, sculpt=shape)
         box(6, 4, 6, STONE, x=x, y=0, sculpt=shape)
-    box(46, 3, 3, METAL, y=35, sculpt=shape)
-    box(46, 3, 3, METAL, y=27, sculpt=shape)
-    # Green highway board with white perimeter border
-    box(38, 13, 2, GREEN, y=25, z=2, sculpt=shape)
-    box(36, 1, 1, ENAMEL, y=37, z=3, sculpt=shape)
-    box(36, 1, 1, ENAMEL, y=26, z=3, sculpt=shape)
+    box(46, 3, 3, METAL, y=39, sculpt=shape)
+    box(46, 3, 3, METAL, y=31, sculpt=shape)
+    # Green highway board raised to 2.9 m bottom clearance (clears 2.6 m loaded evacuation bus)
+    box(38, 13, 2, GREEN, y=29, z=2, sculpt=shape)
+    box(36, 1, 1, ENAMEL, y=41, z=3, sculpt=shape)
+    box(36, 1, 1, ENAMEL, y=30, z=3, sculpt=shape)
     for x in (-17, 17):
-        box(1, 12, 1, ENAMEL, x=x, y=26, z=3, sculpt=shape)
+        box(1, 12, 1, ENAMEL, x=x, y=30, z=3, sculpt=shape)
     # Crisp voxel route numeral "I-95" on the left/center
     # "I"
-    box(3, 1, 1, ENAMEL, x=-13, y=34, z=3, sculpt=shape)
-    box(1, 7, 1, ENAMEL, x=-13, y=28, z=3, sculpt=shape)
-    box(3, 1, 1, ENAMEL, x=-13, y=28, z=3, sculpt=shape)
+    box(3, 1, 1, ENAMEL, x=-13, y=38, z=3, sculpt=shape)
+    box(1, 7, 1, ENAMEL, x=-13, y=32, z=3, sculpt=shape)
+    box(3, 1, 1, ENAMEL, x=-13, y=32, z=3, sculpt=shape)
     # "-"
-    box(2, 1, 1, ENAMEL, x=-9, y=31, z=3, sculpt=shape)
+    box(2, 1, 1, ENAMEL, x=-9, y=35, z=3, sculpt=shape)
     # "9"
-    box(5, 1, 1, ENAMEL, x=-4, y=34, z=3, sculpt=shape)
-    box(5, 1, 1, ENAMEL, x=-4, y=31, z=3, sculpt=shape)
-    box(5, 1, 1, ENAMEL, x=-4, y=28, z=3, sculpt=shape)
-    box(1, 4, 1, ENAMEL, x=-6, y=31, z=3, sculpt=shape)
-    box(1, 7, 1, ENAMEL, x=-2, y=28, z=3, sculpt=shape)
+    box(5, 1, 1, ENAMEL, x=-4, y=38, z=3, sculpt=shape)
+    box(5, 1, 1, ENAMEL, x=-4, y=35, z=3, sculpt=shape)
+    box(5, 1, 1, ENAMEL, x=-4, y=32, z=3, sculpt=shape)
+    box(1, 4, 1, ENAMEL, x=-6, y=35, z=3, sculpt=shape)
+    box(1, 7, 1, ENAMEL, x=-2, y=32, z=3, sculpt=shape)
     # "5"
-    box(5, 1, 1, ENAMEL, x=2, y=34, z=3, sculpt=shape)
-    box(5, 1, 1, ENAMEL, x=2, y=31, z=3, sculpt=shape)
-    box(5, 1, 1, ENAMEL, x=2, y=28, z=3, sculpt=shape)
-    box(1, 4, 1, ENAMEL, x=0, y=31, z=3, sculpt=shape)
-    box(1, 4, 1, ENAMEL, x=4, y=28, z=3, sculpt=shape)
+    box(5, 1, 1, ENAMEL, x=2, y=38, z=3, sculpt=shape)
+    box(5, 1, 1, ENAMEL, x=2, y=35, z=3, sculpt=shape)
+    box(5, 1, 1, ENAMEL, x=2, y=32, z=3, sculpt=shape)
+    box(1, 4, 1, ENAMEL, x=0, y=35, z=3, sculpt=shape)
+    box(1, 4, 1, ENAMEL, x=4, y=32, z=3, sculpt=shape)
     # Stepped amber exit arrow pointing down-right on the right panel
     for step in range(5):
-        box(2, 2, 1, MARK, x=8 + step, y=34 - step, z=3, sculpt=shape)
-    box(5, 1, 1, MARK, x=12, y=28, z=3, sculpt=shape)
-    box(1, 5, 1, MARK, x=14, y=28, z=3, sculpt=shape)
+        box(2, 2, 1, MARK, x=8 + step, y=38 - step, z=3, sculpt=shape)
+    box(5, 1, 1, MARK, x=12, y=32, z=3, sculpt=shape)
+    box(1, 5, 1, MARK, x=14, y=32, z=3, sculpt=shape)
     return shape
 
 
@@ -462,26 +482,32 @@ def derelict_van_hull():
 
 
 def overgrown_dead_oak():
-    """Gnarled wasteland tree with cracked trunk, mossy roots, and bare spreading limbs."""
+    """Gnarled wasteland tree with cracked trunk, mossy roots, and continuous spreading limbs."""
     shape = Sculpt()
     rng = Random(91)
     for x, z in ((-4, -3), (4, -2), (-3, 4), (4, 3)):
         box(4, 4, 4, BARK, x=x, y=0, z=z, sculpt=shape)
-    box(6, 22, 6, BARK, y=0, sculpt=shape)
+    box(6, 26, 6, BARK, y=0, sculpt=shape)
     box(5, 10, 5, FOLIAGE, x=1, y=2, z=2, sculpt=shape)    # Moss climbing trunk
     branches = (
         (-1, 1, 18, 14), (1, 1, 20, 13), (-1, -1, 21, 15), (1, -1, 19, 12),
-        (0, 1, 26, 11), (-1, 0, 24, 13), (1, 0, 25, 12),
+        (0, 1, 24, 11), (-1, 0, 23, 13), (1, 0, 24, 12),
     )
     for dx, dz, start_y, length in branches:
+        prev = (0, start_y, 0)
         for step in range(length):
             bx = dx * (step + 2)
             bz = dz * (step + 2)
             by = start_y + step + (step // 4)
-            thick = 3 if step < 4 else 2 if step < 9 else 1
+            thick = 3 if step < 4 else 2 if step < 9 else 2
+            # Face-connected orthogonal elbow bridge from previous segment so no twig or leaf cluster detaches
+            px, py, pz = prev
+            shape.box((min(px, bx), max(px, bx)), (py, py + 1), (pz, pz + 1), BARK)
+            shape.box((bx, bx + 1), (py, by + 1), (min(pz, bz), max(pz, bz)), BARK)
             box(thick, thick, thick, BARK, x=bx, y=by, z=bz, sculpt=shape)
             if step > 6 and rng.randrange(3) == 0:
                 box(5, 4, 5, FOLIAGE, x=bx, y=by + 1, z=bz, sculpt=shape)
+            prev = (bx, by, bz)
     return shape
 
 
@@ -522,6 +548,7 @@ def radio_relay_dish():
     box(14, 12, 2, ENAMEL, y=14, z=2, sculpt=shape)
     box(10, 8, 2, METAL, y=16, z=3, sculpt=shape)
     box(2, 2, 6, DARK, y=19, z=6, sculpt=shape)
+    box(2, 8, 2, METAL, y=18, z=0, sculpt=shape)           # Aviation beacon mast stem anchored to pedestal
     box(2, 2, 2, GLOW, y=26, z=0, sculpt=shape)            # Top aviation beacon
     return shape
 
@@ -540,10 +567,10 @@ def scene(board):
     place('Scrap metal fortification wall', 38.0, -35.6, 1)
     a('Scrap fortification gate', scrap_fortification_gate(), 31.0, -38.0, 0)
     a('Timber watchtower deck', watchtower_deck(), 35.4, -35.4, 2)
-    a('Radio relay dish', radio_relay_dish(), 35.4, -35.4, 2, height=4.9)
+    a('Radio relay dish', radio_relay_dish(), 35.4, -35.4, 2, height=5.4)
     a('Solar scavenger array', solar_scavenger_array(), 32.0, -33.6, 2)
     a('Sandbag firing emplacement', sandbag_emplacement(), 28.0, -36.8, 0)
-    place('Sandbag firing emplacement', 21.4, -32.2, 3)
+    place('Sandbag firing emplacement', 21.4, -31.9, 3)
     a('Razor wire roadblock', razor_wire_roadblock(), 19.0, -37.2, 0)
     place('Razor wire roadblock', 29.4, -29.2, 0)
     a('Survivor lean-to shelter', survivor_lean_to(), 22.8, -35.4, 3)
@@ -622,6 +649,6 @@ def scene(board):
 
 def shots(board):
     """Append review cameras for the expanded modular assemblies (after Board overview)."""
-    board.shot('Fortified outpost yard', [21.8, 4.3, -29.4], [30.6, 1.9, -35.2])
+    board.shot('Fortified outpost yard', [21.2, 4.6, -29.2], [30.2, 2.0, -35.4])
     board.shot('Modular corner shelter', [-27.8, 2.5, -38.8], [-35.0, 1.5, -43.2])
-    board.shot('Highway roadblock', [33.8, 3.2, -92.4], [25.6, 1.8, -94.4])
+    board.shot('Highway roadblock', [34.8, 3.2, -97.6], [24.6, 1.9, -91.8])

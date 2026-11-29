@@ -69,12 +69,12 @@ const FANTASY_PROP_SLOTS: readonly (readonly [number, number, number])[] = [
   [0.0, -0.15, 0.15],
 ]
 
-/** Flank the perimeter of the 14-character apocalypse pad so back-row silhouettes stay clear down the center. */
+/** Place all 4 apocalypse props well inside the viewport along unobstructed central and foreground corridors clear of every character's feet. */
 const APOCALYPSE_PROP_SLOTS: readonly (readonly [number, number, number])[] = [
-  [-3.25, -2.85, 0.24],
-  [3.25, -2.85, -0.24],
-  [-3.45, 2.95, 0.32],
-  [3.45, 2.95, -0.32],
+  [0.0, -5.65, 0.0],
+  [0.0, 2.35, 0.12],
+  [2.75, 4.25, -0.40],
+  [-2.75, 4.25, 0.35],
 ]
 
 /** Explicit 4-tier non-overlapping placement for all 15 creature presets (winged/giant back -> mid -> low front). */
