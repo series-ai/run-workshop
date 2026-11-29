@@ -1,6 +1,6 @@
 import { useThree } from '@react-three/fiber'
 import { useCallback, useMemo } from 'react'
-import type { VoxCharPackKey } from '@voxchar/contracts/packs'
+import type { OriginalLevelPackKey } from '@voxchar/contracts/levelPacks'
 import { PolyAvatar } from '../avatar/PolyAvatar'
 import { selectionFromPreset, type PolyPartIndex } from '../avatar/composePolyAvatar'
 import type { PolyCatalogBundle } from '../catalog'
@@ -13,7 +13,7 @@ interface Worker {
   phase: number
 }
 
-const workstations: Record<VoxCharPackKey, { stop: string; workers: Worker[] }> = {
+const workstations: Record<OriginalLevelPackKey, { stop: string; workers: Worker[] }> = {
   core: {
     stop: 'Wheel lift',
     workers: [
@@ -54,7 +54,7 @@ const workstations: Record<VoxCharPackKey, { stop: string; workers: Worker[] }> 
 }
 
 export function LevelWorkstations({ pack, stop, bundle, index }: {
-  pack: VoxCharPackKey
+  pack: OriginalLevelPackKey
   stop?: string
   bundle: PolyCatalogBundle
   index: PolyPartIndex

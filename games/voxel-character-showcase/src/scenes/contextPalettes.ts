@@ -67,6 +67,18 @@ export const PROP_PALETTES: Readonly<Record<ContextPackKey, Required<PaletteColo
     visor: '#34414e',
     detail: '#9c362c',
   },
+  apocalypse: {
+    skin: '#8a8c7e',
+    hair: '#2c3032',
+    primary: '#9c6644',
+    secondary: '#40484b',
+    accent: '#d4ac50',
+    metal: '#8f9ea1',
+    trim: '#cfc4a8',
+    leather: '#5f4938',
+    visor: '#76aab0',
+    detail: '#a84438',
+  },
 }
 
 export const GROUND_COLORS: Readonly<Record<ContextPackKey, { top: string; side: string }>> = {
@@ -75,4 +87,5 @@ export const GROUND_COLORS: Readonly<Record<ContextPackKey, { top: string; side:
   security: { top: '#3c4552', side: '#232830' },
   creatures: { top: '#3b3634', side: '#221f1e' },
   fantasy: { top: '#43484f', side: '#26292e' },
+  apocalypse: { top: '#4b473e', side: '#2b2823' },
 }

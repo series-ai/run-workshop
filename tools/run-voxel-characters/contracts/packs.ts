@@ -1,9 +1,9 @@
 import { z } from 'zod'
 import packsJson from './data/packs.json'
 
-export const VOXCHAR_PACK_KEYS = ['core', 'heist', 'industrial', 'security', 'creatures', 'fantasy'] as const
+export const VOXCHAR_PACK_KEYS = ['core', 'heist', 'industrial', 'security', 'creatures', 'fantasy', 'apocalypse'] as const
 export type VoxCharPackKey = (typeof VOXCHAR_PACK_KEYS)[number]
-export const CONTEXT_PACK_KEYS = ['heist', 'industrial', 'security', 'creatures', 'fantasy'] as const
+export const CONTEXT_PACK_KEYS = ['heist', 'industrial', 'security', 'creatures', 'fantasy', 'apocalypse'] as const
 export type ContextPackKey = (typeof CONTEXT_PACK_KEYS)[number]
 export type VoxCharLeafKind = 'characters' | 'world'
 
@@ -28,6 +28,7 @@ const packsFileSchema = z.object({
     security: packDefSchema,
     creatures: packDefSchema,
     fantasy: packDefSchema,
+    apocalypse: packDefSchema,
   }),
 })
 

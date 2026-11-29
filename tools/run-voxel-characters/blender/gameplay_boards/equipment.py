@@ -428,6 +428,43 @@ def gate_hinge():
     return shape
 
 
+def fire_axe():
+    shape = box(2, 27, 2, WOOD)
+    for y in range(0, 8, 2):
+        box(3, 1, 3, DARK, y=y, sculpt=shape)
+    box(3, 6, 8, BODY, y=22, z=2, sculpt=shape)
+    box(2, 8, 3, METAL_EDGE, y=21, z=6, sculpt=shape)
+    box(2, 2, 4, METAL, y=25, z=-3, sculpt=shape)
+    return shape
+
+
+def machete():
+    shape = box(2, 8, 3, DARK)
+    box(3, 1, 5, METAL, y=8, sculpt=shape)
+    box(2, 17, 4, METAL, y=9, z=1, sculpt=shape)
+    box(1, 18, 2, METAL_EDGE, y=9, z=3, sculpt=shape)
+    return shape
+
+
+def molotov_bottle():
+    shape = box(5, 9, 5, GLASS)
+    box(3, 4, 3, GLASS, y=9, sculpt=shape)
+    box(3, 6, 3, BODY, y=1, sculpt=shape)
+    box(2, 3, 2, MARK, y=13, sculpt=shape)
+    box(3, 3, 3, GLOW, y=15, sculpt=shape)
+    return shape
+
+
+def assault_rifle():
+    shape = box(4, 5, 16, DARK, y=5, z=1)
+    box(4, 6, 10, DARK, y=3, z=-11, sculpt=shape)
+    box(3, 7, 4, RUBBER, y=0, z=-3, sculpt=shape)
+    box(3, 9, 4, METAL, y=-1, z=5, sculpt=shape)
+    box(2, 3, 16, METAL, y=8, z=14, sculpt=shape)
+    box(3, 3, 6, METAL_EDGE, y=10, z=2, sculpt=shape)
+    return shape
+
+
 def items_for(key):
     red = {'primary': '#a64537', 'trim': '#e3dbbe'}
     paper = {'primary': '#c6ba96', 'trim': '#494849'}
@@ -466,6 +503,17 @@ def items_for(key):
             'water_test_kit': Item('Water testing kit', 'tool', water_test_kit()),
             'tram_service_key': Item('Tram service key', 'tool', tram_service_key(), (0, 1, 0)),
             'battery_pack': Item('Portable battery', 'repair', battery_pack()),
+            'survival_pistol': Item('Survival sidearm', 'weapon', field_weapon('sidearm'), (0, 3, -4)),
+            'scrap_smg': Item('Scrap submachine gun', 'weapon', field_weapon('smg'), (0, 3, -4)),
+            'assault_rifle': Item('Tactical carbine', 'weapon', assault_rifle(), (0, 3, -3)),
+            'hunting_rifle': Item('Scoped hunting rifle', 'weapon', field_weapon('bolt'), (0, 3, -4)),
+            'fire_axe': Item('Emergency fire axe', 'melee', fire_axe(), (0, 5, 0), palette=red),
+            'survival_machete': Item('Survival machete', 'melee', machete(), (0, 4, 0)),
+            'molotov_bottle': Item('Molotov cocktail', 'weapon', molotov_bottle(), (0, 5, 0)),
+            'fuel_can': Item('Steel fuel jerrycan', 'supply', fuel_can(), (2, 16, 0), palette=red),
+            'field_radio': Item('Evacuation hand radio', 'comms', radio()),
+            'trauma_pouch': Item('Field trauma pouch', 'medical',
+                                 pack(11, 8, 6, badge=('.#.', '###', '.#.')), palette=red),
         }
     if key == 'medieval':
         return {

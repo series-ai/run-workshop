@@ -4,7 +4,7 @@ from random import Random
 
 from . import city_blocks as city
 from . import city_landmarks as landmarks
-from . import city_dressing, city_south, city_vignettes
+from . import city_dressing, city_kit_expansion, city_south, city_vignettes
 
 import build_level_props as lp
 import level_vehicles as vehicles
@@ -410,6 +410,7 @@ def make_board():
     city_dressing.street_fittings(board)
     city_dressing.checkpoint_and_stadium(board)
     city_vignettes.scene(board)
+    city_kit_expansion.scene(board)
 
     board.point('safehouse', 'Apartment safehouse', -32, -9, actions=(
         action('player-spawn'), action('loadout', assets=('crowbar', 'flashlight', 'respirator'))))
@@ -467,4 +468,5 @@ def make_board():
     board.shot('Winter garden', [-14.05, 1.67, -72.7], [-14.4, 1.26, -78.8])
     board.shot('Ration market', [-0.5, 1.71, -81.8], [0.3, 1.75, -91.6])
     board.shot('Safehouse bunks', [-31.7, 1.65, -9.6], [-35.1, 1.38, -12.9])
+    city_kit_expansion.shots(board)
     return board

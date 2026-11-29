@@ -26,7 +26,8 @@ export function OverviewTab({
           <strong>23-joint Quadruped</strong>, <strong>28-joint Arachnid</strong>, and external creature rigs driving rigid-segment{' '}
           <strong>{voxelCm} cm (<code>{HUMANOID_VOXEL_SIZE} m</code>) orthogonal voxel characters</strong>, 2–5 cm beasts and scrap-bots, modular outfits,
           and world props across <strong>Heist</strong>, <strong>Industrial</strong>, <strong>Security</strong>,{' '}
-          <strong>Creatures</strong>, and <strong>Fantasy</strong> — engineered for <strong>120 Hz on Samsung Galaxy S23 Ultra</strong>.
+          <strong>Creatures</strong>, <strong>Fantasy</strong>, and <strong>Apocalypse</strong> — with portable{' '}
+          <code>run-cubix-avatar/v1</code> JSON export/import and <strong>120 Hz on Samsung Galaxy S23 Ultra</strong>.
         </p>
         <div style={{ display: 'flex', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
           <button className="btn-primary" onClick={() => onNavigate('lab')}>
@@ -36,7 +37,7 @@ export function OverviewTab({
             Open Animation Reviewer
           </button>
           <button className="btn-secondary" onClick={() => onNavigate('stage')}>
-            View 5-Context Stage
+            View 6-Context Stage
           </button>
           <button className="btn-secondary" onClick={() => onNavigate('perf')}>
             Run S23 Ultra Perf Bench

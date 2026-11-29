@@ -20,8 +20,11 @@ export const PROPORTION_DEFAULTS = {
   torsoBulk: 1.0,
   waistScale: 1.0,
   headScale: 1.0,
+  neckScale: 1.0,
   limbThickness: 1.0,
   armLength: 1.0,
+  handScale: 1.0,
+  footScale: 1.0,
   bodyLength: 1.0,
 } as const
 
@@ -171,8 +174,11 @@ export const proportionSchema = z.object({
   torsoBulk: z.number().min(0.7).max(1.75),
   waistScale: z.number().min(0.7).max(1.65),
   headScale: z.number().min(0.75).max(1.5),
+  neckScale: z.number().min(0.7).max(1.5).optional(),
   limbThickness: z.number().min(0.7).max(1.75),
   armLength: z.number().min(0.75).max(1.55).optional(),
+  handScale: z.number().min(0.7).max(1.5).optional(),
+  footScale: z.number().min(0.75).max(1.45).optional(),
   bodyLength: z.number().min(0.7).max(1.45).optional(),
 })
 export type AvatarProportions = z.infer<typeof proportionSchema>

@@ -33,7 +33,7 @@ describe('run-voxel-characters contracts', () => {
 
   it('defines valid palettes and S23 Ultra budgets', () => {
     expect(PALETTE_REGIONS).toHaveLength(10)
-    expect(Object.keys(CONTEXT_DEFAULT_PALETTES)).toEqual(['heist', 'industrial', 'security', 'creatures', 'fantasy'])
+    expect(Object.keys(CONTEXT_DEFAULT_PALETTES)).toEqual(['heist', 'industrial', 'security', 'creatures', 'fantasy', 'apocalypse'])
     expect(BUDGETS.mobilePolicy.maxTrianglesPerComposedAvatar).toBe(2200)
   })
 
@@ -199,7 +199,7 @@ describe('run-voxel-characters contracts', () => {
   })
 
   it('generates jam-ready-assets v2 leaves for all packs', () => {
-    expect(VOXCHAR_PACK_KEYS).toEqual(['core', 'heist', 'industrial', 'security', 'creatures', 'fantasy'])
+    expect(VOXCHAR_PACK_KEYS).toEqual(['core', 'heist', 'industrial', 'security', 'creatures', 'fantasy', 'apocalypse'])
     expect(leavesFor('core')).toEqual([
       { kind: 'characters', path: '3D/characters', id: 'run-cubix-core/3D/characters', license: 'CC0-1.0' },
       { kind: 'world', path: '3D/prototype-blocks', id: 'run-cubix-core/3D/prototype-blocks', license: 'CC0-1.0' },
@@ -207,6 +207,10 @@ describe('run-voxel-characters contracts', () => {
     expect(leavesFor('heist').map((l) => l.id)).toEqual([
       'run-cubix-heist/3D/characters',
       'run-cubix-heist/3D/heist',
+    ])
+    expect(leavesFor('apocalypse').map((l) => l.id)).toEqual([
+      'run-cubix-apocalypse/3D/characters',
+      'run-cubix-apocalypse/3D/post-apocalypse',
     ])
   })
 })

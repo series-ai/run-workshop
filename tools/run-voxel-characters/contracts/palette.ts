@@ -94,6 +94,8 @@ export const SKIN_PRESETS = [
   { name: 'Amber Brown', hex: '#9e5d38' },
   { name: 'Deep Espresso', hex: '#633c28' },
   { name: 'Bot Steel', hex: '#88929b' },
+  { name: 'Infected Moss', hex: '#869a72' },
+  { name: 'Pale Ash', hex: '#b5b8a3' },
 ] as const
 
 export const HAIR_PRESETS = [
@@ -166,4 +168,16 @@ export const CONTEXT_DEFAULT_PALETTES = {
     visor: '#2b333d',
     detail: '#9c362c',
   },
-} as const satisfies Record<'heist' | 'industrial' | 'security' | 'creatures' | 'fantasy', Required<PaletteColors>>
+  apocalypse: {
+    skin: '#d9a078',
+    hair: '#3d332a',
+    primary: '#637356',
+    secondary: '#485054',
+    accent: '#d4a644',
+    metal: '#8c9699',
+    trim: '#cfc6b0',
+    leather: '#654935',
+    visor: '#6ab8c2',
+    detail: '#b64438',
+  },
+} as const satisfies Record<'heist' | 'industrial' | 'security' | 'creatures' | 'fantasy' | 'apocalypse', Required<PaletteColors>>

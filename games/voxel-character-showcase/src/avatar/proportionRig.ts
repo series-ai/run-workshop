@@ -3,8 +3,10 @@ import type { AvatarProportions } from '@voxchar/contracts/catalog'
 import {
   arachnidFlipLiftY,
   boneScaleFor,
+  heldSocketOffsetFor,
   humanStatureFor,
   quadrupedRollLiftY,
+  ual1FloorLiftY,
   type HumanStature,
 } from '@voxchar/contracts/proportions'
 import { isAnimalRig, type RigId } from '@voxchar/contracts/rig'
@@ -35,11 +37,12 @@ interface SkeletonBind {
 }
 
 const binds = new WeakMap<Skeleton, SkeletonBind>()
-const appliedYOffsets = new WeakMap<Object3D, number>()
+const appliedLifts = new WeakMap<Object3D, { axis: 'y' | 'z'; amount: number }>()
 const restChildScales = new WeakMap<Object3D, Vector3>()
 const scratchMatrix = new Matrix4()
 const scratchOffset = new Vector3()
 const scratchScale = new Vector3()
+const scratchQuat = new Quaternion()
 
 function captureBind(skeleton: Skeleton): SkeletonBind {
   const inverses = skeleton.boneInverses.map((matrix) => matrix.clone())
@@ -122,10 +125,10 @@ function applyToSkeleton(skeleton: Skeleton, proportions: AvatarProportions, rig
  */
 export function unscaleAnimatedPelvis(pelvis: Object3D | null, restPelvis: Vector3 | null, appliedScale: Vector3): void {
   if (!pelvis || !restPelvis) return
-  const yOffset = appliedYOffsets.get(pelvis) ?? 0
-  if (yOffset !== 0) {
-    pelvis.position.y -= yOffset
-    appliedYOffsets.set(pelvis, 0)
+  const lift = appliedLifts.get(pelvis)
+  if (lift && lift.amount !== 0) {
+    pelvis.position[lift.axis] -= lift.amount
+    appliedLifts.delete(pelvis)
   }
   if (
     Math.abs(appliedScale.x - 1) < 1e-4 &&
@@ -156,16 +159,22 @@ export function scaleAnimatedPelvis(
     return
   }
   if (rigId === 'ual1') {
-    appliedYOffsets.set(pelvis, 0)
+    const q = pelvis.parent ? scratchQuat.copy(pelvis.parent.quaternion).multiply(pelvis.quaternion) : pelvis.quaternion
+    const localUpY = 1 - 2 * (q.x * q.x + q.z * q.z)
+    const rawDropZ = Math.max(0, restPelvis.z - pelvis.position.z)
+    const liftZ = ual1FloorLiftY(proportions, localUpY, rawDropZ)
     const { legY } = humanStatureFor(proportions)
-    if (Math.abs(legY - 1) < 1e-4) {
+    if (Math.abs(legY - 1) < 1e-4 && liftZ < 1e-4) {
+      appliedLifts.delete(pelvis)
       appliedScale?.set(1, 1, 1)
       return
     }
     const xz = 0.5 + 0.5 * legY
     pelvis.position.x = restPelvis.x + (pelvis.position.x - restPelvis.x) * xz
     pelvis.position.y = restPelvis.y + (pelvis.position.y - restPelvis.y) * xz
-    pelvis.position.z = restPelvis.z + (pelvis.position.z - restPelvis.z) * legY
+    pelvis.position.z = restPelvis.z + (pelvis.position.z - restPelvis.z) * legY + liftZ
+    if (liftZ > 0) appliedLifts.set(pelvis, { axis: 'z', amount: liftZ })
+    else appliedLifts.delete(pelvis)
     appliedScale?.set(xz, xz, legY)
   } else if (rigId === 'quadruped') {
     const legY = proportions.legRatio ?? 1
@@ -175,20 +184,25 @@ export function scaleAnimatedPelvis(
     const rawDropY = Math.max(0, restPelvis.y - pelvis.position.y)
     const liftY = quadrupedRollLiftY(proportions, localSideY, rawDropY)
     if (Math.abs(legY - 1) < 1e-4 && Math.abs(bodyZ - 1) < 1e-4 && liftY < 1e-4) {
-      appliedYOffsets.set(pelvis, 0)
+      appliedLifts.delete(pelvis)
       appliedScale?.set(1, 1, 1)
       return
     }
     pelvis.position.y = restPelvis.y + (pelvis.position.y - restPelvis.y) * legY + liftY
     pelvis.position.z = restPelvis.z + (pelvis.position.z - restPelvis.z) * bodyZ
-    appliedYOffsets.set(pelvis, liftY)
+    if (liftY > 0) appliedLifts.set(pelvis, { axis: 'y', amount: liftY })
+    else appliedLifts.delete(pelvis)
     appliedScale?.set(1, legY, bodyZ)
   } else {
     const q = pelvis.quaternion
     const localUpY = 1 - 2 * (q.x * q.x + q.z * q.z)
     const liftY = arachnidFlipLiftY(proportions, localUpY)
-    if (liftY > 0) pelvis.position.y += liftY
-    appliedYOffsets.set(pelvis, liftY)
+    if (liftY > 0) {
+      pelvis.position.y += liftY
+      appliedLifts.set(pelvis, { axis: 'y', amount: liftY })
+    } else {
+      appliedLifts.delete(pelvis)
+    }
     appliedScale?.set(1, 1, 1)
   }
 }
@@ -223,22 +237,16 @@ export function applyProportionsToSkeleton(root: Object3D, proportions: AvatarPr
   root.position.y = Math.abs(lowestSoleY) < 1e-12 ? 0 : -lowestSoleY
 }
 
-/** Nominal palm half-thickness (metres) in UAL1 `build_hand` before `body.hand` scaling. */
-const PALM_HALF_THICKNESS = 0.025
-
 /**
  * Compute held-item socket offset in hand-bone local space: `body.hand` (`0.5 + 0.5 * armFactor`)
- * only alters palm half-thickness along `palmOffset[0]`, while `limbThickness` scales the hand bone uniformly.
+ * alters palm half-thickness along `palmOffset[0]`, while `limbThickness` and `handScale` scale the hand bone.
  */
 export function computeHeldSocketPosition(
   palmOffset: readonly [number, number, number],
   armFactor: number,
   limbThickness: number,
   out: Vector3 = new Vector3(),
+  handScaleOverride = 1,
 ): Vector3 {
-  const skelHandScale = 1 + 0.35 * (limbThickness - 1)
-  const bodyHand = 0.5 + 0.5 * armFactor
-  const palmThicknessDelta = (bodyHand - 1) * PALM_HALF_THICKNESS
-  out.set(palmOffset[0] + Math.sign(palmOffset[0]) * palmThicknessDelta, palmOffset[1], palmOffset[2])
-  return out.multiplyScalar(skelHandScale)
+  return heldSocketOffsetFor(palmOffset, armFactor, limbThickness, out, handScaleOverride)
 }

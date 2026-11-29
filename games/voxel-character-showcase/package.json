@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "license": "SEE LICENSE IN ../../LICENSE.md",
-  "description": "RUN Voxel Characters Showcase: Orthogonal parametric voxel avatar lab, multi-context dioramas (Heist, Industrial, Security, Creatures, Fantasy) on one shared Quaternius UAL1 rig, and S23 Ultra 120Hz performance bench.",
+  "description": "RUN Voxel Characters Showcase: Orthogonal parametric voxel avatar lab with JSON export/import, multi-context dioramas (Heist, Industrial, Security, Creatures, Fantasy, Apocalypse) on one shared 96-clip Quaternius UAL1 rig, 10 level kits/boards, and S23 Ultra 120Hz performance bench.",
   "keywords": [
     "RUN.game"
   ],

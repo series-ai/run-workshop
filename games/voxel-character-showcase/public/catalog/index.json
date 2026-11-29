@@ -30,6 +30,11 @@
       "pack": "fantasy",
       "label": "Fantasy & Medieval",
       "path": "fantasy/catalog.json"
+    },
+    {
+      "pack": "apocalypse",
+      "label": "Post-Apocalypse & Quarantine",
+      "path": "apocalypse/catalog.json"
     }
   ]
 }

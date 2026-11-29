@@ -8,8 +8,11 @@ export interface ProportionLike {
   torsoBulk: number
   waistScale: number
   headScale: number
+  neckScale?: number
   limbThickness: number
   armLength?: number
+  handScale?: number
+  footScale?: number
   bodyLength?: number
 }
 
@@ -61,6 +64,39 @@ export function humanStatureFor(proportions: ProportionLike): HumanStature {
   return { legY, torsoY, armReach }
 }
 
+/** Upward clearance as UAL1 lies prone/supine (e.g., Death01) so head/back/torso stay above y = 0 without altering sitting or crouch clips. */
+export function ual1FloorLiftY(proportions: ProportionLike, localUpY: number, rawDropZ = 0): number {
+  const drop = clamp((rawDropZ - 0.51) / 0.10, 0, 1)
+  if (drop < 1e-4) return 0
+  const headDip = clamp((0.40 - localUpY) / 0.35, 0, 1)
+  const limbGirth = 0.92 * (1 + 0.85 * (proportions.limbThickness - 1))
+  const maxGirth = Math.max(1, proportions.torsoBulk, proportions.waistScale, proportions.headScale, limbGirth)
+  return drop * (0.064 + 0.022 * headDip + 0.165 * Math.max(0, maxGirth - 1))
+}
+
+/** Nominal palm half-thickness (metres) in UAL1 hand geometry before `body.hand` scaling. */
+const PALM_HALF_THICKNESS = 0.025
+
+/**
+ * Compute held-item socket offset in hand-bone local space accounting for body hand thickness,
+ * skeletal `limbThickness`, and `handScale`.
+ */
+export function heldSocketOffsetFor<T extends Vec3Out>(
+  palmOffset: readonly [number, number, number],
+  armFactor: number,
+  limbThickness: number,
+  out: T,
+  handScaleOverride = 1,
+): T {
+  const skelHandScale = (1 + 0.35 * (limbThickness - 1)) * handScaleOverride
+  const bodyHand = 0.5 + 0.5 * armFactor
+  const palmThicknessDelta = (bodyHand - 1) * PALM_HALF_THICKNESS
+  out.x = (palmOffset[0] + Math.sign(palmOffset[0]) * palmThicknessDelta) * skelHandScale
+  out.y = palmOffset[1] * skelHandScale
+  out.z = palmOffset[2] * skelHandScale
+  return out
+}
+
 /** Upward clearance as a quadruped rolls onto its side or collapses belly-down so expanded ribs, shoulders, head, and short-leg hips stay above y = 0. */
 export function quadrupedRollLiftY(proportions: ProportionLike, localSideY: number, rawDropY = 0): number {
   const legY = proportions.legRatio ?? 1
@@ -107,8 +143,11 @@ export function boneScaleFor<T extends Vec3Out>(
     torsoBulk,
     waistScale,
     headScale,
+    neckScale = 1,
     limbThickness,
     legRatio = 1,
+    handScale: handScaleOverride = 1,
+    footScale: footScaleOverride = 1,
     bodyLength = 1,
   } = proportions
 
@@ -171,8 +210,8 @@ export function boneScaleFor<T extends Vec3Out>(
   const upperTorsoY = clamp((torsoY * UAL1_TORSO_H - UAL1_PELVIS_H * pelvisY) / UAL1_UPPER_TORSO_H, 0.35, 2.25)
   const neckY = clamp(1 + 0.35 * (upperTorsoY - 1), 0.8, 1.35)
   const upperSpineY = (upperTorsoY * UAL1_UPPER_TORSO_H - neckY * UAL1_NECK_H) / UAL1_UPPER_SPINE_H
-  const handScale = 1 + 0.35 * (limbThickness - 1)
-  const footXZ = 1 + 0.25 * (limbThickness - 1)
+  const handScale = (1 + 0.35 * (limbThickness - 1)) * handScaleOverride
+  const footXZ = (1 + 0.25 * (limbThickness - 1)) * footScaleOverride
   const upperMass = 1 + 1.05 * (limbThickness - 1)
   const lowerMass = 1 + 0.8 * (limbThickness - 1)
   const spine02X = 1 + 0.10 * (shoulderWidth - 1) + 0.45 * (waistScale - 1) + 0.30 * (torsoBulk - 1)
@@ -212,7 +251,7 @@ export function boneScaleFor<T extends Vec3Out>(
       ) as T
     }
     case 'neck_01': {
-      const neck = 1 + 0.18 * (torsoBulk - 1)
+      const neck = (1 + 0.18 * (torsoBulk - 1)) * neckScale
       return setVec(out, neck, neckY, neck) as T
     }
     case 'Head':
