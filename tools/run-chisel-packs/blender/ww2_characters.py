@@ -189,9 +189,7 @@ def _gloved_hand(part, body, region='secondary', grow=0.003):
         part.loft(rings, region, refs=refs, cap_start=True, cap_end=True,
                   ring_skins=[pk.SKIN_WRIST_HAND_L, pk.SKIN_HAND_ROOT_L, pk.SKIN_MITTEN_L, pk.SKIN_MITTEN_L],
                   band_ao=[-0.04, 0.02, -0.02])
-        with part.skinned(pk.SKIN_THUMB_L):
-            path = [V(0.706, pk.WRIST.y + 0.002, pk.WRIST.z + 0.034), V(0.804, 1.476, 0.152)]
-            part.tube(path, [0.015 + grow, 0.009 + grow], 4, region, up=Y, cap_end=True, phase=math.pi / 4)
+        pk.build_thumb(part, body, region, grow, segments=2)
 
 
 def torso_ww2_bomber_jacket(part, body):
@@ -419,12 +417,13 @@ def legs_ww2_nurse_skirt(part, body):
     _pelvis_shell(part, body, 'primary', ao=-0.04)
     # Hem at y=0.355 (mid-calf, cleanly above ankleHi [0.180..0.245] while covering [0.32..0.52] shin band!).
     skirt_rings = pk.skirt_tail_rings(body, [
-        {'y': 1.156, 'clearance': 0.004, 'back_x': 0.003, 'front_x': 0.003},
-        {'y': 0.920, 'clearance': 0.007, 'back_x': 0.004, 'front_x': 0.004, 'front_pad': 0.018, 'back_pad': 0.020},
-        {'y': 0.560, 'clearance': 0.018, 'back_x': 0.005, 'front_x': 0.005, 'front_pad': 0.024, 'back_pad': 0.026},
-        {'y': 0.355, 'clearance': 0.026, 'back_x': 0.006, 'front_x': 0.006, 'front_pad': 0.028, 'back_pad': 0.030},
+        {'y': 1.156, 'clearance': 0.006, 'back_x': 0.003, 'front_x': 0.003},
+        {'y': 0.920, 'clearance': 0.014, 'back_x': 0.004, 'front_x': 0.004, 'front_pad': 0.032, 'back_pad': 0.024},
+        {'y': 0.600, 'clearance': 0.022, 'back_x': 0.005, 'front_x': 0.005, 'front_pad': 0.042, 'back_pad': 0.030},
+        {'y': 0.355, 'clearance': 0.026, 'back_x': 0.006, 'front_x': 0.006, 'front_pad': 0.034, 'back_pad': 0.030},
     ], two_sided_margin=0.005)
-    skirt_cells = pk.skirt_cell_skins([1.0, 0.22, 0.04, 0.0], [1.0, 0.92, 0.96, 0.0], [1.0, 0.18, 0.04, 0.0])
+    skirt_cells = pk.skirt_cell_skins([1.0, 0.06, 0.0, 0.0], [1.0, 0.88, 0.0, 0.0], [1.0, 0.06, 0.0, 0.0],
+                                      calf_shares=[0.0, 0.0, 0.62, 1.0])
     with part.mirrored():
         part.loft(skirt_rings, 'primary', cell_skins=skirt_cells, closed=False,
                   band_regions=['primary', 'primary', 'secondary'], band_ao=[0.02, 0.04, 0.08],
@@ -614,13 +613,13 @@ def held_sniper_rifle(part):
     def section(z, y, half_w, half_h):
         return pk.ring(V(0, y, z), X, Y, half_w, half_h, 6, squareness=0.8, phase=math.pi / 6)
 
-    xform = Matrix.Translation(V(-0.017, 0.022, 0.024)) @ Matrix.Rotation(math.radians(-13), 4, 'Y')
+    xform = Matrix.Translation(V(-0.017, 0.018, 0.022)) @ Matrix.Rotation(math.radians(-13), 4, 'Y')
     with part.placed(xform):
         grip = Matrix.Rotation(math.radians(-14), 4, 'X')
         with part.placed(Matrix.Translation(V(0, -0.016, -0.004)) @ grip):
             part.box(V(0, 0, 0), (0.028, 0.094, 0.044), 'secondary', taper=0.9)
-        part.loft([section(-0.060, 0.038, 0.020, 0.032), section(0.120, 0.040, 0.021, 0.028),
-                   section(0.560, 0.042, 0.017, 0.020)], 'secondary', cap_start=True, cap_end=True)
+        part.loft([section(-0.060, 0.034, 0.020, 0.032), section(0.120, 0.036, 0.021, 0.028),
+                   section(0.560, 0.038, 0.017, 0.022)], 'secondary', cap_start=True, cap_end=True)
         part.box(V(0, 0.066, 0.065), (0.032, 0.040, 0.230), 'metal', bevel=0.007)
         # Extended precision marksman barrel + muzzle flash hider!
         part.tube([V(0, 0.066, 0.180), V(0, 0.066, 0.980)], [0.014, 0.011], 6, 'metal', up=Y, cap_end=True)
@@ -653,48 +652,50 @@ def held_bazooka(part):
                   cap_start=True, cap_end=True, ao=0.08)
         # Grip mount centered at x=0 (minX=-0.029 >= -0.032) + forward handgrip & outer (-X) side iron leaf sight!
         part.box(V(0.0, 0.062, 0.012), (0.022, 0.052, 0.052), 'metal')
-        part.box(V(tx, 0.046, 0.250), (0.024, 0.070, 0.036), 'secondary', taper=0.88)
+        part.box(V(tx, 0.052, 0.275), (0.024, 0.072, 0.036), 'secondary', taper=0.88)
         part.plate(V(tx - 0.036, ty + 0.028, 0.200), -X, Y, 0.052, 0.060, 0.010, 'metal', shrink=0.78, ao=0.08)
         # Brass rocket warhead nose peeking cleanly at the muzzle!
         part.tube([V(tx, ty, 0.840), V(tx, ty, 0.940)], [0.026, 0.008], 6, 'accent', up=Y, cap_end=True, ao=0.10)
 
 
 def held_binoculars(part):
-    """Chunky twin-barrel field binoculars carried in hand_l (offset outward +X to clear thigh_l!)."""
-    # Strap grip centered at palm (+0.006, y=0, z=0) with mid-ring so SEAM CONTAIN = 0mm & maxX=0.020 <= 0.032!
-    part.tube([V(0.006, -0.048, 0.0), V(0.006, 0.0, 0.0), V(0.006, 0.048, 0.0)],
-              [0.014, 0.014, 0.014], 4, 'secondary', up=Z, cap_start=True, cap_end=True)
-    # Twin binoculars barrels offset cleanly outward (+X) and forward (+Z > 0.055) outside palm box!
-    cx, cz = 0.072, 0.105
-    for hy in (-0.048, 0.048):
-        part.prism(V(0.006, hy, 0.0), V(cx, hy * 0.78, cz - 0.015), 0.010, 0.010, 4, 'secondary', up=X, ao=-0.04)
-    part.box(V(cx, 0.0, cz + 0.012), (0.048, 0.072, 0.042), 'metal', ao=0.04)
-    for dy in (-0.036, 0.036):
-        part.tube([V(cx, dy, cz - 0.024), V(cx, dy, cz + 0.092)], [0.020, 0.028], 6, 'metal', up=Y,
+    """Chunky twin-barrel field binoculars carried closely beneath hand_l by a short strap loop."""
+    part.tube([V(0.006, -0.042, 0.0), V(0.006, 0.0, 0.0), V(0.006, 0.042, 0.0)],
+              [0.012, 0.012, 0.012], 4, 'secondary', up=Z, cap_start=True, cap_end=True)
+    # Compact strap drops straight down into twin binocular barrels hugging the hand (clears palm & thigh_l!).
+    cx, cz = 0.042, 0.066
+    for hy in (-0.040, 0.040):
+        part.loft([
+            pk.rect_ring(V(0.008, hy, -0.002), X, Y, 0.007, 0.007),
+            pk.rect_ring(V(0.026, hy * 0.92, 0.028), X, Y, 0.007, 0.007),
+            pk.rect_ring(V(cx, hy * 0.84, cz - 0.010), X, Y, 0.008, 0.008),
+        ], 'secondary', cap_start=True, cap_end=True, ao=-0.04)
+    part.box(V(cx, 0.0, cz + 0.014), (0.046, 0.072, 0.040), 'metal', ao=0.04)
+    for dy in (-0.034, 0.034):
+        part.tube([V(cx, dy, cz - 0.022), V(cx, dy, cz + 0.088)], [0.019, 0.027], 6, 'metal', up=Y,
                   cap_start=True, cap_end=True, ao=0.06)
-        part.prism(V(cx, dy, cz + 0.088), V(cx, dy, cz + 0.098), 0.022, 0.020, 6, 'eye', up=Y,
-                   cap_start=False, cap_end=True, ao=0.18)
+        part.prism(V(cx, dy, cz + 0.084), V(cx, dy, cz + 0.094), 0.021, 0.019, 6, 'metal', up=Y,
+                   cap_start=False, cap_end=True, ao=0.26)
 
 
 def held_medkit_case(part):
     """Combat Medic / Field Nurse steel-latched medical carry case with bold red cross (hand_l)."""
-    # Exact proven held_briefcase / held_ammo_can outward (+X) carry frame clearing thigh_l & nurse skirt!
-    part.tube([V(0.006, -0.060, 0.0), V(0.006, 0.0, 0.0), V(0.006, 0.060, 0.0)],
-              [0.014, 0.014, 0.014], 4, 'metal', up=Z, cap_start=True, cap_end=True)
-    cx = 0.180
+    part.tube([V(0.006, -0.058, 0.0), V(0.006, 0.0, 0.0), V(0.006, 0.058, 0.0)],
+              [0.012, 0.012, 0.012], 4, 'metal', up=Z, cap_start=True, cap_end=True)
+    cx = 0.044
     for side in (1, -1):
-        sy = side * 0.060
+        sy = side * 0.058
         part.loft([
-            pk.rect_ring(V(0.008, sy, -0.004), X, Y, 0.009, 0.009),
-            pk.rect_ring(V(0.022, sy, 0.028), X, Y, 0.009, 0.009),
-            pk.rect_ring(V(cx, sy, 0.092), X, Y, 0.010, 0.009),
+            pk.rect_ring(V(0.008, sy, -0.004), X, Y, 0.008, 0.008),
+            pk.rect_ring(V(0.026, sy, 0.040), X, Y, 0.008, 0.008),
+            pk.rect_ring(V(cx, sy, 0.092), X, Y, 0.009, 0.009),
         ], 'metal', cap_start=True, cap_end=True)
     # Crisp white/canvas medical satchel box + bold red cross on both outer faces!
-    part.box(V(cx, 0.0, 0.195), (0.310, 0.215, 0.092), 'metal', right=Y, up=Z, ao=0.06)
+    part.box(V(cx, 0.0, 0.195), (0.300, 0.210, 0.076), 'metal', right=Y, up=Z, ao=0.06)
     for side in (1, -1):
-        part.plate(V(cx + side * 0.047, 0.0, 0.195), X * side, Y, 0.120, 0.036, 0.006, 'accent', shrink=0.90, ao=0.06)
-        part.plate(V(cx + side * 0.047, 0.0, 0.195), X * side, Y, 0.036, 0.120, 0.006, 'accent', shrink=0.90, ao=0.06)
-    part.plate(V(cx, 0.0, 0.092), -Z, Y, 0.056, 0.190, 0.010, 'secondary', shrink=0.88, ao=0.04)
+        part.plate(V(cx + side * 0.039, 0.0, 0.195), X * side, Y, 0.116, 0.034, 0.005, 'accent', shrink=0.90, ao=0.06)
+        part.plate(V(cx + side * 0.039, 0.0, 0.195), X * side, Y, 0.034, 0.116, 0.005, 'accent', shrink=0.90, ao=0.06)
+    part.plate(V(cx, 0.0, 0.090), -Z, Y, 0.048, 0.184, 0.008, 'secondary', shrink=0.88, ao=0.04)
 
 
 def held_wrench_tool(part):

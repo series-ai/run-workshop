@@ -175,9 +175,7 @@ def _gloved_hand(part, body, region='secondary', grow=0.003):
         part.loft(rings, region, refs=refs, cap_start=True, cap_end=True,
                   ring_skins=[pk.SKIN_WRIST_HAND_L, pk.SKIN_HAND_ROOT_L, pk.SKIN_MITTEN_L, pk.SKIN_MITTEN_L],
                   band_ao=[-0.04, 0.02, -0.02])
-        with part.skinned(pk.SKIN_THUMB_L):
-            path = [V(0.706, pk.WRIST.y + 0.002, pk.WRIST.z + 0.034), V(0.804, 1.476, 0.152)]
-            part.tube(path, [0.015 + grow, 0.009 + grow], 4, region, up=Y, cap_end=True, phase=math.pi / 4)
+        pk.build_thumb(part, body, region, grow, segments=2)
 
 
 def _asym_arm_ring(body, index, *, top, under, front, back, dy=0.0):
@@ -397,12 +395,13 @@ def legs_medieval_robe_skirt(part, body):
     # Full flared court/wizard robe skirt split cleanly down front/back seams with skirt_cell_skins
     # so legs never poke through during Walk_Loop, Jog_Fwd_Loop, or Sitting_Idle_Loop!
     skirt_rings = pk.skirt_tail_rings(body, [
-        {'y': 1.156, 'clearance': 0.004, 'back_x': 0.003, 'front_x': 0.003},
-        {'y': 0.920, 'clearance': 0.006, 'back_x': 0.004, 'front_x': 0.004, 'front_pad': 0.018, 'back_pad': 0.018},
-        {'y': 0.480, 'clearance': 0.020, 'back_x': 0.005, 'front_x': 0.005, 'front_pad': 0.026, 'back_pad': 0.028},
-        {'y': 0.255, 'clearance': 0.034, 'back_x': 0.006, 'front_x': 0.006, 'front_pad': 0.032, 'back_pad': 0.034},
+        {'y': 1.156, 'clearance': 0.006, 'back_x': 0.003, 'front_x': 0.003},
+        {'y': 0.920, 'clearance': 0.014, 'back_x': 0.004, 'front_x': 0.004, 'front_pad': 0.032, 'back_pad': 0.024},
+        {'y': 0.600, 'clearance': 0.024, 'back_x': 0.005, 'front_x': 0.005, 'front_pad': 0.044, 'back_pad': 0.032},
+        {'y': 0.325, 'clearance': 0.034, 'back_x': 0.006, 'front_x': 0.006, 'front_pad': 0.038, 'back_pad': 0.034},
     ], two_sided_margin=0.005)
-    skirt_cells = pk.skirt_cell_skins([1.0, 0.20, 0.02, 0.0], [1.0, 0.92, 0.96, 0.0], [1.0, 0.16, 0.02, 0.0])
+    skirt_cells = pk.skirt_cell_skins([1.0, 0.06, 0.0, 0.0], [1.0, 0.88, 0.0, 0.0], [1.0, 0.06, 0.0, 0.0],
+                                      calf_shares=[0.0, 0.0, 0.62, 1.0])
     with part.mirrored():
         part.loft(skirt_rings, 'primary', cell_skins=skirt_cells, closed=False,
                   band_regions=['primary', 'primary', 'accent'], band_ao=[0.02, 0.04, 0.08],
@@ -760,23 +759,23 @@ def finalize_held_recurve_bow(part):
 
 
 def held_tankard(part):
-    """Chunky iron-banded oak tavern ale tankard gripped by its side handle (Synty Tavern Keeper!)."""
-    # Handle centered in right palm (-X outward) with mid-ring at y=0 for zero palm float!
-    part.tube([V(-0.006, -0.056, 0.0), V(-0.006, 0.0, 0.0), V(-0.006, 0.056, 0.0)],
-              [0.014, 0.014, 0.014], 4, 'secondary', up=Z, cap_start=True, cap_end=True)
-    cx, cz = -0.098, 0.100
-    for hy in (-0.052, 0.052):
-        part.prism(V(-0.006, hy, 0.0), V(cx + 0.024, hy, cz - 0.024), 0.012, 0.012, 4, 'secondary', up=X, ao=-0.04)
-    # Barrel-stave oak mug body offset outward (-X, +Z) so it stays completely clear of thigh_r/breeches!
-    with part.placed(Matrix.Translation(V(cx, 0.010, cz)) @ Matrix.Rotation(math.radians(-18), 4, 'X')):
+    """Chunky iron-banded oak tavern ale tankard gripped closely by its side handle (Synty Tavern Keeper!)."""
+    # Vertical grip bar centered in right palm (-X outward) with compact curved C-handle straight into the mug body.
+    part.tube([V(-0.006, -0.052, 0.0), V(-0.006, 0.0, 0.0), V(-0.006, 0.052, 0.0)],
+              [0.012, 0.012, 0.012], 4, 'secondary', up=Z, cap_start=True, cap_end=True)
+    cx, cz = -0.046, 0.088
+    for hy in (-0.048, 0.048):
+        part.prism(V(-0.006, hy, 0.0), V(cx + 0.020, hy, cz - 0.016), 0.010, 0.010, 4, 'secondary', up=X, ao=-0.04)
+    # Barrel-stave oak mug body tucked cleanly ahead of the knuckles (z > 0.025), clearing palm and thigh_r!
+    with part.placed(Matrix.Translation(V(cx, 0.006, cz)) @ Matrix.Rotation(math.radians(-10), 4, 'X')):
         profile = [
-            (0.050, -0.084), (0.056, -0.064), (0.058, -0.046), (0.054, -0.046),
-            (0.052, 0.042), (0.056, 0.042), (0.054, 0.062), (0.046, 0.082),
+            (0.046, -0.076), (0.051, -0.058), (0.053, -0.040), (0.049, -0.040),
+            (0.047, 0.038), (0.051, 0.038), (0.049, 0.056), (0.042, 0.074),
         ]
         regions = ['secondary', 'metal', 'metal', 'secondary', 'metal', 'metal', 'secondary']
         part.lathe([(r, y) for r, y in profile], 8, 'secondary', band_regions=regions, cap_start=True, ao=0.02)
         # Creamy ale foam crown!
-        part.lathe([(0.044, 0.078), (0.048, 0.094), (0.022, 0.106)], 6, 'accent', cap_end=True, ao=0.12)
+        part.lathe([(0.040, 0.070), (0.044, 0.086), (0.020, 0.098)], 6, 'accent', cap_end=True, ao=0.12)
 
 
 def held_smith_hammer(part):

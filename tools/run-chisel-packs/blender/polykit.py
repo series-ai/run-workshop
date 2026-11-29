@@ -674,6 +674,9 @@ _FINGERS = [f'{finger}_0{segment}_l' for finger in ('index', 'ring', 'pinky') fo
 SKIN_MITTEN_L = Skin(allowed=('hand_l', 'middle_01_l', 'middle_02_l', 'middle_03_l'),
                      alias={name: 'middle_' + name.split('_', 1)[1] for name in _FINGERS})
 SKIN_THUMB_L = Skin(allowed=('hand_l', 'thumb_01_l', 'thumb_02_l', 'thumb_03_l'))
+SKIN_THUMB_BASE_L = Skin(rigid={'hand_l': 0.30, 'thumb_01_l': 0.70})
+SKIN_THUMB_TIP_L = Skin(rigid={'thumb_01_l': 0.20, 'thumb_02_l': 0.50, 'thumb_03_l': 0.30})
+SKIN_THUMB_GLOVE_TIP_L = Skin(rigid={'hand_l': 0.15, 'thumb_01_l': 0.35, 'thumb_02_l': 0.35, 'thumb_03_l': 0.15})
 SKIN_PALM_L = Skin(allowed=('hand_l', 'lowerarm_l'))
 
 
@@ -1045,17 +1048,31 @@ class Part:
         last_region = band_regions[-1] if band_regions else region
         first_tag = band_tags[0] if band_tags else None
         last_tag = band_tags[-1] if band_tags else None
-        # The start cap looks away from the next ring centre that is at a different place. A loft of one
-        # ring is a flat disc: its end cap looks up (+Y) and its start cap looks down.
-        other_start = next((point for point in centers[1:] if (point - centers[0]).length > 1e-6), centers[0] + Y)
+        # For closed multi-ring lofts with a clear outward winding, derive cap winding directly from the
+        # manifold side-wall orientation so folded-back hollow vessels (skillets, bowls, jugs, fountains)
+        # get upward-facing inner floors instead of flipped back-faces. Fall back to axis-away `toward`
+        # for single-ring flat discs, flat washers (outward == 0), or explicit `toward` lofts.
+        manifold_caps = closed and toward is None and len(rings) >= 2 and abs(outward) > 1e-12
+        tip_end_w = (self._matrix @ Vector(tip_end)) if (tip_end is not None and self._matrix is not None) else (Vector(tip_end) if tip_end is not None else None)
+        tip_start_w = (self._matrix @ Vector(tip_start)) if (tip_start is not None and self._matrix is not None) else (Vector(tip_start) if tip_start is not None else None)
+        other_start = next((point for point in centers[1:] if (point - centers[0]).length > 1e-6),
+                           tip_end_w if tip_end_w is not None else centers[0] + Y)
         other_end = next((point for point in reversed(centers[:-1]) if (point - centers[-1]).length > 1e-6),
-                         centers[-1] - Y)
+                         tip_start_w if tip_start_w is not None else centers[-1] - Y)
         if cap_start:
-            self.face(ids[0], first_region, ao=ao, group=group, toward=centers[0] - other_start,
-                      tag=start_cap_tag if start_cap_tag is not None else first_tag)
+            if manifold_caps:
+                self.face(ids[0][::-1] if outward >= 0 else ids[0], first_region, ao=ao, group=group,
+                          tag=start_cap_tag if start_cap_tag is not None else first_tag)
+            else:
+                self.face(ids[0], first_region, ao=ao, group=group, toward=centers[0] - other_start,
+                          tag=start_cap_tag if start_cap_tag is not None else first_tag)
         if cap_end:
-            self.face(ids[-1], last_region, ao=ao, group=group, toward=centers[-1] - other_end,
-                      tag=end_cap_tag if end_cap_tag is not None else last_tag)
+            if manifold_caps:
+                self.face(ids[-1] if outward >= 0 else ids[-1][::-1], last_region, ao=ao, group=group,
+                          tag=end_cap_tag if end_cap_tag is not None else last_tag)
+            else:
+                self.face(ids[-1], last_region, ao=ao, group=group, toward=centers[-1] - other_end,
+                          tag=end_cap_tag if end_cap_tag is not None else last_tag)
         for tip, row, region_name, tag in ((tip_start, 0, first_region, first_tag), (tip_end, -1, last_region, last_tag)):
             if tip is None:
                 continue
@@ -1674,35 +1691,52 @@ def pelvis_cell_tags():
     return [list(seat_row), list(seat_row), waist_row], 'legs_seat_crotch'
 
 
-def skirt_skin(pelvis_share):
-    """Deterministic pelvis -> left-thigh skinning for a split coat/tunic/kilt tail.
+def skirt_skin(pelvis_share, calf_share=0.0):
+    """Deterministic pelvis -> left-thigh -> left-calf skinning for a split coat/tunic/kilt/skirt tail.
 
-    Use inside `part.mirrored()` so the right tail automatically switches to `thigh_l`.
+    Use inside `part.mirrored()` so the right tail automatically switches to `thigh_r` / `calf_r`.
     """
-    if pelvis_share >= 0.99:
+    if pelvis_share >= 0.99 and calf_share <= 0.01:
         return SKIN_TORSO
-    if pelvis_share <= 0.01:
-        return Skin(rigid={'thigh_l': 1.0})
-    return Skin(rigid={'thigh_l': float(1.0 - pelvis_share), 'pelvis': float(pelvis_share)})
+    weights = {}
+    p = max(0.0, float(pelvis_share))
+    c = max(0.0, float(calf_share))
+    t = max(0.0, 1.0 - p - c)
+    if p > 0.01:
+        weights['pelvis'] = p
+    if t > 0.01:
+        weights['thigh_l'] = t
+    if c > 0.01:
+        weights['calf_l'] = c
+    total = sum(weights.values()) or 1.0
+    return Skin(rigid={k: v / total for k, v in weights.items()})
 
 
-def skirt_cell_skins(pelvis_shares, back_inner_shares=None, back_outer_shares=None, front_inner_shares=None):
+def skirt_cell_skins(pelvis_shares, back_inner_shares=None, back_outer_shares=None,
+                     front_inner_shares=None, calf_shares=None):
     """Build a 2D [row][col] Skin matrix for a 5-column skirt_tail_rings loft.
 
     Columns 0..1 (back-inner and back-outer behind the buttocks) keep extra `pelvis` weight so
     backward-facing skirt panels never swing forward through the crotch/pelvis during knee lifts while
     outer/front columns 2..4 track the thigh (with optional `front_inner_shares` on column 4 for open coats).
+    Rows with `calf_shares > 0` bend with the knee/calf across all 5 columns so knee- and ankle-length
+    skirts drape cleanly over bent shins during jog and sitting animations.
     """
     bi = back_inner_shares if back_inner_shares is not None else pelvis_shares
     bo = back_outer_shares if back_outer_shares is not None else pelvis_shares
     fi = front_inner_shares if front_inner_shares is not None else pelvis_shares
+    cs = calf_shares if calf_shares is not None else [0.0] * len(pelvis_shares)
     rows = []
-    for p_share, bi_share, bo_share, fi_share in zip(pelvis_shares, bi, bo, fi):
-        outer = skirt_skin(p_share)
-        inner_back = skirt_skin(bi_share)
-        outer_back = skirt_skin(bo_share)
-        inner_front = skirt_skin(fi_share)
-        rows.append([inner_back, outer_back, outer, outer, inner_front])
+    for p_share, bi_share, bo_share, fi_share, c_share in zip(pelvis_shares, bi, bo, fi, cs):
+        if c_share > 0.01:
+            skin = skirt_skin(0.0, c_share)
+            rows.append([skin, skin, skin, skin, skin])
+        else:
+            outer = skirt_skin(p_share)
+            inner_back = skirt_skin(bi_share)
+            outer_back = skirt_skin(bo_share)
+            inner_front = skirt_skin(fi_share)
+            rows.append([inner_back, outer_back, outer, outer, inner_front])
     return rows
 
 
@@ -1974,6 +2008,24 @@ def facet(points, index, axis=Y):
     return (start + end) / 2, Vector(axis).cross(tangent).normalized(), tangent.length
 
 
+def build_thumb(part, body, region='skin', grow=0.0, *, segments=3):
+    """Left thumb rooted inside the palm (100% hand_l) so it stays seamlessly attached in every pose."""
+    root = Vector((0.704, WRIST.y + 0.001, WRIST.z + 0.014 * body.hand))
+    mid = Vector((0.746, 1.509, WRIST.z + 0.064 * body.hand + 0.006))
+    tip = Vector((0.800, 1.477, WRIST.z + 0.098 * body.hand + 0.006))
+    if segments <= 2:
+        part.tube([root, tip], [0.016 * body.hand + grow, 0.0085 * body.hand + grow], 4, region, up=Y,
+                  cap_start=False, cap_end=True, phase=math.pi / 4,
+                  ring_skins=[SKIN_HAND_ROOT_L, SKIN_THUMB_GLOVE_TIP_L],
+                  band_ao=[-0.01])
+        return
+    part.tube([root, mid, tip],
+              [0.016 * body.hand + grow, 0.0125 * body.hand + grow, 0.0085 * body.hand + grow],
+              4, region, up=Y, cap_start=False, cap_end=True, phase=math.pi / 4,
+              ring_skins=[SKIN_HAND_ROOT_L, SKIN_THUMB_BASE_L, SKIN_THUMB_TIP_L],
+              band_ao=[-0.02, 0.0])
+
+
 def build_hand(part, body, region='skin', grow=0.0, *, cap_start=True):
     """Left hand in the T pose: tucked root, palm, mitten fingers and thumb aligned to UAL1 finger bones."""
     ref_body = BODIES[BASE_BODY]
@@ -1995,14 +2047,7 @@ def build_hand(part, body, region='skin', grow=0.0, *, cap_start=True):
         part.loft(rings, region, refs=refs, cap_start=cap_start, cap_end=True,
                   ring_skins=[SKIN_HAND_ROOT_L, SKIN_WRIST_HAND_L, SKIN_HAND_ROOT_L, SKIN_MITTEN_L, SKIN_MITTEN_L],
                   band_ao=[0.04, 0.0, 0.0, -0.03])
-        with part.skinned(SKIN_THUMB_L):
-            path = [
-                Vector((0.706, WRIST.y + 0.002, WRIST.z + 0.034)),
-                Vector((0.752, 1.505, 0.124)),
-                Vector((0.808, 1.474, 0.154)),
-            ]
-            part.tube(path, [0.014 + grow, 0.011 + grow, 0.008 + grow], 4, region, up=Y,
-                      cap_end=True, phase=math.pi / 4)
+        build_thumb(part, body, region, grow)
 
 
 SKIN_FOOT_L = Skin(allowed=('foot_l', 'ball_l', 'calf_l'))

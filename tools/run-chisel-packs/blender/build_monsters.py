@@ -391,21 +391,21 @@ def legs_orc_kilt(part, body):
     pelvis_shell(part, b, 'secondary', grow=0.012, ao=-0.06, skip_seat_sides=True)
     # Split left/right war-kilt tasset panels wrapping pelvis + thighs across strides.
     kilt_rings = pk.skirt_tail_rings(b, [
-        {'y': 1.135, 'clearance': 0.008, 'back_x': 0.012, 'front_x': 0.014},
-        {'y': 1.060, 'clearance': 0.012, 'back_x': 0.013, 'front_x': 0.015, 'back_pad': 0.018},
-        {'y': 0.960, 'clearance': 0.012, 'back_x': 0.014, 'front_x': 0.017, 'back_pad': 0.016},
-        {'y': 0.815, 'clearance': 0.012, 'back_x': 0.016, 'front_x': 0.019},
-    ], two_sided_margin=0.0055, knee_plate=False, leg_pad_scale=0.0)
-    kilt_cells = pk.skirt_cell_skins([1.0, 0.70, 0.25, 0.0], [1.0, 0.95, 0.80, 0.35])
+        {'y': 1.158, 'clearance': 0.022, 'back_x': 0.012, 'front_x': 0.014, 'front_pad': 0.028, 'back_pad': 0.014},
+        {'y': 1.060, 'clearance': 0.034, 'back_x': 0.013, 'front_x': 0.016, 'front_pad': 0.038, 'back_pad': 0.030},
+        {'y': 0.960, 'clearance': 0.032, 'back_x': 0.014, 'front_x': 0.018, 'front_pad': 0.026, 'back_pad': 0.030},
+        {'y': 0.815, 'clearance': 0.032, 'back_x': 0.016, 'front_x': 0.020, 'front_pad': 0.022, 'back_pad': 0.024},
+    ], two_sided_margin=0.0065)
+    kilt_cells = pk.skirt_cell_skins([1.0, 0.14, 0.02, 0.0], [1.0, 0.82, 0.25, 0.0], [1.0, 0.14, 0.02, 0.0])
     with part.mirrored():
         part.loft(kilt_rings, 'primary', cell_skins=kilt_cells, closed=False,
                   band_ao=[0.0, -0.02, -0.05], two_sided=True, thickness=0.005, inner_ao=-0.22)
-    z_tab_top = max(pk.torso_surface_z(b, 1.135, 0.044, 0.026), kilt_rings[0][4].z + 0.008)
-    z_tab_mid = kilt_rings[1][4].z + 0.009
-    z_tab_bot = max(pk.torso_surface_z(b, 0.985, 0.048, 0.044) + 0.020, kilt_rings[2][4].z + 0.010)
+    z_tab_top = max(pk.torso_surface_z(b, 1.135, 0.044, 0.026), kilt_rings[0][4].z + 0.012)
+    z_tab_mid = kilt_rings[1][4].z + 0.018
+    z_tab_bot = max(pk.torso_surface_z(b, 1.015, 0.048, 0.044) + 0.024, kilt_rings[2][4].z + 0.020)
     tab_top = [V(0.044, 1.135, z_tab_top), V(-0.044, 1.135, z_tab_top)]
-    tab_mid = [V(0.046, 1.060, z_tab_mid), V(-0.046, 1.060, z_tab_mid)]
-    tab_bot = [V(0.048, 0.985, z_tab_bot), V(-0.048, 0.985, z_tab_bot)]
+    tab_mid = [V(0.046, 1.065, z_tab_mid), V(-0.046, 1.065, z_tab_mid)]
+    tab_bot = [V(0.048, 1.015, z_tab_bot), V(-0.048, 1.015, z_tab_bot)]
     with part.skinned(pk.SKIN_TORSO):
         part.loft([tab_top, tab_mid, tab_bot], 'secondary', closed=False, toward=Z,
                   ring_skins=[pk.SKIN_TORSO, pk.Skin(allowed=('thigh_l', 'thigh_r'), blend={'pelvis': 0.35}),
@@ -424,27 +424,27 @@ def legs_troll_wraps(part, body):
     pelvis_shell(part, b, 'primary', grow=0.012, ao=-0.06, skip_seat_sides=True)
     # Layer 1: split left/right ragged hide tassets with a pointed fur V-hem on the outer thigh.
     wraps_rings = pk.skirt_tail_rings(b, [
-        {'y': 1.115, 'clearance': 0.010, 'back_x': 0.014, 'front_x': 0.016},
-        {'y': 1.060, 'clearance': 0.022, 'back_x': 0.014, 'front_x': 0.016, 'back_pad': 0.020},
-        {'y': 0.960, 'clearance': 0.024, 'back_x': 0.016, 'front_x': 0.018, 'back_pad': 0.018},
-        {'y': 0.800, 'clearance': 0.026, 'back_x': 0.018, 'front_x': 0.020,
+        {'y': 1.152, 'clearance': 0.020, 'back_x': 0.014, 'front_x': 0.016, 'front_pad': 0.024, 'back_pad': 0.014},
+        {'y': 1.060, 'clearance': 0.030, 'back_x': 0.014, 'front_x': 0.016, 'front_pad': 0.034, 'back_pad': 0.028},
+        {'y': 0.960, 'clearance': 0.030, 'back_x': 0.016, 'front_x': 0.018, 'front_pad': 0.024, 'back_pad': 0.028},
+        {'y': 0.800, 'clearance': 0.030, 'back_x': 0.018, 'front_x': 0.020, 'front_pad': 0.020, 'back_pad': 0.024,
          'v_drop': (0.04, -0.02, -0.075, -0.03, 0.04)},
     ], two_sided_margin=0.0065)
-    wraps_cells = pk.skirt_cell_skins([1.0, 0.22, 0.04, 0.0], [1.0, 0.95, 0.80, 0.35])
+    wraps_cells = pk.skirt_cell_skins([1.0, 0.14, 0.02, 0.0], [1.0, 0.82, 0.25, 0.0], [1.0, 0.14, 0.02, 0.0])
     with part.mirrored():
         part.loft(wraps_rings, 'primary', cell_skins=wraps_cells, closed=False,
                   band_regions=['primary', 'primary', 'hair'], band_ao=[-0.04, -0.02, 0.05],
                   two_sided=True, thickness=0.005, inner_region='secondary', inner_ao=-0.20)
     # Layer 2: compact high-cut front leather apron + stitched bone talismans (clears belt above and wraps/thighs below).
-    apron_top = [V(pt.x, 1.116, max(pt.z, wraps_rings[0][4].z + 0.008))
+    apron_top = [V(pt.x, 1.116, max(pt.z, wraps_rings[0][4].z + 0.010))
                  for pt in (torso_at(b, 1.116, f, 0.040) for f in (0.30, 0.0, -0.30))]
-    apron_mid_z = wraps_rings[1][4].z + 0.010
-    apron_mid = [torso_at(b, 1.060, f, 0.050) for f in (0.32, 0.0, -0.32)]
-    apron_mid = [V(pt.x, 1.060, max(pt.z, apron_mid_z)) for pt in apron_mid]
+    apron_mid_z = wraps_rings[1][4].z + 0.016
+    apron_mid = [torso_at(b, 1.065, f, 0.050) for f in (0.32, 0.0, -0.32)]
+    apron_mid = [V(pt.x, 1.065, max(pt.z, apron_mid_z)) for pt in apron_mid]
     apron_bot = [
-        V(torso_at(b, 1.005, 0.34, 0.054).x, 0.990, max(torso_at(b, 1.005, 0.34, 0.054).z + 0.022, wraps_rings[2][4].z + 0.010)),
-        V(0.0, 0.975, max(torso_at(b, 0.975, 0.0, 0.056).z + 0.024, wraps_rings[2][4].z + 0.012)),
-        V(torso_at(b, 1.005, -0.34, 0.054).x, 0.990, max(torso_at(b, 1.005, -0.34, 0.054).z + 0.022, wraps_rings[2][4].z + 0.010)),
+        V(torso_at(b, 1.020, 0.34, 0.054).x, 1.020, max(torso_at(b, 1.020, 0.34, 0.054).z + 0.024, wraps_rings[2][4].z + 0.018)),
+        V(0.0, 1.010, max(torso_at(b, 1.010, 0.0, 0.056).z + 0.026, wraps_rings[2][4].z + 0.020)),
+        V(torso_at(b, 1.020, -0.34, 0.054).x, 1.020, max(torso_at(b, 1.020, -0.34, 0.054).z + 0.024, wraps_rings[2][4].z + 0.018)),
     ]
     with part.skinned(pk.SKIN_TORSO):
         part.loft([apron_top, apron_mid, apron_bot], 'secondary', closed=False, toward=Z,
@@ -556,13 +556,13 @@ def held_troll_club(part):
 
 
 def held_spiked_buckler(part):
-    # Left hand: +X is the back of the hand. The disc axis is +X.
-    offset, centre = 0.218, 0.050
+    # Left hand: +X is outward from the back of the hand. Hug forearm/knuckles cleanly like held_heater_shield.
+    offset, centre = 0.092, 0.040
     turn = Matrix(((0, 1, 0, offset), (0, 0, 1, 0), (1, 0, 0, centre), (0, 0, 0, 1)))
     with part.placed(turn):
-        # Wooden disc, forged iron rim, iron boss with a long spike.
+        # Wooden disc, forged iron rim (offset +1mm to avoid coplanar shared rim edges), iron boss with spike.
         part.lathe([(0.136, 0.0), (0.128, 0.030)], 6, 'primary', cap_start=True, cap_end=True, ao=-0.04)
-        part.lathe([(0.132, -0.004), (0.152, 0.012), (0.128, 0.030)], 6, 'metal', band_ao=[-0.08, 0.06])
+        part.lathe([(0.133, -0.004), (0.152, 0.013), (0.129, 0.031)], 6, 'metal', band_ao=[-0.08, 0.06])
         part.lathe([(0.064, 0.032), (0.052, 0.062)], 5, 'metal', tip_end=V(0, 0.145, 0), ao=0.06)
         # Four iron spikes on the wood.
         for index in range(4):
@@ -570,9 +570,10 @@ def held_spiked_buckler(part):
             out = V(math.cos(angle), 0, math.sin(angle))
             spike(part, out * 0.096 + V(0, 0.024, 0), out * 0.108 + V(0, 0.088, 0), 0.022, 'metal', n=3, up=out,
                   ao=0.08)
-    part.tube([V(0, -0.075, 0), V(0, 0.075, 0)], [0.016, 0.016], 4, 'secondary', up=Z)
-    for height in (0.082, -0.082):
-        part.box(V(offset / 2, height, 0), (offset, 0.024, 0.032), 'secondary', ao=-0.1)
+    part.tube([V(0, -0.068, 0), V(0, 0.068, 0)], [0.015, 0.015], 4, 'secondary', up=Z, cap_start=True, cap_end=True)
+    for height in (0.068, -0.068):
+        part.tube([V(0.0, height, 0.0), V(offset + 0.004, height * 1.04, 0.014)], [0.012, 0.010], 4, 'secondary',
+                  up=Z, ao=-0.1)
 
 
 # --------------------------------------------------------------------------
@@ -976,11 +977,11 @@ def wolf_clips():
         # u=0.50 collected C-arch (tightly folded elbows under chest, abducted hindlimbs whipping forward).
         body_keys = [
             (0.00, {'py': 0.092, 'pz': 0.025, 'prx': 0.17, 's1': -0.14, 's2': -0.13, 'ch': -0.09, 'nk': 0.40, 'hd': -0.20, 'jaw': 0.34, 't1': 0.36, 't2': 0.18, 't3': 0.10}),
-            (0.09, {'py': 0.066, 'pz': 0.020, 'prx': 0.13, 's1': -0.08, 's2': -0.07, 'ch': -0.04, 'nk': 0.28, 'hd': -0.17, 'jaw': 0.30, 't1': 0.44, 't2': 0.22, 't3': 0.12}),
-            (0.22, {'py': 0.020, 'pz': 0.005, 'prx': 0.01, 's1': 0.02, 's2': 0.03, 'ch': 0.03, 'nk': 0.12, 'hd': -0.14, 'jaw': 0.24, 't1': 0.50, 't2': 0.24, 't3': 0.12}),
-            (0.36, {'py': 0.032, 'pz': -0.010, 'prx': -0.16, 's1': 0.14, 's2': 0.14, 'ch': 0.11, 'nk': -0.12, 'hd': -0.08, 'jaw': 0.24, 't1': 0.42, 't2': 0.15, 't3': 0.02}),
-            (0.50, {'py': 0.028, 'pz': -0.025, 'prx': -0.26, 's1': 0.20, 's2': 0.20, 'ch': 0.15, 'nk': -0.24, 'hd': -0.06, 'jaw': 0.28, 't1': 0.28, 't2': 0.05, 't3': -0.10}),
-            (0.63, {'py': 0.018, 'pz': -0.015, 'prx': -0.19, 's1': 0.13, 's2': 0.13, 'ch': 0.10, 'nk': -0.13, 'hd': -0.10, 'jaw': 0.32, 't1': 0.22, 't2': 0.04, 't3': -0.08}),
+            (0.09, {'py': 0.062, 'pz': 0.020, 'prx': 0.13, 's1': -0.08, 's2': -0.07, 'ch': -0.04, 'nk': 0.28, 'hd': -0.17, 'jaw': 0.30, 't1': 0.44, 't2': 0.22, 't3': 0.12}),
+            (0.22, {'py': 0.010, 'pz': 0.005, 'prx': 0.01, 's1': 0.02, 's2': 0.03, 'ch': 0.03, 'nk': 0.12, 'hd': -0.14, 'jaw': 0.24, 't1': 0.50, 't2': 0.24, 't3': 0.12}),
+            (0.36, {'py': 0.020, 'pz': -0.010, 'prx': -0.16, 's1': 0.14, 's2': 0.14, 'ch': 0.11, 'nk': -0.12, 'hd': -0.08, 'jaw': 0.24, 't1': 0.42, 't2': 0.15, 't3': 0.02}),
+            (0.50, {'py': 0.018, 'pz': -0.025, 'prx': -0.26, 's1': 0.20, 's2': 0.20, 'ch': 0.15, 'nk': -0.24, 'hd': -0.06, 'jaw': 0.28, 't1': 0.28, 't2': 0.05, 't3': -0.10}),
+            (0.63, {'py': 0.008, 'pz': -0.015, 'prx': -0.19, 's1': 0.13, 's2': 0.13, 'ch': 0.10, 'nk': -0.13, 'hd': -0.10, 'jaw': 0.32, 't1': 0.22, 't2': 0.04, 't3': -0.08}),
             (0.77, {'py': 0.054, 'pz': 0.005, 'prx': 0.01, 's1': -0.03, 's2': -0.03, 'ch': -0.02, 'nk': 0.14, 'hd': -0.14, 'jaw': 0.36, 't1': 0.24, 't2': 0.08, 't3': 0.04}),
             (0.90, {'py': 0.090, 'pz': 0.020, 'prx': 0.14, 's1': -0.12, 's2': -0.11, 'ch': -0.08, 'nk': 0.34, 'hd': -0.18, 'jaw': 0.36, 't1': 0.30, 't2': 0.14, 't3': 0.08}),
             (1.00, {'py': 0.092, 'pz': 0.025, 'prx': 0.17, 's1': -0.14, 's2': -0.13, 'ch': -0.09, 'nk': 0.40, 'hd': -0.20, 'jaw': 0.34, 't1': 0.36, 't2': 0.18, 't3': 0.10}),

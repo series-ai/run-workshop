@@ -1,17 +1,17 @@
 /**
  * Jam-ready-assets content versions per leaf ID.
- * Generated via `npm run sync-pins` (manifest commit: 3ab722663adfe1a0f36cd2e501c08405b1abc1ac).
+ * Generated via `npm run sync-pins` (manifest commit: 63294f7129cdb691971930defafeb504ec519425).
  */
 export const PINS: Readonly<Record<string, string>> = {
-  'run-chisel-core/3D/characters': 'c7488e088e9a',
-  'run-chisel-medieval/3D/characters': 'e89eb8e501a0',
-  'run-chisel-medieval/3D/medieval': 'a9d368c28d43',
-  'run-chisel-ww2/3D/characters': 'ed948faec9e1',
-  'run-chisel-ww2/3D/ww2': 'f48af42fe469',
-  'run-chisel-sim/3D/characters': 'b7a05581a378',
-  'run-chisel-sim/3D/sim': '98dd6013cb5e',
-  'run-chisel-cyberpunk/3D/characters': '5560099fb699',
-  'run-chisel-cyberpunk/3D/cyberpunk': 'f89767a5ee2f',
-  'run-chisel-monsters/3D/characters': '96964e98d68b',
-  'run-chisel-monsters/3D/monsters': 'b1d8acefa6f3',
+  'run-chisel-core/3D/characters': 'f395a969d2df',
+  'run-chisel-medieval/3D/characters': '632dc1b82335',
+  'run-chisel-medieval/3D/medieval': '51d7ba43c6ae',
+  'run-chisel-ww2/3D/characters': '7595114dbe40',
+  'run-chisel-ww2/3D/ww2': '0909868aab10',
+  'run-chisel-sim/3D/characters': '2ab86e2f796d',
+  'run-chisel-sim/3D/sim': '102e2eff761c',
+  'run-chisel-cyberpunk/3D/characters': '62aab0df5257',
+  'run-chisel-cyberpunk/3D/cyberpunk': 'efcd2ea21c33',
+  'run-chisel-monsters/3D/characters': '01e184d017f1',
+  'run-chisel-monsters/3D/monsters': 'a06edbe13bf3',
 }

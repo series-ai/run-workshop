@@ -238,12 +238,7 @@ def _gloved_hand(part, body, region='secondary', grow=0.004):
         part.loft(rings, region, refs=refs, cap_start=True, cap_end=True,
                   ring_skins=[pk.SKIN_WRIST_HAND_L, pk.SKIN_HAND_ROOT_L, pk.SKIN_MITTEN_L, pk.SKIN_MITTEN_L],
                   band_ao=[-0.04, 0.02, -0.02])
-        with part.skinned(pk.SKIN_THUMB_L):
-            path = [
-                V(0.706, pk.WRIST.y + 0.002, pk.WRIST.z + 0.034),
-                V(0.804, 1.476, 0.152),
-            ]
-            part.tube(path, [0.015 + grow, 0.009 + grow], 4, region, up=Y, cap_end=True, phase=math.pi / 4)
+        pk.build_thumb(part, body, region, grow, segments=2)
 
 
 def _asym_pauldron(part, body, region, trim_region, *, outer=0.042, under=0.010, front=0.042, back=0.042, start_idx=0.82, end_idx=1.68):
@@ -1000,21 +995,21 @@ def held_cyber_stun_baton(part):
 
 def held_cyber_plasma_rifle(part):
     """Synty Chunky Two-Tone Sci-Fi Pulse Rifle with angled shroud, glowing plasma core & holo-scope (hand_r)."""
-    xform = Matrix.Translation(V(-0.016, 0.048, 0.024)) @ Matrix.Rotation(math.radians(-13), 4, 'Y')
+    xform = Matrix.Translation(V(-0.017, 0.018, 0.022)) @ Matrix.Rotation(math.radians(-13), 4, 'Y')
     with part.placed(xform):
         grip = Matrix.Rotation(math.radians(-14), 4, 'X')
         with part.placed(Matrix.Translation(V(0, -0.016, -0.004)) @ grip):
             part.box(V(0, 0, 0), (0.022, 0.094, 0.044), 'secondary', taper=0.90)
-        part.box(V(0, 0.082, 0.305), (0.048, 0.052, 0.500), 'metal', taper=(0.88, 0.96), ao=0.12)
-        part.box(V(0, 0.038, 0.265), (0.038, 0.038, 0.390), 'secondary', ao=-0.06)
-        part.box(V(0, 0.066, 0.610), (0.044, 0.068, 0.195), 'primary', taper=(0.86, 0.94), ao=0.08)
-        part.box(V(0, 0.068, 0.740), (0.028, 0.036, 0.085), 'secondary', ao=-0.04)
-        part.box(V(0, 0.130, 0.250), (0.038, 0.046, 0.165), 'secondary', taper=(0.86, 0.90), ao=-0.02)
-        part.plate(V(0, 0.130, 0.334), Z, Y, 0.028, 0.030, 0.006, 'accent', ao=0.28)
+        part.box(V(0, 0.078, 0.305), (0.048, 0.052, 0.500), 'metal', taper=(0.88, 0.96), ao=0.12)
+        part.box(V(0, 0.036, 0.265), (0.038, 0.036, 0.390), 'secondary', ao=-0.06)
+        part.box(V(0, 0.062, 0.610), (0.044, 0.068, 0.195), 'primary', taper=(0.86, 0.94), ao=0.08)
+        part.box(V(0, 0.064, 0.740), (0.028, 0.036, 0.085), 'secondary', ao=-0.04)
+        part.box(V(0, 0.126, 0.250), (0.038, 0.046, 0.165), 'secondary', taper=(0.86, 0.90), ao=-0.02)
+        part.plate(V(0, 0.126, 0.334), Z, Y, 0.028, 0.030, 0.006, 'accent', ao=0.28)
         for side in (-1, 1):
-            part.box(V(side * 0.026, 0.072, 0.370), (0.012, 0.030, 0.360), 'accent', ao=0.28)
-            part.box(V(side * 0.025, 0.042, 0.490), (0.010, 0.016, 0.160), 'metal', ao=0.12)
-        part.box(V(0, 0.016, 0.165), (0.024, 0.048, 0.054), 'secondary', ao=-0.06)
+            part.box(V(side * 0.026, 0.068, 0.370), (0.012, 0.030, 0.360), 'accent', ao=0.28)
+            part.box(V(side * 0.025, 0.038, 0.490), (0.010, 0.016, 0.160), 'metal', ao=0.12)
+        part.box(V(0, 0.012, 0.165), (0.024, 0.048, 0.054), 'secondary', ao=-0.06)
 
 
 def held_cyber_energy_pistol(part):

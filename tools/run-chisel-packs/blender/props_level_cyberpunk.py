@@ -303,7 +303,7 @@ def prop_antenna_array(part):
     part.box(V(0, 0.24, 0), (0.96, 0.48, 0.86), 'secondary', bevel=0.02)
     part.box(V(-0.24, 1.56, 0), (0.14, 2.48, 0.14), 'metal')
     with part.placed(Matrix.Translation(V(0.22, 1.72, 0.12)) @ Matrix.Rotation(math.radians(-35), 4, 'X')):
-        part.lathe([(0.12, 0), (0.42, 0.22)], 8, 'skin', cap_start=True, tip_end=V(0, -0.05, 0), ao=0.08)
+        part.lathe([(0.12, 0), (0.42, 0.22), (0.39, 0.22), (0.10, 0.04)], 8, 'skin', cap_start=True, cap_end=True, ao=0.08)
 
 
 def prop_pipe_cluster(part):
