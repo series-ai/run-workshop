@@ -70,35 +70,35 @@ def modular_reinforced_door_wall():
 
 
 def modular_corner_pillar():
-    """0.8 m x 3.0 m reinforced concrete corner join pillar for 90-degree wall snaps."""
-    shape = box(8, 30, 8, STONE)
-    box(10, 4, 10, JOINT, y=0, sculpt=shape)
-    box(10, 3, 10, JOINT, y=27, sculpt=shape)
+    """0.6 m x 3.0 m reinforced concrete corner join pillar flush with 0.6 m modular walls."""
+    shape = box(6, 30, 6, STONE)
+    box(6, 4, 6, JOINT, y=0, sculpt=shape)
+    box(6, 3, 6, JOINT, y=27, sculpt=shape)
     for y in (9, 17, 23):
-        box(9, 1, 9, DARK, y=y, sculpt=shape)
+        box(6, 1, 6, DARK, y=y, sculpt=shape)
     return shape
 
 
 def modular_tin_roof():
-    """4.2 m x 3.4 m corrugated sheet-metal lean-to roof over exposed timber rafters."""
+    """Snap-ready 4.0 m x 4.0 m corrugated sheet-metal lean-to roof over exposed timber rafters."""
     shape = Sculpt()
-    for x in (-18, -6, 6, 18):
-        box(2, 3, 32, WOOD, x=x, y=0, sculpt=shape)
-    for step in range(17):
-        z = -16 + step * 2
-        y = 3 + step // 3
+    for x in (-17, -6, 6, 17):
+        box(2, 3, 38, WOOD, x=x, y=0, sculpt=shape)
+    for step in range(20):
+        z = -19 + step * 2
+        y = 3 + step // 4
         mat = METAL if step % 2 else RUST
-        box(42, 2, 2, mat, y=y, z=z, sculpt=shape)
-    box(42, 2, 3, DARK, y=3, z=-16, sculpt=shape)
+        box(40, 2, 2, mat, y=y, z=z, sculpt=shape)
+    box(40, 2, 2, DARK, y=3, z=-19, sculpt=shape)
     return shape
 
 
 def modular_interior_floor():
-    """Snap-ready 4.0 m x 4.4 m interior tiled concrete floor slab (0.2 m thick)."""
-    shape = box(42, 2, 46, STONE)
-    for x in range(-18, 19, 6):
-        for z in range(-20, 21, 6):
-            if (x // 6 + z // 6) % 2 == 0:
+    """Snap-ready 4.0 m x 4.0 m interior tiled concrete floor slab (0.2 m thick)."""
+    shape = box(40, 2, 40, STONE)
+    for ix, x in enumerate((-15, -9, -3, 3, 9, 15)):
+        for iz, z in enumerate((-15, -9, -3, 3, 9, 15)):
+            if (ix + iz) % 2 == 0:
                 box(5, 1, 5, PLASTER, x=x, y=1, z=z, sculpt=shape)
     return shape
 
@@ -362,15 +362,40 @@ def hazard_barrel_cluster():
 def highway_overhead_sign():
     shape = Sculpt()
     for x in (-22, 22):
-        box(3, 38, 3, METAL, x=x, y=0, sculpt=shape)
+        box(3, 39, 3, METAL, x=x, y=0, sculpt=shape)
         box(6, 4, 6, STONE, x=x, y=0, sculpt=shape)
-    box(46, 3, 3, METAL, y=34, sculpt=shape)
+    box(46, 3, 3, METAL, y=35, sculpt=shape)
     box(46, 3, 3, METAL, y=27, sculpt=shape)
-    box(36, 12, 2, GREEN, y=25, z=2, sculpt=shape)
-    box(34, 10, 1, GREEN, y=26, z=3, sculpt=shape)
-    box(24, 2, 1, ENAMEL, x=-2, y=32, z=3, sculpt=shape)   # Faded route lettering
-    box(18, 2, 1, ENAMEL, x=-4, y=28, z=3, sculpt=shape)
-    box(6, 4, 1, MARK, x=12, y=28, z=3, sculpt=shape)      # Exit arrow
+    # Green highway board with white perimeter border
+    box(38, 13, 2, GREEN, y=25, z=2, sculpt=shape)
+    box(36, 1, 1, ENAMEL, y=37, z=3, sculpt=shape)
+    box(36, 1, 1, ENAMEL, y=26, z=3, sculpt=shape)
+    for x in (-17, 17):
+        box(1, 12, 1, ENAMEL, x=x, y=26, z=3, sculpt=shape)
+    # Crisp voxel route numeral "I-95" on the left/center
+    # "I"
+    box(3, 1, 1, ENAMEL, x=-13, y=34, z=3, sculpt=shape)
+    box(1, 7, 1, ENAMEL, x=-13, y=28, z=3, sculpt=shape)
+    box(3, 1, 1, ENAMEL, x=-13, y=28, z=3, sculpt=shape)
+    # "-"
+    box(2, 1, 1, ENAMEL, x=-9, y=31, z=3, sculpt=shape)
+    # "9"
+    box(5, 1, 1, ENAMEL, x=-4, y=34, z=3, sculpt=shape)
+    box(5, 1, 1, ENAMEL, x=-4, y=31, z=3, sculpt=shape)
+    box(5, 1, 1, ENAMEL, x=-4, y=28, z=3, sculpt=shape)
+    box(1, 4, 1, ENAMEL, x=-6, y=31, z=3, sculpt=shape)
+    box(1, 7, 1, ENAMEL, x=-2, y=28, z=3, sculpt=shape)
+    # "5"
+    box(5, 1, 1, ENAMEL, x=2, y=34, z=3, sculpt=shape)
+    box(5, 1, 1, ENAMEL, x=2, y=31, z=3, sculpt=shape)
+    box(5, 1, 1, ENAMEL, x=2, y=28, z=3, sculpt=shape)
+    box(1, 4, 1, ENAMEL, x=0, y=31, z=3, sculpt=shape)
+    box(1, 4, 1, ENAMEL, x=4, y=28, z=3, sculpt=shape)
+    # Stepped amber exit arrow pointing down-right on the right panel
+    for step in range(5):
+        box(2, 2, 1, MARK, x=8 + step, y=34 - step, z=3, sculpt=shape)
+    box(5, 1, 1, MARK, x=12, y=28, z=3, sculpt=shape)
+    box(1, 5, 1, MARK, x=14, y=28, z=3, sculpt=shape)
     return shape
 
 
@@ -508,80 +533,81 @@ def radio_relay_dish():
 def scene(board):
     a, place = board.add, board.place
 
-    # --- Assembly 1: Fortified Survivor Outpost (East-Central pocket x=24..37, z=-39..-29) ---
-    a('Scrap metal fortification wall', scrap_fortification_wall(), 24.5, -39.2, 0)
-    place('Scrap metal fortification wall', 28.6, -39.2, 0)
-    place('Scrap metal fortification wall', 36.6, -37.0, 1)
-    place('Scrap metal fortification wall', 36.6, -32.9, 1)
-    a('Scrap fortification gate', scrap_fortification_gate(), 33.0, -39.2, 0)
-    a('Timber watchtower deck', watchtower_deck(), 34.4, -30.5, 2)
-    a('Radio relay dish', radio_relay_dish(), 34.4, -30.5, 2, height=4.9)
-    a('Solar scavenger array', solar_scavenger_array(), 25.0, -36.5, 0)
-    a('Sandbag firing emplacement', sandbag_emplacement(), 29.5, -36.8, 0)
-    place('Sandbag firing emplacement', 22.8, -33.2, 3)
-    a('Razor wire roadblock', razor_wire_roadblock(), 29.8, -41.4, 0)
-    place('Razor wire roadblock', 22.5, -36.5, 1)
-    a('Survivor lean-to shelter', survivor_lean_to(), 25.2, -31.8, 3)
-    a('Campfire and cooking tripod', campfire_tripod(), 28.4, -32.8, 0)
-    board.light(28.4, 0.9, -32.8, '#ffae5c', 90, 7)
-    a('Water purification barrel rig', water_purification_rig(), 31.6, -34.2, 1)
-    a('Safehouse workbench', safehouse_workbench(), 25.2, -33.6, 1)
-    board.vehicle('Armored war-rig', 'utility', vehicles.armored_pickup(), 30.8, -31.0, 3,
+    # --- Assembly 1: Fortified Survivor Outpost (East-Central open yard x=21..39, z=-38..-29) ---
+    a('Scrap metal fortification wall', scrap_fortification_wall(), 23.0, -38.0, 0)
+    place('Scrap metal fortification wall', 27.0, -38.0, 0)
+    place('Scrap metal fortification wall', 35.0, -38.0, 0)
+    place('Scrap metal fortification wall', 38.0, -35.6, 1)
+    a('Scrap fortification gate', scrap_fortification_gate(), 31.0, -38.0, 0)
+    a('Timber watchtower deck', watchtower_deck(), 35.4, -35.4, 2)
+    a('Radio relay dish', radio_relay_dish(), 35.4, -35.4, 2, height=4.9)
+    a('Solar scavenger array', solar_scavenger_array(), 32.0, -33.6, 2)
+    a('Sandbag firing emplacement', sandbag_emplacement(), 28.0, -36.8, 0)
+    place('Sandbag firing emplacement', 21.4, -32.2, 3)
+    a('Razor wire roadblock', razor_wire_roadblock(), 19.0, -37.2, 0)
+    place('Razor wire roadblock', 29.4, -29.2, 0)
+    a('Survivor lean-to shelter', survivor_lean_to(), 22.8, -35.4, 3)
+    a('Campfire and cooking tripod', campfire_tripod(), 23.8, -29.8, 0)
+    board.light(23.8, 0.9, -29.8, '#ffae5c', 90, 7)
+    a('Water purification barrel rig', water_purification_rig(), 29.8, -35.2, 0)
+    a('Safehouse workbench', safehouse_workbench(), 26.2, -35.2, 0)
+    board.vehicle('Armored war-rig', 'utility', vehicles.armored_pickup(), 27.6, -31.2, 3,
                   primary='#697558', detail='#b84a38')
-    board.stage_actor('riot_trooper', 32.8, -37.2, yaw=175)
-    board.stage_actor('wasteland_raider', 27.6, -35.0, yaw=45)
+    board.stage_actor('riot_trooper', 31.0, -36.5, yaw=175)
+    board.stage_actor('wasteland_raider', 25.0, -33.2, yaw=40)
 
-    # --- Assembly 2: Modular Boarded Corner Shelter + Interior Set (West pocket x=-32..-24, z=-70..-63) ---
-    a('Modular interior floor slab', modular_interior_floor(), -30.0, -67.8, 0)
-    place('Modular interior floor slab', -26.0, -67.8, 0)
-    a('Modular brick wall', modular_brick_wall(), -30.0, -70.0, 0)
-    place('Modular brick wall', -26.0, -70.0, 0)
-    a('Modular boarded window wall', modular_boarded_window_wall(), -32.2, -67.8, 1)
-    place('Modular boarded window wall', -23.8, -67.8, 3)
-    a('Modular reinforced door wall', modular_reinforced_door_wall(), -30.0, -65.6, 2)
-    a('Modular concrete corner pillar', modular_corner_pillar(), -32.2, -70.0, 0)
-    place('Modular concrete corner pillar', -23.8, -70.0, 0)
-    place('Modular concrete corner pillar', -32.2, -65.6, 0)
-    place('Modular concrete corner pillar', -23.8, -65.6, 0)
-    a('Modular tin lean-to roof', modular_tin_roof(), -30.0, -67.8, 0, height=3.0)
-    place('Modular tin lean-to roof', -26.0, -67.8, 0, height=3.0)
+    # --- Assembly 2: Modular Boarded Corner Shelter + Interior Set (West Mid pocket x=-38..-30, z=-48..-38) ---
+    # Exact 4.0 m x 4.0 m snap grid: floors, walls, corner pillars, and roofs meet flush with zero overlap.
+    a('Modular interior floor slab', modular_interior_floor(), -35.2, -45.0, 0)
+    place('Modular interior floor slab', -35.2, -41.0, 0)
+    a('Modular brick wall', modular_brick_wall(), -37.5, -45.0, 1)
+    place('Modular brick wall', -37.5, -41.0, 1)
+    a('Modular boarded window wall', modular_boarded_window_wall(), -35.2, -47.3, 0)
+    place('Modular boarded window wall', -35.2, -38.7, 2)
+    a('Modular reinforced door wall', modular_reinforced_door_wall(), -32.9, -45.0, 3)
+    a('Modular concrete corner pillar', modular_corner_pillar(), -37.5, -47.3, 0)
+    place('Modular concrete corner pillar', -32.9, -47.3, 0)
+    place('Modular concrete corner pillar', -37.5, -38.7, 0)
+    place('Modular concrete corner pillar', -32.9, -38.7, 0)
+    a('Modular tin lean-to roof', modular_tin_roof(), -35.2, -45.0, 3, height=3.0)
+    place('Modular tin lean-to roof', -35.2, -41.0, 3, height=3.0)
     # Furnished interior inside the modular corner house (warm interior lamp + raised onto floor slab)
-    board.light(-28.0, 2.55, -67.8, '#ffe4b5', 3800, 8)
-    a('Rusty kitchen stove', rusty_stove(), -30.8, -68.9, 0, height=0.2)
-    a('Abandoned refrigerator', abandoned_fridge(), -29.2, -68.9, 0, height=0.2)
-    a('Steel storage locker bank', locker_bank(), -26.4, -69.1, 0, height=0.2)
-    a('Battered sofa couch', battered_sofa(), -26.2, -66.8, 2, height=0.2)
-    a('Salvaged office desk', office_desk(), -30.5, -66.9, 1, height=0.2)
-    a('Medical triage cart', medical_triage_cart(), -24.9, -68.2, 3, height=0.2)
-    board.stage_actor('hazmat_tech', -28.0, -63.6, yaw=180)
+    board.light(-35.2, 2.55, -42.6, '#ffe4b5', 3800, 8)
+    a('Rusty kitchen stove', rusty_stove(), -36.4, -46.0, 1, height=0.2)
+    a('Abandoned refrigerator', abandoned_fridge(), -36.4, -44.4, 1, height=0.2)
+    a('Steel storage locker bank', locker_bank(), -36.4, -41.2, 1, height=0.2)
+    a('Battered sofa couch', battered_sofa(), -34.6, -40.2, 2, height=0.2)
+    a('Salvaged office desk', office_desk(), -34.6, -42.8, 3, height=0.2)
+    a('Medical triage cart', medical_triage_cart(), -34.6, -45.8, 0, height=0.2)
+    board.stage_actor('hazmat_tech', -31.2, -44.6, yaw=80)
 
-    # --- Assembly 3: Highway Roadblock, Wreckage, Clutter & Overgrown Nature ---
-    a('Rusting highway overhead sign', highway_overhead_sign(), 23.4, -91.8, 2)
-    a('Smashed traffic signal', smashed_traffic_signal(), 19.6, -88.2, 1)
-    a('Collapsed concrete overpass pier', collapsed_overpass_pier(), 34.4, -91.4, 0)
-    a('Overturned newspaper kiosk', overturned_kiosk(), 21.8, -87.4, 2)
-    a('Burned sedan shell', burned_sedan_shell(), 23.0, -93.8, 1)
-    place('Burned sedan shell', -22.8, 6.2, 2)
-    a('Derelict delivery van hull', derelict_van_hull(), 33.4, -86.2, 2)
-    a('Stacked tire barricade', stacked_tire_barricade(), 18.8, -91.6, 1)
-    place('Stacked tire barricade', 26.8, -87.2, 0)
-    place('Stacked tire barricade', -24.4, 2.8, 1)
-    a('Leaking hazard barrel cluster', hazard_barrel_cluster(), 20.6, -93.6, 0)
-    place('Leaking hazard barrel cluster', 30.8, -87.6, 2)
-    place('Leaking hazard barrel cluster', -24.2, 5.6, 1)
-    a('Overgrown dead oak', overgrown_dead_oak(), 18.2, -85.4, 0)
-    place('Overgrown dead oak', -35.2, -65.0, 1)
-    place('Overgrown dead oak', -24.8, 8.0, 2)
-    a('Wild wasteland bramble', wasteland_bramble(), 20.4, -85.6, 0)
-    place('Wild wasteland bramble', 34.2, -88.6, 1)
-    place('Wild wasteland bramble', -34.2, -67.6, 2)
-    place('Wild wasteland bramble', -23.0, -63.8, 3)
-    place('Wild wasteland bramble', -23.4, 0.8, 0)
+    # --- Assembly 3: Highway Roadblock, Wreckage, Clutter & Overgrown Nature (South highway z=-96..-92) ---
+    a('Rusting highway overhead sign', highway_overhead_sign(), 24.4, -94.0, 1)
+    a('Smashed traffic signal', smashed_traffic_signal(), 22.2, -91.2, 1)
+    a('Collapsed concrete overpass pier', collapsed_overpass_pier(), 39.2, -94.4, 1)
+    a('Overturned newspaper kiosk', overturned_kiosk(), 29.6, -91.2, 2)
+    a('Burned sedan shell', burned_sedan_shell(), 20.4, -95.0, 1)
+    place('Burned sedan shell', -22.2, 5.4, 2)
+    a('Derelict delivery van hull', derelict_van_hull(), 35.4, -95.2, 1)
+    a('Stacked tire barricade', stacked_tire_barricade(), 23.0, -92.6, 0)
+    place('Stacked tire barricade', 17.2, -94.8, 1)
+    place('Stacked tire barricade', -20.2, 2.2, 0)
+    a('Leaking hazard barrel cluster', hazard_barrel_cluster(), 20.0, -92.6, 0)
+    place('Leaking hazard barrel cluster', 27.4, -92.0, 2)
+    place('Leaking hazard barrel cluster', -19.2, 5.2, 1)
+    a('Overgrown dead oak', overgrown_dead_oak(), 29.8, -89.6, 0)
+    place('Overgrown dead oak', -35.0, -50.2, 1)
+    place('Overgrown dead oak', -23.0, 1.4, 2)
+    a('Wild wasteland bramble', wasteland_bramble(), 15.2, -95.2, 0)
+    place('Wild wasteland bramble', 29.8, -86.2, 1)
+    place('Wild wasteland bramble', -30.8, -46.4, 2)
+    place('Wild wasteland bramble', -31.2, -39.4, 3)
+    place('Wild wasteland bramble', -15.0, 7.2, 0)
 
     # Animated vehicles in open pockets
-    board.vehicle('Scrap scout buggy', 'utility', vehicles.wasteland_buggy(), -21.8, 3.2, 0,
+    board.vehicle('Scrap scout buggy', 'utility', vehicles.wasteland_buggy(), -14.6, 4.0, 0,
                   primary='#9a6440', detail='#d4a644')
-    board.vehicle('Evacuation transit bus', 'transport', vehicles.evacuation_bus(), 29.8, -91.6, 0,
+    board.vehicle('Evacuation transit bus', 'transport', vehicles.evacuation_bus(), 29.4, -94.6, 1,
                   primary='#5e7672', detail='#d4ac50')
 
     # Cohesive Last Light palette overrides for new families
@@ -596,6 +622,6 @@ def scene(board):
 
 def shots(board):
     """Append review cameras for the expanded modular assemblies (after Board overview)."""
-    board.shot('Fortified outpost yard', [20.6, 3.4, -36.4], [30.4, 1.8, -33.2])
-    board.shot('Modular corner shelter', [-23.4, 2.1, -61.8], [-28.5, 1.3, -68.0])
-    board.shot('Highway roadblock', [24.2, 3.8, -98.4], [24.8, 1.8, -89.0])
+    board.shot('Fortified outpost yard', [21.8, 4.3, -29.4], [30.6, 1.9, -35.2])
+    board.shot('Modular corner shelter', [-27.8, 2.5, -38.8], [-35.0, 1.5, -43.2])
+    board.shot('Highway roadblock', [33.8, 3.2, -92.4], [25.6, 1.8, -94.4])

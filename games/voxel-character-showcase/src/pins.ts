@@ -18,8 +18,8 @@ export const PINS: Readonly<Record<string, string>> = {
   'run-cubix-fantasy/3D/characters': 'fee13080e3ad',
   'run-cubix-fantasy/3D/fantasy': '39371d3074ed',
   'run-cubix-caverns/3D/dungeon': 'a5c6caa35a75',
-  'run-cubix-apocalypse/3D/characters': '614110a2da57',
-  'run-cubix-apocalypse/3D/post-apocalypse': '53151f65a24a',
+  'run-cubix-apocalypse/3D/characters': '67d892167925',
+  'run-cubix-apocalypse/3D/post-apocalypse': 'd2cb000c2da9',
   'run-cubix-ww2/3D/misc': '1f647d1a683c',
   'run-cubix-medieval/3D/fantasy': 'ed56dc6de278',
 }

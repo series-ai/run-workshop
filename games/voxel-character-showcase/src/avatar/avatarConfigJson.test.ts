@@ -136,6 +136,28 @@ describe('Cubix avatarConfigJson', () => {
     expect(parsed.selection.proportions.handScale).toBe(1.1)
     expect(parsed.selection.proportions.footScale).toBe(1.05)
     expect(parsed.selection.palette).toEqual(CONTEXT_DEFAULT_PALETTES.apocalypse)
+    expect(parsed.warnings).toEqual([])
+  })
+
+  it('surfaces non-blocking version mismatch warnings when imported leaf hashes differ from active pins', () => {
+    const index = makeTestIndex()
+    const parsed = parseAvatarConfigJson(
+      JSON.stringify({
+        schema: AVATAR_CONFIG_SCHEMA_VERSION,
+        slots: { body: 'body_athletic' },
+        palette: CONTEXT_DEFAULT_PALETTES.apocalypse,
+        leaves: {
+          'run-cubix-core/3D/characters': '000000000000',
+          'run-cubix-unknown/3D/missing': 'deadbeef1234',
+        },
+      }),
+      index,
+    )
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(parsed.warnings.length).toBe(2)
+    expect(parsed.warnings[0]).toContain('run-cubix-core/3D/characters')
+    expect(parsed.warnings[1]).toContain('run-cubix-unknown/3D/missing')
   })
 
   it('rejects unknown part IDs and wrong-hand held items cleanly', () => {

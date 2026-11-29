@@ -184,23 +184,28 @@ def headwear_apoc_gas_mask():
 
 
 def headwear_apoc_hazmat_hood():
-    """Sealed biohazard hood with panoramic tinted faceplate and collar ring."""
+    """Sealed biohazard hood with panoramic tinted faceplate proud of projecting noses and collar ring."""
     part = vk.VoxelPart('headwear_apoc_hazmat_hood', covers=('hair',))
     suit = vox('accent', 0.05)
     suit_dark = vox('accent', -0.22)
     visor = vox('visor', 0.25, mottle=False)
     seal = vox('secondary', -0.25)
     y0, y1 = core.HAT_NOSE_Y - 2, core.HAT_CROWN_Y + 3
-    grid = core.hat_seg(part, core.HAT_SHELL_X, (y0, y1), (-4, core.HAT_VISOR_Z))
+    grid = core.hat_seg(part, core.HAT_SHELL_X, (y0, y1), (-4, core.HAT_VISOR_Z + 1))
     grid.fill(-4, y0, -4, 3, core.HAT_CROWN_Y + 2, 5, suit)
     grid.clear(-3, y0, -3, 2, core.HAT_CROWN_Y + 1, 4)
     grid.fill(-3, core.HAT_CROWN_Y + 3, -3, 2, core.HAT_CROWN_Y + 3, 4, suit_dark)
     # Collar gasket
-    grid.fill(-4, y0, -4, 3, y0, 5, seal)
-    # Wide tinted visor pane framed in black gasket
-    grid.fill(-3, core.HAT_NOSE_Y - 1, 5, 2, core.HAT_BROW_Y + 1, 5, seal)
-    grid.fill(-3, core.HAT_NOSE_Y, 6, 2, core.HAT_BROW_Y, 6, visor)
-    grid.fill(-2, core.HAT_NOSE_Y - 2, 6, 1, core.HAT_NOSE_Y - 1, core.HAT_VISOR_Z, vox('metal', 0.15, mottle=False))
+    grid.fill(-4, y0, -4, 3, y0, 6, seal)
+    # Sealed gasket backing at z=6 + panoramic visor pane proud at HAT_VISOR_Z (z=7) so no nose pokes through
+    grid.fill(-4, core.HAT_NOSE_Y - 1, 6, 3, core.HAT_BROW_Y + 1, 6, seal)
+    grid.fill(-3, core.HAT_NOSE_Y, core.HAT_VISOR_Z, 2, core.HAT_BROW_Y, core.HAT_VISOR_Z, visor)
+    grid.fill(-3, core.HAT_BROW_Y + 1, core.HAT_VISOR_Z, 2, core.HAT_BROW_Y + 1, core.HAT_VISOR_Z, seal)
+    grid.fill(-3, core.HAT_NOSE_Y - 1, core.HAT_VISOR_Z, 2, core.HAT_NOSE_Y - 1, core.HAT_VISOR_Z, seal)
+    grid.fill(-4, core.HAT_NOSE_Y, core.HAT_VISOR_Z, -4, core.HAT_BROW_Y, core.HAT_VISOR_Z, seal)
+    grid.fill(3, core.HAT_NOSE_Y, core.HAT_VISOR_Z, 3, core.HAT_BROW_Y, core.HAT_VISOR_Z, seal)
+    # Chin speech diaphragm / filter valve
+    grid.fill(-2, core.HAT_NOSE_Y - 2, 6, 1, core.HAT_NOSE_Y - 1, core.HAT_VISOR_Z + 1, vox('metal', 0.15, mottle=False))
     return part
 
 
@@ -224,6 +229,33 @@ def headwear_apoc_riot_helmet():
     grid.fill(-4, core.HAT_EYE_Y, core.HAT_VISOR_Z, 3, core.HAT_BROW_Y + 1, core.HAT_VISOR_Z, visor)
     grid.fill(-4, core.HAT_BROW_Y + 1, 6, 3, core.HAT_BROW_Y + 1, core.HAT_VISOR_Z, shell_dark)
     core.hat_fill_sym(grid, -5, -5, core.HAT_EYE_Y + 1, core.HAT_BROW_Y + 1, 3, 6, metal)
+    return part
+
+
+def headwear_apoc_riot_helmet_broken():
+    """Breached infected riot helmet with shattered visor and torn-off right ear guard exposing half the face."""
+    part = vk.VoxelPart('headwear_apoc_riot_helmet_broken', covers=('hair',))
+    shell = vox('secondary', -0.08)
+    shell_dark = vox('secondary', -0.3)
+    metal = vox('metal', 0.1, mottle=False)
+    visor = vox('visor', 0.1, mottle=False)
+    grime = vox('detail', -0.25)
+    rim = core.HAT_CROWN_Y - 1
+    grid = core.hat_seg(part, core.HAT_BRIM_X, (core.HAT_NOSE_Y, rim + 4), (-4, core.HAT_VISOR_Z))
+    # Rear neck guard + surviving left ear shell only (right ear shell ripped off)
+    grid.fill(-4, core.HAT_NOSE_Y, -4, 3, rim, -3, shell_dark)
+    grid.fill(3, core.HAT_NOSE_Y, -3, 3, rim, 2, shell_dark)
+    # Cracked dome with jagged notch on right brow exposing mossy infected forehead
+    grid.fill(-4, rim, -4, 3, rim + 2, 5, shell)
+    grid.clear(-4, rim, 3, -2, rim + 1, 5)
+    grid.fill(-3, rim + 3, -3, 2, rim + 3, 4, shell)
+    grid.fill(-1, rim + 4, -2, 0, rim + 4, 3, metal)
+    grid.set(-2, rim + 1, 5, grime)
+    # Jagged surviving left half of flip-down visor + single left hinge
+    grid.fill(0, core.HAT_EYE_Y, core.HAT_VISOR_Z, 3, core.HAT_BROW_Y + 1, core.HAT_VISOR_Z, visor)
+    grid.clear(0, core.HAT_EYE_Y, core.HAT_VISOR_Z, 0, core.HAT_EYE_Y, core.HAT_VISOR_Z)
+    grid.fill(-1, core.HAT_BROW_Y + 1, 6, 3, core.HAT_BROW_Y + 1, core.HAT_VISOR_Z, shell_dark)
+    grid.fill(4, core.HAT_EYE_Y + 1, 3, 4, core.HAT_BROW_Y + 1, 6, metal)
     return part
 
 
@@ -486,18 +518,37 @@ def torso_apoc_infected_rags():
 
 
 def torso_apoc_infected_riot():
-    """Shattered riot security vest with cracked chest plate and torn left sleeve."""
+    """Asymmetric shattered riot vest: cracked chest plate, surviving left pauldron, torn-off right sleeve."""
     part = vk.VoxelPart('torso_apoc_infected_riot', covers=core.TORSO_COVERS)
     suit = vox('secondary', -0.1)
-    plate = vox('metal', -0.25)
-    crack = vox('detail', -0.25)
-    torso = core.shirt_torso(part, suit, hem=vox('secondary', -0.32), grid_y=(BELT_Y, SHOULDER_Y), z=TORSO_OUTER_Z)
+    suit_dark = vox('secondary', -0.35)
+    plate = vox('metal', -0.2)
+    crack = vox('detail', -0.22)
+    skin = vox('skin', -0.08)
+    torso = core.shirt_torso(part, suit, hem=suit_dark, grid_y=(BELT_Y, SHOULDER_Y), z=TORSO_OUTER_Z)
+    # Shattered diagonal chest plate exposing mossy infected skin and grime on right chest
     torso.fill(-2, TORSO_Y[0] + 1, OUTER_FRONT, 2, SHOULDER_Y - 2, OUTER_FRONT, plate)
+    torso.fill(-2, SHOULDER_Y - 4, OUTER_FRONT, -1, SHOULDER_Y - 2, OUTER_FRONT, skin)
+    torso.set(-1, SHOULDER_Y - 4, OUTER_FRONT, crack)
     torso.set(0, SHOULDER_Y - 3, OUTER_FRONT, crack)
-    torso.set(1, SHOULDER_Y - 4, OUTER_FRONT, crack)
+    torso.set(1, SHOULDER_Y - 5, OUTER_FRONT, crack)
     torso.fill(-2, TORSO_Y[0] + 2, OUTER_BACK, 2, SHOULDER_Y - 2, OUTER_BACK, plate)
-    core.low_collar(part, suit)
-    core.short_sleeves(part, suit, plate)
+    torso.fill(-2, SHOULDER_Y - 3, OUTER_BACK, -1, SHOULDER_Y - 2, OUTER_BACK, suit_dark)
+    core.low_collar(part, suit_dark)
+
+    # Left arm keeps battered riot pauldron + torn sleeve; right arm is ripped bare to mossy infected skin
+    def left_pauldron(arm):
+        arm.fill(ARM_UPPER_X[0], ARM_Y[0], ARM_Z[0], ARM_UPPER_X[0] + 3, ARM_Y[1], ARM_Z[1], suit)
+        arm.fill(ARM_UPPER_X[0], ARM_Y[1], ARM_Z[0], ARM_UPPER_X[0] + 2, ARM_Y[1], ARM_Z[1], plate)
+        arm.set(ARM_UPPER_X[0] + 1, ARM_Y[1], ARM_Z[1], crack)
+        core.round_shoulder_cap(arm)
+
+    def right_ripped(arm):
+        arm.fill(ARM_UPPER_X[0], ARM_Y[0], ARM_Z[0], ARM_UPPER_X[0] + 1, ARM_Y[1], ARM_Z[1], suit_dark)
+        arm.set(ARM_UPPER_X[0] + 1, ARM_Y[0], ARM_Z[1], crack)
+        core.round_shoulder_cap(arm)
+
+    paired(part, 'upperarm_l', ARM_UPPER_X, ARM_Y, ARM_Z, left_pauldron, right_ripped, pad=PAD_GARMENT_OUTER)
     return part
 
 
@@ -822,7 +873,7 @@ def held_apoc_crowbar():
 
 
 def held_apoc_scrap_shield():
-    """Forearm-mounted stop-sign / welded scrap barricade shield (`gripStyle: 'forearm_shield'`)."""
+    """Forearm-mounted octagonal stop-sign / welded scrap barricade shield (`gripStyle: 'forearm_shield'`)."""
     part = vk.VoxelPart('held_apoc_scrap_shield')
     board_x = 4
     grid = part.add_grid(vk.VoxelGrid(
@@ -830,23 +881,32 @@ def held_apoc_scrap_shield():
         voxel_size=SHIELD_VOX, center_x=True, center_y=True, center_z=True,
     ))
     strap = vox('leather', -0.4)
-    steel = vox('metal', -0.1)
-    sign_red = vox('detail', 0.05)
-    rim = vox('trim', 0.35, mottle=False)
-    rivet = vox('metal', 0.5, mottle=False)
+    steel = vox('metal', -0.12)
+    sign_red = vox('detail', 0.08)
+    rim = vox('trim', 0.42, mottle=False)
+    rivet = vox('metal', 0.52, mottle=False)
     # Fist grip bar + open forearm strap matching held_heater_shield contract
     grid.fill(0, -2, 0, 0, 2, 0, strap)
     grid.fill(1, -2, 0, board_x - 1, -2, 0, strap)
     grid.fill(-1, -2, -8, -1, 3, -8, strap)
     grid.fill(0, -2, -8, board_x - 1, -2, -8, strap)
     grid.fill(0, 3, -8, board_x - 1, 3, -8, strap)
-    # Welded corrugated plate + octagonal stop-sign face
-    grid.fill(board_x, -4, -12, board_x, 4, 3, steel)
-    grid.fill(board_x, -5, -10, board_x, 5, 1, steel)
-    grid.fill(board_x, -3, -9, board_x, 3, 0, sign_red)
-    grid.fill(board_x, -4, -8, board_x, 4, -1, sign_red)
-    grid.fill(board_x, -2, -5, board_x, 2, -4, rim)          # Bold white stop bar
-    for y, z in ((-3, -10), (3, -10), (-3, 1), (3, 1)):
+    # Deeply beveled 8-sided octagonal salvaged road sign plate (centered y=0, z=-4.5)
+    grid.fill(board_x, -5, -8, board_x, 5, -1, steel)
+    grid.fill(board_x, -4, -9, board_x, 4, 0, steel)
+    grid.fill(board_x, -3, -10, board_x, 3, 1, steel)
+    grid.fill(board_x, -2, -11, board_x, 2, 2, steel)
+    # Crisp white octagonal road-sign border inset inside the steel backing
+    grid.fill(board_x, -4, -8, board_x, 4, -1, rim)
+    grid.fill(board_x, -3, -9, board_x, 3, 0, rim)
+    grid.fill(board_x, -2, -10, board_x, 2, 1, rim)
+    # Crimson stop-sign face
+    grid.fill(board_x, -3, -7, board_x, 3, -2, sign_red)
+    grid.fill(board_x, -2, -8, board_x, 2, -1, sign_red)
+    grid.fill(board_x, -1, -9, board_x, 1, 0, sign_red)
+    # Bold HORIZONTAL white DO NOT ENTER / STOP bar spanning across z
+    grid.fill(board_x, -1, -8, board_x, 0, -1, rim)
+    for y, z in ((-3, -9), (3, -9), (-3, 0), (3, 0)):
         grid.set(board_x + 1, y, z, rivet)
     return part
 
@@ -985,6 +1045,7 @@ PARTS = (
     (headwear_apoc_gas_mask, 'headwear', 'Respirator Gas Mask', True, False),
     (headwear_apoc_hazmat_hood, 'headwear', 'Biohazard Hood', True, False),
     (headwear_apoc_riot_helmet, 'headwear', 'Riot Helmet', True, False),
+    (headwear_apoc_riot_helmet_broken, 'headwear', 'Breached Riot Helmet', True, False),
     (headwear_apoc_raider_helm, 'headwear', 'Welded Raider Helm', True, False),
     (headwear_apoc_scavenger_hood, 'headwear', 'Scavenger Dust Hood', True, False),
     (headwear_apoc_boonie_hat, 'headwear', 'Patrol Boonie Hat', True, False),
@@ -1110,7 +1171,7 @@ PRESETS = [
         proportions={'height': 0.99, 'build': -0.3},
     ),
     make_preset(
-        'apoc_breacher', 'Firehouse Breacher', 'Melee_2H_Idle',
+        'apoc_breacher', 'Firehouse Breacher', 'Sword_Idle',
         'body_heavy', 'head_bearded_craftsman', 'hair_buzz_crew',
         'torso_apoc_scavenger_coat', 'legs_apoc_tactical_pants', 'headwear_apoc_gas_mask', 'back_apoc_survival_pack',
         'held_apoc_fire_axe', None,
@@ -1156,7 +1217,7 @@ PRESETS = [
          'visor': '#6b7d64', 'detail': '#7e3a32'},
     ),
     make_preset(
-        'apoc_runner', 'Feral Runner', 'Walk_Loop',
+        'apoc_runner', 'Feral Runner', 'Push_Loop',
         'body_slim', 'head_apoc_infected_feral', 'hair_short_quiff',
         'torso_apoc_infected_rags', 'legs_apoc_tattered_jeans', None, None,
         None, None,
@@ -1166,14 +1227,14 @@ PRESETS = [
         proportions={'height': 0.98, 'build': -0.6, 'limbThickness': 0.9},
     ),
     make_preset(
-        'apoc_armored_infected', 'Armored Infected', 'Idle_Loop',
+        'apoc_armored_infected', 'Armored Infected', 'Push_Loop',
         'body_heavy', 'head_apoc_infected_shambler', 'hair_buzz_crew',
-        'torso_apoc_infected_riot', 'legs_apoc_tactical_pants', 'headwear_apoc_riot_helmet', None,
+        'torso_apoc_infected_riot', 'legs_apoc_tactical_pants', 'headwear_apoc_riot_helmet_broken', None,
         None, None,
         {'skin': '#7a916e', 'hair': '#3e443b', 'primary': '#50594d', 'secondary': '#475049',
          'accent': '#c49844', 'metal': '#7e8886', 'trim': '#b8b4a0', 'leather': '#4c4036',
          'visor': '#5c7a76', 'detail': '#8a342e'},
-        proportions={'height': 1.04, 'torsoBulk': 1.1, 'shoulderWidth': 1.5, 'limbThickness': 1.06},
+        proportions={'height': 1.04, 'torsoBulk': 1.1, 'shoulderWidth': 1.45, 'limbThickness': 1.04},
     ),
 ]
 
