@@ -174,10 +174,25 @@ describe.skipIf(VEHICLE_FILES.length === 0)('staged vehicle wheel drivability & 
 
       const root = scene.getObjectByName('vehicle_root') ?? scene
       const clipTargets = new Map<string, Set<string>>()
+      const steerClipQuats = new Map<string, Quaternion[]>()
       for (const clip of animations) {
         const targets = new Set<string>()
         for (const track of clip.tracks) {
-          targets.add(PropertyBinding.parseTrackName(track.name).nodeName)
+          const parsed = PropertyBinding.parseTrackName(track.name)
+          targets.add(parsed.nodeName)
+          if (clip.name === 'Steer' && parsed.propertyName === 'quaternion') {
+            const quats: Quaternion[] = []
+            for (let i = 0; i + 3 < track.values.length; i += 4) {
+              const q = new Quaternion(
+                track.values[i]!,
+                track.values[i + 1]!,
+                track.values[i + 2]!,
+                track.values[i + 3]!,
+              ).normalize()
+              if (!quats.some((prev) => prev.angleTo(q) < 1e-3)) quats.push(q)
+            }
+            steerClipQuats.set(parsed.nodeName, quats)
+          }
         }
         clipTargets.set(clip.name, targets)
       }
@@ -341,26 +356,29 @@ describe.skipIf(VEHICLE_FILES.length === 0)('staged vehicle wheel drivability & 
           )
         }
 
-        // Determine if this wheel is steered by a parent pivot (e.g., *_steer or front_axle_yaw).
+        // Determine if this wheel is steered by a parent pivot (e.g., *_steer or front_axle_yaw),
+        // and test every unique keyframe orientation authored in the Steer clip (e.g. ±27° knuckle, ±24° fork, ±22° wagon).
         const steerParent = findAncestor(wheelNode, (a) => steerClipTargets.has(a.name))
-        const steerAngles = steerParent ? [-22, 0, 22].map((d) => (d * Math.PI) / 180) : [0]
-
         const restWheelQuat = wheelNode.quaternion.clone()
         const restSteerQuat = steerParent ? steerParent.quaternion.clone() : null
+        const steerPoses: Quaternion[] =
+          steerParent && restSteerQuat
+            ? (steerClipQuats.get(steerParent.name)?.length ? steerClipQuats.get(steerParent.name)! : [restSteerQuat])
+            : [new Quaternion()]
+
         const spinAxis = new Vector3(1, 0, 0)
-        const steerAxis = new Vector3(0, 1, 0)
         const qSpin = new Quaternion()
-        const qSteer = new Quaternion()
         const worldSample = new Vector3()
         const localStaticPt = new Vector3()
         const invMat = new Matrix4()
 
         let hitFound: string | null = null
-        for (const steerRad of steerAngles) {
+        for (const steerQuat of steerPoses) {
           if (hitFound) break
-          if (steerParent && restSteerQuat) {
-            qSteer.setFromAxisAngle(steerAxis, steerRad)
-            steerParent.quaternion.copy(restSteerQuat).multiply(qSteer)
+          const steerDeg = steerParent && restSteerQuat ? Math.round((steerQuat.angleTo(restSteerQuat) * 180) / Math.PI) : 0
+          const isRestSteer = steerDeg === 0
+          if (steerParent) {
+            steerParent.quaternion.copy(steerQuat)
           }
           for (const spinRad of spinAngles) {
             if (hitFound) break
@@ -370,20 +388,20 @@ describe.skipIf(VEHICLE_FILES.length === 0)('staged vehicle wheel drivability & 
             invMat.copy(wheelNode.matrixWorld).invert()
 
             // Test wheel inset samples inside static body solids.
-            // Meshes belonging to steerParent co-rotate with the wheel during steering, so test them at steer=0° only.
+            // Meshes belonging to steerParent co-rotate with the wheel during steering, so test them at rest steer only.
             for (const wSolid of wheelLocalSolids) {
               for (const sample of wSolid.insetSamples) {
                 worldSample.copy(sample).applyMatrix4(wheelNode.matrixWorld)
                 for (const sSolid of staticSolids) {
                   if (
-                    steerRad !== 0 &&
+                    !isRestSteer &&
                     steerParent &&
                     (sSolid.node === steerParent || findAncestor(sSolid.node, (a) => a === steerParent))
                   ) {
                     continue
                   }
                   if (pointInsideSolid(worldSample, sSolid)) {
-                    hitFound = `wheel "${wheelNode.name}" penetrates "${sSolid.name}" at steer=${Math.round((steerRad * 180) / Math.PI)}° spin=${Math.round((spinRad * 180) / Math.PI)}°`
+                    hitFound = `wheel "${wheelNode.name}" penetrates "${sSolid.name}" at steer=${steerDeg}° spin=${Math.round((spinRad * 180) / Math.PI)}°`
                     break
                   }
                 }
@@ -396,7 +414,7 @@ describe.skipIf(VEHICLE_FILES.length === 0)('staged vehicle wheel drivability & 
             // Symmetric check: test static body inset samples inside rotated wheel solid (catches axles/struts piercing tire).
             for (const sSolid of staticSolids) {
               if (
-                steerRad !== 0 &&
+                !isRestSteer &&
                 steerParent &&
                 (sSolid.node === steerParent || findAncestor(sSolid.node, (a) => a === steerParent))
               ) {
@@ -406,7 +424,7 @@ describe.skipIf(VEHICLE_FILES.length === 0)('staged vehicle wheel drivability & 
                 localStaticPt.copy(sample).applyMatrix4(invMat)
                 for (const wSolid of wheelLocalSolids) {
                   if (pointInsideSolid(localStaticPt, wSolid)) {
-                    hitFound = `"${sSolid.name}" penetrates wheel "${wheelNode.name}" at steer=${Math.round((steerRad * 180) / Math.PI)}° spin=${Math.round((spinRad * 180) / Math.PI)}°`
+                    hitFound = `"${sSolid.name}" penetrates wheel "${wheelNode.name}" at steer=${steerDeg}° spin=${Math.round((spinRad * 180) / Math.PI)}°`
                     break
                   }
                 }
