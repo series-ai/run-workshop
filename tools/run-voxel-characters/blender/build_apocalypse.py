@@ -1150,17 +1150,21 @@ def held_apoc_flashlight():
 
 
 def held_apoc_medkit():
-    part, g = static_part('held_apoc_medkit', (-3, 0, -9, 1, -5, 5), HELD_VOX)
+    """Field trauma medkit carried by its top handle in hand_l (+Y = forward along grip, +Z = hanging down)."""
+    part, g = static_part('held_apoc_medkit', (-2, 0, -5, 5, 0, 10), HELD_VOX)
     shell, cross, dark, latch = vox('trim', 0.35), vox('detail', 0.15, mottle=False), vox('secondary', -0.3), vox('metal', 0.25, mottle=False)
-    g.fill(-1, -1, -2, 0, 1, 2, dark)                # Top carry handle stays in [-1..0] for clean grip
-    g.clear(-1, -1, -1, 0, 0, 1)
-    g.fill(-3, -9, -5, 0, -2, 5, shell)              # Volumetric 4-voxel-thick trauma case body on palm side
-    g.fill(-3, -2, -5, 0, -2, 5, dark)               # Top lid seam
-    for z in (-3, 3):
-        g.fill(-3, -3, z, 0, -2, z, latch)           # Steel latches
-    for face_x in (-3, 0):                           # Bold red cross on both broad faces
-        g.fill(face_x, -7, -1, face_x, -4, 1, cross)
-        g.fill(face_x, -6, -2, face_x, -5, 2, cross)
+    # Top carry handle centered at z=0 along Y (in the C-claw grip channel) with finger clearance gap at z=1..2
+    g.fill(-1, -2, 0, -1, 2, 0, dark)
+    for y in (-2, 2):
+        g.fill(-1, y, 0, -1, y, 2, dark)
+    # Volumetric 3-voxel-thick trauma case hanging cleanly below the handle along +Z (z=3..10)
+    g.fill(-2, -5, 3, 0, 5, 10, shell)
+    g.fill(-2, -5, 3, 0, 5, 3, dark)                 # Top lid seam
+    for y in (-3, 3):
+        g.fill(-2, y, 3, 0, y, 4, latch)             # Steel latches along top seam
+    for face_x in (-2, 0):                           # Bold red cross on both broad faces
+        g.fill(face_x, -1, 5, face_x, 1, 8, cross)
+        g.fill(face_x, -2, 6, face_x, 2, 7, cross)
     return part
 
 
@@ -1176,22 +1180,26 @@ def held_apoc_molotov():
 
 
 def held_apoc_jerrycan():
-    part, g = static_part('held_apoc_jerrycan', (-3, 0, -11, 1, -5, 5), HELD_VOX)
+    """Steel fuel jerrycan carried by its top handle in hand_l (+Y = forward along grip, +Z = hanging down)."""
+    part, g = static_part('held_apoc_jerrycan', (-3, 0, -5, 5, 0, 12), HELD_VOX)
     red, stamp, cap, seam = (
         vox('detail', 0.08),
         vox('secondary', -0.35, mottle=False),
         vox('metal', 0.38, mottle=False),
         vox('detail', -0.25),
     )
-    g.fill(-1, -1, -3, 0, 1, 2, red)                 # Top handle bar stays in [-1..0] for clean grip
-    g.clear(-1, -1, -2, 0, 0, 1)
-    g.fill(-3, -11, -5, 0, -2, 5, red)               # Volumetric 4-voxel-thick steel fuel can on palm side
-    g.fill(-3, -2, -5, 0, -2, 5, seam)               # Top welded shoulder seam
+    # Top handle bar at z=0 along Y (centered on x=-2..-1) with finger clearance gap at z=1..2
+    g.fill(-2, -3, 0, -1, 2, 0, red)
+    for y in (-3, 2):
+        g.fill(-2, y, 0, -1, y, 2, red)
+    g.fill(-2, 3, 1, -1, 4, 2, cap)                  # Bright metallic pour spout at front top corner
+    # Volumetric 4-voxel-thick steel fuel can hanging vertically below the handle along +Z (z=3..12)
+    g.fill(-3, -5, 3, 0, 5, 12, red)
+    g.fill(-3, -5, 3, 0, 5, 3, seam)                 # Top welded shoulder seam
     for face_x in (-3, 0):                           # Bold high-contrast 7-voxel stamped X on both broad faces
         for step in range(7):
-            g.set(face_x, -10 + step, -3 + step, stamp)
-            g.set(face_x, -10 + step, 3 - step, stamp)
-    g.fill(-1, -1, 3, 0, 1, 4, cap)                  # Bright metallic pour spout
+            g.set(face_x, -3 + step, 5 + step, stamp)
+            g.set(face_x, 3 - step, 5 + step, stamp)
     return part
 
 

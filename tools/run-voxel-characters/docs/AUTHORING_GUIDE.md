@@ -192,8 +192,11 @@ def torso_work_polo():
 
 ### Handle weapons & tools (`grip_style = 'handle'`, default)
 
-Origin `(0, 0, 0)` sits in the C-claw grip channel; `+Y` is the shaft, `+Z` is forward, `+X` is toward
-the palm for `hand_r`. Enforce `minX >= -0.032 m` (`hand_r`) or `maxX <= +0.032 m` (`hand_l`).
+Origin `(0, 0, 0)` sits in the C-claw grip channel; `+Y` is the shaft (or front-to-back carry handle bar),
+`+Z` is forward on upright weapons or **straight down** on hanging cases/bags/medkits/jerrycans carried at
+the side in `hand_l` (place the carry handle at `z = 0` along `Y`, leave a `z = 1..2` finger opening, and
+hang the case body along `+Z` from `z >= 3`), and `+X` is toward the palm for `hand_r`. Enforce
+`minX >= -0.032 m` (`hand_r`) or `maxX <= +0.032 m` (`hand_l`).
 
 ```python
 def held_mallet():

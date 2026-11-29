@@ -2702,7 +2702,7 @@
       "label": "Quarantine Trauma Kit",
       "hand": "hand_l",
       "gripStyle": "handle",
-      "triangles": 148
+      "triangles": 158
     },
     {
       "id": "held_apoc_molotov",
@@ -2746,7 +2746,7 @@
       "label": "Steel Fuel Can",
       "hand": "hand_l",
       "gripStyle": "handle",
-      "triangles": 214
+      "triangles": 230
     }
   ],
   "props": [
