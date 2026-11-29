@@ -1,7 +1,19 @@
 import type { PlanetThemeId } from './catalog'
 import { hydrateGameState, serializeGameState } from './sim/runtime'
 import type { HeroesFallState } from './sim/step'
-import { CHASSIS_BY_ID, PASSIVE_BY_ID, type HeroChassisId, type PassiveModId } from './sim/stratagems'
+import {
+  CHASSIS_BY_ID,
+  CRUISER_MODULE_BY_ID,
+  CRUISER_MODULES,
+  PASSIVE_BY_ID,
+  SKYCALL_UNLOCK_COST,
+  STARTER_SKYCALL_IDS,
+  STRATAGEM_BY_ID,
+  type CruiserModuleId,
+  type HeroChassisId,
+  type PassiveModId,
+  type StratagemId,
+} from './sim/stratagems'
 
 /**
  * Persistence, Return-Flow Checkpoints & Squad Invite Links for Heroes of the Fall.
@@ -21,6 +33,8 @@ export interface PlayerPrefs {
   readonly theme: PlanetThemeId
   readonly friendlyFire: boolean
   readonly lastSeed: number
+  /** Optional custom 4-slot Skycall deck (null = Hero's unlocked default deck). */
+  readonly customDeck: readonly StratagemId[] | null
 }
 
 export interface TutorialProgress {
@@ -28,10 +42,33 @@ export interface TutorialProgress {
   readonly step: number
 }
 
+export interface MissionPayoutLine {
+  readonly label: string
+  readonly marks: number
+  readonly shards: number
+}
+
+export interface MissionPayoutBreakdown {
+  readonly victory: boolean
+  readonly marksEarned: number
+  readonly shardsEarned: number
+  readonly lines: readonly MissionPayoutLine[]
+}
+
 export interface CareerStats {
   readonly missionsCompleted: number
   readonly totalKills: number
   readonly bestSecBySeed: Readonly<Record<string, number>>
+  /** Persistent win/contract currency spent in the Skycall Armory. */
+  readonly marks: number
+  /** Rare orbital currency harvested from Colossal Bosses & Field Terminals for Cruiser Modules. */
+  readonly shards: number
+  /** Permanently unlocked Skycall IDs (always includes the 4 starter Skycalls). */
+  readonly unlockedSkycalls: readonly StratagemId[]
+  /** Permanent Orbital Cruiser Module tiers (0..2). */
+  readonly cruiserModules: Readonly<Record<CruiserModuleId, number>>
+  /** True once the one-time +100 Bounty Marks Boot Camp graduation grant has been claimed. */
+  readonly bootcampRewardClaimed: boolean
 }
 
 export interface SavedCheckpoint {
@@ -73,13 +110,28 @@ export const DEFAULT_PREFS: PlayerPrefs = {
   theme: 'temperate',
   friendlyFire: true,
   lastSeed: 17,
+  customDeck: null,
+}
+
+export const DEFAULT_CRUISER_MODULES: Readonly<Record<CruiserModuleId, number>> = {
+  'rearm-catapult': 0,
+  'beacon-relay': 0,
+  'hull-plating': 0,
+  'ordnance-bay': 0,
 }
 
 export const DEFAULT_CAREER: CareerStats = {
   missionsCompleted: 0,
   totalKills: 0,
   bestSecBySeed: {},
+  marks: 0,
+  shards: 0,
+  unlockedSkycalls: [...STARTER_SKYCALL_IDS],
+  cruiserModules: { ...DEFAULT_CRUISER_MODULES },
+  bootcampRewardClaimed: false,
 }
+
+export const BOOTCAMP_GRADUATION_MARKS = 100
 
 type SdkApi = typeof import('@series-inc/rundot-game-sdk/api').default
 let sdkPromise: Promise<SdkApi> | null = null
@@ -169,7 +221,15 @@ export async function loadPlayerPrefs(): Promise<PlayerPrefs> {
     const theme = parsed.theme && VALID_THEMES.includes(parsed.theme) ? parsed.theme : DEFAULT_PREFS.theme
     const friendlyFire = typeof parsed.friendlyFire === 'boolean' ? parsed.friendlyFire : DEFAULT_PREFS.friendlyFire
     const lastSeed = typeof parsed.lastSeed === 'number' && Number.isFinite(parsed.lastSeed) && parsed.lastSeed > 0 ? Math.floor(parsed.lastSeed) : DEFAULT_PREFS.lastSeed
-    return { chassis, passive, theme, friendlyFire, lastSeed }
+    let customDeck: readonly StratagemId[] | null = null
+    if (Array.isArray(parsed.customDeck)) {
+      const valid = parsed.customDeck.filter(
+        (id): id is StratagemId => typeof id === 'string' && id in STRATAGEM_BY_ID && !STRATAGEM_BY_ID[id as StratagemId].mapBonusOnly,
+      )
+      const uniq = Array.from(new Set(valid)).slice(0, 4)
+      if (uniq.length === 4) customDeck = uniq
+    }
+    return { chassis, passive, theme, friendlyFire, lastSeed, customDeck }
   } catch {
     return DEFAULT_PREFS
   }
@@ -212,13 +272,97 @@ export async function loadCareerStats(): Promise<CareerStats> {
   if (!raw) return DEFAULT_CAREER
   try {
     const p = JSON.parse(raw) as Partial<CareerStats>
+    const rawUnlocked = Array.isArray(p.unlockedSkycalls)
+      ? p.unlockedSkycalls.filter((id): id is StratagemId => typeof id === 'string' && id in STRATAGEM_BY_ID)
+      : []
+    const unlockedSkycalls = Array.from(new Set<StratagemId>([...STARTER_SKYCALL_IDS, ...rawUnlocked]))
+    const cruiserModules: Record<CruiserModuleId, number> = { ...DEFAULT_CRUISER_MODULES }
+    if (p.cruiserModules && typeof p.cruiserModules === 'object') {
+      for (const mod of CRUISER_MODULES) {
+        const tier = p.cruiserModules[mod.id]
+        if (typeof tier === 'number' && Number.isFinite(tier)) {
+          cruiserModules[mod.id] = Math.max(0, Math.min(mod.maxTier, Math.floor(tier)))
+        }
+      }
+    }
     return {
-      missionsCompleted: typeof p.missionsCompleted === 'number' ? p.missionsCompleted : 0,
-      totalKills: typeof p.totalKills === 'number' ? p.totalKills : 0,
+      missionsCompleted: typeof p.missionsCompleted === 'number' ? Math.max(0, Math.floor(p.missionsCompleted)) : 0,
+      totalKills: typeof p.totalKills === 'number' ? Math.max(0, Math.floor(p.totalKills)) : 0,
       bestSecBySeed: p.bestSecBySeed && typeof p.bestSecBySeed === 'object' ? p.bestSecBySeed : {},
+      marks: typeof p.marks === 'number' && Number.isFinite(p.marks) ? Math.max(0, Math.floor(p.marks)) : 0,
+      shards: typeof p.shards === 'number' && Number.isFinite(p.shards) ? Math.max(0, Math.floor(p.shards)) : 0,
+      unlockedSkycalls,
+      cruiserModules,
+      bootcampRewardClaimed: Boolean(p.bootcampRewardClaimed),
     }
   } catch {
     return DEFAULT_CAREER
+  }
+}
+
+export interface MissionPayoutInput {
+  readonly victory: boolean
+  readonly primaryComplete: boolean
+  readonly secondariesCompleted: number
+  readonly bossesSlain: number
+  readonly elapsedSec: number
+}
+
+/**
+ * Pure deterministic contract payout calculator for mission debriefs.
+ * Awards Bounty Marks (Skycall Armory) and Rift Shards (Orbital Cruiser upgrades).
+ */
+export function computeMissionPayout(input: MissionPayoutInput): MissionPayoutBreakdown {
+  const lines: MissionPayoutLine[] = []
+  let marks = 0
+  let rawShards = 0
+
+  if (input.victory) {
+    lines.push({ label: 'Extraction Victory', marks: 120, shards: 2 })
+    marks += 120
+    rawShards += 2
+  } else if (input.elapsedSec >= 45) {
+    lines.push({ label: 'Field Combat Hazard Pay', marks: 35, shards: 0 })
+    marks += 35
+  }
+
+  if (input.primaryComplete) {
+    lines.push({ label: 'Primary Operation Complete', marks: 60, shards: 0 })
+    marks += 60
+  }
+
+  if (input.secondariesCompleted > 0) {
+    const m = input.secondariesCompleted * 35
+    const s = input.secondariesCompleted
+    lines.push({ label: `Secondary Ops (${input.secondariesCompleted})`, marks: m, shards: s })
+    marks += m
+    rawShards += s
+  }
+
+  if (input.bossesSlain > 0) {
+    const m = input.bossesSlain * 50
+    const s = input.bossesSlain * 2
+    lines.push({ label: `Colossal Bounty (${input.bossesSlain})`, marks: m, shards: s })
+    marks += m
+    rawShards += s
+  }
+
+  if (input.victory && input.elapsedSec > 0 && input.elapsedSec <= 240) {
+    lines.push({ label: 'Rapid Drop Bonus (< 4m)', marks: 40, shards: 0 })
+    marks += 40
+  }
+
+  // On defeat, emergency pod salvage recovers 50% of earned Rift Shards (rounded down)
+  const shardsEarned = input.victory ? rawShards : Math.floor(rawShards / 2)
+  if (!input.victory && rawShards > 0 && shardsEarned < rawShards) {
+    lines.push({ label: 'Emergency Pod Recovery (50% Shards)', marks: 0, shards: -(rawShards - shardsEarned) })
+  }
+
+  return {
+    victory: input.victory,
+    marksEarned: marks,
+    shardsEarned,
+    lines,
   }
 }
 
@@ -227,8 +371,16 @@ export async function recordMissionOutcome(
   seed: number,
   elapsedSec: number,
   kills: number,
-): Promise<CareerStats> {
+  extra?: { readonly primaryComplete?: boolean; readonly secondariesCompleted?: number; readonly bossesSlain?: number },
+): Promise<{ readonly career: CareerStats; readonly payout: MissionPayoutBreakdown }> {
   const prev = await loadCareerStats()
+  const payout = computeMissionPayout({
+    victory,
+    primaryComplete: extra?.primaryComplete ?? victory,
+    secondariesCompleted: extra?.secondariesCompleted ?? 0,
+    bossesSlain: extra?.bossesSlain ?? 0,
+    elapsedSec,
+  })
   const nextBest = { ...prev.bestSecBySeed }
   if (victory) {
     const k = String(seed)
@@ -236,12 +388,68 @@ export async function recordMissionOutcome(
     if (cur === undefined || elapsedSec < cur) nextBest[k] = elapsedSec
   }
   const next: CareerStats = {
+    ...prev,
     missionsCompleted: prev.missionsCompleted + (victory ? 1 : 0),
     totalKills: prev.totalKills + kills,
     bestSecBySeed: nextBest,
+    marks: prev.marks + payout.marksEarned,
+    shards: prev.shards + payout.shardsEarned,
   }
   void writeStore(CAREER_KEY, JSON.stringify(next))
-  return next
+  return { career: next, payout }
+}
+
+/** One-time +100 Bounty Marks commissioning grant upon completing Boot Camp. */
+export async function claimBootcampGraduationBonus(): Promise<{ readonly career: CareerStats; readonly granted: number }> {
+  const prev = await loadCareerStats()
+  if (prev.bootcampRewardClaimed) return { career: prev, granted: 0 }
+  const next: CareerStats = {
+    ...prev,
+    marks: prev.marks + BOOTCAMP_GRADUATION_MARKS,
+    bootcampRewardClaimed: true,
+  }
+  void writeStore(CAREER_KEY, JSON.stringify(next))
+  return { career: next, granted: BOOTCAMP_GRADUATION_MARKS }
+}
+
+/** Permanently unlock a Skycall using Bounty Marks. */
+export async function purchaseSkycallUnlock(
+  id: StratagemId,
+): Promise<{ readonly ok: boolean; readonly career: CareerStats; readonly cost: number }> {
+  const prev = await loadCareerStats()
+  const cost = SKYCALL_UNLOCK_COST[id] ?? 0
+  if (prev.unlockedSkycalls.includes(id)) return { ok: true, career: prev, cost: 0 }
+  if (prev.marks < cost) return { ok: false, career: prev, cost }
+  const next: CareerStats = {
+    ...prev,
+    marks: prev.marks - cost,
+    unlockedSkycalls: [...prev.unlockedSkycalls, id],
+  }
+  void writeStore(CAREER_KEY, JSON.stringify(next))
+  return { ok: true, career: next, cost }
+}
+
+/** Permanently upgrade an Orbital Cruiser Module tier using Rift Shards. */
+export async function purchaseCruiserModule(
+  id: CruiserModuleId,
+): Promise<{ readonly ok: boolean; readonly career: CareerStats; readonly tier: number; readonly cost: number }> {
+  const prev = await loadCareerStats()
+  const def = CRUISER_MODULE_BY_ID[id]
+  const curTier = prev.cruiserModules[id] ?? 0
+  if (!def || curTier >= def.maxTier) return { ok: false, career: prev, tier: curTier, cost: 0 }
+  const cost = def.costs[curTier] ?? 999
+  if (prev.shards < cost) return { ok: false, career: prev, tier: curTier, cost }
+  const nextTier = curTier + 1
+  const next: CareerStats = {
+    ...prev,
+    shards: prev.shards - cost,
+    cruiserModules: {
+      ...prev.cruiserModules,
+      [id]: nextTier,
+    },
+  }
+  void writeStore(CAREER_KEY, JSON.stringify(next))
+  return { ok: true, career: next, tier: nextTier, cost }
 }
 
 function bytesToB64(bytes: Uint8Array): string {

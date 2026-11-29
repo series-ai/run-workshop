@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LEAF_2D, type HotfCatalog, type PlanetThemeId, type RosterUnitEntry } from '../catalog'
-import type { CareerStats, SavedCheckpoint, SquadInviteParams } from '../persist'
+import type { CareerStats, MissionPayoutBreakdown, SavedCheckpoint, SquadInviteParams } from '../persist'
 import { FOG_EXPLORED, FOG_VISIBLE } from '../sim/fogOfWar'
 import { resolveMissionQuests } from '../sim/quests'
 import { MAP_TILES_H, MAP_TILES_W, WORLD_H, WORLD_W, type GeneratedSector } from '../sim/sectorGen'
@@ -17,15 +17,19 @@ import {
 } from '../sim/step'
 import {
   CHASSIS_BY_ID,
+  CRUISER_MODULES,
   FIELD_UPGRADES,
   HERO_FACTIONS,
   HEROES_BY_FACTION,
   PASSIVE_BY_ID,
   PASSIVE_MODS,
+  resolveEffectiveDeck,
   SIM_TICK_RATE,
+  SKYCALL_UNLOCK_COST,
   STRATAGEM_BY_ID,
   STRATAGEM_DOCTRINE_BY_ID,
   STRATAGEM_DOCTRINES,
+  type CruiserModuleId,
   type HeroChassisId,
   type HeroFactionId,
   type PassiveModId,
@@ -68,6 +72,7 @@ interface HudOverlayProps {
   readonly theme: PlanetThemeId
   readonly chassis: HeroChassisId
   readonly passive: PassiveModId
+  readonly customDeck: readonly StratagemId[] | null
   readonly paused: boolean
   readonly zoom: number
   readonly armedSlot: number | null
@@ -76,12 +81,20 @@ interface HudOverlayProps {
   /** Active tutorial step (0-based), or null when the guide is closed. */
   readonly tutorialStep: number | null
   readonly career: CareerStats
+  readonly lastPayout: MissionPayoutBreakdown | null
   readonly resumePrompt: SavedCheckpoint | null
   readonly squadModalOpen: boolean
   readonly activeSquadCode: string
   readonly inviteBanner: string | null
   readonly onClearInviteBanner: () => void
-  readonly onApplyLoadout: (t: PlanetThemeId, c: HeroChassisId, p: PassiveModId) => void
+  readonly onApplyLoadout: (
+    t: PlanetThemeId,
+    c: HeroChassisId,
+    p: PassiveModId,
+    deck?: readonly StratagemId[] | null,
+  ) => void
+  readonly onUnlockSkycall: (id: StratagemId) => Promise<boolean>
+  readonly onUpgradeCruiserModule: (id: CruiserModuleId) => Promise<boolean>
   readonly onTogglePause: () => void
   readonly onMenuOpenChange: (open: boolean) => void
   readonly onToggleFriendlyFire: () => void
@@ -170,6 +183,7 @@ export function HudOverlay({
   theme,
   chassis,
   passive,
+  customDeck,
   paused,
   zoom,
   armedSlot,
@@ -177,12 +191,15 @@ export function HudOverlay({
   dragPreview,
   tutorialStep,
   career,
+  lastPayout,
   resumePrompt,
   squadModalOpen,
   activeSquadCode,
   inviteBanner,
   onClearInviteBanner,
   onApplyLoadout,
+  onUnlockSkycall,
+  onUpgradeCruiserModule,
   onTogglePause,
   onMenuOpenChange,
   onToggleFriendlyFire,
@@ -227,10 +244,13 @@ export function HudOverlay({
   const [hoverSpecialId, setHoverSpecialId] = useState<StratagemId | null>(null)
   const [heroFactionTab, setHeroFactionTab] = useState<HeroFactionId>(() => CHASSIS_BY_ID[chassis].faction)
 
-  // Staged loadout choices in Mission Menu so switching Hero/Biome mid-run never destroys progress unasked
+  // Staged loadout choices in Mission Menu so switching Hero/Biome/Deck mid-run never destroys progress unasked
   const [pendingTheme, setPendingTheme] = useState<PlanetThemeId>(theme)
   const [pendingChassis, setPendingChassis] = useState<HeroChassisId>(chassis)
   const [pendingPassive, setPendingPassive] = useState<PassiveModId>(passive)
+  const [pendingDeck, setPendingDeck] = useState<readonly StratagemId[] | null>(customDeck)
+  const [activeDeckSlot, setActiveDeckSlot] = useState<number>(0)
+  const [armoryNotice, setArmoryNotice] = useState<string | null>(null)
 
   // Squad Briefing invite & join-by-code feedback state
   const [joinInput, setJoinInput] = useState('')
@@ -242,20 +262,23 @@ export function HudOverlay({
     setPendingTheme(theme)
     setPendingChassis(chassis)
     setPendingPassive(passive)
+    setPendingDeck(customDeck)
     setHeroFactionTab(CHASSIS_BY_ID[chassis].faction)
-  }, [theme, chassis, passive])
+  }, [theme, chassis, passive, customDeck])
 
   // Notify parent when Mission Menu opens/closes so solo simulation pauses & checkpoints cleanly
   useEffect(() => {
     onMenuOpenChange(menuOpen)
     if (menuOpen) {
       setConfirmResetOpen(false)
+      setArmoryNotice(null)
       setPendingTheme(theme)
       setPendingChassis(chassis)
       setPendingPassive(passive)
+      setPendingDeck(customDeck)
       setHeroFactionTab(CHASSIS_BY_ID[chassis].faction)
     }
-  }, [menuOpen, onMenuOpenChange, theme, chassis, passive])
+  }, [menuOpen, onMenuOpenChange, theme, chassis, passive, customDeck])
 
   // Auto-dismiss invite toast after 4.5s
   useEffect(() => {
@@ -305,7 +328,16 @@ export function HudOverlay({
   const purged = 3 - state.monolithsRemaining
   const ended = state.phase === 'victory' || state.phase === 'defeat'
   const isMidRun = state.frame > 90 && !ended && !state.tutorialMode
-  const hasPendingLoadout = pendingTheme !== theme || pendingChassis !== chassis || pendingPassive !== passive
+  const deckChanged = JSON.stringify(pendingDeck) !== JSON.stringify(customDeck)
+  const hasPendingLoadout = pendingTheme !== theme || pendingChassis !== chassis || pendingPassive !== passive || deckChanged
+  const affordableArmoryCount =
+    Object.entries(SKYCALL_UNLOCK_COST).filter(
+      ([sid, cost]) => cost > 0 && !career.unlockedSkycalls.includes(sid as StratagemId) && career.marks >= cost,
+    ).length +
+    CRUISER_MODULES.filter((m) => {
+      const t = career.cruiserModules[m.id] ?? 0
+      return t < m.maxTier && career.shards >= (m.costs[t] ?? 999)
+    }).length
 
   // Active Rift Breach call-in or live breach portal for top-center warning banner
   const activeCaller = state.units.find((u) => u.team === 'eldritch' && (u.breachCastTicks ?? 0) > 0)
@@ -473,7 +505,7 @@ export function HudOverlay({
 
   const handleStageOrApplyTheme = (nextTheme: PlanetThemeId) => {
     if (!isMidRun) {
-      onApplyLoadout(nextTheme, chassis, passive)
+      onApplyLoadout(nextTheme, chassis, passive, customDeck)
     } else {
       setPendingTheme(nextTheme)
     }
@@ -481,7 +513,7 @@ export function HudOverlay({
 
   const handleStageOrApplyChassis = (nextChassis: HeroChassisId) => {
     if (!isMidRun) {
-      onApplyLoadout(theme, nextChassis, passive)
+      onApplyLoadout(theme, nextChassis, passive, customDeck)
     } else {
       setPendingChassis(nextChassis)
     }
@@ -489,9 +521,84 @@ export function HudOverlay({
 
   const handleStageOrApplyPassive = (nextPassive: PassiveModId) => {
     if (!isMidRun) {
-      onApplyLoadout(theme, chassis, nextPassive)
+      onApplyLoadout(theme, chassis, nextPassive, customDeck)
     } else {
       setPendingPassive(nextPassive)
+    }
+  }
+
+  const flashArmoryNotice = (msg: string) => {
+    setArmoryNotice(msg)
+    window.setTimeout(() => setArmoryNotice((cur) => (cur === msg ? null : cur)), 2800)
+  }
+
+  const handleEquipDeckCard = (sid: StratagemId, extraUnlocked?: StratagemId) => {
+    const unlockedPool = extraUnlocked ? [...career.unlockedSkycalls, extraUnlocked] : career.unlockedSkycalls
+    const cur = [...resolveEffectiveDeck(pendingChassis, unlockedPool, pendingDeck, false)]
+    const existingIdx = cur.indexOf(sid)
+    if (existingIdx >= 0) {
+      if (existingIdx !== activeDeckSlot) {
+        const tmp = cur[activeDeckSlot]!
+        cur[activeDeckSlot] = sid
+        cur[existingIdx] = tmp
+      }
+    } else {
+      cur[activeDeckSlot] = sid
+    }
+    setActiveDeckSlot((s) => (s + 1) % 4)
+    if (!isMidRun) {
+      setPendingDeck(cur)
+      onApplyLoadout(pendingTheme, pendingChassis, pendingPassive, cur)
+    } else {
+      setPendingDeck(cur)
+    }
+  }
+
+  const handleResetDeckToHeroDefault = () => {
+    if (!isMidRun) {
+      setPendingDeck(null)
+      onApplyLoadout(pendingTheme, pendingChassis, pendingPassive, null)
+    } else {
+      setPendingDeck(null)
+    }
+  }
+
+  const handleClickArmorySkycall = async (sid: StratagemId) => {
+    const def = STRATAGEM_BY_ID[sid]
+    if (def.mapBonusOnly) {
+      flashArmoryNotice(`${def.name} is unlocked inside sectors via its field terminal!`)
+      return
+    }
+    const unlocked = career.unlockedSkycalls.includes(sid)
+    if (unlocked) {
+      handleEquipDeckCard(sid)
+      return
+    }
+    const cost = SKYCALL_UNLOCK_COST[sid] ?? 0
+    if (career.marks < cost) {
+      flashArmoryNotice(`Need ${cost - career.marks} more Marks — complete missions & Secondaries!`)
+      return
+    }
+    const ok = await onUnlockSkycall(sid)
+    if (ok) {
+      flashArmoryNotice(`Unlocked ${def.shortName} & slotted into ${['Q', 'E', 'R', 'F'][activeDeckSlot]}!`)
+      handleEquipDeckCard(sid, sid)
+    }
+  }
+
+  const handleClickCruiserModule = async (id: CruiserModuleId) => {
+    const mod = CRUISER_MODULES.find((m) => m.id === id)
+    if (!mod) return
+    const curTier = career.cruiserModules[id] ?? 0
+    if (curTier >= mod.maxTier) return
+    const cost = mod.costs[curTier] ?? 999
+    if (career.shards < cost) {
+      flashArmoryNotice(`Need ${cost - career.shards} more Rift Shards — slay Colossal Bosses & extract!`)
+      return
+    }
+    const ok = await onUpgradeCruiserModule(id)
+    if (ok) {
+      flashArmoryNotice(`${mod.shortName} upgraded to Tier ${curTier + 1}!`)
     }
   }
 
@@ -671,7 +778,7 @@ export function HudOverlay({
               onClick={onToggleFriendlyFire}
               title={
                 state.friendlyFireEnabled
-                  ? 'Friendly Fire ON (Helldivers Chaos: bombs, pods, sentries & Tesla hit allies) — click to disable'
+                  ? 'Friendly Fire ON (Live Ordnance: bombs, pods, sentries & arc spires hit allies) — click to disable'
                   : 'Friendly Fire OFF (allies immune to friendly ordnance & turrets) — click to enable'
               }
               aria-label={`Friendly Fire ${state.friendlyFireEnabled ? 'On' : 'Off'}`}
@@ -696,13 +803,18 @@ export function HudOverlay({
             <button
               ref={menuBtnRef}
               type="button"
-              className={`icon-btn ${menuOpen ? 'active' : ''}`}
+              className={`icon-btn ${menuOpen ? 'active' : ''} ${affordableArmoryCount > 0 ? 'has-unlock' : ''}`}
               onClick={() => setMenuOpen((o) => !o)}
-              title="Mission menu & Loadout"
-              aria-label="Mission menu"
+              title={
+                affordableArmoryCount > 0
+                  ? `Skycall Armory & Loadout (${affordableArmoryCount} upgrade${affordableArmoryCount > 1 ? 's' : ''} affordable!)`
+                  : 'Mission menu & Skycall Armory'
+              }
+              aria-label="Mission menu and Skycall Armory"
               aria-expanded={menuOpen}
             >
               <HudIcon name="menu" size={15} />
+              {affordableArmoryCount > 0 && <span className="icon-btn-badge unlock-dot">{affordableArmoryCount}</span>}
             </button>
           </div>
 
@@ -728,20 +840,20 @@ export function HudOverlay({
               </div>
 
               <div className="md-stats">
-                <div className="md-stat" title="Eldritch purged">
-                  <HudIcon name="kills" size={12} />
-                  <span className="tnum">{state.totalEldritchSlain}</span>
-                  <span className="md-stat-label">Kills</span>
+                <div className="md-stat currency-marks" title="Bounty Marks — earned from victories & objectives, spent to unlock Skycalls">
+                  <HudIcon name="star" size={12} />
+                  <span className="tnum">{career.marks}</span>
+                  <span className="md-stat-label">Marks</span>
                 </div>
-                <div className={`md-stat threat t${state.threatLevel}`} title="Threat level">
-                  <HudIcon name="threat" size={12} />
-                  <span className="tnum">{state.threatLevel}</span>
-                  <span className="md-stat-label">Threat</span>
+                <div className="md-stat currency-shards" title="Rift Shards — earned from Colossal Bosses & Secondaries, spent on Orbital Cruiser Modules">
+                  <HudIcon name="crystal" size={12} />
+                  <span className="tnum">{career.shards}</span>
+                  <span className="md-stat-label">Shards</span>
                 </div>
-                <div className="md-stat" title="Mission time">
-                  <HudIcon name="timer" size={12} />
-                  <span className="tnum">{formatClock(state.frame)}</span>
-                  <span className="md-stat-label">Time</span>
+                <div className="md-stat" title="Total career victories">
+                  <HudIcon name="extract" size={12} />
+                  <span className="tnum">{career.missionsCompleted}</span>
+                  <span className="md-stat-label">Wins</span>
                 </div>
               </div>
 
@@ -857,38 +969,145 @@ export function HudOverlay({
                       <b>{activePassive.name}</b> · {activePassive.summary}
                     </p>
 
-                    <span className="md-label">Stratagem armory (by faction)</span>
-                    <div className="md-doctrine-list">
-                      {STRATAGEM_DOCTRINES.map((doc) => (
-                        <div
-                          key={doc.id}
-                          className="md-doctrine-group"
-                          style={{ '--doc-accent': doc.accent } as React.CSSProperties}
-                        >
-                          <div className="md-doctrine-head">
-                            <FactionIcon id={doc.id} size={11} />
-                            <span className="md-doctrine-name">{doc.label}</span>
-                            <span className="md-doctrine-tech">{doc.techTag}</span>
+                    {(() => {
+                      const effectiveDeck = resolveEffectiveDeck(
+                        pendingChassis,
+                        career.unlockedSkycalls,
+                        pendingDeck,
+                        false,
+                      )
+                      const slotKeys = ['Q', 'E', 'R', 'F'] as const
+                      return (
+                        <>
+                          <div className="md-label-row">
+                            <span className="md-label">Skycall deck &amp; armory</span>
+                            {pendingDeck !== null && (
+                              <button
+                                type="button"
+                                className="md-mini-link"
+                                onClick={handleResetDeckToHeroDefault}
+                                title="Reset to this Hero's default unlocked Skycalls"
+                              >
+                                Hero Default
+                              </button>
+                            )}
                           </div>
-                          <div className="md-doctrine-chips">
-                            {doc.stratagemIds.map((sid) => {
+
+                          <div className="md-deck-slots" role="group" aria-label="Equipped 4-slot Skycall deck">
+                            {effectiveDeck.map((sid, idx) => {
                               const sdef = STRATAGEM_BY_ID[sid]
-                              const inDeck = activeHero.defaultDeck.includes(sid)
                               return (
-                                <span
-                                  key={sid}
-                                  className={`md-doctrine-chip ${inDeck ? 'equipped' : ''} ${sdef.mapBonusOnly ? 'special' : ''}`}
-                                  title={`${doc.label} · ${sdef.name}: ${sdef.summary}`}
+                                <button
+                                  key={`${idx}-${sid}`}
+                                  type="button"
+                                  className={`md-deck-slot ${activeDeckSlot === idx ? 'selected' : ''}`}
+                                  style={{ '--card-accent': sdef.accentColor } as React.CSSProperties}
+                                  onClick={() => setActiveDeckSlot(idx)}
+                                  title={`Slot ${slotKeys[idx]}: ${sdef.name} — click then pick any unlocked Skycall below to swap`}
                                 >
-                                  <StratagemIcon id={sid} size={11} />
-                                  <span>{sdef.shortName}</span>
-                                </span>
+                                  <span className="md-slot-key">{slotKeys[idx]}</span>
+                                  <StratagemIcon id={sid} size={13} />
+                                  <span className="md-slot-name">{sdef.shortName}</span>
+                                </button>
                               )
                             })}
                           </div>
-                        </div>
-                      ))}
-                    </div>
+
+                          {armoryNotice && <div className="md-armory-notice">{armoryNotice}</div>}
+
+                          <div className="md-doctrine-list">
+                            {STRATAGEM_DOCTRINES.map((doc) => (
+                              <div
+                                key={doc.id}
+                                className="md-doctrine-group"
+                                style={{ '--doc-accent': doc.accent } as React.CSSProperties}
+                              >
+                                <div className="md-doctrine-head">
+                                  <FactionIcon id={doc.id} size={11} />
+                                  <span className="md-doctrine-name">{doc.label}</span>
+                                  <span className="md-doctrine-tech">{doc.techTag}</span>
+                                </div>
+                                <div className="md-doctrine-chips">
+                                  {doc.stratagemIds.map((sid) => {
+                                    const sdef = STRATAGEM_BY_ID[sid]
+                                    const deckIdx = effectiveDeck.indexOf(sid)
+                                    const inDeck = deckIdx >= 0
+                                    const isSpecial = Boolean(sdef.mapBonusOnly)
+                                    const unlocked = isSpecial || career.unlockedSkycalls.includes(sid)
+                                    const cost = SKYCALL_UNLOCK_COST[sid] ?? 0
+                                    const canBuy = !unlocked && career.marks >= cost
+                                    return (
+                                      <button
+                                        key={sid}
+                                        type="button"
+                                        className={[
+                                          'md-doctrine-chip',
+                                          inDeck ? 'equipped' : '',
+                                          isSpecial ? 'special' : '',
+                                          !unlocked ? 'locked' : '',
+                                          canBuy ? 'can-buy' : '',
+                                        ].join(' ')}
+                                        onClick={() => void handleClickArmorySkycall(sid)}
+                                        title={
+                                          isSpecial
+                                            ? `${doc.label} · ${sdef.name} (Sector Special): ${sdef.summary}`
+                                            : unlocked
+                                              ? `${doc.label} · ${sdef.name} — Click to equip into slot ${slotKeys[activeDeckSlot]}: ${sdef.summary}`
+                                              : `Unlock ${sdef.name} for ${cost} Bounty Marks: ${sdef.summary}`
+                                        }
+                                      >
+                                        <StratagemIcon id={sid} size={11} />
+                                        <span>{sdef.shortName}</span>
+                                        {inDeck && <span className="md-chip-key">{slotKeys[deckIdx]}</span>}
+                                        {isSpecial && <span className="md-chip-tag">POI</span>}
+                                        {!unlocked && (
+                                          <span className="md-chip-price tnum">{cost} MK</span>
+                                        )}
+                                      </button>
+                                    )
+                                  })}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+
+                          <span className="md-label">Orbital cruiser modules (Rift Shards)</span>
+                          <div className="md-cruiser-grid">
+                            {CRUISER_MODULES.map((mod) => {
+                              const tier = career.cruiserModules[mod.id] ?? 0
+                              const maxed = tier >= mod.maxTier
+                              const nextCost = maxed ? 0 : (mod.costs[tier] ?? 999)
+                              const canBuy = !maxed && career.shards >= nextCost
+                              return (
+                                <button
+                                  key={mod.id}
+                                  type="button"
+                                  className={`md-cruiser-card ${maxed ? 'maxed' : ''} ${canBuy ? 'can-buy' : ''}`}
+                                  style={{ '--mod-accent': mod.accent } as React.CSSProperties}
+                                  onClick={() => void handleClickCruiserModule(mod.id)}
+                                  title={`${mod.name}: ${mod.summary}`}
+                                >
+                                  <div className="md-cruiser-top">
+                                    <span className="md-cruiser-name">{mod.shortName}</span>
+                                    <span className="md-cruiser-pips" aria-label={`Tier ${tier} of ${mod.maxTier}`}>
+                                      {Array.from({ length: mod.maxTier }, (_, i) => (
+                                        <span key={i} className={`md-pip ${i < tier ? 'lit' : ''}`} />
+                                      ))}
+                                    </span>
+                                  </div>
+                                  <span className="md-cruiser-stat">
+                                    {tier > 0 ? mod.tierLabels[tier - 1] : mod.tierLabels[0]}
+                                  </span>
+                                  <span className="md-cruiser-cost tnum">
+                                    {maxed ? 'MAXED' : `${nextCost} SHARDS`}
+                                  </span>
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </>
+                      )
+                    })()}
                   </>
                 )
               })()}
@@ -900,7 +1119,7 @@ export function HudOverlay({
                     className="md-btn apply-primary"
                     onClick={() => {
                       setMenuOpen(false)
-                      onApplyLoadout(pendingTheme, pendingChassis, pendingPassive)
+                      onApplyLoadout(pendingTheme, pendingChassis, pendingPassive, pendingDeck)
                     }}
                   >
                     <HudIcon name="redeploy" size={13} />
@@ -913,6 +1132,7 @@ export function HudOverlay({
                       setPendingTheme(theme)
                       setPendingChassis(chassis)
                       setPendingPassive(passive)
+                      setPendingDeck(customDeck)
                     }}
                   >
                     Cancel
@@ -1356,7 +1576,7 @@ export function HudOverlay({
                 <div className="dstat">
                   <HudIcon name="drop" size={14} />
                   <span className="dstat-value tnum">{seat0.stratagemsDropped}</span>
-                  <span className="dstat-label">Stratagems</span>
+                  <span className="dstat-label">Skycalls</span>
                 </div>
                 <div className={`dstat ${seat0.friendlyFireHits > 0 ? 'warn' : ''}`}>
                   <HudIcon name="hazard" size={14} />
@@ -1376,6 +1596,34 @@ export function HudOverlay({
                   <span className="dstat-label">Secondaries</span>
                 </div>
               </div>
+              {lastPayout && (lastPayout.marksEarned > 0 || lastPayout.shardsEarned > 0) && (
+                <div className="debrief-payout" aria-label="Contract payout">
+                  <div className="payout-head">
+                    <span className="payout-title">CONTRACT PAYOUT</span>
+                    <span className="payout-totals tnum">
+                      <span className="payout-marks">+{lastPayout.marksEarned} MK</span>
+                      {lastPayout.shardsEarned > 0 && (
+                        <span className="payout-shards">+{lastPayout.shardsEarned} SHARDS</span>
+                      )}
+                    </span>
+                  </div>
+                  <div className="payout-lines">
+                    {lastPayout.lines.map((line) => (
+                      <div key={line.label} className="payout-line">
+                        <span>{line.label}</span>
+                        <span className="payout-line-vals tnum">
+                          {line.marks !== 0 && <span className="payout-marks">+{line.marks} MK</span>}
+                          {line.shards !== 0 && (
+                            <span className="payout-shards">
+                              {line.shards > 0 ? `+${line.shards}` : line.shards} SH
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
               {debriefShareFeedback && <div className="squad-feedback">{debriefShareFeedback}</div>}
               <div className="debrief-actions">
                 <button type="button" className="deploy-btn" onClick={onRestart}>
@@ -1393,7 +1641,7 @@ export function HudOverlay({
                     onClick={() => setMenuOpen(true)}
                   >
                     <HudIcon name="menu" size={12} />
-                    Loadout
+                    Armory{affordableArmoryCount > 0 ? ` (${affordableArmoryCount})` : ''}
                   </button>
                   <button
                     type="button"
@@ -1414,7 +1662,7 @@ export function HudOverlay({
       {!ended && (
         <footer className="dock-stack">
           {dialBuffer.length > 0 && !activeTerminal && (
-            <div className="dial-strip" role="status" aria-label="Stratagem directional dial">
+            <div className="dial-strip" role="status" aria-label="Skycall directional dial">
               <span className="dial-label">DIAL</span>
               <span className="dial-arrows">
                 {dialBuffer.map((dir, i) => (
@@ -1457,7 +1705,7 @@ export function HudOverlay({
                 {STRATAGEM_DOCTRINE_BY_ID[focusDef.faction].label}
               </span>
               <span className="card-tip-name">{focusDef.name}</span>
-              <span className="card-tip-code" title="Optional directional Stratagem dial code (Arrow Keys)">
+              <span className="card-tip-code" title="Optional directional Skycall dial code (Arrow Keys)">
                 {focusDef.dialCode.map((dir, i) => (
                   <ArrowGlyph key={i} dir={dir} size={9} />
                 ))}
@@ -1484,7 +1732,7 @@ export function HudOverlay({
 
           {/* Dedicated Special Stratagems Rail: Mission-granted, Location-only & Stratagem-added calldowns! */}
           {specials.length > 0 && (
-            <div className="special-dock" role="region" aria-label="Special Stratagems">
+            <div className="special-dock" role="region" aria-label="Special Skycalls">
               <span className="special-rail-label">SPECIAL</span>
               <div className="special-row">
                 {specials.map((sp: SpecialStratagemSlot) => {

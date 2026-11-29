@@ -25,8 +25,8 @@ interface TutorialOverlayProps {
 
 const COMPLETED_CHECKLIST = [
   'Hero Movement & Drop Range',
-  'Orbital Stratagem Strike',
-  'Squad Support & Eagle Rearm',
+  'Orbital Skycall Strike',
+  'Squad Support & Valkyrie Rearm',
   'Diegetic Field Terminal Hack',
 ] as const
 
@@ -60,11 +60,11 @@ export function TutorialOverlay({
         : 'MOVE WITH WASD OR RIGHT-CLICK TO CYAN BEACON',
       text: isTouch ? (
         <>
-          <b>Drag on the left side</b> for the virtual thumbstick — or <b>tap the cyan beacon</b>. Your Stratagem throw range moves with you.
+          <b>Drag on the left side</b> for the virtual thumbstick — or <b>tap the cyan beacon</b>. Your Skycall throw range moves with you.
         </>
       ) : (
         <>
-          Steer directly with <b>WASD</b> or <b>Right-Click</b> (click/hold) toward the cyan beacon. Your Stratagem throw range moves with you.
+          Steer directly with <b>WASD</b> or <b>Right-Click</b> (click/hold) toward the cyan beacon. Your Skycall throw range moves with you.
         </>
       ),
     },
@@ -138,13 +138,13 @@ export function TutorialOverlay({
     {
       key: 'graduate',
       badge: 'BOOT CAMP 5/5 · CLEARED FOR DROP',
-      title: 'Ready for Live Sector',
+      title: 'Ready for Live Sector (+100 Marks!)',
       icon: <HudIcon name="check" size={14} />,
       tone: 'cyan',
-      objectiveLabel: 'ALL DRILLS COMPLETE — DEPLOY LIVE',
+      objectiveLabel: 'ALL DRILLS COMPLETE — +100 BOUNTY MARKS EARNED',
       text: (
         <>
-          Follow <b>Mission Orders</b> (top-left) for your Primary Operation &amp; Secondaries, stop <b>Breach Callers</b>, then hold Extraction!
+          Commissioning grant unlocked! Spend <b>Bounty Marks</b> in the <b>Skycall Armory</b> to unlock new Skycalls, or deploy straight to a live sector!
         </>
       ),
     },

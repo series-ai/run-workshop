@@ -166,8 +166,16 @@ export type HudIconName =
   | 'arrow-up'
   | 'arrow-down'
   | 'arrow-left'
+  | 'star'
 
 const HUD_PATHS: Record<HudIconName, ReactNode> = {
+  star: (
+    <path
+      d="M8 1.6 9.9 5.6 14.3 6.2 11.1 9.3 11.9 13.7 8 11.6 4.1 13.7 4.9 9.3 1.7 6.2 6.1 5.6z"
+      fill="currentColor"
+      stroke="none"
+    />
+  ),
   'monolith-eye': (
     <>
       <path d="M5 15 6 3l2-2 2 2 1 12z" {...S} strokeWidth={1.2} />

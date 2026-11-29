@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { EnvObjectEntry, PlanetThemeId } from '../../catalog'
-import { formatSquadCode, parseSquadCode } from '../../persist'
+import { computeMissionPayout, formatSquadCode, parseSquadCode } from '../../persist'
 import { FTUE_STEPS, MISSION_STEPS } from '../../telemetry'
 import { FOG_EXPLORED, FOG_UNEXPLORED, FOG_VISIBLE } from '../fogOfWar'
 import { getPrimaryOperationId, resolveMissionQuests } from '../quests'
@@ -20,6 +20,8 @@ import {
 import {
   CHASSIS_BY_ID,
   clampStratagemTarget,
+  CRUISER_MODULES,
+  FIELD_UPGRADES,
   getEffectiveThrowRangePx,
   HERO_CHASSIS,
   HERO_FACTIONS,
@@ -29,6 +31,9 @@ import {
   PASSIVE_BY_ID,
   PASSIVE_MODS,
   RECON_FLARE_RANGE_BONUS_PX,
+  resolveEffectiveDeck,
+  SKYCALL_UNLOCK_COST,
+  STARTER_SKYCALL_IDS,
   STRATAGEM_BY_ID,
   STRATAGEM_DOCTRINES,
   STRATAGEMS,
@@ -749,5 +754,76 @@ describe('Heroes of the Fall — Zero-Mana Helldivers Stratagems, Harvesters, SE
     const missionList = Object.values(MISSION_STEPS)
     expect(missionList.map((s) => s.num)).toEqual([1, 2, 3, 4, 5, 6, 7])
     expect(new Set(missionList.map((s) => s.name)).size).toBe(7)
+  })
+
+  it('uses original Skycall vocabulary, computes Bounty Marks & Rift Shard payouts, and applies custom decks & Cruiser Modules deterministically', () => {
+    // 1. Zero Helldivers-specific names in any player-facing Skycall, Field Upgrade, or Cruiser Module copy
+    const forbiddenNames = /\b(stratagem|eagle|seaf|hellbomb|500kg|helldiver)\b/i
+    for (const s of STRATAGEMS) {
+      expect(s.name).not.toMatch(forbiddenNames)
+      expect(s.shortName).not.toMatch(forbiddenNames)
+      expect(s.badge).not.toMatch(forbiddenNames)
+      expect(s.summary).not.toMatch(forbiddenNames)
+    }
+    for (const u of FIELD_UPGRADES) {
+      expect(u.name).not.toMatch(forbiddenNames)
+      expect(u.summary).not.toMatch(forbiddenNames)
+    }
+    for (const m of CRUISER_MODULES) {
+      expect(m.name).not.toMatch(forbiddenNames)
+      expect(m.summary).not.toMatch(forbiddenNames)
+    }
+
+    // 2. Deck resolution respects unlocked Skycalls & tutorialMode starter lock
+    const freshDeck = resolveEffectiveDeck('marshal', [...STARTER_SKYCALL_IDS], ['railcannon', 'tank-airlift', 'micro-nova', 'emp-dome'], false)
+    expect(freshDeck).toEqual(STARTER_SKYCALL_IDS)
+    const unlockedAll = Object.keys(SKYCALL_UNLOCK_COST) as Array<keyof typeof SKYCALL_UNLOCK_COST>
+    const customDeck = resolveEffectiveDeck('marshal', unlockedAll, ['railcannon', 'tesla-spire', 'micro-nova', 'tank-airlift'], false)
+    expect(customDeck).toEqual(['railcannon', 'tesla-spire', 'micro-nova', 'tank-airlift'])
+    const tutDeck = resolveEffectiveDeck('marshal', unlockedAll, ['railcannon', 'tesla-spire', 'micro-nova', 'tank-airlift'], true)
+    expect(tutDeck).toEqual(STARTER_SKYCALL_IDS)
+
+    // 3. Mission payout awards Bounty Marks & Rift Shards on victory, and 50% shard salvage on defeat
+    const winPayout = computeMissionPayout({
+      victory: true,
+      primaryComplete: true,
+      secondariesCompleted: 2,
+      bossesSlain: 1,
+      elapsedSec: 185,
+    })
+    // 120 victory + 60 primary + 70 secondaries + 50 boss + 40 speed = 340 Marks; 2 + 2 + 2 = 6 Shards
+    expect(winPayout.marksEarned).toBe(340)
+    expect(winPayout.shardsEarned).toBe(6)
+
+    const lossPayout = computeMissionPayout({
+      victory: false,
+      primaryComplete: false,
+      secondariesCompleted: 1,
+      bossesSlain: 1,
+      elapsedSec: 90,
+    })
+    // 35 hazard + 35 sec + 50 boss = 120 Marks; raw 3 Shards -> floor(3/2) = 1 Shard recovered
+    expect(lossPayout.marksEarned).toBe(120)
+    expect(lossPayout.shardsEarned).toBe(1)
+
+    // 4. Custom deck + Orbital Cruiser Modules apply deterministically in createInitialGameState
+    const sector = generateSectorMap('temperate', 17, MOCK_OBJECTS)
+    const baseSt = createInitialGameState(sector, 'marshal', 0, 'command-aura', true, false, customDeck)
+    const upgSt = createInitialGameState(sector, 'marshal', 0, 'command-aura', true, false, customDeck, {
+      'rearm-catapult': 2,
+      'beacon-relay': 2,
+      'hull-plating': 2,
+      'ordnance-bay': 2,
+    })
+    expect(upgSt.seats[0]!.loadout).toEqual(customDeck)
+    expect(upgSt.reinforceCharges).toBe(baseSt.reinforceCharges + 2)
+    expect(upgSt.salvage).toBe(baseSt.salvage + 70)
+    expect(upgSt.seats[0]!.usesLeft['railcannon']).toBe((baseSt.seats[0]!.usesLeft['railcannon'] ?? 0) + 2)
+    const baseHero = baseSt.units.find((u) => u.id === baseSt.seats[0]!.heroUnitId)!
+    const upgHero = upgSt.units.find((u) => u.id === upgSt.seats[0]!.heroUnitId)!
+    expect(upgHero.maxHp).toBe(baseHero.maxHp + 80)
+    const baseThrow = resolveHeroThrowInfo(baseSt, 0, sector, 'railcannon')
+    const upgThrow = resolveHeroThrowInfo(upgSt, 0, sector, 'railcannon')
+    expect(upgThrow.rangePx).toBe(baseThrow.rangePx + 36)
   })
 })

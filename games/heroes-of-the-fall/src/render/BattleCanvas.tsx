@@ -758,7 +758,7 @@ export function BattleCanvas({
               )
               ctx.font = 'bold 6px monospace'
               ctx.fillStyle = st.seafUnlocked ? '#5ee88d' : '#ffd24c'
-              ctx.fillText(st.seafUnlocked ? 'SEAF READY' : 'SEAF [TERM]', s.x - 21, s.y - 18)
+              ctx.fillText(st.seafUnlocked ? 'BASTION READY' : 'BASTION [TERM]', s.x - 24, s.y - 18)
               return
             }
             if (s.kind === 'refinery') {
@@ -1505,7 +1505,7 @@ export function BattleCanvas({
             if (!st.refineryOverclocked && Math.hypot(hx - sector.refineryPad.x, hy - sector.refineryPad.y) <= 22) {
               hoverPoiLabel = 'REFINERY TERMINAL'
             } else if (!st.seafUnlocked && Math.hypot(hx - sector.seafBattery.x, hy - sector.seafBattery.y) <= 22) {
-              hoverPoiLabel = 'SEAF TERMINAL'
+              hoverPoiLabel = 'BASTION TERMINAL'
             } else if (
               st.phase === 'extracting' &&
               !st.extractionArmed &&

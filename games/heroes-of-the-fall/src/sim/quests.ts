@@ -137,7 +137,7 @@ export function resolveMissionQuests(state: QuestStateSlice, sector: GeneratedSe
     })
   } else if (op === 'monolith-purge') {
     operationName = 'OP: SILENCE THE CHOIR'
-    operationBrief = 'Breach each Monolith kill-box, purge ROM parity to arm Hellbombs, and extract.'
+    operationBrief = 'Breach each Monolith kill-box, purge ROM parity to arm Rift Breachers, and extract.'
     rawSteps.push({
       id: 'purge-all-monoliths',
       label: `Destroy All ${totalMonoliths} Rift Monoliths`,
@@ -150,7 +150,7 @@ export function resolveMissionQuests(state: QuestStateSlice, sector: GeneratedSe
     })
   } else {
     operationName = 'OP: ORBITAL TRIANGULATION'
-    operationBrief = 'Align a Radar Scope, unlock the SEAF Cipher, shatter 2 Monoliths, and extract.'
+    operationBrief = 'Align a Radar Scope, unlock the Bastion Cipher, shatter 2 Monoliths, and extract.'
     rawSteps.push({
       id: 'align-radar',
       label: 'Align Radar Watchtower Scope',
@@ -163,7 +163,7 @@ export function resolveMissionQuests(state: QuestStateSlice, sector: GeneratedSe
     })
     rawSteps.push({
       id: 'unlock-seaf',
-      label: 'Bring SEAF Artillery Online',
+      label: 'Bring Bastion Artillery Online',
       done: state.seafUnlocked,
       terminalGame: 'arrow-code',
       terminalTag: TERMINAL_TAG['arrow-code'],
@@ -217,7 +217,7 @@ export function resolveMissionQuests(state: QuestStateSlice, sector: GeneratedSe
   if (op !== 'orbital-uplink') {
     secondaries.push({
       id: 'sec-seaf',
-      title: 'Activate SEAF Artillery',
+      title: 'Activate Bastion Artillery',
       done: state.seafUnlocked,
       rewardTag: '5x SHELL',
       terminalGame: 'arrow-code',

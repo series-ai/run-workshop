@@ -27,7 +27,13 @@ import {
   type HeroesFallInput,
   type HeroesFallState,
 } from './step'
-import { SIM_TICK_RATE, type HeroChassisId, type PassiveModId } from './stratagems'
+import {
+  SIM_TICK_RATE,
+  type CruiserModuleId,
+  type HeroChassisId,
+  type PassiveModId,
+  type StratagemId,
+} from './stratagems'
 
 interface SerializedHeroesFallState extends Omit<HeroesFallState, 'fogExplored' | 'fogLive'> {
   readonly fogExploredB64: string
@@ -71,9 +77,21 @@ export function createHeroesFallRuntime(
   friendlyFireEnabled = true,
   tutorialMode = false,
   initialState?: HeroesFallState,
+  playerDeck?: readonly StratagemId[],
+  cruiserModules?: Readonly<Partial<Record<CruiserModuleId, number>>>,
 ) {
   let current: HeroesFallState =
-    initialState ?? createInitialGameState(sector, playerChassis, coopBotCount, playerPassive, friendlyFireEnabled, tutorialMode)
+    initialState ??
+    createInitialGameState(
+      sector,
+      playerChassis,
+      coopBotCount,
+      playerPassive,
+      friendlyFireEnabled,
+      tutorialMode,
+      playerDeck,
+      cruiserModules,
+    )
   const frameOffset = current.frame
   const configBytes = encodeUtf8(
     JSON.stringify({
@@ -84,6 +102,8 @@ export function createHeroesFallRuntime(
       playerPassive,
       coopBotCount,
       friendlyFireEnabled,
+      playerDeck: playerDeck ?? null,
+      cruiserModules: cruiserModules ?? null,
     }),
   )
 
@@ -142,8 +162,20 @@ export function createHotfSyncplaySession(
   friendlyFireEnabled = true,
   tutorialMode = false,
   initialState?: HeroesFallState,
+  playerDeck?: readonly StratagemId[],
+  cruiserModules?: Readonly<Partial<Record<CruiserModuleId, number>>>,
 ): HotfSyncplaySession {
-  const runtime = createHeroesFallRuntime(sector, playerChassis, coopBotCount, playerPassive, friendlyFireEnabled, tutorialMode, initialState)
+  const runtime = createHeroesFallRuntime(
+    sector,
+    playerChassis,
+    coopBotCount,
+    playerPassive,
+    friendlyFireEnabled,
+    tutorialMode,
+    initialState,
+    playerDeck,
+    cruiserModules,
+  )
   const session = createSyncplaySession<HeroesFallState, HeroesFallInput, unknown, HeroesFallState>(runtime, {
     playerCount: 1 + coopBotCount,
     defaultInput: EMPTY_INPUT,

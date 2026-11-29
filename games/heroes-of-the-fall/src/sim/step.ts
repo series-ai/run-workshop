@@ -38,6 +38,7 @@ import {
   STRATAGEM_BY_ID,
   UPGRADE_BY_ID,
   type ArmorTier,
+  type CruiserModuleId,
   type FieldUpgradeId,
   type HeroChassisId,
   type PassiveModId,
@@ -127,6 +128,10 @@ export interface SeatState {
   readonly friendlyFireHits: number
   readonly rallyX: number
   readonly rallyY: number
+  /** Orbital Cruiser Module integer bonuses (applied deterministically in sim). */
+  readonly cruiserCooldownPct?: number
+  readonly cruiserThrowBonusPx?: number
+  readonly cruiserBonusHp?: number
 }
 
 export type ColossalBossId = 'E09' | 'E10' | 'K25' | 'K26' | 'S25' | 'S26' | 'V25' | 'V26'
@@ -657,9 +662,9 @@ export function getSpecialStratagems(
       kind: 'instant',
       source: 'location',
       sourceTag: 'TERMINAL',
-      title: 'Arm Hellbomb',
-      shortName: 'Arm Nuke',
-      summary: 'Purge 4 corrupted 5x5 ROM cells to arm a fast-fuse Hellbomb directly on this Monolith.',
+      title: 'Arm Breacher',
+      shortName: 'Arm Charge',
+      summary: 'Purge 4 corrupted 5x5 ROM cells to arm a fast-fuse Rift Breacher directly on this Monolith.',
       accentColor: '#ff7a59',
       hotkey: 'SPC',
       ready: cd <= 0,
@@ -667,7 +672,7 @@ export function getSpecialStratagems(
       activeTotal: def.cooldownTicks,
       costLabel: 'SCAN',
       terminalGame: 'signal-diff',
-      terminalSubtitle: 'PURGE 4 SUBTLE CORRUPTED GLYPHS TO ARM THE MONOLITH HELLBOMB',
+      terminalSubtitle: 'PURGE 4 SUBTLE CORRUPTED GLYPHS TO ARM THE RIFT BREACHER',
       terminalTargetId: prox.nearMonolith.id,
       action: { type: 'redeem', redeemAction: 'arm-hellbomb' },
     })
@@ -691,16 +696,16 @@ export function getSpecialStratagems(
     })
   }
 
-  // 3. Location-specific: SEAF Artillery Uplink (Helldivers directional arrow-code terminal!)
+  // 3. Location-specific: Bastion Artillery Uplink (directional arrow-code terminal!)
   if (prox.nearSeaf) {
     specials.push({
       id: 'activate-seaf',
       kind: 'instant',
       source: 'location',
       sourceTag: 'TERMINAL',
-      title: 'SEAF Uplink',
-      shortName: 'SEAF Uplink',
-      summary: 'Enter the directional uplink code to bring the SEAF Artillery Battery online (grants 5 siege shells).',
+      title: 'Bastion Uplink',
+      shortName: 'Bastion Link',
+      summary: 'Enter the directional uplink code to bring the Bastion Artillery Battery online (grants 5 siege shells).',
       accentColor: '#ffe066',
       hotkey: 'SPC',
       ready: true,
@@ -708,7 +713,7 @@ export function getSpecialStratagems(
       activeTotal: 1,
       costLabel: 'CODE',
       terminalGame: 'arrow-code',
-      terminalSubtitle: 'INPUT DIRECTIONAL UPLINK SEQUENCE TO ACTIVATE SEAF ARTILLERY',
+      terminalSubtitle: 'INPUT DIRECTIONAL UPLINK SEQUENCE TO ACTIVATE BASTION ARTILLERY',
       terminalTargetId: 701,
       action: { type: 'redeem', redeemAction: 'activate-seaf' },
     })
@@ -827,7 +832,7 @@ export function getSpecialStratagems(
     }
   }
 
-  // 5. Stratagem-granted: Eagle Rearm (appears ONLY when an Eagle Strike Wing stratagem has spent charges or is rearming!)
+  // 5. Skycall-granted: Valkyrie Rearm (appears ONLY when a Valkyrie Wing Skycall has spent charges or is rearming!)
   const hasWing = seat0.loadout.some((sid) => Boolean(STRATAGEM_BY_ID[sid].strikeWing))
   const canRearm = canManualRearmWing(seat0)
   if (hasWing && (canRearm || seat0.wingRearmTicks > 0)) {
@@ -835,10 +840,10 @@ export function getSpecialStratagems(
       id: 'eagle-rearm',
       kind: 'instant',
       source: 'stratagem',
-      sourceTag: 'EAGLE',
-      title: 'Eagle Rearm',
+      sourceTag: 'VALKYRIE',
+      title: 'Valkyrie Rearm',
       shortName: 'Rearm',
-      summary: 'Recall Eagle Strike Wing early to refill all Eagle sorties.',
+      summary: 'Recall Valkyrie Wing early to refill all strike sorties.',
       accentColor: '#ffd24c',
       hotkey: 'G',
       ready: canRearm,
@@ -889,7 +894,9 @@ export function resolveHeroThrowInfo(
   return {
     originX,
     originY,
-    rangePx: getEffectiveThrowRangePx(chassisId, onHighGround, stratagemId, passiveId),
+    rangePx:
+      getEffectiveThrowRangePx(chassisId, onHighGround, stratagemId, passiveId) +
+      (stratagemId === 'hellbomb-nuke' ? 0 : (seat?.cruiserThrowBonusPx ?? 0)),
     onHighGround,
     isOrbitalLoft: stratagemId === 'recon-flare',
     heroAlive: Boolean(ownHero),
@@ -1065,8 +1072,19 @@ export function createInitialGameState(
   playerPassive: PassiveModId = 'command-aura',
   friendlyFireEnabled = true,
   tutorialMode = false,
+  playerDeck?: readonly StratagemId[],
+  cruiserModules?: Readonly<Partial<Record<CruiserModuleId, number>>>,
 ): HeroesFallState {
   let nextId = 1
+  const modRearmTier = Math.max(0, Math.min(2, Math.trunc(cruiserModules?.['rearm-catapult'] ?? 0)))
+  const modBeaconTier = Math.max(0, Math.min(2, Math.trunc(cruiserModules?.['beacon-relay'] ?? 0)))
+  const modHullTier = Math.max(0, Math.min(2, Math.trunc(cruiserModules?.['hull-plating'] ?? 0)))
+  const modOrdnanceTier = Math.max(0, Math.min(2, Math.trunc(cruiserModules?.['ordnance-bay'] ?? 0)))
+
+  const cruiserCooldownPct = 100 - modRearmTier * 10
+  const cruiserThrowBonusPx = modBeaconTier * 18
+  const cruiserBonusHp = modHullTier * 40
+
   // Pick 3 Co-Op bot allies from other factions using deterministic seed rotation so squads stay diverse!
   const p0Def = CHASSIS_BY_ID[playerChassis]
   const otherFactions = HERO_FACTIONS.map((f) => f.id).filter((f) => f !== p0Def.faction)
@@ -1092,14 +1110,17 @@ export function createInitialGameState(
     const hx = dz.x + ox
     const hy = dz.y + oy
     const heroId = nextId++
-    const heroMaxHp = ch.maxHp + passive.bonusHp
+    const heroMaxHp = ch.maxHp + passive.bonusHp + (s === 0 ? cruiserBonusHp : 0)
 
-    const loadout: readonly StratagemId[] = [ch.defaultDeck[0], ch.defaultDeck[1], ch.defaultDeck[2], ch.defaultDeck[3]]
+    const loadout: readonly StratagemId[] =
+      s === 0 && playerDeck && playerDeck.length === 4
+        ? [playerDeck[0]!, playerDeck[1]!, playerDeck[2]!, playerDeck[3]!]
+        : [ch.defaultDeck[0], ch.defaultDeck[1], ch.defaultDeck[2], ch.defaultDeck[3]]
     const usesLeft: Record<string, number> = {}
     const wingCharges: Record<string, number> = {}
     for (const sid of loadout) {
       const sdef = STRATAGEM_BY_ID[sid]
-      if (sdef.maxUses !== null) usesLeft[sid] = sdef.maxUses
+      if (sdef.maxUses !== null) usesLeft[sid] = sdef.maxUses + (s === 0 ? modOrdnanceTier : 0)
       if (sdef.strikeWing) wingCharges[sid] = sdef.strikeWing.maxCharges
     }
 
@@ -1121,6 +1142,9 @@ export function createInitialGameState(
       friendlyFireHits: 0,
       rallyX: hx + 28,
       rallyY: hy,
+      ...(s === 0 && (modRearmTier > 0 || modBeaconTier > 0 || modHullTier > 0)
+        ? { cruiserCooldownPct, cruiserThrowBonusPx, cruiserBonusHp }
+        : {}),
     })
 
     units.push({
@@ -1596,12 +1620,12 @@ export function createInitialGameState(
     phase: 'active',
     threatLevel: 1,
     extractTicksLeft: 35 * SIM_TICK_RATE,
-    reinforceCharges: 6,
+    reinforceCharges: 6 + modHullTier,
     friendlyFireEnabled,
     tutorialMode,
     resourceQuota: MISSION_RESOURCE_QUOTA,
     totalHarvested: 0,
-    salvage: 20,
+    salvage: 20 + modOrdnanceTier * 35,
     seafUnlocked: false,
     seafProgress: 0,
     refineryOverclocked: false,
@@ -1855,7 +1879,7 @@ export function stepHeroesFall(
       seafSt.team = 'ally'
       seafSt.captureProgress = 60
     }
-    events.push({ kind: 'pod-land', x: sector.seafBattery.x, y: sector.seafBattery.y, text: 'SEAF ARTILLERY ONLINE!' })
+    events.push({ kind: 'pod-land', x: sector.seafBattery.x, y: sector.seafBattery.y, text: 'BASTION ARTILLERY ONLINE!' })
   }
 
   const pushDecal = (kind: BattlefieldDecal['kind'], x: number, y: number) => {
@@ -1977,7 +2001,9 @@ export function stepHeroesFall(
     const seat = seats[sIdx]!
     const rigOccupied = isPassiveSlotOccupied({ units, beacons }, sIdx)
     const seatPassive = rigOccupied ? null : PASSIVE_BY_ID[seat.passive]
-    const effectiveCdPct = Math.trunc(((seatPassive?.cooldownPct ?? 100) * rearmUpgradePct) / 100)
+    const effectiveCdPct = Math.trunc(
+      (((seatPassive?.cooldownPct ?? 100) * rearmUpgradePct * (seat.cruiserCooldownPct ?? 100)) / 10000),
+    )
     const effectiveCalldownPct = seatPassive?.calldownPct ?? 100
     const effectiveBetweenPct = seatPassive?.betweenUsePct ?? 100
 
@@ -2000,7 +2026,7 @@ export function stepHeroesFall(
         }
         if (sIdx === 0) {
           const h0 = units.find((u) => u.id === seat.heroUnitId)
-          if (h0) events.push({ kind: 'pod-land', x: h0.xFx >> 8, y: h0.yFx >> 8, text: 'STRIKE WING REARMED' })
+          if (h0) events.push({ kind: 'pod-land', x: h0.xFx >> 8, y: h0.yFx >> 8, text: 'VALKYRIE WING REARMED' })
         }
       }
     }
@@ -2013,7 +2039,7 @@ export function stepHeroesFall(
       } else if (reinforceCharges > 0) {
         reinforceCharges--
         const ch = CHASSIS_BY_ID[seat.chassis]
-        const heroMaxHp = ch.maxHp + PASSIVE_BY_ID[seat.passive].bonusHp + overdriveHpBonus
+        const heroMaxHp = ch.maxHp + PASSIVE_BY_ID[seat.passive].bonusHp + overdriveHpBonus + (seat.cruiserBonusHp ?? 0)
         const anchor = ch.isAir
           ? units.find((u) => u.team === 'ally' && u.kind === 'hero' && u.hp > 0)
           : units.find((u) => u.team === 'ally' && u.kind === 'hero' && u.hp > 0 && !u.isAir)
@@ -2077,7 +2103,7 @@ export function stepHeroesFall(
         if (STRATAGEM_BY_ID[sid].strikeWing) seat.wingCharges[sid] = 0
       }
       const h0 = units.find((u) => u.id === seat.heroUnitId)
-      if (h0 && sIdx === 0) events.push({ kind: 'pod-land', x: h0.xFx >> 8, y: h0.yFx >> 8, text: 'REARMING WING...' })
+      if (h0 && sIdx === 0) events.push({ kind: 'pod-land', x: h0.xFx >> 8, y: h0.yFx >> 8, text: 'VALKYRIE REARMING...' })
     }
 
     // Contextual Map Redemption, POI Terminals & Field Refinery Upgrades (Seat 0 proximity!)
@@ -2121,7 +2147,7 @@ export function stepHeroesFall(
             kind: 'ff-warn',
             x: prox.nearMonolith.x,
             y: prox.nearMonolith.y - 10,
-            text: 'HELLBOMB ARMED — CLEAR OUT!',
+            text: 'BREACHER ARMED — CLEAR OUT!',
           })
         }
       } else if (inp.redeemAction === 'activate-extraction' && prox.nearExtractionPad) {
@@ -2360,7 +2386,7 @@ export function stepHeroesFall(
           fromY: throwInfo.originY,
         })
         if (castSid === 'hellbomb-nuke') {
-          events.push({ kind: 'ff-warn', x: tx, y: ty - 12, text: 'HELLBOMB ARMED — CLEAR!' })
+          events.push({ kind: 'ff-warn', x: tx, y: ty - 12, text: 'BREACHER ARMED — CLEAR!' })
         }
       }
     }
@@ -2391,7 +2417,7 @@ export function stepHeroesFall(
         x: b.x,
         y: b.y,
         radius: def.radiusPx,
-        ...(b.stratagemId === 'hellbomb-nuke' ? { text: 'HELLBOMB DETONATED!' } : {}),
+        ...(b.stratagemId === 'hellbomb-nuke' ? { text: 'BREACHER DETONATED!' } : {}),
       })
 
       for (const u of units) {

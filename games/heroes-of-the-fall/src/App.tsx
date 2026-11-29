@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { loadHotfCatalog, type HotfCatalog, type PlanetThemeId } from './catalog'
 import {
+  claimBootcampGraduationBonus,
   clearRunCheckpoint,
   consumeLaunchInvite,
   DEFAULT_CAREER,
@@ -11,6 +12,8 @@ import {
   loadRunCheckpoint,
   loadTutorialProgress,
   parseSquadCode,
+  purchaseCruiserModule,
+  purchaseSkycallUnlock,
   recordMissionOutcome,
   resetAccountData,
   savePlayerPrefs,
@@ -18,11 +21,13 @@ import {
   saveTutorialProgress,
   shareSquadInvite,
   type CareerStats,
+  type MissionPayoutBreakdown,
   type SavedCheckpoint,
   type SquadInviteParams,
 } from './persist'
 import { BattleCanvas, collectBattleAssetRefs, type DragTargetPreview } from './render/BattleCanvas'
 import { preloadSpriteBatch } from './spriteCache'
+import { resolveMissionQuests } from './sim/quests'
 import { createHotfSyncplaySession, type HotfSyncplaySession } from './sim/runtime'
 import { generateSectorMap, WORLD_H, WORLD_W } from './sim/sectorGen'
 import {
@@ -39,8 +44,10 @@ import {
 } from './sim/step'
 import {
   clampStratagemTarget,
+  resolveEffectiveDeck,
   SIM_TICK_RATE,
   STRATAGEM_BY_ID,
+  type CruiserModuleId,
   type HeroChassisId,
   type PassiveModId,
   type StratagemArrow,
@@ -74,9 +81,11 @@ export function App() {
   const [theme, setTheme] = useState<PlanetThemeId>(DEFAULT_PREFS.theme)
   const [chassis, setChassis] = useState<HeroChassisId>(DEFAULT_PREFS.chassis)
   const [passive, setPassive] = useState<PassiveModId>(DEFAULT_PREFS.passive)
+  const [customDeck, setCustomDeck] = useState<readonly StratagemId[] | null>(DEFAULT_PREFS.customDeck)
   const [seed, setSeed] = useState<number>(DEFAULT_PREFS.lastSeed)
   const [sessionNonce, setSessionNonce] = useState<number>(0)
   const [squadCode, setSquadCode] = useState<string | null>(null)
+  const [lastPayout, setLastPayout] = useState<MissionPayoutBreakdown | null>(null)
 
   const [paused, setPaused] = useState(false)
   const [overlayPaused, setOverlayPaused] = useState(false)
@@ -153,6 +162,7 @@ export function App() {
       setCareer(stats)
       setChassis(prefs.chassis)
       setPassive(prefs.passive)
+      setCustomDeck(prefs.customDeck)
 
       if (invite) {
         // Arriving via friend invite link: jump straight to their exact sector & open Squad Briefing!
@@ -196,8 +206,9 @@ export function App() {
       theme,
       friendlyFire: friendlyFirePrefRef.current,
       lastSeed: seed,
+      customDeck,
     })
-  }, [bootReady, chassis, passive, theme, seed])
+  }, [bootReady, chassis, passive, theme, seed, customDeck])
 
   const TUTORIAL_STEP_NAMES = ['move', 'strike', 'support_or_rearm', 'terminal_refinery', 'graduate'] as const
 
@@ -240,6 +251,12 @@ export function App() {
       const next = s + 1
       if (next === TUTORIAL_STEP_COUNT - 1) {
         trackFtueStep(FTUE_STEPS.TUTORIAL_GRADUATED)
+        void claimBootcampGraduationBonus().then(({ career: nextCareer, granted }) => {
+          setCareer(nextCareer)
+          if (granted > 0) {
+            setInviteBanner(`Boot Camp cleared! +${granted} Bounty Marks awarded for the Skycall Armory!`)
+          }
+        })
       }
       saveTutorialProgress({ seen: false, step: next })
       return next
@@ -307,21 +324,29 @@ export function App() {
     }
   }, [catalog, biome, sector])
 
-  // Initialize deterministic SyncPlay session whenever sector/chassis/passive/nonce changes
+  const careerRef = useRef<CareerStats>(career)
+  careerRef.current = career
+
+  // Initialize deterministic SyncPlay session whenever sector/chassis/passive/deck/nonce changes
   useEffect(() => {
     if (!sector) return
     pendingInputRef.current = EMPTY_INPUT
     recordedOutcomeFrameRef.current = -1
+    setLastPayout(null)
     const hydrated = pendingResumeStateRef.current
     pendingResumeStateRef.current = null
+    const inTut = hydrated ? false : startInTutorialRef.current
+    const effectiveDeck = resolveEffectiveDeck(chassis, careerRef.current.unlockedSkycalls, customDeck, inTut)
     const sess = createHotfSyncplaySession(
       sector,
       chassis,
       3,
       passive,
       friendlyFirePrefRef.current,
-      hydrated ? false : startInTutorialRef.current,
+      inTut,
       hydrated ?? undefined,
+      effectiveDeck,
+      careerRef.current.cruiserModules,
     )
     sessionRef.current = sess
     const init = sess.getState()
@@ -350,7 +375,7 @@ export function App() {
         seed: sector.seed,
       })
     }
-  }, [sector, chassis, passive, sessionNonce])
+  }, [sector, chassis, passive, customDeck, sessionNonce])
 
   // Auto-disarm any armed Special Stratagem if it disappears or becomes unavailable
   useEffect(() => {
@@ -512,7 +537,22 @@ export function App() {
             theme: next.theme,
             enemy_front: ENEMY_FRONT_BY_THEME[next.theme].id,
           })
-          void recordMissionOutcome(next.phase === 'victory', next.seed, elapsedSec, next.totalEldritchSlain).then(setCareer)
+          const questsNow = sector ? resolveMissionQuests(next, sector) : null
+          void recordMissionOutcome(next.phase === 'victory', next.seed, elapsedSec, next.totalEldritchSlain, {
+            primaryComplete: questsNow?.primaryCompleteForExtraction ?? next.phase === 'victory',
+            secondariesCompleted: questsNow?.secondariesCompleted ?? 0,
+            bossesSlain: next.bossesSlain,
+          }).then(({ career: updated, payout }) => {
+            setCareer(updated)
+            setLastPayout(payout)
+            recordGameEvent('mission_payout', {
+              victory: payout.victory,
+              marks_earned: payout.marksEarned,
+              shards_earned: payout.shardsEarned,
+              secondaries: questsNow?.secondariesCompleted ?? 0,
+              bosses_slain: next.bossesSlain,
+            })
+          })
         }
       }
       if (latest && (latest.frame % 3 === 0 || hadEvents || latest.phase !== 'active')) {
@@ -602,7 +642,7 @@ export function App() {
           cast_method: castMethod,
           in_tutorial: tutorialStepRef.current !== null,
         })
-        setInviteBanner('Unexplored space — scout the area before dropping Stratagems!')
+        setInviteBanner('Unexplored space — scout the area before dropping Skycalls!')
         return
       }
       pendingInputRef.current = {
@@ -636,7 +676,7 @@ export function App() {
           cast_method: castMethod,
           in_tutorial: tutorialStepRef.current !== null,
         })
-        setInviteBanner('Unexplored space — scout the area before dropping Stratagems!')
+        setInviteBanner('Unexplored space — scout the area before dropping Skycalls!')
         return
       }
       pendingInputRef.current = {
@@ -922,8 +962,9 @@ export function App() {
       theme,
       friendlyFire: friendlyFirePrefRef.current,
       lastSeed: seed,
+      customDeck,
     })
-  }, [chassis, passive, theme, seed])
+  }, [chassis, passive, theme, seed, customDeck])
 
   const handleTapWorld = useCallback(
     (wx: number, wy: number) => {
@@ -1163,17 +1204,52 @@ export function App() {
   }, [])
 
   const handleApplyLoadoutAndDeploy = useCallback(
-    (nextTheme: PlanetThemeId, nextChassis: HeroChassisId, nextPassive: PassiveModId) => {
+    (
+      nextTheme: PlanetThemeId,
+      nextChassis: HeroChassisId,
+      nextPassive: PassiveModId,
+      nextDeck?: readonly StratagemId[] | null,
+    ) => {
       clearRunCheckpoint()
       setResumePrompt(null)
       setTheme(nextTheme)
       setChassis(nextChassis)
       setPassive(nextPassive)
+      if (nextDeck !== undefined) setCustomDeck(nextDeck)
       setPaused(false)
       setSessionNonce((n) => n + 1)
     },
     [],
   )
+
+  const handleUnlockSkycall = useCallback(async (id: StratagemId): Promise<boolean> => {
+    const res = await purchaseSkycallUnlock(id)
+    setCareer(res.career)
+    if (res.ok && res.cost > 0) {
+      recordGameEvent('skycall_unlocked', {
+        skycall_id: id,
+        cost_marks: res.cost,
+        remaining_marks: res.career.marks,
+      })
+      setInviteBanner(`Unlocked ${STRATAGEM_BY_ID[id].name} for your Skycall Armory!`)
+    }
+    return res.ok
+  }, [])
+
+  const handleUpgradeCruiserModule = useCallback(async (id: CruiserModuleId): Promise<boolean> => {
+    const res = await purchaseCruiserModule(id)
+    setCareer(res.career)
+    if (res.ok && res.cost > 0) {
+      recordGameEvent('cruiser_module_upgraded', {
+        module_id: id,
+        tier: res.tier,
+        cost_shards: res.cost,
+        remaining_shards: res.career.shards,
+      })
+      setInviteBanner(`Cruiser module upgraded to Tier ${res.tier} — active on next drop!`)
+    }
+    return res.ok
+  }, [])
 
   const handleRetrySameSector = useCallback(() => {
     clearRunCheckpoint()
@@ -1211,10 +1287,12 @@ export function App() {
       setActiveTerminal(null)
       setSquadCode(null)
       setCareer(DEFAULT_CAREER)
+      setLastPayout(null)
       friendlyFirePrefRef.current = DEFAULT_PREFS.friendlyFire
       setTheme(DEFAULT_PREFS.theme)
       setChassis(DEFAULT_PREFS.chassis)
       setPassive(DEFAULT_PREFS.passive)
+      setCustomDeck(DEFAULT_PREFS.customDeck)
       setSeed(DEFAULT_PREFS.lastSeed)
       startInTutorialRef.current = true
       setTutorialStep(0)
@@ -1331,6 +1409,7 @@ export function App() {
         theme={theme}
         chassis={chassis}
         passive={passive}
+        customDeck={customDeck}
         paused={paused}
         zoom={zoom}
         armedSlot={armedSlot}
@@ -1338,12 +1417,15 @@ export function App() {
         dragPreview={dragPreview}
         tutorialStep={tutorialStep}
         career={career}
+        lastPayout={lastPayout}
         resumePrompt={resumePrompt?.meta ?? null}
         squadModalOpen={squadModalOpen}
         activeSquadCode={activeSquadCode}
         inviteBanner={inviteBanner}
         onClearInviteBanner={() => setInviteBanner(null)}
         onApplyLoadout={handleApplyLoadoutAndDeploy}
+        onUnlockSkycall={handleUnlockSkycall}
+        onUpgradeCruiserModule={handleUpgradeCruiserModule}
         onTogglePause={() => setPaused((p) => !p)}
         onMenuOpenChange={(open) => {
           setOverlayPaused(open)

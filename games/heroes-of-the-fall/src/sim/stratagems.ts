@@ -132,10 +132,10 @@ export const FIELD_UPGRADES: readonly FieldUpgradeDef[] = [
   },
   {
     id: 'rearm-bay',
-    name: 'Eagle Rearm Bay',
-    shortName: 'Rearm Bay',
+    name: 'Valkyrie Hangar',
+    shortName: 'Hangar',
     cost: 75,
-    summary: '−25% Stratagem cooldowns & Strike Wing rearm',
+    summary: '−25% Skycall cooldowns & Valkyrie Wing rearm',
     accent: '#ffd24c',
   },
   {
@@ -153,11 +153,11 @@ export const UPGRADE_BY_ID: Readonly<Record<FieldUpgradeId, FieldUpgradeDef>> = 
 ) as Record<FieldUpgradeId, FieldUpgradeDef>
 
 export const STRATAGEMS: readonly StratagemDef[] = [
-  // ---- FRONTIER (Hazard Orange / Molten Amber — Strike Wing & Heavy Ordnance) ----
+  // ---- FRONTIER (Hazard Orange / Molten Amber — Valkyrie Wing & Heavy Ordnance) ----
   {
     id: 'micro-nova',
-    name: '500kg Micro-Nova',
-    shortName: '500kg Nova',
+    name: 'Sunburst Warhead',
+    shortName: 'Sunburst',
     faction: 'neutral',
     category: 'orbital',
     cooldownTicks: 600,
@@ -172,8 +172,8 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     damage: 340,
     overkillsHusk: true,
     accentColor: '#ff9642',
-    badge: 'EAGLE x2 · FF!',
-    summary: 'Frontier Strike Wing bomb (2 sorties) deletes guards & Risen husks. Rearm to refill.',
+    badge: 'VALKYRIE x2 · FF!',
+    summary: 'Frontier Valkyrie bomb (2 sorties) deletes guards & Risen husks. Rearm to refill.',
     dialCode: ['U', 'R', 'D', 'D', 'D'],
   },
   {
@@ -194,14 +194,14 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     damage: 115,
     overkillsHusk: true,
     accentColor: '#ff9642',
-    badge: 'EAGLE x3 · FF!',
-    summary: 'Frontier Strike Wing sweep (3 sorties) shreds swarms & husks. Rearm to refill.',
+    badge: 'VALKYRIE x3 · FF!',
+    summary: 'Frontier Valkyrie sweep (3 sorties) shreds swarms & husks. Rearm to refill.',
     dialCode: ['U', 'R', 'D', 'R'],
   },
   {
     id: 'seaf-barrage',
-    name: 'SEAF Heavy Barrage',
-    shortName: 'SEAF Shell',
+    name: 'Bastion Artillery',
+    shortName: 'Bastion Shell',
     faction: 'neutral',
     category: 'orbital',
     cooldownTicks: 270,
@@ -217,14 +217,14 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     damage: 310,
     overkillsHusk: true,
     accentColor: '#ff9642',
-    badge: 'MISSION x5 · FF!',
-    summary: 'Frontier mission artillery battery (5 siege shells). Huge blast radius — stand clear!',
+    badge: 'SECTOR x5 · FF!',
+    summary: 'Frontier sector artillery battery (5 siege shells). Huge blast radius — stand clear!',
     dialCode: ['R', 'U', 'U', 'D'],
   },
   {
     id: 'hellbomb-nuke',
-    name: 'Monolith Hellbomb',
-    shortName: 'Hellbomb',
+    name: 'Rift Breacher',
+    shortName: 'Breacher',
     faction: 'neutral',
     category: 'orbital',
     cooldownTicks: 450,
@@ -241,8 +241,8 @@ export const STRATAGEMS: readonly StratagemDef[] = [
     damage: 980,
     overkillsHusk: true,
     accentColor: '#ff9642',
-    badge: 'ZONE NUKE · FF!',
-    summary: 'Frontier demolition warhead armed inside a Rift Monolith zone. Drop & sprint clear!',
+    badge: 'ZONE CHARGE · FF!',
+    summary: 'Frontier demolition charge armed inside a Rift Monolith zone. Drop & sprint clear!',
     dialCode: ['D', 'U', 'L', 'D', 'U', 'R'],
   },
   // ---- SOLARIS (Sun-Gold & Electric Cyan — Orbital Prisms, Arc & Astral Tech) ----
@@ -421,6 +421,124 @@ export const STRATAGEM_BY_ID: Readonly<Record<StratagemId, StratagemDef>> = Obje
   STRATAGEMS.map((s) => [s.id, s]),
 ) as Record<StratagemId, StratagemDef>
 
+/** 4 Starter Skycalls unlocked immediately for fresh recruits (also used in Boot Camp). */
+export const STARTER_SKYCALL_IDS: readonly [StratagemId, StratagemId, StratagemId, StratagemId] = [
+  'cluster-airburst',
+  'marine-pod',
+  'autocannon-pod',
+  'nano-repair',
+]
+
+/** All 10 loadout-equippable Skycalls (excludes map-granted Bastion Artillery & zone Rift Breacher). */
+export const LOADOUT_SKYCALL_IDS: readonly StratagemId[] = STRATAGEMS.filter((s) => !s.mapBonusOnly).map((s) => s.id)
+
+/** Permanent unlock cost in Bounty Marks (0 = starter / free sector special). */
+export const SKYCALL_UNLOCK_COST: Readonly<Record<StratagemId, number>> = {
+  'cluster-airburst': 0,
+  'marine-pod': 0,
+  'autocannon-pod': 0,
+  'nano-repair': 0,
+  'seaf-barrage': 0,
+  'hellbomb-nuke': 0,
+  'recon-flare': 100,
+  'emp-dome': 140,
+  'micro-nova': 180,
+  'tesla-spire': 220,
+  railcannon: 260,
+  'tank-airlift': 320,
+}
+
+export type CruiserModuleId = 'rearm-catapult' | 'beacon-relay' | 'hull-plating' | 'ordnance-bay'
+
+export interface CruiserModuleDef {
+  readonly id: CruiserModuleId
+  readonly name: string
+  readonly shortName: string
+  readonly maxTier: number
+  readonly costs: readonly [number, number]
+  readonly tierLabels: readonly [string, string]
+  readonly summary: string
+  readonly accent: string
+}
+
+/** 4 Permanent Orbital Cruiser Modules purchased with Rift Shards. */
+export const CRUISER_MODULES: readonly CruiserModuleDef[] = [
+  {
+    id: 'rearm-catapult',
+    name: 'Valkyrie Launch Rails',
+    shortName: 'Launch Rails',
+    maxTier: 2,
+    costs: [3, 6],
+    tierLabels: ['−10% CD & Rearm', '−20% CD & Rearm'],
+    summary: 'Cuts all Skycall cooldowns and Valkyrie Wing rearm times.',
+    accent: '#ffd24c',
+  },
+  {
+    id: 'beacon-relay',
+    name: 'Orbital Beacon Relay',
+    shortName: 'Beacon Relay',
+    maxTier: 2,
+    costs: [3, 6],
+    tierLabels: ['+18px Throw Range', '+36px Throw Range'],
+    summary: 'Extends Hero Skycall beacon throw radius across every sector.',
+    accent: '#4db8ff',
+  },
+  {
+    id: 'hull-plating',
+    name: 'Drop-Pod Bulkheads',
+    shortName: 'Bulkheads',
+    maxTier: 2,
+    costs: [3, 6],
+    tierLabels: ['+40 HP & +1 Drop', '+80 HP & +2 Drops'],
+    summary: 'Boosts Hero Max HP and adds bonus squad reinforcement pods.',
+    accent: '#4df5b4',
+  },
+  {
+    id: 'ordnance-bay',
+    name: 'Expanded Ordnance Bay',
+    shortName: 'Ordnance Bay',
+    maxTier: 2,
+    costs: [4, 8],
+    tierLabels: ['+35 Salvage & +1 Use', '+70 Salvage & +2 Uses'],
+    summary: 'Starts missions with bonus Salvage and extra limited Skycall uses.',
+    accent: '#ff9642',
+  },
+]
+
+export const CRUISER_MODULE_BY_ID: Readonly<Record<CruiserModuleId, CruiserModuleDef>> = Object.fromEntries(
+  CRUISER_MODULES.map((m) => [m.id, m]),
+) as Record<CruiserModuleId, CruiserModuleDef>
+
+/**
+ * Resolve a guaranteed valid 4-card Skycall deck respecting unlocked Skycalls.
+ * Boot Camp always uses the 4 starter Skycalls; live drops honor customDeck or
+ * the Hero's defaultDeck filtered to unlocked cards (backfilled from starters).
+ */
+export function resolveEffectiveDeck(
+  chassisId: HeroChassisId,
+  unlockedIds: readonly StratagemId[],
+  customDeck: readonly StratagemId[] | null,
+  tutorialMode = false,
+): readonly [StratagemId, StratagemId, StratagemId, StratagemId] {
+  if (tutorialMode) return STARTER_SKYCALL_IDS
+  const unlocked = new Set<StratagemId>([...STARTER_SKYCALL_IDS, ...unlockedIds])
+  const out: StratagemId[] = []
+  const pushValid = (sid: StratagemId) => {
+    const def = STRATAGEM_BY_ID[sid]
+    if (!def || def.mapBonusOnly) return
+    if (!unlocked.has(sid)) return
+    if (out.includes(sid)) return
+    if (out.length < 4) out.push(sid)
+  }
+  if (customDeck) {
+    for (const sid of customDeck) pushValid(sid)
+  }
+  const ch = CHASSIS_BY_ID[chassisId]
+  for (const sid of ch.defaultDeck) pushValid(sid)
+  for (const sid of STARTER_SKYCALL_IDS) pushValid(sid)
+  return [out[0]!, out[1]!, out[2]!, out[3]!]
+}
+
 export type HeroFactionId = 'vanguard' | 'solaris' | 'kraxen' | 'neutral' | 'eldritch'
 
 export const HERO_FACTIONS: ReadonlyArray<{
@@ -525,7 +643,7 @@ export const PASSIVE_MODS: readonly PassiveModDef[] = [
     id: 'fast-uplink',
     name: 'Orbital Relay',
     shortName: 'Relay',
-    summary: '−20% Stratagem calldown & −15% cooldown/rearm',
+    summary: '−20% Skycall drop delay & −15% cooldown/rearm',
     accent: '#ffd24c',
     bonusHp: 0,
     regenPerHalfSec: 0,
@@ -544,7 +662,7 @@ export const PASSIVE_MODS: readonly PassiveModDef[] = [
     id: 'servo-arm',
     name: 'Servo-Thrower',
     shortName: 'Thrower',
-    summary: '+28px Stratagem summon range & +2 Fog sight',
+    summary: '+28px Skycall throw range & +2 Fog sight',
     accent: '#a8ff60',
     bonusHp: 0,
     regenPerHalfSec: 0,
@@ -601,7 +719,7 @@ export const PASSIVE_MODS: readonly PassiveModDef[] = [
     id: 'thruster-pack',
     name: 'Kinetic Stride',
     shortName: 'Stride',
-    summary: '+18% Hero speed & −20% Eagle sortie delay',
+    summary: '+18% Hero speed & −20% Valkyrie sortie delay',
     accent: '#c87dff',
     bonusHp: 0,
     regenPerHalfSec: 0,
