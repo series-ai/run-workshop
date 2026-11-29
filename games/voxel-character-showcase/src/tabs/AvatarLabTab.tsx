@@ -255,8 +255,14 @@ export function AvatarLabTab({ catalogs, index }: { catalogs: PackCatalog[]; ind
   const heldLeftItems = useMemo(() => [...index.heldById.values()].filter((h) => h.hand === 'hand_l'), [index])
   const rigClips = RIG_SPECS[selection.rigId].clips
 
+  const syncJsonFromGui = (clearPreset = true) => {
+    if (clearPreset) setActivePresetId(null)
+    setJsonDirty(false)
+    setJsonFeedback(null)
+  }
+
   const setSlot = (slot: AvatarSlot, value: string | null) => {
-    setActivePresetId(null)
+    syncJsonFromGui()
     if (slot === 'body' && value) {
       const part = index.getPart(value)
       const nextRig = part.rigId ?? 'ual1'
@@ -297,12 +303,12 @@ export function AvatarLabTab({ catalogs, index }: { catalogs: PackCatalog[]; ind
   }
 
   const setPaletteColor = (region: PaletteRegion, hex: string) => {
-    setActivePresetId(null)
+    syncJsonFromGui()
     setSelection((prev) => ({ ...prev, palette: { ...prev.palette, [region]: hex } }))
   }
 
   const setProportion = (key: keyof AvatarProportions, val: number) => {
-    setActivePresetId(null)
+    syncJsonFromGui()
     setSelection((prev) => {
       if (key === 'build' && prev.body in MORPH_BASE_COORD) {
         return { ...prev, body: 'body_athletic', proportions: { ...prev.proportions, build: val } }
@@ -312,7 +318,7 @@ export function AvatarLabTab({ catalogs, index }: { catalogs: PackCatalog[]; ind
   }
 
   const applyBodyPreset = (patch: Partial<AvatarProportions>) => {
-    setActivePresetId(null)
+    syncJsonFromGui()
     setSelection((prev) => ({
       ...prev,
       ...(prev.rigId === 'ual1' && prev.body in MORPH_BASE_COORD && patch.build !== undefined ? { body: 'body_athletic' } : {}),
@@ -386,7 +392,13 @@ export function AvatarLabTab({ catalogs, index }: { catalogs: PackCatalog[]; ind
           </h3>
           <div className="field-row">
             <label>Clip</label>
-            <select value={selection.clip} onChange={(e) => setSelection((s) => ({ ...s, clip: e.target.value }))}>
+            <select
+              value={selection.clip}
+              onChange={(e) => {
+                syncJsonFromGui(false)
+                setSelection((s) => ({ ...s, clip: e.target.value }))
+              }}
+            >
               {rigClips.map((c) => (
                 <option key={c} value={c}>
                   {c}
@@ -400,7 +412,10 @@ export function AvatarLabTab({ catalogs, index }: { catalogs: PackCatalog[]; ind
                 type="checkbox"
                 aria-label="Hold pose"
                 checked={holdPhase !== null}
-                onChange={(e) => setHoldPhase(e.target.checked ? 0.5 : null)}
+                onChange={(e) => {
+                  syncJsonFromGui(false)
+                  setHoldPhase(e.target.checked ? 0.5 : null)
+                }}
               />{' '}
               Hold pose
             </label>
@@ -412,7 +427,10 @@ export function AvatarLabTab({ catalogs, index }: { catalogs: PackCatalog[]; ind
               step={0.01}
               disabled={holdPhase === null}
               value={holdPhase ?? 0}
-              onChange={(e) => setHoldPhase(Number(e.target.value))}
+              onChange={(e) => {
+                syncJsonFromGui(false)
+                setHoldPhase(Number(e.target.value))
+              }}
             />
           </div>
         </div>
@@ -454,7 +472,7 @@ export function AvatarLabTab({ catalogs, index }: { catalogs: PackCatalog[]; ind
               disabled={selection.rigId !== 'ual1'}
               value={selection.rigId !== 'ual1' ? '' : (selection.heldRight ?? '')}
               onChange={(e) => {
-                setActivePresetId(null)
+                syncJsonFromGui()
                 setSelection((s) => ({ ...s, heldRight: e.target.value || null }))
               }}
             >
@@ -474,7 +492,7 @@ export function AvatarLabTab({ catalogs, index }: { catalogs: PackCatalog[]; ind
               disabled={selection.rigId !== 'ual1'}
               value={selection.rigId !== 'ual1' ? '' : (selection.heldLeft ?? '')}
               onChange={(e) => {
-                setActivePresetId(null)
+                syncJsonFromGui()
                 setSelection((s) => ({ ...s, heldLeft: e.target.value || null }))
               }}
             >
@@ -495,7 +513,7 @@ export function AvatarLabTab({ catalogs, index }: { catalogs: PackCatalog[]; ind
             <button
               className="pill-btn"
               onClick={() => {
-                setActivePresetId(null)
+                syncJsonFromGui()
                 setSelection((s) => ({ ...s, proportions: { ...baseProportions } }))
               }}
             >
@@ -545,7 +563,7 @@ export function AvatarLabTab({ catalogs, index }: { catalogs: PackCatalog[]; ind
                   key={ctx}
                   className="pill-btn"
                   onClick={() => {
-                    setActivePresetId(null)
+                    syncJsonFromGui()
                     setSelection((s) => ({ ...s, palette: { ...CONTEXT_DEFAULT_PALETTES[ctx] } }))
                   }}
                 >
