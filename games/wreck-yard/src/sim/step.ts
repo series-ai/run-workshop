@@ -118,6 +118,7 @@ import {
   type ToolResult,
 } from './state';
 import { beginPhase, endPhase, perfActive, perfCount } from '../perf/recorder';
+import { freezeSettledStorageRubble, unfreezeStorageBodies, unfreezeStorageFromContacts, unfreezeStorageInRadius, unfreezeSupportedByMovingStorage } from './rubbleFreeze';
 
 interface Hit {
   readonly bodyId: string;
@@ -447,6 +448,7 @@ function stepHand(
       }
     }
     if (punt) {
+      unfreezeStorageBodies(w.physics, w.bodies, [punt.bodyId], { radius: 1.3 });
       const puntVel: Vec3 = [
         ray.direction[0] * GRAVITY_GUN_PUNT_SPEED * DT,
         (ray.direction[1] * GRAVITY_GUN_PUNT_SPEED + 2.0) * DT,
@@ -490,6 +492,7 @@ function stepHand(
         grab = null;
         feedback = toolFeedback(w, 'blocked', blocked.point);
       } else {
+        unfreezeStorageBodies(w.physics, w.bodies, [aim.body.id], { radius: 0.9 });
         feedback = toolFeedback(w, 'grab', aim.hit.point);
       }
     } else {
@@ -584,6 +587,7 @@ function stepTorch(
     };
   }
   const { body, hit } = aim;
+  unfreezeStorageBodies(w.physics, w.bodies, [body.id], { radius: 0 });
   const feedback = toolFeedback(w, 'cut', hit.point);
 
   const physics = physicsBodyById(w.physics, body.id)!;
@@ -669,6 +673,9 @@ function stepHammer(w: Working, input: YardInput, player: PlayerState, ray: Retu
   const aim = aimRay(w, ray.origin, ray.direction, HAMMER_REACH, { detachFused: true });
   if (aim.kind !== 'body') return { ...next, feedback: refusal(w, aim) };
   const world = w.physics.world;
+  if (aim.body.motion === 'dynamic') {
+    unfreezeStorageBodies(w.physics, w.bodies, [aim.body.id], { radius: 1.4 });
+  }
   const handle = physicsBodyHandle(w.physics, aim.body.id);
   const { mass } = world.readMotion(handle);
   if (aim.body.motion === 'dynamic') {
@@ -1367,6 +1374,7 @@ function explodeDrum(w: Working, id: string): void {
     }
     if (blastCells.length > 0) detachFusedCells(w, blastCells, { wake: true });
   }
+  unfreezeStorageInRadius(w.physics, w.bodies, at, BLAST.radius + 0.5);
 
   const crates: { readonly body: YardBody; readonly reach: number }[] = [];
   for (const body of w.bodies) {
@@ -1571,6 +1579,7 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardGameState, in
   const carInTransit = w.frame - w.contraptions.roadCourse.resetFrame < ROAD.releaseTick;
   const buggy = carInTransit ? undefined : stepBuggy(w.physics, driver ? inputs[driver.slot]! : undefined, state.buggyVehicle);
   w.attractions = startElevatorStep(w.physics, w.attractions, w.players);
+  unfreezeSupportedByMovingStorage(w.physics, w.bodies);
   endPhase('sim.gameBefore', phaseStart);
   phaseStart = beginPhase('sim.nativeStep');
   const stepStart = beginPhase('sim.physicsStep');
@@ -1641,6 +1650,7 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardGameState, in
   const impactsStart = beginPhase('sim.impacts');
   const impacts = collectImpacts(contacts.touching, (key) => (key === undefined ? undefined : findBody(w.bodies, key)), state.frame);
   detachStorageFromContacts(w, contacts.touching);
+  unfreezeStorageFromContacts(w.physics, w.bodies, contacts.touching);
   queueDrumHits(w, contacts.touching, state.frame);
   hitFloodlights(w, contacts.touching, state.frame);
   relightFloodlights(w, state.frame);
@@ -1658,6 +1668,7 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardGameState, in
   workStart = beginPhase('sim.cooling');
   coolBodies(w);
   pruneExcessCrateDebris(w);
+  freezeSettledStorageRubble(w.physics, w.bodies, w.players);
   endPhase('sim.cooling', workStart);
   if (perfActive()) {
     perfCount('sim.hotBodies', w.bodies.reduce((sum, body) => sum + Number(body.heat !== null), 0));

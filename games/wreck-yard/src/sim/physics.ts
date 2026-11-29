@@ -603,6 +603,49 @@ interface BodyCenter {
   readonly position: Vec3;
 }
 
+export interface BodyMotionSnapshot {
+  readonly id: string;
+  readonly nativeId: PhysicsBodyId3D;
+  readonly kind: PhysicsBody3D['kind'];
+  readonly sleeping: boolean;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  /** Linear velocity in meters per second. */
+  readonly vx: number;
+  readonly vy: number;
+  readonly vz: number;
+}
+
+/** Reads every keyed body's kind, sleep state, position, and linear velocity (m/s) in one batch call. */
+export function readBodyMotionSnapshots(open: OpenYardPhysicsWorld): readonly BodyMotionSnapshot[] {
+  const { poses, velocities, ids, status, teleports, keys } = MOTION_BATCH;
+  const { count } = open.world.writeBodyMotionInto(poses, velocities, ids, status, teleports, keys);
+  const out: BodyMotionSnapshot[] = [];
+  for (let row = 0; row < count; row += 1) {
+    const id = keys[row];
+    if (id === undefined) continue;
+    const flags = status[row]!;
+    const kind = BATCH_KINDS[flags & 0b11];
+    if (kind === undefined) continue;
+    const p = row * 7;
+    const v = row * 6;
+    out.push({
+      id,
+      nativeId: ids[row]! as PhysicsBodyId3D,
+      kind,
+      sleeping: (flags & 0x10) !== 0,
+      x: poses[p]!,
+      y: poses[p + 1]!,
+      z: poses[p + 2]!,
+      vx: velocities[v]!,
+      vy: velocities[v + 1]!,
+      vz: velocities[v + 2]!,
+    });
+  }
+  return out;
+}
+
 /** Reads positions for a gameplay check without constructing a render view. */
 export function readDynamicBodyCenters(
   open: OpenYardPhysicsWorld,
@@ -761,6 +804,9 @@ const CCD_SPEED_THRESHOLD = 8;
 
 export function setPhysicsBodyVelocity(open: OpenYardPhysicsWorld, id: string, velocity: Vec3): void {
   const handle = physicsBodyHandle(open, id);
+  if (id.startsWith('shipping-storage-') && open.world.readMotion(handle).kind === 'static') {
+    open.world.setBodyType(handle, 'dynamic');
+  }
   if (Math.hypot(velocity[0], velocity[1], velocity[2]) * TICK_RATE >= CCD_SPEED_THRESHOLD) {
     open.world.setBodyCcd(handle, true);
   }
@@ -770,6 +816,9 @@ export function setPhysicsBodyVelocity(open: OpenYardPhysicsWorld, id: string, v
 /** Sets linear (m/tick) and angular (rad/tick) velocity and wakes the body. */
 export function setPhysicsBodyMotion(open: OpenYardPhysicsWorld, id: string, linear: Vec3, angular: Vec3): void {
   const handle = physicsBodyHandle(open, id);
+  if (id.startsWith('shipping-storage-') && open.world.readMotion(handle).kind === 'static') {
+    open.world.setBodyType(handle, 'dynamic');
+  }
   if (Math.hypot(linear[0], linear[1], linear[2]) * TICK_RATE >= CCD_SPEED_THRESHOLD) {
     open.world.setBodyCcd(handle, true);
   }

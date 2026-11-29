@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { addPhysicsBodies, makePhysicsBody, makeWorld, physicsBodyHandle, physicsStateBodyById, type OpenYardPhysicsWorld } from './physics';
+import { STORAGE } from './attractions';
+import { addPhysicsBodies, makePhysicsBody, makeWorld, physicsBodyHandle, physicsStateBodyById, setPhysicsBodyVelocity, type OpenYardPhysicsWorld } from './physics';
 import { blockPreset } from './props';
 import { createInitialPlayer } from './state';
 import { movePlayer } from './movement';
-import { ARENA_EXTENT, DT, FLOOR_Y } from './constants';
+import { ARENA_EXTENT, DT, FLOOR_Y, PLAYER_GRAVITY, PLAYER_RADIUS, TICK_RATE } from './constants';
 import { NEUTRAL_INPUT } from './input';
-import { readBodyInput, patchPlayer, testSim } from './testSim';
+import { detachStorageCells } from './storageRuntime';
+import { readBodyInput, patchPlayer, patchState, testSim } from './testSim';
 import { kilograms, meters, metersPerSecond, vec3 } from '@series-inc/rundot-syncplay/physics/3d';
 
 describe('scene collision', () => {
@@ -196,5 +198,137 @@ describe('stepping over low edges', () => {
     for (const height of [0.6, 0.8]) expect(walkInto('static', height, [1, 0]), `${height} m`).toBeLessThan(1.1);
     // A blocked player can still walk away.
     expect(walkInto('static', 0.6, [1, 0], true)).toBeGreaterThan(3);
+  });
+});
+
+describe('tilted and tumbled dynamic crates', () => {
+  it('stands smoothly on a 30-degree tilted dynamic crate without 15 Hz AABB bounce', () => {
+    const physics: OpenYardPhysicsWorld = { world: makeWorld(), bodyIds: new Map() };
+    try {
+      const half = 0.5;
+      const angle = Math.PI / 6; // 30 degrees (walkable)
+      addPhysicsBodies(physics, [{
+        id: 'tilted-crate',
+        body: {
+          material: 'wood', kind: 'dynamic', mass: kilograms(10),
+          shape: { type: 'box', halfX: meters(half), halfY: meters(half), halfZ: meters(half) },
+          position: vec3(meters, 0, 1.0, 0),
+          orientation: { x: Math.sin(angle / 2), y: 0, z: 0, w: Math.cos(angle / 2) },
+        },
+      }]);
+      let player = { ...createInitialPlayer(), x: 0, y: 2.6, z: 0, vy: 0, grounded: false };
+      for (let tick = 0; tick < 20; tick += 1) {
+        const vy = Math.max(player.vy - PLAYER_GRAVITY * DT, -24);
+        const res = movePlayer(physics, player, [0, vy, 0]);
+        player = { ...player, x: res.x, y: res.y, z: res.z, vy: res.velocity[1], grounded: res.grounded };
+      }
+      expect(player.grounded).toBe(true);
+      // Must rest on the actual tilted face, well below the rotated world AABB ceiling (1.0 + 0.683 + 0.4 = 2.083).
+      const aabbCeilingY = 1.0 + half * (Math.cos(angle) + Math.sin(angle)) + PLAYER_RADIUS;
+      expect(player.y).toBeLessThan(aabbCeilingY - 0.03);
+
+      let flips = 0;
+      let maxDeltaY = 0;
+      for (let tick = 0; tick < 20; tick += 1) {
+        const prev = player;
+        const vy = Math.max(player.vy - PLAYER_GRAVITY * DT, -24);
+        const res = movePlayer(physics, player, [0, vy, 0]);
+        player = { ...player, x: res.x, y: res.y, z: res.z, vy: res.velocity[1], grounded: res.grounded };
+        if (player.grounded !== prev.grounded) flips += 1;
+        maxDeltaY = Math.max(maxDeltaY, Math.abs(player.y - prev.y));
+      }
+      expect(flips).toBe(0);
+      expect(maxDeltaY).toBeLessThan(0.002);
+    } finally { physics.world.dispose(); }
+  });
+
+  it('slides cleanly down a steep 55-degree tilted dynamic ramp instead of vibrating', () => {
+    const physics: OpenYardPhysicsWorld = { world: makeWorld(), bodyIds: new Map() };
+    try {
+      const angle = (55 * Math.PI) / 180;
+      addPhysicsBodies(physics, [
+        { id: 'floor', body: { material: 'concrete', kind: 'static', shape: { type: 'box', halfX: meters(20), halfY: meters(0.1), halfZ: meters(20) }, position: vec3(meters, 0, FLOOR_Y - 0.1, 0) } },
+        {
+          id: 'steep-slab',
+          body: {
+            material: 'wood', kind: 'dynamic', mass: kilograms(10),
+            shape: { type: 'box', halfX: meters(1.5), halfY: meters(0.15), halfZ: meters(1.5) },
+            position: vec3(meters, 0, FLOOR_Y + 1.5, 0),
+            orientation: { x: Math.sin(angle / 2), y: 0, z: 0, w: Math.cos(angle / 2) },
+          },
+        },
+      ]);
+      let player = { ...createInitialPlayer(), x: 0, y: FLOOR_Y + 3.0, z: 0.25, vx: 0, vy: 0, vz: 0, grounded: false };
+      let prevDy = 0;
+      let oscillations = 0;
+      for (let tick = 0; tick < 45; tick += 1) {
+        const prev = player;
+        const vy = Math.max(player.vy - PLAYER_GRAVITY * DT, -24);
+        const res = movePlayer(physics, player, [player.vx, vy, player.vz]);
+        player = { ...player, x: res.x, y: res.y, z: res.z, vx: res.velocity[0], vy: res.velocity[1], vz: res.velocity[2], grounded: res.grounded };
+        const dy = player.y - prev.y;
+        if (tick >= 10 && dy * prevDy < -1e-4) oscillations += 1;
+        prevDy = dy;
+      }
+      expect(oscillations).toBe(0);
+      expect(Math.abs(player.z - 0.25)).toBeGreaterThan(0.5);
+    } finally { physics.world.dispose(); }
+  });
+
+  it('lands and walks on knocked-over storage crates without jitter or vertical snaps', () => {
+    const sim = testSim(1);
+    const cells = Array.from({ length: STORAGE.columns * STORAGE.rows }, (_, i) => ({
+      col: i % STORAGE.columns, row: Math.floor(i / STORAGE.columns), tier: 0,
+    }));
+    let nextAttractions = sim.state.attractions;
+    let nextBodies = [...sim.state.bodies];
+    sim.edit((physics) => {
+      const detached = detachStorageCells(physics, nextAttractions, nextBodies, cells, { wake: true });
+      nextAttractions = detached.attractions;
+      nextBodies = detached.bodies;
+      for (let i = 0; i < 200; i += 1) {
+        const id = `shipping-storage-${i}`;
+        if (physics.bodyIds.has(id)) {
+          setPhysicsBodyVelocity(physics, id, [((i % 7) - 3) * 1.5 / TICK_RATE, 2 / TICK_RATE, 9 / TICK_RATE]);
+        }
+      }
+    });
+    patchState(sim, (state) => ({ ...state, attractions: nextAttractions, bodies: nextBodies }));
+    for (let tick = 0; tick < 90; tick += 1) sim.step([NEUTRAL_INPUT]);
+
+    const tilted = sim.state.bodies
+      .filter((b) => b.storageBay === 'storage')
+      .map((b) => physicsStateBodyById(sim.state.world, b.id)!)
+      .filter((p) => p && p.y > FLOOR_Y + 0.6 && p.y < FLOOR_Y + 5.0 && Math.abs(p.orientation.x) + Math.abs(p.orientation.z) > 0.15)
+      .sort((a, b) => b.y - a.y);
+    expect(tilted.length).toBeGreaterThan(0);
+
+    for (const idx of [0, Math.floor(tilted.length * 0.25), Math.floor(tilted.length * 0.5)]) {
+      const target = tilted[idx]!;
+      patchPlayer(sim, { x: target.x, y: target.y + 1.5, z: target.z, vx: 0, vy: 0, vz: 0, grounded: false });
+      let prev = sim.state.players[0]!;
+      let prevDx = 0;
+      let prevDy = 0;
+      let prevDz = 0;
+      let oscillations = 0;
+      let groundedFlips = 0;
+      for (let tick = 0; tick < 45; tick += 1) {
+        const input = tick >= 30 ? { ...NEUTRAL_INPUT, moveZ: 1 } : NEUTRAL_INPUT;
+        const p = sim.step([input]).players[0]!;
+        const dx = p.x - prev.x;
+        const dy = p.y - prev.y;
+        const dz = p.z - prev.z;
+        if (tick >= 14) {
+          if (dx * prevDx + dy * prevDy + dz * prevDz < -5e-4) oscillations += 1;
+          if (p.grounded !== prev.grounded) groundedFlips += 1;
+        }
+        prevDx = dx;
+        prevDy = dy;
+        prevDz = dz;
+        prev = p;
+      }
+      expect(oscillations, `spot ${idx} oscillations`).toBeLessThanOrEqual(1);
+      expect(groundedFlips, `spot ${idx} grounded flips`).toBeLessThanOrEqual(4);
+    }
   });
 });

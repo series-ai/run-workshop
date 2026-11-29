@@ -1,23 +1,38 @@
 import { ELEVATOR } from './attractions';
 import { physicsBodyById } from './physics';
 import { returnsCrossing } from './returns';
-import { stepDeterministicKcc3D } from '@series-inc/rundot-syncplay/browser';
-import { frameGravity, meters } from '@series-inc/rundot-syncplay/physics/3d';
+import { clipVector3D, meters, solvePlanes3D, vec3 } from '@series-inc/rundot-syncplay/physics/3d';
+import type { PhysicsCollisionPlane3D, PhysicsPlaneResult3D, PhysicsWorld3D } from '@series-inc/rundot-syncplay/physics/3d';
 import { ARENA_EXTENT, DT, FLOOR_Y, PLAYER_HEIGHT, PLAYER_RADIUS } from './constants';
 import type { Vec3 } from './math';
 import type { OpenYardPhysicsWorld } from './physics';
 import type { PlayerState } from './state';
 
 const HALF_HEIGHT = PLAYER_HEIGHT * 0.5 - PLAYER_RADIUS;
-const CAPSULE = { type: 'capsule', radius: meters(PLAYER_RADIUS), halfHeight: meters(HALF_HEIGHT) } as const;
 
 /** Highest edge the player can climb without the thruster (m). */
 export const STEP_HEIGHT = 0.5;
 const SKIN_WIDTH = 0.005;
 const STEP_CAPSULE = { type: 'capsule', radius: meters(PLAYER_RADIUS + SKIN_WIDTH), halfHeight: meters(HALF_HEIGHT + SKIN_WIDTH) } as const;
 const SOLID_QUERY = { hitTriggers: false, hitSensors: false, maxPortalDepth: 0 } as const;
+const MOVER_FILTER = { hitTriggers: false, hitSensors: false } as const;
 const MAX_SLOPE_RISE = 0.8;
 const WALKABLE_NORMAL_Y = 1 / Math.sqrt(1 + MAX_SLOPE_RISE * MAX_SLOPE_RISE);
+
+const CAST_MOVER = {
+  center1: vec3(meters, 0, -HALF_HEIGHT, 0),
+  center2: vec3(meters, 0, HALF_HEIGHT, 0),
+  radius: meters(PLAYER_RADIUS + SKIN_WIDTH),
+} as const;
+const COLLIDE_MOVER = {
+  center1: vec3(meters, 0, -HALF_HEIGHT, 0),
+  center2: vec3(meters, 0, HALF_HEIGHT, 0),
+  radius: meters(PLAYER_RADIUS + 2 * SKIN_WIDTH),
+} as const;
+
+const GROUND_SNAP_DOWN = 0.14;
+const CARRY_PROBE_DEPTH = 0.04;
+const CAST_MARGIN = 0.001;
 
 const MOVEMENT_BOUNDS = {
   minX: -ARENA_EXTENT + 1, maxX: ARENA_EXTENT - 1,
@@ -27,7 +42,7 @@ const MOVEMENT_BOUNDS = {
 
 type PlayerPose = Pick<PlayerState, 'x' | 'y' | 'z' | 'grounded'>;
 
-/** Move with the KCC. A blocked grounded move can climb a low edge. */
+/** Move with Box3D's plane-solving mover. A blocked grounded move can climb a low edge. */
 export function movePlayer(physics: OpenYardPhysicsWorld, player: PlayerPose, velocity: Vec3) {
   const moved = moveOnSurfaces(physics, player, velocity);
   const crossing = returnsCrossing(physics.world, [player.x, player.y + HALF_HEIGHT, player.z], [moved.x, moved.y + HALF_HEIGHT, moved.z], moved.velocity);
@@ -36,7 +51,7 @@ export function movePlayer(physics: OpenYardPhysicsWorld, player: PlayerPose, ve
 }
 
 function moveOnSurfaces(physics: OpenYardPhysicsWorld, player: PlayerPose, velocity: Vec3) {
-  const direct = moveWithKcc(physics, player, velocity);
+  const direct = moveWithMover(physics, player, velocity);
   const dx = velocity[0] * DT;
   const dz = velocity[2] * DT;
   const wanted = Math.hypot(dx, dz);
@@ -48,14 +63,15 @@ function moveOnSurfaces(physics: OpenYardPhysicsWorld, player: PlayerPose, veloc
   if (x < MOVEMENT_BOUNDS.minX || x > MOVEMENT_BOUNDS.maxX || z < MOVEMENT_BOUNDS.minZ || z > MOVEMENT_BOUNDS.maxZ) return direct;
   const world = physics.world;
   const centerY = player.y + HALF_HEIGHT;
+  const lift = STEP_HEIGHT + 2 * SKIN_WIDTH + 0.002;
   const up = world.shapeCast({
     ...SOLID_QUERY, shape: STEP_CAPSULE,
     x: meters(player.x), y: meters(centerY), z: meters(player.z),
-    dx: 0, dy: 1, dz: 0, maxDistance: meters(STEP_HEIGHT),
+    dx: 0, dy: 1, dz: 0, maxDistance: meters(lift),
   });
   if (up.some((hit) => hit.normal.y > 0.5 && hit.point.y > centerY)) return direct;
 
-  const liftedY = centerY + STEP_HEIGHT;
+  const liftedY = centerY + lift;
   const forward = world.shapeCast({
     ...SOLID_QUERY, shape: STEP_CAPSULE,
     x: meters(player.x), y: meters(liftedY), z: meters(player.z),
@@ -66,14 +82,14 @@ function moveOnSurfaces(physics: OpenYardPhysicsWorld, player: PlayerPose, veloc
   const landings = world.shapeCast({
     ...SOLID_QUERY, shape: STEP_CAPSULE,
     x: meters(x), y: meters(liftedY), z: meters(z),
-    dx: 0, dy: -1, dz: 0, maxDistance: meters(STEP_HEIGHT + 0.02),
+    dx: 0, dy: -1, dz: 0, maxDistance: meters(lift + 0.02),
   });
   for (const hit of landings) {
     if (hit.normal.y >= 0 || hit.distance <= 0) continue;
     const y = liftedY - hit.distance + 0.001;
     const rise = y - centerY;
-    if (rise > STEP_HEIGHT + 0.001) continue;
-    if (hit.point.y - (centerY - HALF_HEIGHT - PLAYER_RADIUS - 2 * SKIN_WIDTH) > STEP_HEIGHT + 0.001) continue;
+    if (rise > lift + 0.001) continue;
+    if (hit.point.y - (centerY - HALF_HEIGHT - PLAYER_RADIUS) > STEP_HEIGHT + 0.005) continue;
     // A capsule corner normal is not the surface slope. Check the top face.
     const surface = world.raycast({
       ...SOLID_QUERY,
@@ -88,48 +104,319 @@ function moveOnSurfaces(physics: OpenYardPhysicsWorld, player: PlayerPose, veloc
   return direct;
 }
 
-/** Convert game velocities to the KCC's meters per frame at this boundary. */
-function moveWithKcc(physics: OpenYardPhysicsWorld, player: PlayerPose, velocity: Vec3) {
-  const queries = physics.world;
-  const centerY = player.y + HALF_HEIGHT;
-  let vertical = velocity[1] * DT;
-  if (vertical > 0) {
-    const ceiling = queries.shapeCast({
-      x: meters(player.x), y: meters(centerY), z: meters(player.z),
-      shape: CAPSULE,
-      dx: 0, dy: 1, dz: 0, maxDistance: meters(vertical),
-      hitTriggers: false, hitSensors: false, maxPortalDepth: 0,
-    }).find((hit) => hit.normal.y > 0.5);
-    if (ceiling) vertical = Math.max(0, ceiling.distance - 0.01);
+/** True when a mover contact rests on a walkable surface, promoting flat ledges hit by the capsule bottom. */
+function isWalkableContact(world: PhysicsWorld3D, x: number, centerY: number, z: number, hit: PhysicsPlaneResult3D): boolean {
+  const n = hit.plane.normal;
+  if (n.y >= WALKABLE_NORMAL_Y) return true;
+  if (n.y < 0.5 || hit.point.y >= -HALF_HEIGHT) return false;
+  const surface = world.raycast({
+    ...SOLID_QUERY,
+    onlyBody: world.resolveBody(hit.bodyId),
+    x: meters(x + hit.point.x - n.x * 0.01),
+    y: meters(centerY + hit.point.y + 0.02),
+    z: meters(z + hit.point.z - n.z * 0.01),
+    dx: 0, dy: -1, dz: 0, maxDistance: meters(0.05),
+  })[0];
+  return surface !== undefined && surface.normal.y >= WALKABLE_NORMAL_Y;
+}
+
+function toCollisionPlanes(hits: readonly PhysicsPlaneResult3D[]): PhysicsCollisionPlane3D[] {
+  return hits.map((hit) => ({
+    plane: hit.plane,
+    pushLimit: meters(Number.MAX_VALUE),
+    push: meters(0),
+    clipVelocity: true,
+  }));
+}
+
+/** Resolve any overlap caused by dynamic bodies moving into the capsule during physics step. */
+function depenetrate(world: PhysicsWorld3D, x: number, centerY: number, z: number): { x: number; centerY: number; z: number } {
+  for (let pass = 0; pass < 3; pass += 1) {
+    const hits = world.collideMover({ origin: vec3(meters, x, centerY, z), mover: COLLIDE_MOVER, ...MOVER_FILTER });
+    if (!hits.some((hit) => hit.plane.offset > SKIN_WIDTH + 1e-4)) break;
+    const solved = solvePlanes3D(vec3(meters, 0, 0, 0), toCollisionPlanes(hits));
+    const len = Math.hypot(solved.delta.x, solved.delta.y, solved.delta.z);
+    if (len < 1e-5) break;
+    x += solved.delta.x;
+    centerY += solved.delta.y;
+    z += solved.delta.z;
   }
-  const elevator = physicsBodyById(physics, ELEVATOR.id);
-  const top = elevator ? elevator.y + ELEVATOR.size[1] / 2 : Number.NEGATIVE_INFINITY;
-  const platforms = elevator && player.y - PLAYER_RADIUS >= top - 0.08 ? [{
-    id: ELEVATOR.id, minX: ELEVATOR.x - ELEVATOR.size[0] / 2, maxX: ELEVATOR.x + ELEVATOR.size[0] / 2,
-    minZ: ELEVATOR.z - ELEVATOR.size[2] / 2, maxZ: ELEVATOR.z + ELEVATOR.size[2] / 2,
-    y: top + PLAYER_RADIUS + HALF_HEIGHT, dxPerFrame: 0, dzPerFrame: 0,
-  }] : [];
-  const result = stepDeterministicKcc3D({
-    x: player.x, y: centerY, z: player.z,
-    vx: velocity[0] * DT, vy: vertical, vz: velocity[2] * DT,
-    radius: PLAYER_RADIUS, halfHeight: HALF_HEIGHT, skinWidth: SKIN_WIDTH,
-    grounded: player.grounded, coyoteFrames: 0, jumpBufferFrames: 0,
-  }, { moveX: velocity[0] * DT, moveZ: velocity[2] * DT }, {
-    ...MOVEMENT_BOUNDS,
-    movingPlatforms: platforms,
-    maxSlopeRisePerUnit: MAX_SLOPE_RISE, stepHeight: STEP_HEIGHT,
-  }, {
-    frame: Number(physics.world.info().frame),
-    behaviorRevision: 3,
-    physics: queries,
-    groundOnStaticBodies: true,
-    standOnDynamicBodies: true,
-    // Gravity and jetpack acceleration already ran in the game step.
-    gravityPerFrame: frameGravity(0),
+  return { x, centerY, z };
+}
+
+/** Horizontal carry from a moving dynamic body directly beneath the player's feet. */
+function dynamicCarryVelocity(world: PhysicsWorld3D, x: number, centerY: number, z: number): { vx: number; vz: number } {
+  const probeY = centerY - CARRY_PROBE_DEPTH;
+  const hits = world.collideMover({
+    origin: vec3(meters, x, probeY, z),
+    mover: COLLIDE_MOVER,
+    hitStatics: false, hitDynamics: true, hitKinematics: false,
+    ...MOVER_FILTER,
   });
+  let best: PhysicsPlaneResult3D | undefined;
+  for (const hit of hits) {
+    if (!isWalkableContact(world, x, probeY, z, hit)) continue;
+    if (!best || hit.plane.offset > best.plane.offset) best = hit;
+  }
+  if (!best) return { vx: 0, vz: 0 };
+  const motion = world.readMotion(world.resolveBody(best.bodyId));
+  return { vx: motion.linearVelocity.x, vz: motion.linearVelocity.z };
+}
+
+/** Smooth 3D move-and-slide for falling or sliding down steep unwalkable surfaces. */
+function slideVertical(
+  world: PhysicsWorld3D,
+  x: number,
+  centerY: number,
+  z: number,
+  dy: number,
+  vx: number,
+  vy: number,
+  vz: number,
+): { x: number; centerY: number; z: number; vx: number; vy: number; vz: number; grounded: boolean } {
+  let remX = 0;
+  let remY = dy;
+  let remZ = 0;
+  let totalX = 0;
+  let totalY = 0;
+  let totalZ = 0;
+
+  for (let iter = 0; iter < 3; iter += 1) {
+    if (Math.hypot(remX, remY, remZ) < 1e-5) break;
+    const hits = world.collideMover({ origin: vec3(meters, x, centerY, z), mover: COLLIDE_MOVER, ...MOVER_FILTER });
+    const planes = toCollisionPlanes(hits);
+    const solved = solvePlanes3D(vec3(meters, remX, remY, remZ), planes);
+    const dx = solved.delta.x;
+    const sy = solved.delta.y;
+    const dz = solved.delta.z;
+    const len = Math.hypot(dx, sy, dz);
+    if (len < 1e-6) {
+      const clipped = clipVector3D({ x: vx, y: vy, z: vz }, planes);
+      vx = clipped.x;
+      vy = clipped.y;
+      vz = clipped.z;
+      break;
+    }
+    const fraction = world.castMover({
+      origin: vec3(meters, x, centerY, z),
+      mover: CAST_MOVER,
+      translation: vec3(meters, dx, sy, dz),
+      ...MOVER_FILTER,
+    });
+    const moveFrac = fraction < 1 ? Math.max(0, fraction - CAST_MARGIN / len) : 1;
+    x += dx * moveFrac;
+    centerY += sy * moveFrac;
+    z += dz * moveFrac;
+    totalX += dx * moveFrac;
+    totalY += sy * moveFrac;
+    totalZ += dz * moveFrac;
+
+    const clipped = clipVector3D({ x: vx, y: vy, z: vz }, planes);
+    vx = clipped.x;
+    vy = clipped.y;
+    vz = clipped.z;
+
+    if (fraction >= 1) break;
+    const remain = 1 - moveFrac;
+    remX = dx * remain;
+    remY = sy * remain;
+    remZ = dz * remain;
+  }
+
+  const endHits = world.collideMover({ origin: vec3(meters, x, centerY, z), mover: COLLIDE_MOVER, ...MOVER_FILTER });
+  if (endHits.some((hit) => isWalkableContact(world, x, centerY, z, hit))) {
+    return { x, centerY, z, vx, vy: 0, vz, grounded: true };
+  }
+  // Wedged stably in a V-notch between opposing tilted surfaces: settle instead of jittering.
+  const hasUpwardSupport = endHits.some((hit) => hit.plane.normal.y > 0.15);
+  if (hasUpwardSupport && Math.hypot(totalX, totalY, totalZ) < 0.003 && totalY > dy * 0.1) {
+    return { x, centerY, z, vx: 0, vy: 0, vz: 0, grounded: true };
+  }
+  return { x, centerY, z, vx, vy, vz, grounded: false };
+}
+
+/** Move with Box3D's native collideMover / castMover / solvePlanes3D against exact oriented shapes. */
+function moveWithMover(physics: OpenYardPhysicsWorld, player: PlayerPose, velocity: Vec3) {
+  const world = physics.world;
+  let { x, centerY, z } = depenetrate(world, player.x, player.y + HALF_HEIGHT, player.z);
+  let vx = velocity[0];
+  let vy = velocity[1];
+  let vz = velocity[2];
+
+  if (player.grounded && vy <= 0) {
+    const carry = dynamicCarryVelocity(world, x, centerY, z);
+    vx += carry.vx;
+    vz += carry.vz;
+  }
+
+  // Phase 1: Horizontal move-and-slide. Walkable slopes lift naturally; steep slopes act as walls.
+  let remX = vx * DT;
+  let remZ = vz * DT;
+  for (let iter = 0; iter < 4; iter += 1) {
+    if (Math.hypot(remX, remZ) < 1e-5) break;
+    const remLen = Math.hypot(remX, remZ);
+    const dirX = remX / remLen;
+    const dirZ = remZ / remLen;
+    const hits = world.collideMover({ origin: vec3(meters, x, centerY, z), mover: COLLIDE_MOVER, ...MOVER_FILTER });
+    const planes: PhysicsCollisionPlane3D[] = hits.map((hit) => {
+      const n = hit.plane.normal;
+      // Only climb true walkable slopes horizontally; vertical edges & steep faces act as walls
+      // so ceiling-blocked ledges are handled by moveOnSurfaces with a headroom check.
+      if (n.y > 0 && n.y < WALKABLE_NORMAL_Y && hit.plane.offset <= SKIN_WIDTH + 0.002) {
+        const hLen = Math.hypot(n.x, n.z);
+        if (hLen > 1e-4) {
+          return {
+            plane: { normal: { x: n.x / hLen, y: 0, z: n.z / hLen }, offset: meters(Math.min(hit.plane.offset, SKIN_WIDTH)) },
+            pushLimit: meters(Number.MAX_VALUE),
+            push: meters(0),
+            clipVelocity: true,
+          };
+        }
+      }
+      // On a sharp box corner grazed head-on (e.g. a doorway jamb), use the flat front face
+      // normal so the rounded capsule does not auto-steer sideways around a perpendicular wall.
+      if (Math.abs(n.y) < 0.1 && -(n.x * dirX + n.z * dirZ) > 0.75) {
+        const face = world.raycast({
+          ...SOLID_QUERY,
+          onlyBody: world.resolveBody(hit.bodyId),
+          x: meters(x + hit.point.x - n.x * 0.01 - dirX * 0.04),
+          y: meters(centerY + hit.point.y),
+          z: meters(z + hit.point.z - n.z * 0.01 - dirZ * 0.04),
+          dx: dirX, dy: 0, dz: dirZ, maxDistance: meters(0.08),
+        })[0];
+        if (face && Math.abs(face.normal.y) < 0.1 && -(face.normal.x * dirX + face.normal.z * dirZ) > 0.98) {
+          return {
+            plane: { normal: face.normal, offset: meters(Math.min(hit.plane.offset, SKIN_WIDTH)) },
+            pushLimit: meters(Number.MAX_VALUE),
+            push: meters(0),
+            clipVelocity: true,
+          };
+        }
+      }
+      return {
+        plane: hit.plane,
+        pushLimit: meters(Number.MAX_VALUE),
+        push: meters(0),
+        clipVelocity: true,
+      };
+    });
+
+    const solved = solvePlanes3D(vec3(meters, remX, 0, remZ), planes);
+    const dx = solved.delta.x;
+    const dy = Math.min(solved.delta.y, STEP_HEIGHT);
+    const dz = solved.delta.z;
+    const len = Math.hypot(dx, dy, dz);
+    if (len < 1e-6) {
+      const clipped = clipVector3D({ x: vx, y: 0, z: vz }, planes);
+      vx = clipped.x;
+      vz = clipped.z;
+      break;
+    }
+
+    const fraction = world.castMover({
+      origin: vec3(meters, x, centerY, z),
+      mover: CAST_MOVER,
+      translation: vec3(meters, dx, dy, dz),
+      ...MOVER_FILTER,
+    });
+    const moveFrac = fraction < 1 ? Math.max(0, fraction - CAST_MARGIN / len) : 1;
+    x += dx * moveFrac;
+    centerY += dy * moveFrac;
+    z += dz * moveFrac;
+
+    const clipped = clipVector3D({ x: vx, y: 0, z: vz }, planes);
+    vx = clipped.x;
+    vz = clipped.z;
+
+    if (fraction >= 1) break;
+    const remain = 1 - moveFrac;
+    remX = dx * remain;
+    remZ = dz * remain;
+  }
+
+  // Phase 2: Vertical motion, landing, ground-snap, and steep-slope sliding.
+  let grounded = false;
+  const dy = vy * DT;
+  if (dy > 0) {
+    const fraction = world.castMover({
+      origin: vec3(meters, x, centerY, z),
+      mover: CAST_MOVER,
+      translation: vec3(meters, 0, dy, 0),
+      ...MOVER_FILTER,
+    });
+    const moveFrac = fraction < 1 ? Math.max(0, fraction - 0.002 / dy) : 1;
+    centerY += dy * moveFrac;
+    if (fraction < 1) vy = 0;
+  } else {
+    const startHits = world.collideMover({ origin: vec3(meters, x, centerY, z), mover: COLLIDE_MOVER, ...MOVER_FILTER });
+    const startWalkable = startHits.some((hit) => isWalkableContact(world, x, centerY, z, hit));
+    if (startWalkable) {
+      grounded = true;
+      vy = 0;
+    } else if (startHits.some((hit) => hit.plane.normal.y > 0.05)) {
+      const slid = slideVertical(world, x, centerY, z, dy, vx, vy, vz);
+      ({ x, centerY, z, vx, vy, vz, grounded } = slid);
+    } else {
+      const sweepDist = Math.max(-dy, player.grounded ? GROUND_SNAP_DOWN : 0.015);
+      const fraction = world.castMover({
+        origin: vec3(meters, x, centerY, z),
+        mover: CAST_MOVER,
+        translation: vec3(meters, 0, -sweepDist, 0),
+        ...MOVER_FILTER,
+      });
+      if (fraction < 1) {
+        const drop = sweepDist * fraction;
+        const hitY = centerY - drop;
+        const landHits = world.collideMover({ origin: vec3(meters, x, hitY, z), mover: COLLIDE_MOVER, ...MOVER_FILTER });
+        const landWalkable = landHits.some((hit) => isWalkableContact(world, x, hitY, z, hit));
+        if (landWalkable && (player.grounded || drop <= -dy + 0.015)) {
+          centerY = hitY;
+          grounded = true;
+          vy = 0;
+        } else if (drop <= -dy + 1e-4) {
+          // Hit an unwalkable steep face mid-fall: slide smoothly down it with remaining fall.
+          centerY = hitY;
+          const remDy = dy + drop;
+          if (remDy < -1e-5) {
+            const slid = slideVertical(world, x, centerY, z, remDy, vx, vy, vz);
+            ({ x, centerY, z, vx, vy, vz, grounded } = slid);
+          }
+        } else {
+          centerY += dy;
+        }
+      } else {
+        centerY += dy;
+      }
+    }
+  }
+
+  ({ x, centerY, z } = depenetrate(world, x, centerY, z));
+
+  // Keep riding the elevator deck cleanly when it rises or descends under the player.
+  const elevator = physicsBodyById(physics, ELEVATOR.id);
+  if (elevator && vy <= 0) {
+    const top = elevator.y + ELEVATOR.size[1] / 2;
+    const overElevator = Math.abs(x - ELEVATOR.x) <= ELEVATOR.size[0] / 2
+      && Math.abs(z - ELEVATOR.z) <= ELEVATOR.size[2] / 2;
+    const feetY = centerY - HALF_HEIGHT - PLAYER_RADIUS;
+    if (overElevator && player.y - PLAYER_RADIUS >= top - 0.08 && feetY <= top + 0.02) {
+      centerY = top + PLAYER_RADIUS + HALF_HEIGHT + SKIN_WIDTH;
+      vy = 0;
+      grounded = true;
+    }
+  }
+
+  // Arena bounds.
+  if (x < MOVEMENT_BOUNDS.minX) { x = MOVEMENT_BOUNDS.minX; vx = Math.max(0, vx); }
+  else if (x > MOVEMENT_BOUNDS.maxX) { x = MOVEMENT_BOUNDS.maxX; vx = Math.min(0, vx); }
+  if (z < MOVEMENT_BOUNDS.minZ) { z = MOVEMENT_BOUNDS.minZ; vz = Math.max(0, vz); }
+  else if (z > MOVEMENT_BOUNDS.maxZ) { z = MOVEMENT_BOUNDS.maxZ; vz = Math.min(0, vz); }
+  if (centerY < MOVEMENT_BOUNDS.minY) { centerY = MOVEMENT_BOUNDS.minY; vy = Math.max(0, vy); grounded = true; }
+  else if (centerY > MOVEMENT_BOUNDS.maxY) { centerY = MOVEMENT_BOUNDS.maxY; vy = Math.min(0, vy); }
+
   return {
-    x: result.body.x, y: result.body.y - HALF_HEIGHT, z: result.body.z,
-    grounded: result.body.grounded,
-    velocity: [result.body.vx / DT, result.body.vy / DT, result.body.vz / DT] as Vec3,
+    x, y: centerY - HALF_HEIGHT, z,
+    grounded,
+    velocity: [vx, vy, vz] as Vec3,
   };
 }
