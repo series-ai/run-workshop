@@ -2293,6 +2293,8 @@ function assertDestructibleProp(glb: ParsedGlb, prop: WorldPropEntry, leafDir: s
   const mins = new Map<number, [number, number, number]>()
   const maxs = new Map<number, [number, number, number]>()
   const counts = new Map<number, number>()
+  const ptsByBone = new Map<number, [number, number, number][]>()
+  const boneOfVert = new Int32Array(positions.length)
 
   for (let i = 0; i < positions.length; i++) {
     const pos = positions[i]!
@@ -2311,7 +2313,14 @@ function assertDestructibleProp(glb: ParsedGlb, prop: WorldPropEntry, leafDir: s
     if (primaryBone < 1 || primaryBone > def.fragmentCount) {
       throw new Error(`Destructible "${prop.id}" vertex ${i} weighted to invalid boneIndex ${primaryBone}`)
     }
+    boneOfVert[i] = primaryBone
     counts.set(primaryBone, (counts.get(primaryBone) ?? 0) + 1)
+    let bucket = ptsByBone.get(primaryBone)
+    if (!bucket) {
+      bucket = []
+      ptsByBone.set(primaryBone, bucket)
+    }
+    bucket.push([pos[0]!, pos[1]!, pos[2]!])
     let lo = mins.get(primaryBone)
     let hi = maxs.get(primaryBone)
     if (!lo || !hi) {
@@ -2341,11 +2350,60 @@ function assertDestructibleProp(glb: ParsedGlb, prop: WorldPropEntry, leafDir: s
     }
   }
 
-  // Verify every declared structural support edge physically contacts its fragment (<= 0.08 m AABB gap)
+  // Build per-fragment triangle lists for exact vertex-to-triangle surface contact checks
+  type Tri3 = [[number, number, number], [number, number, number], [number, number, number]]
+  const trisByBone = new Map<number, Tri3[]>()
+  const rawIndices = prim.indices !== undefined ? readAccessor(glb, prim.indices).map((r) => r[0]!) : Array.from({ length: positions.length }, (_, k) => k)
+  for (let t = 0; t + 2 < rawIndices.length; t += 3) {
+    const i0 = rawIndices[t]!
+    const i1 = rawIndices[t + 1]!
+    const i2 = rawIndices[t + 2]!
+    const b = boneOfVert[i0]!
+    let list = trisByBone.get(b)
+    if (!list) {
+      list = []
+      trisByBone.set(b, list)
+    }
+    const p0 = positions[i0]!
+    const p1 = positions[i1]!
+    const p2 = positions[i2]!
+    list.push([[p0[0]!, p0[1]!, p0[2]!], [p1[0]!, p1[1]!, p1[2]!], [p2[0]!, p2[1]!, p2[2]!]])
+  }
+
+  const pointToTriSq = (p: [number, number, number], [a, b, c]: Tri3): number => {
+    const abx = b[0] - a[0], aby = b[1] - a[1], abz = b[2] - a[2]
+    const acx = c[0] - a[0], acy = c[1] - a[1], acz = c[2] - a[2]
+    const apx = p[0] - a[0], apy = p[1] - a[1], apz = p[2] - a[2]
+    const abab = abx * abx + aby * aby + abz * abz
+    const abac = abx * acx + aby * acy + abz * acz
+    const acac = acx * acx + acy * acy + acz * acz
+    const d1 = abx * apx + aby * apy + abz * apz
+    const d2 = acx * apx + acy * apy + acz * apz
+    const denom = abab * acac - abac * abac
+    let s = denom > 1e-12 ? (acac * d1 - abac * d2) / denom : 0
+    let t = denom > 1e-12 ? (abab * d2 - abac * d1) / denom : 0
+    s = Math.max(0, Math.min(1, s))
+    t = Math.max(0, Math.min(1, t))
+    if (s + t > 1) {
+      const sn = Math.max(0, Math.min(1, 0.5 * (1 + s - t)))
+      s = sn
+      t = 1 - sn
+    }
+    const cx = a[0] + s * abx + t * acx
+    const cy = a[1] + s * aby + t * acy
+    const cz = a[2] + s * abz + t * acz
+    const dx = p[0] - cx, dy = p[1] - cy, dz = p[2] - cz
+    return dx * dx + dy * dy + dz * dz
+  }
+
+  // Verify every declared structural support edge physically contacts its fragment:
+  // fast AABB rejection + exact vertex-to-triangle surface proximity check (<= 0.08 m)
   const MAX_SUPPORT_GAP = 0.08
   for (const frag of def.fragments) {
     const aLo = mins.get(frag.boneIndex)!
     const aHi = maxs.get(frag.boneIndex)!
+    const aPts = ptsByBone.get(frag.boneIndex)!
+    const aTris = trisByBone.get(frag.boneIndex)!
     for (const supIdx of frag.supportedBy) {
       const bLo = mins.get(supIdx)!
       const bHi = maxs.get(supIdx)!
@@ -2354,19 +2412,48 @@ function assertDestructibleProp(glb: ParsedGlb, prop: WorldPropEntry, leafDir: s
         if (aHi[a]! < bLo[a]!) sq += (bLo[a]! - aHi[a]!) ** 2
         else if (bHi[a]! < aLo[a]!) sq += (aLo[a]! - bHi[a]!) ** 2
       }
-      const gap = Math.sqrt(sq)
-      if (gap > MAX_SUPPORT_GAP) {
+      const boxGap = Math.sqrt(sq)
+      if (boxGap > MAX_SUPPORT_GAP) {
         throw new Error(
-          `Destructible "${prop.id}" fragment ${frag.boneName} declares support boneIndex ${supIdx} across ${gap.toFixed(3)} m air gap (max ${MAX_SUPPORT_GAP} m)`,
+          `Destructible "${prop.id}" fragment ${frag.boneName} declares support boneIndex ${supIdx} across ${boxGap.toFixed(3)} m AABB gap (max ${MAX_SUPPORT_GAP} m)`,
+        )
+      }
+      const bPts = ptsByBone.get(supIdx)!
+      const bTris = trisByBone.get(supIdx)!
+      let minSq = Infinity
+      for (let i = 0; i < aPts.length && minSq > 1e-8; i++) {
+        for (let k = 0; k < bTris.length; k++) {
+          const d2 = pointToTriSq(aPts[i]!, bTris[k]!)
+          if (d2 < minSq) minSq = d2
+        }
+      }
+      for (let i = 0; i < bPts.length && minSq > 1e-8; i++) {
+        for (let k = 0; k < aTris.length; k++) {
+          const d2 = pointToTriSq(bPts[i]!, aTris[k]!)
+          if (d2 < minSq) minSq = d2
+        }
+      }
+      const meshGap = Math.sqrt(minSq)
+      if (meshGap > MAX_SUPPORT_GAP) {
+        throw new Error(
+          `Destructible "${prop.id}" fragment ${frag.boneName} declares support boneIndex ${supIdx} across ${meshGap.toFixed(3)} m mesh surface gap (max ${MAX_SUPPORT_GAP} m)`,
         )
       }
     }
   }
 }
 
+interface RiggedSiegeChannelCheck {
+  readonly joint: string
+  readonly path: 'rotation' | 'translation' | 'scale'
+  readonly minFinalAngleRad?: number
+  readonly requireScaleHide?: boolean
+}
+
 interface RiggedSiegeContract {
   readonly parents: Readonly<Record<string, string | null>>
-  readonly clips: Readonly<Record<string, readonly string[]>>
+  readonly clips: Readonly<Record<string, readonly RiggedSiegeChannelCheck[]>>
+  readonly groundedWheels?: readonly string[]
 }
 
 const RIGGED_SIEGE_CONTRACTS: Readonly<Record<string, RiggedSiegeContract>> = {
@@ -2385,10 +2472,25 @@ const RIGGED_SIEGE_CONTRACTS: Readonly<Record<string, RiggedSiegeContract>> = {
       bolt_slide: 'turret_pitch',
       projectile: 'turret_pitch',
     },
+    groundedWheels: ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'],
     clips: {
-      Idle: ['turret_yaw', 'turret_pitch'],
-      Fire: ['bow_arm_l', 'bow_arm_r', 'bolt_slide', 'projectile'],
-      Drive: ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'],
+      Idle: [
+        { joint: 'turret_yaw', path: 'rotation' },
+        { joint: 'turret_pitch', path: 'rotation' },
+      ],
+      Fire: [
+        { joint: 'bow_arm_l', path: 'rotation' },
+        { joint: 'bow_arm_r', path: 'rotation' },
+        { joint: 'bolt_slide', path: 'translation' },
+        { joint: 'projectile', path: 'translation' },
+        { joint: 'projectile', path: 'scale', requireScaleHide: true },
+      ],
+      Drive: [
+        { joint: 'wheel_fl', path: 'rotation' },
+        { joint: 'wheel_fr', path: 'rotation' },
+        { joint: 'wheel_rl', path: 'rotation' },
+        { joint: 'wheel_rr', path: 'rotation' },
+      ],
     },
   },
   prop_siege_trebuchet_rigged: {
@@ -2402,8 +2504,18 @@ const RIGGED_SIEGE_CONTRACTS: Readonly<Record<string, RiggedSiegeContract>> = {
       windlass_drum: 'frame',
     },
     clips: {
-      Idle: ['throw_arm', 'counterweight', 'sling_pouch'],
-      Fire: ['throw_arm', 'counterweight', 'sling_pouch', 'projectile', 'windlass_drum'],
+      Idle: [
+        { joint: 'throw_arm', path: 'rotation' },
+        { joint: 'counterweight', path: 'rotation' },
+        { joint: 'sling_pouch', path: 'rotation' },
+      ],
+      Fire: [
+        { joint: 'throw_arm', path: 'rotation' },
+        { joint: 'counterweight', path: 'rotation' },
+        { joint: 'sling_pouch', path: 'rotation' },
+        { joint: 'projectile', path: 'scale', requireScaleHide: true },
+        { joint: 'windlass_drum', path: 'rotation' },
+      ],
     },
   },
   prop_siege_ram_rigged: {
@@ -2419,10 +2531,27 @@ const RIGGED_SIEGE_CONTRACTS: Readonly<Record<string, RiggedSiegeContract>> = {
       sling_mid: 'chassis',
       sling_rear: 'chassis',
     },
+    groundedWheels: ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'],
     clips: {
-      Idle: ['ram_beam', 'sling_front', 'sling_mid', 'sling_rear'],
-      Fire: ['ram_beam', 'sling_front', 'sling_mid', 'sling_rear'],
-      Drive: ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr', 'ram_beam'],
+      Idle: [
+        { joint: 'ram_beam', path: 'translation' },
+        { joint: 'sling_front', path: 'rotation' },
+        { joint: 'sling_mid', path: 'rotation' },
+        { joint: 'sling_rear', path: 'rotation' },
+      ],
+      Fire: [
+        { joint: 'ram_beam', path: 'translation' },
+        { joint: 'sling_front', path: 'rotation' },
+        { joint: 'sling_mid', path: 'rotation' },
+        { joint: 'sling_rear', path: 'rotation' },
+      ],
+      Drive: [
+        { joint: 'wheel_fl', path: 'rotation' },
+        { joint: 'wheel_fr', path: 'rotation' },
+        { joint: 'wheel_rl', path: 'rotation' },
+        { joint: 'wheel_rr', path: 'rotation' },
+        { joint: 'ram_beam', path: 'translation' },
+      ],
     },
   },
   prop_wagon_rigged: {
@@ -2435,10 +2564,17 @@ const RIGGED_SIEGE_CONTRACTS: Readonly<Record<string, RiggedSiegeContract>> = {
       wheel_rr: 'root',
       tailgate: 'chassis',
     },
+    groundedWheels: ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'],
     clips: {
-      Idle: ['chassis'],
-      Drive: ['chassis', 'wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'],
-      Open: ['tailgate'],
+      Idle: [{ joint: 'chassis', path: 'translation' }],
+      Drive: [
+        { joint: 'chassis', path: 'translation' },
+        { joint: 'wheel_fl', path: 'rotation' },
+        { joint: 'wheel_fr', path: 'rotation' },
+        { joint: 'wheel_rl', path: 'rotation' },
+        { joint: 'wheel_rr', path: 'rotation' },
+      ],
+      Open: [{ joint: 'tailgate', path: 'rotation', minFinalAngleRad: 1.40 }],
     },
   },
   prop_siege_tower_rigged: {
@@ -2452,10 +2588,20 @@ const RIGGED_SIEGE_CONTRACTS: Readonly<Record<string, RiggedSiegeContract>> = {
       boarding_ramp: 'chassis',
       banner_flag: 'chassis',
     },
+    groundedWheels: ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'],
     clips: {
-      Idle: ['banner_flag'],
-      Open: ['boarding_ramp', 'banner_flag'],
-      Drive: ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr', 'banner_flag'],
+      Idle: [{ joint: 'banner_flag', path: 'rotation' }],
+      Open: [
+        { joint: 'boarding_ramp', path: 'rotation', minFinalAngleRad: 1.50 },
+        { joint: 'banner_flag', path: 'rotation' },
+      ],
+      Drive: [
+        { joint: 'wheel_fl', path: 'rotation' },
+        { joint: 'wheel_fr', path: 'rotation' },
+        { joint: 'wheel_rl', path: 'rotation' },
+        { joint: 'wheel_rr', path: 'rotation' },
+        { joint: 'banner_flag', path: 'rotation' },
+      ],
     },
   },
 }
@@ -2491,12 +2637,12 @@ function assertRiggedSiegeProp(glb: ParsedGlb, prop: WorldPropEntry): void {
     }
   }
   const anims = glb.doc.animations ?? []
-  for (const [clipName, reqJoints] of Object.entries(spec.clips)) {
+  for (const [clipName, reqChecks] of Object.entries(spec.clips)) {
     const anim = anims.find((a) => a.name === clipName)
     if (!anim) {
       throw new Error(`Rigged siege prop "${prop.id}" missing required clip "${clipName}"`)
     }
-    const moving = new Set<string>()
+    const channelsByKey = new Map<string, number[][]>()
     for (const ch of anim.channels ?? []) {
       const targetNode = ch.target.node
       if (targetNode === undefined) continue
@@ -2505,7 +2651,30 @@ function assertRiggedSiegeProp(glb: ParsedGlb, prop: WorldPropEntry): void {
       const sampler = anim.samplers?.[ch.sampler]
       if (!sampler) continue
       const vals = readAccessor(glb, sampler.output)
-      if (vals.length < 2) continue
+      channelsByKey.set(`${jName}:${ch.target.path}`, vals)
+    }
+
+    // Verify wheel hubs never bounce vertically in Drive
+    if (clipName === 'Drive' && spec.groundedWheels) {
+      for (const wh of spec.groundedWheels) {
+        const trans = channelsByKey.get(`${wh}:translation`)
+        if (trans && trans.length >= 2) {
+          const ys = trans.map((v) => v[1] ?? 0)
+          const dy = Math.max(...ys) - Math.min(...ys)
+          if (dy > 0.001) {
+            throw new Error(`Rigged siege prop "${prop.id}" Drive wheel "${wh}" bounces vertically by ${dy.toFixed(4)} m`)
+          }
+        }
+      }
+    }
+
+    for (const check of reqChecks) {
+      const vals = channelsByKey.get(`${check.joint}:${check.path}`)
+      if (!vals || vals.length < 2) {
+        throw new Error(
+          `Rigged siege prop "${prop.id}" clip "${clipName}" missing ${check.path} channel on "${check.joint}"`,
+        )
+      }
       const first = vals[0]!
       let maxDelta = 0
       for (let k = 1; k < vals.length; k++) {
@@ -2515,13 +2684,31 @@ function assertRiggedSiegeProp(glb: ParsedGlb, prop: WorldPropEntry): void {
           if (d > maxDelta) maxDelta = d
         }
       }
-      if (maxDelta > 1e-4) moving.add(jName)
-    }
-    for (const rj of reqJoints) {
-      if (!moving.has(rj)) {
+      if (maxDelta <= 1e-4) {
         throw new Error(
-          `Rigged siege prop "${prop.id}" clip "${clipName}" has no motion on required joint "${rj}"`,
+          `Rigged siege prop "${prop.id}" clip "${clipName}" has no ${check.path} motion on "${check.joint}"`,
         )
+      }
+      if (check.minFinalAngleRad !== undefined && check.path === 'rotation') {
+        const q0 = new Quaternion(first[0]!, first[1]!, first[2]!, first[3]!).normalize()
+        const last = vals[vals.length - 1]!
+        const q1 = new Quaternion(last[0]!, last[1]!, last[2]!, last[3]!).normalize()
+        const dot = Math.min(1, Math.abs(q0.dot(q1)))
+        const angle = 2 * Math.acos(dot)
+        if (angle < check.minFinalAngleRad) {
+          throw new Error(
+            `Rigged siege prop "${prop.id}" clip "${clipName}" "${check.joint}" final rotation ${angle.toFixed(3)} rad < ${check.minFinalAngleRad} rad`,
+          )
+        }
+      }
+      if (check.requireScaleHide && check.path === 'scale') {
+        const minScale = Math.min(...vals.map((v) => Math.min(v[0]!, v[1]!, v[2]!)))
+        const maxScale = Math.max(...vals.map((v) => Math.max(v[0]!, v[1]!, v[2]!)))
+        if (minScale > 0.01 || maxScale < 0.95) {
+          throw new Error(
+            `Rigged siege prop "${prop.id}" clip "${clipName}" "${check.joint}" scale range [${minScale.toFixed(3)}, ${maxScale.toFixed(3)}] fails release handoff check`,
+          )
+        }
       }
     }
   }

@@ -258,16 +258,26 @@ def dest_stone_staircase(db: DestructibleBuilder):
                 _block(p, 0.0, -1.17, 0.0, 0.38, 1.96, 0.34, 'primary', bevel=0.012, ao=-0.06)
                 pier_ids.append(pid)
         else:
-            # Arched under-stair masonry vault staying strictly below its 3 treads
-            y_soffit_lo = i * 0.60 - 0.14
-            y_soffit_hi = (i + 1) * 0.60 - 0.22
-            # Solid pivot placed inside the central vault crown (not empty arch space below)
-            with db.fragment('stone', 260.0, supported_by=(), pivot=(0.0, y_soffit_lo, pz)) as pid:
+            # Stepped arched under-stair masonry vault staying STRICTLY below all 3 treads across the full width!
+            # Flight treads rise at: (i*3 + 1)*0.20, (i*3 + 2)*0.20, (i*3 + 3)*0.20
+            t0_top = (i * 3 + 1) * 0.20
+            t1_top = (i * 3 + 2) * 0.20
+            t2_top = (i * 3 + 3) * 0.20
+            s0_y = t0_top - 0.14
+            s1_y = t1_top - 0.14
+            s2_y = t2_top - 0.14
+            crown_lo = max(0.18, s1_y - 0.26)
+            # Authored pivot sits SOLIDLY INSIDE the central masonry vault crown (never in open arch air!)
+            with db.fragment('stone', 260.0, supported_by=(), pivot=(0.0, (crown_lo + s1_y) * 0.5, pz)) as pid:
+                # Flanking piers stepped strictly below each tread (so X=+/-0.60 never protrudes through any tread!)
                 for sx in (-0.76, 0.76):
-                    _block(p, sx, pz, 0.0, y_soffit_hi, 0.46, 0.96, 'primary', bevel=0.015, ao=-0.06)
-                # Sloped vault crown bridging left & right piers strictly below the steps
-                _block(p, 0.0, pz - 0.28, max(0.12, y_soffit_lo - 0.24), y_soffit_lo + 0.06, 1.08, 0.42, 'skin', ao=-0.05)
-                _block(p, 0.0, pz + 0.22, max(0.24, y_soffit_hi - 0.32), y_soffit_hi, 1.08, 0.54, 'skin', ao=-0.04)
+                    _block(p, sx, pz - 0.33, 0.0, s0_y, 0.46, 0.34, 'primary', bevel=0.012, ao=-0.06)
+                    _block(p, sx, pz,        0.0, s1_y, 0.46, 0.34, 'primary', bevel=0.012, ao=-0.06)
+                    _block(p, sx, pz + 0.33, 0.0, s2_y, 0.46, 0.34, 'primary', bevel=0.012, ao=-0.06)
+                # Stepped central vault crown bridging left & right piers strictly below the walking treads
+                _block(p, 0.0, pz - 0.33, max(0.12, s0_y - 0.22), s0_y, 1.08, 0.34, 'skin', ao=-0.05)
+                _block(p, 0.0, pz,        crown_lo,               s1_y, 1.08, 0.34, 'skin', ao=-0.04)
+                _block(p, 0.0, pz + 0.33, max(0.24, s2_y - 0.28), s2_y, 1.08, 0.34, 'skin', ao=-0.04)
                 pier_ids.append(pid)
 
     # 4 climbable stepped stair flights (3 distinct treads per fragment, rising 0.60 m each to 2.40 m deck)
@@ -706,12 +716,13 @@ def dest_palisade_wall(db: DestructibleBuilder):
                 _block(p, sx, -0.10, 1.24, 1.38, 0.48, 0.09, 'secondary', ao=-0.05)
                 stakes.append(sid)
 
-    # 4 rear timber firing-step banquettes (y = 0.0..0.82 on -Z defender side)
+    # 4 ground-anchored rear timber firing-step banquettes (standalone legs carry the load to y = 0!)
     for i, bx in enumerate(xs):
-        with db.fragment('wood', 95.0, supported_by=[berms[i], stakes[i * 2], stakes[i * 2 + 1]]):
+        with db.fragment('wood', 95.0, supported_by=()):
             _block(p, bx, -0.34, 0.68, 0.80, 0.96, 0.44, 'primary', bevel=0.01, ao=0.03)
             for dx in (-0.38, 0.38):
                 _block(p, bx + dx, -0.44, 0.0, 0.68, 0.12, 0.12, 'secondary', ao=-0.06)
+                _block(p, bx + dx, -0.22, 0.0, 0.68, 0.12, 0.12, 'secondary', ao=-0.06)
 
 
 def dest_bridge_parapet(db: DestructibleBuilder):
@@ -771,26 +782,29 @@ def dest_tree_oak(db: DestructibleBuilder):
     with db.fragment('timber', 170.0, supported_by=[stump]) as trunk_lo:
         p.lathe([(0.19, 0.70), (0.16, 1.44)], 7, 'primary', cap_start=True, cap_end=True, ao=-0.02)
 
-    # 3. Upper trunk + central leader fork extending up to y = 2.98 into the top crown (0.0 m gap!)
+    # 3. Upper trunk + central leader fork extending up to y = 2.98 with rings crossing canopy undersides (0.0 m gap!)
     with db.fragment('timber', 145.0, supported_by=[trunk_lo]) as trunk_hi:
-        p.lathe([(0.16, 1.40), (0.14, 1.84), (0.10, 2.38), (0.055, 2.98)], 6, 'primary',
+        p.lathe([(0.16, 1.40), (0.14, 1.84), (0.10, 2.38), (0.072, 2.82), (0.055, 2.98)], 6, 'primary',
                 cap_start=True, cap_end=True, ao=0.02)
-        # Short forward-upward leader fork supporting the front crown cluster
-        p.tube([V(0.0, 1.96, 0.0), V(-0.06, 2.26, 0.38), V(-0.10, 2.48, 0.66)],
-               [0.08, 0.055, 0.036], 5, 'primary', up=Y, cap_start=True, cap_end=True, ao=0.0)
+        # Forward-upward leader fork with intermediate ring crossing right through frag_09's underside shell
+        p.tube([V(0.0, 1.96, 0.0), V(-0.05, 2.16, 0.30), V(-0.08, 2.28, 0.48), V(-0.10, 2.48, 0.68)],
+               [0.08, 0.064, 0.050, 0.036], 5, 'primary', up=Y, cap_start=True, cap_end=True, ao=0.0)
 
-    # 4..6. Three splayed gnarled main oak boughs (reaching outward & up into lower + upper crown clusters)
+    # 4..6. Three splayed gnarled main oak boughs (intermediate rings cross right through canopy shell for 0.0 m surface contact)
     boughs = []
     bough_paths = (
-        ([V(0, 1.72, 0), V(-0.46, 2.12, 0.22), V(-0.84, 2.42, 0.36)], (-0.54, 2.76, 0.18)),
-        ([V(0, 1.76, 0), V(0.46, 2.16, 0.16), V(0.82, 2.46, 0.26)], (0.56, 2.78, 0.12)),
-        ([V(0, 1.74, 0), V(0.04, 2.14, -0.44), V(0.06, 2.46, -0.82)], (0.02, 2.82, -0.44)),
+        ([V(0, 1.72, 0), V(-0.46, 2.08, 0.20), V(-0.68, 2.24, 0.28), V(-0.92, 2.42, 0.36)], (-0.54, 2.74, 0.18)),
+        ([V(0, 1.76, 0), V(0.46, 2.12, 0.14), V(0.68, 2.28, 0.20), V(0.90, 2.46, 0.26)], (0.56, 2.76, 0.12)),
+        ([V(0, 1.74, 0), V(0.04, 2.10, -0.44), V(0.06, 2.26, -0.66), V(0.06, 2.46, -0.88)], (0.02, 2.80, -0.44)),
     )
     for main_pts, up_tip in bough_paths:
         with db.fragment('timber', 95.0, supported_by=[trunk_hi]) as bid:
-            p.tube(main_pts, [0.095, 0.068, 0.042], 5, 'primary', up=Y, cap_start=True, cap_end=True, ao=-0.02)
-            # Upward secondary fork reaching directly into the upper crown lobe
-            p.tube([main_pts[1], V(*up_tip)], [0.06, 0.036], 5, 'primary', up=Y, cap_start=True, cap_end=True, ao=0.0)
+            p.tube(main_pts, [0.095, 0.072, 0.056, 0.040], 5, 'primary', up=Y, cap_start=True, cap_end=True, ao=-0.02)
+            # Upward secondary fork reaching cleanly across upper crown underside (rings at shell entry!)
+            mid_a = main_pts[1].lerp(V(*up_tip), 0.50)
+            mid_b = main_pts[1].lerp(V(*up_tip), 0.78)
+            p.tube([main_pts[1], mid_a, mid_b, V(*up_tip)], [0.060, 0.050, 0.042, 0.034], 5, 'primary', up=Y,
+                   cap_start=True, cap_end=True, ao=0.0)
             boughs.append(bid)
 
     # 7..10. Four distinct lower canopy lobes (with clear silhouette breathing gaps exposing dark boughs)
@@ -836,7 +850,7 @@ def dest_tree_pine(db: DestructibleBuilder):
     with db.fragment('timber', 120.0, supported_by=[tr1]) as tr2:
         p.lathe([(0.11, 1.70), (0.078, 2.62)], 6, 'secondary', cap_start=True, cap_end=True, ao=0.0)
     with db.fragment('timber', 90.0, supported_by=[tr2]) as tr3:
-        p.lathe([(0.078, 2.60), (0.04, 3.36)], 6, 'secondary', cap_start=True, cap_end=True, ao=0.04)
+        p.lathe([(0.078, 2.60), (0.058, 2.98), (0.04, 3.36)], 6, 'secondary', cap_start=True, cap_end=True, ao=0.04)
 
     def _bough_sector(y_base, radius, height, a_start, a_span, reg, ao_val, droop=0.16):
         """Author a crisp 3-frond asymmetric drooping pine bough sector."""

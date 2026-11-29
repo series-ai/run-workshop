@@ -1116,6 +1116,24 @@
             "primary": "#627354",
             "secondary": "#544132"
           },
+          "prop_war_banner_azure": {
+            "skin": "#a39c8c",
+            "hair": "#5c6b3b",
+            "primary": "#6e4d2e",
+            "secondary": "#453224",
+            "accent": "#24549c",
+            "metal": "#edf3fa",
+            "eye": "#1f2634"
+          },
+          "prop_war_banner_crimson": {
+            "skin": "#a39c8c",
+            "hair": "#5c6b3b",
+            "primary": "#6e4d2e",
+            "secondary": "#453224",
+            "accent": "#9c2429",
+            "metal": "#ebb63b",
+            "eye": "#1f2634"
+          },
           "prop_medieval_env_well_house": {
             "skin": "#b5b0a2",
             "accent": "#8e4b35",

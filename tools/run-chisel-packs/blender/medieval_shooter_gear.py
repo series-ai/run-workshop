@@ -267,30 +267,32 @@ def held_flash_pot(part):
 
 
 def held_bandage_roll(part):
-    """Medic rolled linen bandage with pale cloth region (NEVER skin!), visible spiral end & bent tail (hand_l)."""
-    # Use `accent` (pale bright cloth/trim, independent of wearer skin tone!) for rolled linen,
-    # `primary` for the medical wrap tie, and `secondary` for the dark recessed cardboard spool core.
+    """Medic rolled linen bandage: stable pale cloth (`metal` high-key, NEVER skin/gold), wrap seam & faction tie (hand_l)."""
+    # High-key `metal` (+0.26 ao) reads as crisp pale off-white linen across Azure, Crimson, and neutral palettes,
+    # while `primary` gives the center apothecary wrap tie faction identity.
     part.lathe(
         [(0.014, -0.046), (0.022, -0.042), (0.022, 0.042), (0.014, 0.046)],
-        6, 'accent', cap_start=True, cap_end=True, ao=0.08,
+        5, 'metal', cap_start=True, cap_end=True, ao=0.22,
     )
     # Continuous arched linen ribbon sweeping cleanly from grip wrap onto the main bandage roll
-    part.box(V(0.012, 0.0, 0.046), (0.010, 0.082, 0.066), 'accent', ao=0.10)
+    part.box(V(0.012, 0.0, 0.046), (0.010, 0.082, 0.066), 'metal', ao=0.24)
     with part.placed(Matrix.Translation(V(0.026, 0.0, 0.086))):
-        # Main soft-creased linen spool
+        # Main soft-creased linen spool with recessed concave inner wrap core (6-sided -> <= 152 tris total!)
         part.lathe(
-            [(0.046, -0.058), (0.050, 0.0), (0.046, 0.058)],
-            7, 'accent', cap_start=True, cap_end=True, ao=0.12,
+            [(0.015, -0.050), (0.046, -0.058), (0.050, 0.0), (0.046, 0.058), (0.015, 0.050)],
+            6, 'metal', cap_start=True, cap_end=True,
+            band_regions=['secondary', 'metal', 'metal', 'secondary'],
+            band_ao=[-0.18, 0.26, 0.26, -0.18],
         )
-        # Visible dark recessed inner core / end-spiral cue on both ends of the roll
-        part.lathe([(0.016, -0.060), (0.016, 0.060)], 6, 'secondary', cap_start=True, cap_end=True, ao=-0.18)
-        # Crisp medical center wrap band (`primary`)
-        part.lathe([(0.053, -0.014), (0.053, 0.014)], 7, 'primary', ao=0.04)
+        # Raised outer linen wrap-overlap lip along the spool side showing where cloth peels off
+        part.box(V(0.026, 0.0, 0.044), (0.010, 0.114, 0.016), 'metal', ao=0.14)
+        # Crisp faction-colored medical center tie band (`primary`)
+        part.lathe([(0.053, -0.014), (0.053, 0.014)], 6, 'primary', ao=0.06)
         # Two-segment draped/bent cloth bandage tail fluttering forward & downward (+Z, -Y)
         with part.placed(Matrix.Translation(V(0.024, -0.008, 0.058)) @ Matrix.Rotation(math.radians(22), 4, 'X')):
-            part.box(V(0.0, -0.018, 0.0), (0.008, 0.072, 0.062), 'accent', ao=0.08)
+            part.box(V(0.0, -0.018, 0.0), (0.008, 0.072, 0.062), 'metal', ao=0.24)
         with part.placed(Matrix.Translation(V(0.020, -0.066, 0.094)) @ Matrix.Rotation(math.radians(48), 4, 'X')):
-            part.box(V(0.0, -0.016, 0.0), (0.008, 0.064, 0.056), 'accent', ao=0.04)
+            part.box(V(0.0, -0.016, 0.0), (0.008, 0.064, 0.056), 'metal', ao=0.18)
 
 
 def held_apothecary_satchel(part):
@@ -469,6 +471,57 @@ def prop_proj_catapult_boulder(part):
     part.lathe([(0.322, 0.24), (0.322, 0.28)], 6, 'metal', scale_z=0.88, ao=0.04)
 
 
+def _faction_banner_pole_and_cloth(part, swallowtail: bool):
+    """Shared grounded plinth, oak pole, finial, crossbar & waving two-sided banner cloth."""
+    part.box(V(0, 0.09, 0), (0.50, 0.18, 0.50), 'skin', taper=0.74, bevel=0.03, corner=0.05, ao=-0.06)
+    part.tube([V(0, 0.16, 0), V(0, 3.02, 0)], [0.032, 0.026], 6, 'primary', up=Z)
+    part.lathe([(0.026, 3.02), (0.050, 3.07), (0.020, 3.14)], 6, 'metal', tip_end=V(0, 3.34, 0))
+    part.box(V(0, 2.80, 0.03), (1.06, 0.048, 0.048), 'primary', bevel=0.008)
+    for side in (-1, 1):
+        part.prism(V(side * 0.50, 2.78, 0.03), V(side * 0.50, 2.52, 0.03), 0.024, 0.004, 4, 'metal', up=Z)
+    rows = [(2.78, 0.0), (2.30, 0.014), (1.82, -0.012), (1.50, 0.008)]
+    rings = [[V(-0.46, y, 0.058 + wave), V(0.0, y, 0.058 - wave * 0.5), V(0.46, y, 0.058 + wave)] for y, wave in rows]
+    if swallowtail:
+        # Twin-point swallowtail hem (Azure Vanguard silhouette)
+        rings.append([V(-0.46, 1.10, 0.064), V(0.0, 1.42, 0.052), V(0.46, 1.10, 0.064)])
+    else:
+        # Single pointed heraldic shield hem (Crimson Order silhouette)
+        rings.append([V(-0.46, 1.38, 0.062), V(0.0, 1.06, 0.056), V(0.46, 1.38, 0.062)])
+    part.loft(rings, 'accent', closed=False, toward=Z, band_regions=['accent', 'accent', 'accent', 'metal'],
+              two_sided=True, thickness=0.010, inner_ao=-0.06)
+
+
+def prop_war_banner_azure(part):
+    """Azure Vanguard war banner with bold double-sided Chevron + Star emblem & swallowtail hem."""
+    _faction_banner_pole_and_cloth(part, swallowtail=True)
+    # Sculpted double-sided bold CHEVRON + 4-POINT STAR on BOTH front (+Z) and rear (-Z) faces!
+    for sz in (1.0, -1.0):
+        zc = 0.058 + sz * 0.020
+        # Bold wide upward chevron (V-peak at y=2.14, legs down to y=1.78, x=+/-0.32)
+        for sx in (-1, 1):
+            part.prism(V(0.0, 2.16, zc), V(sx * 0.34, 1.78, zc), 0.048, 0.042, 4, 'metal', up=Z, ao=0.14)
+        # Crisp 4-point heraldic star above chevron at y=2.46
+        part.box(V(0.0, 2.46, zc), (0.085, 0.34, 0.018), 'metal', ao=0.16)
+        part.box(V(0.0, 2.46, zc), (0.34, 0.085, 0.018), 'metal', ao=0.16)
+        with part.placed(Matrix.Translation(V(0.0, 2.46, zc)) @ Matrix.Rotation(math.pi / 4, 4, 'Z')):
+            part.box(V(0, 0, 0), (0.16, 0.16, 0.018), 'metal', ao=0.16)
+
+
+def prop_war_banner_crimson(part):
+    """Crimson Order war banner with bold double-sided Diamond + Cross emblem & pointed shield hem."""
+    _faction_banner_pole_and_cloth(part, swallowtail=False)
+    # Sculpted double-sided bold HOLLOW DIAMOND FRAME + VERTICAL/HORIZONTAL CROSS on BOTH faces!
+    for sz in (1.0, -1.0):
+        zc = 0.058 + sz * 0.020
+        # Large bold outer heraldic diamond (lozenge) bars (0.58 m tall x 0.56 m wide!)
+        pts = [V(0.0, 2.58, zc), V(0.30, 2.18, zc), V(0.0, 1.78, zc), V(-0.30, 2.18, zc)]
+        for k in range(4):
+            part.prism(pts[k], pts[(k + 1) % 4], 0.036, 0.036, 4, 'metal', up=Z, ao=0.14)
+        # Inner tall Maltese-style cross inside the diamond
+        part.box(V(0.0, 2.18, zc), (0.095, 0.44, 0.020), 'metal', ao=0.16)
+        part.box(V(0.0, 2.18, zc), (0.38, 0.095, 0.020), 'metal', ao=0.16)
+
+
 # ==========================================================================
 # REGISTRY EXPORTS
 # ==========================================================================
@@ -496,6 +549,8 @@ MEDIEVAL_SHOOTER_PROPS = [
     (prop_proj_arrow, 'Medieval War Arrow'),
     (prop_proj_mortar_shell, 'Explosive Iron Mortar Shell'),
     (prop_proj_catapult_boulder, 'Quarry Siege Boulder'),
+    (prop_war_banner_azure, 'Azure Vanguard War Banner'),
+    (prop_war_banner_crimson, 'Crimson Order War Banner'),
 ]
 
 

@@ -30,8 +30,11 @@ export function assertPropColors(glb: ParsedGlb, nodeName: string, palette: Pale
   const colors = readAccessor(glb, attributes.COLOR_0!)
   const texcoords = readAccessor(glb, attributes.TEXCOORD_0!)
   for (const [index, [u, v]] of texcoords.entries()) {
-    if (u === undefined || v === undefined || !Number.isFinite(u) || !Number.isFinite(v) || u < 0 || u >= 1) {
-      throw new Error(`Prop "${nodeName}" has an invalid palette UV at vertex ${index}`)
+    if (
+      u === undefined || v === undefined || !Number.isFinite(u) || !Number.isFinite(v) ||
+      u < 0 || u >= 1 || v < uvMin - 0.005 || v > uvMax + 0.005
+    ) {
+      throw new Error(`Prop "${nodeName}" has an out-of-range palette UV (${u}, ${v}) at vertex ${index} (expected v in [${uvMin}, ${uvMax}])`)
     }
     const tint = tints[Math.floor(u * PALETTE_REGIONS.length)]!
     const shade = dark + (bright - dark) * Math.min(1, Math.max(0, (v - uvMin) / (uvMax - uvMin)))

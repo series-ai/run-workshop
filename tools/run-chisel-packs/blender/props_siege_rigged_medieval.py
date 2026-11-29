@@ -472,8 +472,8 @@ def prop_siege_ram_rigged(part):
 
 
 def _ram_rigged_clips(contract):
-    # True four-bar parallelogram pendulum length from roof anchor (2.58) to beam center (1.12)
-    L = 2.58 - 1.12
+    # Exact four-bar parallelogram pendulum length from roof anchor (2.58) to strap lower collar (beam_y + 0.14 = 1.26)
+    L = 2.58 - 1.26
 
     def swing_pose(theta):
         dy = L * (1.0 - math.cos(theta))
@@ -666,23 +666,28 @@ def prop_siege_tower_rigged(part):
                 for y, r in ((2.75, low - 0.11), (4.45, low - 0.18)):
                     _block(part, 0.0, r + 0.03, y, y + 0.62, 0.24, 0.06, 'secondary')
                     _block(part, 0.0, r + 0.06, y + 0.04, y + 0.58, 0.10, 0.03, 'eye', ao=0.14)
-        # Visible rear external assault ladder climbing from ground up to the fighting deck (-Z face)!
-        for lx in (-0.34, 0.34):
-            _beam(part, (lx, 0.56, -(low + 0.08)), (lx, deck_y + 0.85, -(high + 0.08)), 0.042, 'secondary')
-        for step_i in range(11):
-            frac = (step_i + 0.5) / 11.0
-            ry = 0.72 + frac * (deck_y - 0.72)
-            rz = -(low + 0.08 + frac * (high - low))
-            _block(part, 0.0, rz - 0.02, ry - 0.03, ry + 0.03, 0.68, 0.05, 'primary', ao=0.06)
+        # Visible rear external assault ladder climbing from ground straight up to deck level (`y = 5.40`)
+        # with side handrails rising to `y = 6.26` flanking the open rear ladder exit!
+        for lx in (-0.36, 0.36):
+            _beam(part, (lx, 0.54, -(low + 0.08)), (lx, deck_y + 0.86, -(high + 0.06)), 0.042, 'secondary')
+        for step_i in range(12):
+            frac = (step_i + 1) / 12.0
+            ry = 0.66 + frac * (deck_y - 0.66)
+            rz = -(low + 0.08 + frac * ((high + 0.06) - (low + 0.08)))
+            _block(part, 0.0, rz - 0.02, ry - 0.03, ry + 0.03, 0.72, 0.055, 'primary', ao=0.06)
 
-        # Walkable fighting deck (`y = 5.40`) — OPEN full-height front assault doorway (`1.44 m wide x 2.05 m tall`)!
+        # Walkable fighting deck (`y = 5.40`) — OPEN front assault doorway AND OPEN rear ladder exit!
         _block(part, 0.0, 0.0, deck_y - 0.08, deck_y + 0.04, 2 * high + 0.30, 2 * high + 0.30, 'primary', ao=0.02)
-        # Flanking & rear armored deck parapets (NO front parapet blocking the ramp opening!)
-        for face in (1, 2, 3):
+        # Side flanking armored deck parapets (faces 1 & 3 = +X and -X)
+        for face in (1, 3):
             with part.placed(Matrix.Rotation(face * math.pi * 0.5, 4, 'Y')):
                 _block(part, 0.0, high + 0.08, deck_y + 0.04, deck_y + 1.25, 2 * high + 0.16, 0.12, 'primary', ao=0.03)
                 for x in (-0.64, 0.64):
                     _block(part, x, high + 0.08, deck_y + 1.25, deck_y + 1.98, 0.52, 0.12, 'primary', ao=0.05)
+        # Rear (-Z) parapet SPLIT cleanly around a full-height `0.94 m`-wide ladder exit opening (`x in [-0.47, +0.47]` open!)
+        for sx in (-1, 1):
+            _block(part, sx * 0.80, -(high + 0.08), deck_y + 0.04, deck_y + 1.25, 0.66, 0.12, 'primary', ao=0.03)
+            _block(part, sx * 0.80, -(high + 0.08), deck_y + 1.25, deck_y + 1.98, 0.54, 0.12, 'primary', ao=0.05)
         # Front (+Z) doorway jamb shield piers flanking the 1.44 m clear assault doorway + lintel header above 2.05 m!
         for sx in (-1, 1):
             _block(part, sx * 0.90, high + 0.08, deck_y + 0.04, deck_y + 2.08, 0.36, 0.14, 'primary', ao=0.04)

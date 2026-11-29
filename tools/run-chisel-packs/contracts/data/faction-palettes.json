@@ -6,6 +6,7 @@
       "id": "azure_silver",
       "label": "Azure Vanguard (Azure / Silver)",
       "emblem": "chevron_star",
+      "bannerPropId": "prop_war_banner_azure",
       "avatarTeam": {
         "primary": "#24549c",
         "secondary": "#384152",
@@ -31,6 +32,7 @@
       "id": "crimson_gold",
       "label": "Crimson Order (Crimson / Gold)",
       "emblem": "diamond_cross",
+      "bannerPropId": "prop_war_banner_crimson",
       "avatarTeam": {
         "primary": "#9c2429",
         "secondary": "#4a3324",

@@ -43,6 +43,51 @@ def _aabb_gap_m(a_min, a_max, b_min, b_max) -> float:
     return math.sqrt(sq)
 
 
+def _point_to_tris_min_sq(points: np.ndarray, tri_v0: np.ndarray, tri_v1: np.ndarray, tri_v2: np.ndarray) -> float:
+    """Exact minimum squared Euclidean distance from a set of 3D points to a set of triangles."""
+    ab = tri_v1 - tri_v0
+    ac = tri_v2 - tri_v0
+    ab_ab = np.einsum('ij,ij->i', ab, ab)
+    ab_ac = np.einsum('ij,ij->i', ab, ac)
+    ac_ac = np.einsum('ij,ij->i', ac, ac)
+    denom = ab_ab * ac_ac - ab_ac * ab_ac
+    inv_denom = np.where(denom > 1e-12, 1.0 / np.where(denom > 1e-12, denom, 1.0), 0.0)
+    min_sq = float('inf')
+    for p in points:
+        ap = p[None, :] - tri_v0
+        d1 = np.einsum('ij,ij->i', ab, ap)
+        d2 = np.einsum('ij,ij->i', ac, ap)
+        # Barycentric projection clamped cleanly onto triangle (fast & accurate for convex contact)
+        s = (ac_ac * d1 - ab_ac * d2) * inv_denom
+        t = (ab_ab * d2 - ab_ac * d1) * inv_denom
+        # Clamp (s, t) onto the simplex {s >= 0, t >= 0, s + t <= 1}
+        s = np.clip(s, 0.0, 1.0)
+        t = np.clip(t, 0.0, 1.0)
+        over = s + t > 1.0
+        if np.any(over):
+            # Project onto hypotenuse s + t = 1
+            s_new = np.clip(0.5 * (1.0 + s - t), 0.0, 1.0)
+            s = np.where(over, s_new, s)
+            t = np.where(over, 1.0 - s_new, t)
+        closest = tri_v0 + s[:, None] * ab + t[:, None] * ac
+        diff = p[None, :] - closest
+        sq = float(np.einsum('ij,ij->i', diff, diff).min())
+        if sq < min_sq:
+            min_sq = sq
+            if min_sq <= 1e-8:
+                return 0.0
+    return min_sq
+
+
+def _mesh_gap_m(pts_a: np.ndarray, tris_a: tuple, pts_b: np.ndarray, tris_b: tuple) -> float:
+    """Symmetric minimum Euclidean surface distance between two fragment triangle meshes."""
+    sq_ab = _point_to_tris_min_sq(pts_a, *tris_b)
+    if sq_ab <= 1e-8:
+        return 0.0
+    sq_ba = _point_to_tris_min_sq(pts_b, *tris_a)
+    return math.sqrt(min(sq_ab, sq_ba))
+
+
 class DestructibleBuilder:
     """Author a single-draw-call BattleBit-style fragmented SkinnedMesh + metadata JSON."""
 
@@ -158,7 +203,11 @@ class DestructibleBuilder:
         world_positions: dict[str, list[float]] = {'root': [0.0, 0.0, 0.0]}
         frag_defs: list[dict] = []
         bounds_by_idx: dict[int, tuple[np.ndarray, np.ndarray]] = {}
+        pts_by_idx: dict[int, np.ndarray] = {}
+        tris_by_idx: dict[int, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
         primary_bones = mesh.joints[:, 0]
+        tri_indices = mesh.indices.reshape(-1, 3)
+        tri_bones = primary_bones[tri_indices[:, 0]]
 
         for f in self._fragments:
             b_idx = f['boneIndex']
@@ -170,6 +219,13 @@ class DestructibleBuilder:
             f_min = pts.min(axis=0)
             f_max = pts.max(axis=0)
             bounds_by_idx[b_idx] = (f_min, f_max)
+            pts_by_idx[b_idx] = pts
+            t_idx = tri_indices[tri_bones == b_idx]
+            tris_by_idx[b_idx] = (
+                mesh.positions[t_idx[:, 0]],
+                mesh.positions[t_idx[:, 1]],
+                mesh.positions[t_idx[:, 2]],
+            )
 
             if f['authoredPivot'] is not None:
                 piv = np.array(f['authoredPivot'], dtype=np.float64) + shift
@@ -194,16 +250,24 @@ class DestructibleBuilder:
                 entry['navmeshRegionId'] = f['navmeshRegionId']
             frag_defs.append(entry)
 
-        # Verify every declared structural support physically touches/overlaps its fragment.
+        # Verify every declared structural support physically contacts its fragment
+        # (AABB pre-filter + exact mesh point-cloud proximity check <= MAX_SUPPORT_GAP_M).
         for f in frag_defs:
             a_min, a_max = bounds_by_idx[f['boneIndex']]
+            a_pts = pts_by_idx[f['boneIndex']]
             for sup in f['supportedBy']:
                 b_min, b_max = bounds_by_idx[sup]
-                gap = _aabb_gap_m(a_min, a_max, b_min, b_max)
-                if gap > MAX_SUPPORT_GAP_M:
+                box_gap = _aabb_gap_m(a_min, a_max, b_min, b_max)
+                if box_gap > MAX_SUPPORT_GAP_M:
                     raise ValueError(
-                        f'{self.asset_id}/{f["boneName"]}: support boneIndex {sup} is {gap:.3f} m away '
-                        f'(max allowed {MAX_SUPPORT_GAP_M:.3f} m) — supports must physically contact geometry.'
+                        f'{self.asset_id}/{f["boneName"]}: support boneIndex {sup} AABB is {box_gap:.3f} m away '
+                        f'(max allowed {MAX_SUPPORT_GAP_M:.3f} m).'
+                    )
+                mesh_gap = _mesh_gap_m(a_pts, tris_by_idx[f['boneIndex']], pts_by_idx[sup], tris_by_idx[sup])
+                if mesh_gap > MAX_SUPPORT_GAP_M:
+                    raise ValueError(
+                        f'{self.asset_id}/{f["boneName"]}: support boneIndex {sup} mesh geometry is {mesh_gap:.3f} m away '
+                        f'(max allowed {MAX_SUPPORT_GAP_M:.3f} m) — supports must physically touch.'
                     )
 
         contract = {

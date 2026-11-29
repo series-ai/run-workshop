@@ -13854,6 +13854,58 @@
       }
     },
     {
+      "id": "prop_war_banner_azure",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_war_banner_azure.glb",
+      "nodeName": "prop_war_banner_azure",
+      "label": "Azure Vanguard War Banner",
+      "triangles": 306,
+      "bounds": {
+        "min": [
+          -0.53,
+          0,
+          -0.23917
+        ],
+        "max": [
+          0.53,
+          3.34,
+          0.23917
+        ],
+        "size": [
+          1.06,
+          3.34,
+          0.47833
+        ]
+      }
+    },
+    {
+      "id": "prop_war_banner_crimson",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_war_banner_crimson.glb",
+      "nodeName": "prop_war_banner_crimson",
+      "label": "Crimson Order War Banner",
+      "triangles": 330,
+      "bounds": {
+        "min": [
+          -0.53,
+          0,
+          -0.23917
+        ],
+        "max": [
+          0.53,
+          3.34,
+          0.23917
+        ],
+        "size": [
+          1.06,
+          3.34,
+          0.47833
+        ]
+      }
+    },
+    {
       "id": "prop_pickup_medieval_gate_key",
       "pack": "medieval",
       "leaf": "world",
@@ -14651,7 +14703,7 @@
       "relativePath": "props/prop_siege_tower_rigged.glb",
       "nodeName": "prop_siege_tower_rigged",
       "label": "Articulated Rolling Siege Tower",
-      "triangles": 1516,
+      "triangles": 1540,
       "bounds": {
         "min": [
           -1.588,
@@ -14769,7 +14821,7 @@
       "relativePath": "props/dest_stone_staircase.glb",
       "nodeName": "dest_stone_staircase",
       "label": "Destructible Stone Staircase",
-      "triangles": 1444,
+      "triangles": 1816,
       "bounds": {
         "min": [
           -1.01688,
@@ -14972,7 +15024,7 @@
       "relativePath": "props/dest_palisade_wall.glb",
       "nodeName": "dest_palisade_wall",
       "label": "Destructible Palisade Wall",
-      "triangles": 1264,
+      "triangles": 1360,
       "bounds": {
         "min": [
           -1.98381,
@@ -15030,7 +15082,7 @@
       "relativePath": "props/dest_tree_oak.glb",
       "nodeName": "dest_tree_oak",
       "label": "Destructible Oak Tree",
-      "triangles": 466,
+      "triangles": 578,
       "bounds": {
         "min": [
           -1.42063,
@@ -15059,7 +15111,7 @@
       "relativePath": "props/dest_tree_pine.glb",
       "nodeName": "dest_tree_pine",
       "label": "Destructible Pine Tree",
-      "triangles": 628,
+      "triangles": 640,
       "bounds": {
         "min": [
           -0.98235,
