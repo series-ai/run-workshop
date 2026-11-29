@@ -787,6 +787,7 @@ def verify_core(path, rig, expected_clips, modified_clips=()):
 def main():
     import argparse
     import retarget
+    import tactical_anims
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, required=True)
@@ -817,7 +818,6 @@ def main():
     if kaykit_path.exists():
         for clip in retarget.retarget_kaykit_ranged_clips(u1_state, kaykit_path):
             builder.add_clip(clip)
-    all_clip_names = [c['name'] for c in builder.doc.get('animations', ())]
 
     entries = []
 
@@ -826,11 +826,17 @@ def main():
         part = pk.Part(body.id)
         build_body(part, body)
         body_parts[body.id] = (body, part)
+    athletic_mesh = None
     for body_id, (body, part) in body_parts.items():
         variants = {other_id: other_part for other_id, (_, other_part) in body_parts.items() if other_id != body_id}
         mesh = part.to_mesh(solver, variants)
+        if body_id == 'body_athletic':
+            athletic_mesh = mesh
         builder.add_mesh(mesh)
         entries.append(pk.part_entry(mesh, PACK, 'body', body.label, RIG_FILE))
+    for clip in tactical_anims.build_tactical_shooter_clips(u1_state, athletic_mesh):
+        builder.add_clip(clip)
+    all_clip_names = [c['name'] for c in builder.doc.get('animations', ())]
     head_morph_axes = {
         'face_jaw': {'jaw': 1.0},
         'face_nose': {'nose': 1.0},

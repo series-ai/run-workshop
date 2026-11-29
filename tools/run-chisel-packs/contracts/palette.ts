@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import factionPalettesData from './data/faction-palettes.json'
 
 /**
  * 7-region UV palette encoding used by both Blender (`polykit.py`) and
@@ -56,3 +57,60 @@ export const EYE_PRESETS = [
   { name: 'Amber', hex: '#8a5628' },
   { name: 'Violet', hex: '#5a4673' },
 ] as const
+
+export interface MedievalFactionTeamColors {
+  readonly primary: string
+  readonly secondary: string
+  readonly accent: string
+  readonly metal: string
+  readonly eye: string
+}
+
+export interface MedievalFactionPalettePreset {
+  readonly id: 'azure_silver' | 'crimson_gold'
+  readonly label: string
+  readonly emblem: string
+  readonly bannerPropId: string
+  readonly avatarTeam: MedievalFactionTeamColors
+  readonly avatar: PaletteColors
+  readonly banner: PaletteColors
+}
+
+/**
+ * Apply a faction's team cloth/trim/metal palette onto any character without
+ * overwriting the player's individual skin/hair choices.
+ */
+export function applyFactionTeamPalette(
+  base: Pick<PaletteColors, 'skin' | 'hair'>,
+  faction: MedievalFactionPalettePreset,
+): PaletteColors {
+  return {
+    skin: base.skin,
+    hair: base.hair,
+    ...faction.avatarTeam,
+  }
+}
+
+/**
+ * 2-Faction medieval team palette presets loaded from the single shared JSON
+ * source (`contracts/data/faction-palettes.json`) used by both TS & Python:
+ * - Avatars/armor: `primary` drives surcoat/cloak/shield field, `accent` drives
+ *   heraldic trim/crest (bright silver `#edf3fa` separated from darker steel `#7c8999`
+ *   on Azure; rich gold `#ebb63b` reserved for emblem/trim on Crimson).
+ * - `prop_war_banner_azure` / `prop_war_banner_crimson` (and legacy `prop_war_banner`):
+ *   `accent` drives the waving banner cloth, `metal` drives the double-sided
+ *   distinct heraldic emblem & fringe, while `primary` (oak pole) and `skin` (stone plinth) stay grounded.
+ */
+export const MEDIEVAL_FACTION_PALETTES: readonly MedievalFactionPalettePreset[] =
+  factionPalettesData.factions.map((f) => ({
+    id: f.id as 'azure_silver' | 'crimson_gold',
+    label: f.label,
+    emblem: f.emblem,
+    bannerPropId: f.bannerPropId,
+    avatarTeam: f.avatarTeam,
+    avatar: {
+      ...f.defaultAvatarIdentity,
+      ...f.avatarTeam,
+    },
+    banner: f.banner,
+  }))

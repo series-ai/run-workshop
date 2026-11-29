@@ -1,11 +1,11 @@
 /**
  * Jam-ready-assets content versions per leaf ID.
- * Generated via `npm run sync-pins` (manifest commit: 3f917efeec007576574b43d774bde462c99f4022).
+ * Generated via `npm run sync-pins` (manifest commit: 3ab722663adfe1a0f36cd2e501c08405b1abc1ac).
  */
 export const PINS: Readonly<Record<string, string>> = {
-  'run-chisel-core/3D/characters': '24a0b6fa2125',
-  'run-chisel-medieval/3D/characters': '3e15eca24197',
-  'run-chisel-medieval/3D/medieval': '43ceed1f6850',
+  'run-chisel-core/3D/characters': 'c7488e088e9a',
+  'run-chisel-medieval/3D/characters': 'e89eb8e501a0',
+  'run-chisel-medieval/3D/medieval': 'a9d368c28d43',
   'run-chisel-ww2/3D/characters': 'ed948faec9e1',
   'run-chisel-ww2/3D/ww2': 'f48af42fe469',
   'run-chisel-sim/3D/characters': 'b7a05581a378',

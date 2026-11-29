@@ -969,6 +969,171 @@
             "primary": "#86613c",
             "hair": "#6b5a3e"
           },
+          "prop_siege_ballista_rigged": {
+            "skin": "#c9b48c",
+            "primary": "#86613c",
+            "secondary": "#4f3726",
+            "accent": "#9e332d",
+            "metal": "#7c8692"
+          },
+          "prop_siege_trebuchet_rigged": {
+            "skin": "#c9b48c",
+            "primary": "#86613c",
+            "secondary": "#4f3726",
+            "metal": "#7c8692"
+          },
+          "prop_siege_ram_rigged": {
+            "skin": "#c9b48c",
+            "primary": "#86613c",
+            "secondary": "#4f3726",
+            "metal": "#78828e"
+          },
+          "prop_wagon_rigged": {
+            "skin": "#d6ccb4",
+            "primary": "#8c6543",
+            "secondary": "#523a28",
+            "metal": "#7c848c"
+          },
+          "prop_siege_tower_rigged": {
+            "skin": "#b69c78",
+            "primary": "#86613c",
+            "secondary": "#4f3726",
+            "accent": "#9e332d",
+            "metal": "#7c8692",
+            "eye": "#2a3440"
+          },
+          "prop_deploy_ammo_crate": {
+            "primary": "#7d5532",
+            "secondary": "#4a3322",
+            "accent": "#c9963a",
+            "metal": "#828c98"
+          },
+          "prop_deploy_med_crate": {
+            "skin": "#dfd4bc",
+            "primary": "#7c5738",
+            "secondary": "#4d3626",
+            "accent": "#a82e2b",
+            "metal": "#8a94a0",
+            "eye": "#3d8b74"
+          },
+          "prop_proj_bolt": {
+            "primary": "#845b36",
+            "accent": "#9e332d",
+            "metal": "#96a0ac"
+          },
+          "prop_proj_arrow": {
+            "skin": "#dfd4bc",
+            "primary": "#88603a",
+            "accent": "#9e332d",
+            "metal": "#96a0ac"
+          },
+          "prop_proj_mortar_shell": {
+            "skin": "#c9b48c",
+            "primary": "#7b5432",
+            "accent": "#c9963a",
+            "metal": "#565e68",
+            "eye": "#e0842d"
+          },
+          "prop_proj_catapult_boulder": {
+            "skin": "#9c9688",
+            "secondary": "#3e352e",
+            "metal": "#68707a"
+          },
+          "dest_castle_curtain_wall": {
+            "skin": "#cfc4ae",
+            "primary": "#9e9380",
+            "secondary": "#534338",
+            "eye": "#2d3744"
+          },
+          "dest_castle_wall_doorway": {
+            "skin": "#cfc4ae",
+            "primary": "#9e9380",
+            "secondary": "#593e2b",
+            "metal": "#7c8692"
+          },
+          "dest_castle_wall_window": {
+            "skin": "#cfc4ae",
+            "primary": "#9e9380",
+            "secondary": "#593e2b",
+            "metal": "#7c8692"
+          },
+          "dest_stone_staircase": {
+            "skin": "#c6bca6",
+            "primary": "#988e7c",
+            "secondary": "#534338"
+          },
+          "dest_castle_tower_section": {
+            "skin": "#cfc4ae",
+            "primary": "#9e9380",
+            "secondary": "#534338",
+            "eye": "#2d3744"
+          },
+          "dest_village_timber_wall": {
+            "skin": "#dccdab",
+            "primary": "#9e9380",
+            "secondary": "#50392a"
+          },
+          "dest_village_wall_door": {
+            "skin": "#dccdab",
+            "primary": "#865d38",
+            "secondary": "#50392a",
+            "accent": "#8e4837",
+            "metal": "#7c8692"
+          },
+          "dest_village_wall_window": {
+            "skin": "#dccdab",
+            "primary": "#968a76",
+            "secondary": "#50392a",
+            "accent": "#48687a",
+            "eye": "#6b889c"
+          },
+          "dest_village_floor_bay": {
+            "primary": "#8a613c",
+            "secondary": "#533b2a"
+          },
+          "dest_village_roof_bay": {
+            "primary": "#6e4c34",
+            "secondary": "#4c3527",
+            "accent": "#8c4a36"
+          },
+          "dest_palisade_wall": {
+            "skin": "#a59b87",
+            "primary": "#825b38",
+            "secondary": "#523a27",
+            "metal": "#7a848e"
+          },
+          "dest_bridge_parapet": {
+            "skin": "#c2b8a3",
+            "primary": "#948b78"
+          },
+          "dest_tree_oak": {
+            "hair": "#687a4a",
+            "primary": "#6c4f35",
+            "secondary": "#4c3929"
+          },
+          "dest_tree_pine": {
+            "hair": "#5a6f59",
+            "primary": "#627354",
+            "secondary": "#544132"
+          },
+          "prop_war_banner_azure": {
+            "skin": "#a39c8c",
+            "hair": "#5c6b3b",
+            "primary": "#6e4d2e",
+            "secondary": "#453224",
+            "accent": "#24549c",
+            "metal": "#edf3fa",
+            "eye": "#1f2634"
+          },
+          "prop_war_banner_crimson": {
+            "skin": "#a39c8c",
+            "hair": "#5c6b3b",
+            "primary": "#6e4d2e",
+            "secondary": "#453224",
+            "accent": "#9c2429",
+            "metal": "#ebb63b",
+            "eye": "#1f2634"
+          },
           "prop_medieval_env_well_house": {
             "skin": "#b5b0a2",
             "accent": "#8e4b35",

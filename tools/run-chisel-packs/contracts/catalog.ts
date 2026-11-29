@@ -110,6 +110,9 @@ export const worldPropEntrySchema = z.object({
   triangles: z.number().int().positive(),
   bounds: z.object({ min: vec3, max: vec3, size: vec3 }),
   clips: z.array(z.string().min(1)).optional(),
+  isDestructible: z.boolean().optional(),
+  fragmentCount: z.number().int().min(12).max(20).optional(),
+  fragmentsMetadataPath: z.string().regex(/\.fragments\.json$/).optional(),
 })
 export type WorldPropEntry = z.infer<typeof worldPropEntrySchema>
 

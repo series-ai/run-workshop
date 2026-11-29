@@ -17,6 +17,7 @@ import {
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { AvatarPartEntry, HeldItemEntry, WorldPropEntry } from '@chisel/contracts/catalog'
+import { updateBowStringMorphs } from '@chisel/contracts/bowDraw'
 import type { PaletteColors } from '@chisel/contracts/palette'
 import { armThicknessFactorFor, isArmShieldHeldItem } from '@chisel/contracts/proportions'
 import { UAL1_RIG } from '@chisel/contracts/rig'
@@ -345,6 +346,8 @@ function LoadedAvatar({
   }, [rig, skin_, plan.rigId, height, legRatio, buildQuant, shoulderWidth, torsoBulk, waistScale, headScale, limbThickness, armLength, bodyLength, neckScale, handScale, footScale])
 
   // Held items: rigid meshes on the hand sockets of the rig contract (rule M3).
+  const heldMeshesRef = useRef<Mesh[]>([])
+  const drawFingerWorldRef = useRef(new Vector3())
   useLayoutEffect(() => {
     const armFactor = armThicknessFactorFor(selection.body, buildQuant)
     const lowerMass = armFactor * (1 + 0.8 * (limbThickness - 1))
@@ -353,7 +356,12 @@ function LoadedAvatar({
       const bone = hand === 'hand_r' ? rig.handR : rig.handL
       if (!bone) continue
       const socket = UAL1_RIG.heldSockets[hand]
-      const mesh = new Mesh(findStaticMesh(gltfFor(loaded, entry), entry.nodeName).geometry, material)
+      const srcMesh = findStaticMesh(gltfFor(loaded, entry), entry.nodeName)
+      const mesh = new Mesh(srcMesh.geometry, material)
+      if (srcMesh.morphTargetDictionary) {
+        mesh.morphTargetDictionary = { ...srcMesh.morphTargetDictionary }
+        mesh.morphTargetInfluences = srcMesh.morphTargetInfluences?.slice() ?? Object.keys(srcMesh.morphTargetDictionary).map(() => 0)
+      }
       mesh.name = entry.id
       computeHeldSocketPosition(socket.palmOffset, armFactor, limbThickness, mesh.position, handScale)
       mesh.rotation.set(socket.rotationEuler[0], socket.rotationEuler[1], socket.rotationEuler[2], 'XYZ')
@@ -364,7 +372,11 @@ function LoadedAvatar({
       bone.add(mesh)
       added.push(mesh)
     }
-    return () => added.forEach((mesh) => mesh.removeFromParent())
+    heldMeshesRef.current = added
+    return () => {
+      added.forEach((mesh) => mesh.removeFromParent())
+      heldMeshesRef.current = []
+    }
   }, [rig, material, castShadow, plan.heldKey, selection.body, buildQuant, limbThickness, handScale]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Animation: shared clips, one mixer for each avatar.
@@ -410,6 +422,25 @@ function LoadedAvatar({
     [mixer, rig],
   )
 
+  const syncHeldBowStrings = (currentAction: AnimationAction | null) => {
+    if (!heldMeshesRef.current.length) return
+    const clip = currentAction?.getClip()
+    const clipName = clip?.name ?? selection.clip
+    const phase = clip && clip.duration > 0 ? (currentAction!.time / clip.duration) : 0
+    const drawBone = rig.root.getObjectByName('middle_02_r') ?? rig.handR
+    let drawPos: Vector3 | null = null
+    if (drawBone && (clipName === 'Bow_Shoot' || clipName === 'Bow_Draw_Hold')) {
+      rig.root.updateMatrixWorld(true)
+      drawBone.getWorldPosition(drawFingerWorldRef.current)
+      drawPos = drawFingerWorldRef.current
+    }
+    for (const mesh of heldMeshesRef.current) {
+      if (mesh.morphTargetDictionary?.['Draw'] !== undefined) {
+        updateBowStringMorphs(mesh, clipName, phase, drawPos)
+      }
+    }
+  }
+
   const pending = useRef(0)
   useFrame((_, delta) => {
     const current = action.current
@@ -422,6 +453,7 @@ function LoadedAvatar({
       unscaleAnimatedPelvis(rig.pelvis, rig.restPelvis, pelvisScaleRef.current)
       mixer.update(delta)
       scaleAnimatedPelvis(rig.pelvis, rig.restPelvis, proportionsRef.current, plan.rigId, pelvisScaleRef.current)
+      syncHeldBowStrings(current)
       pending.current = 0
       return
     }
@@ -434,10 +466,12 @@ function LoadedAvatar({
       const start = performance.now()
       mixer.update(pending.current)
       scaleAnimatedPelvis(rig.pelvis, rig.restPelvis, proportionsRef.current, plan.rigId, pelvisScaleRef.current)
+      syncHeldBowStrings(current)
       perfSink.mixerMs += performance.now() - start
     } else {
       mixer.update(pending.current)
       scaleAnimatedPelvis(rig.pelvis, rig.restPelvis, proportionsRef.current, plan.rigId, pelvisScaleRef.current)
+      syncHeldBowStrings(current)
     }
     pending.current = 0
   })
@@ -516,7 +550,11 @@ export function PolyProp(props: PolyPropProps) {
 
 function LoadedProp(props: PolyPropProps & { url: string }) {
   const gltf = readGltf(props.url)
-  if (gltf.animations.length > 0) {
+  let hasSkinned = false
+  gltf.scene.traverse((obj) => {
+    if ((obj as SkinnedMesh).isSkinnedMesh) hasSkinned = true
+  })
+  if (gltf.animations.length > 0 || hasSkinned) {
     return <LoadedAnimatedProp {...props} gltf={gltf} />
   }
   return <LoadedStaticProp {...props} gltf={gltf} />

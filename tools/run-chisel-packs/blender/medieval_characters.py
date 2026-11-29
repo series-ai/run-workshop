@@ -7,6 +7,7 @@ RUN Chisel UAL1 joint, clearance, and per-slot triangle ceiling:
 """
 
 import math
+import numpy as np
 from mathutils import Matrix
 import polykit as pk
 from polykit import X, Y, Z, V
@@ -686,24 +687,76 @@ def held_wizard_staff(part):
     part.lathe([(0.004, 0.79), (0.046, 0.88), (0.004, 0.98)], 5, 'eye', cap_start=True, cap_end=True, ao=0.22)
 
 
-def held_recurve_bow(part):
-    """Forest Ranger recurve wooden hunting bow held in hand_l with taut string."""
-    # Grip at (0, 0, 0); limbs arch cleanly away in +Z so bow & string clear the forearm!
+# Exact bow-local draw-finger contact (`middle_02_r`) in `Bow_Shoot` / `Bow_Draw_Hold` hold pose
+# when `held_recurve_bow` is attached to `hand_l` via `UAL1_RIG.heldSockets.hand_l`.
+BOW_REST_NOCK_LOCAL = (0.0, 0.0, -0.055)
+BOW_DRAW_NOCK_LOCAL = (-0.0484, 0.0257, -0.5393)
+
+
+def _recurve_bow_geometry(part, nock_pos, limb_flex=0.0):
+    """Build recurve bow + 2-segment taut string with a movable center nock point."""
+    # Grip at (0, 0, 0); limbs arch cleanly away in +Z and subtly flex back toward the archer when drawn!
     path = [
-        V(0, -0.52, -0.055),
-        V(0, -0.34, 0.095),
+        V(0, -0.52 + 0.015 * limb_flex, -0.055 - 0.036 * limb_flex),
+        V(0, -0.34, 0.095 - 0.012 * limb_flex),
         V(0, -0.12, 0.036),
         V(0, 0.0, 0.0),
         V(0, 0.12, 0.036),
-        V(0, 0.34, 0.095),
-        V(0, 0.52, -0.055),
+        V(0, 0.34, 0.095 - 0.012 * limb_flex),
+        V(0, 0.52 - 0.015 * limb_flex, -0.055 - 0.036 * limb_flex),
     ]
     radii = [0.009, 0.016, 0.020, 0.022, 0.020, 0.016, 0.009]
     part.tube(path, radii, 5, 'secondary', up=X,
               band_regions=['accent', 'secondary', 'primary', 'primary', 'secondary', 'accent'],
               cap_start=True, cap_end=True, ao=0.04)
-    # Taut bowstring spanning nock-to-nock cleanly clear of the grip.
-    part.prism(V(0, -0.51, -0.055), V(0, 0.51, -0.055), 0.004, 0.004, 4, 'metal', up=X, ao=0.08)
+    # 2-segment taut bowstring spanning lower nock -> movable center nock -> upper nock.
+    bot_nock = V(0, -0.51 + 0.015 * limb_flex, -0.055 - 0.036 * limb_flex)
+    top_nock = V(0, 0.51 - 0.015 * limb_flex, -0.055 - 0.036 * limb_flex)
+    part.tube([bot_nock, V(*nock_pos), top_nock], [0.004, 0.0055, 0.004], 4, 'metal', up=X,
+              band_regions=['metal', 'metal'], cap_start=True, cap_end=True, ao=0.08)
+
+
+def held_recurve_bow(part):
+    """Forest Ranger recurve wooden hunting bow held in hand_l with movable center-nock bowstring."""
+    _recurve_bow_geometry(part, BOW_REST_NOCK_LOCAL, limb_flex=0.0)
+
+
+def finalize_held_recurve_bow(part):
+    """Attach `Draw`, `NockX`, `NockY`, `NockZ` morph targets & `Bow_Draw_Hold`/`Bow_Shoot` clips."""
+    draw_part = pk.Part('held_recurve_bow')
+    _recurve_bow_geometry(draw_part, BOW_DRAW_NOCK_LOCAL, limb_flex=1.0)
+    mesh = part.to_mesh(variants={'Draw': draw_part})
+    # Identify the center nock ring vertices (near BOW_REST_NOCK_LOCAL) for pure rigid 3-axis tracking!
+    pos = mesh.positions
+    rx, ry, rz = BOW_REST_NOCK_LOCAL
+    dist_to_nock = np.sqrt((pos[:, 0] - rx) ** 2 + (pos[:, 1] - ry) ** 2 + (pos[:, 2] - rz) ** 2)
+    nock_mask = dist_to_nock < 0.015
+    assert int(nock_mask.sum()) >= 4, f'held_recurve_bow expected >=4 nock vertices, found {int(nock_mask.sum())}'
+    for axis_idx, morph_name in enumerate(('NockX', 'NockY', 'NockZ')):
+        delta = np.zeros_like(pos, dtype=np.float32)
+        delta[nock_mask, axis_idx] = 1.0
+        mesh.morphs[morph_name] = delta
+
+    # Embedded glTF morph-weight animations synced to core-rig `Bow_Draw_Hold` (1.60 s) & `Bow_Shoot` (1.10 s)
+    hold_times = [0.0, 0.8, 1.6]
+    hold_weights = [[1.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0]]
+    shoot_dur = 1.1
+    shoot_keyframes = [
+        (0.00, 1.00),
+        (0.18, 1.00),
+        (0.25, 0.00),
+        (0.30, -0.06),
+        (0.36, 0.025),
+        (0.42, 0.00),
+        (0.84, 0.00),
+        (1.00, 1.00),
+    ]
+    shoot_times = [u * shoot_dur for u, _ in shoot_keyframes]
+    shoot_weights = [[w, 0.0, 0.0, 0.0] for _, w in shoot_keyframes]
+    return mesh, [
+        ('Bow_Draw_Hold', hold_times, hold_weights),
+        ('Bow_Shoot', shoot_times, shoot_weights),
+    ]
 
 
 def held_tankard(part):

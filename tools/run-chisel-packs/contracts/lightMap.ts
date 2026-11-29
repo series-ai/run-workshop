@@ -77,7 +77,7 @@ export const lightMapSchema = z.strictObject({
    * halos tint the light and do not wash out a sunlit scene. A night pack keeps it near 1.
    */
   gain: z.strictObject({ halo: z.number().positive().max(2), emissive: z.number().positive().max(2) }),
-  props: z.record(z.string().regex(/^prop_[a-z0-9_]+$/), lightEntrySchema),
+  props: z.record(z.string().regex(/^(?:prop|dest)_[a-z0-9_]+$/), lightEntrySchema),
 })
 export type LightMap = z.infer<typeof lightMapSchema>
 

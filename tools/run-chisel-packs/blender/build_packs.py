@@ -27,6 +27,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 import polykit as pk  # noqa: E402
 from build_core import HUMAN_HEIGHT_MULTIPLIER  # noqa: E402
 import medieval_characters as mc  # noqa: E402
+import medieval_shooter_gear as msg  # noqa: E402
 import ww2_characters as wc  # noqa: E402
 import sim_characters as sc  # noqa: E402
 import cyberpunk_characters as cc  # noqa: E402
@@ -1640,7 +1641,7 @@ PACK_TABLE = {
             *mc.MEDIEVAL_EXTRA_PARTS,
         ],
         'held': [(held_broadsword, 'Broadsword', 'hand_r'), (held_heater_shield, 'Heater Shield', 'hand_l'),
-                 (held_torch, 'Torch', 'hand_l'), *mc.MEDIEVAL_EXTRA_HELD],
+                 (held_torch, 'Torch', 'hand_l'), *mc.MEDIEVAL_EXTRA_HELD, *msg.MEDIEVAL_SHOOTER_HELD],
         'props': [(prop_barrel, 'Oak Barrel'), (prop_crate, 'Supply Crate'), (prop_weapon_rack, 'Weapon Rack'),
                   (prop_war_banner, 'War Banner')],
         'presets': [
@@ -1679,6 +1680,7 @@ PACK_TABLE = {
                    right='held_smith_hammer', height=1.02, legRatio=0.92, shoulderWidth=1.18, torsoBulk=1.12,
                    limbThickness=1.10, build=0.25, faceJaw=0.70, faceNose=0.35, faceBrow=-0.30, faceSmile=0.20),
             *mc.medieval_extra_presets(preset),
+            *msg.medieval_faction_presets(preset),
         ],
     },
     'ww2': {
@@ -1880,9 +1882,13 @@ def build_pack(pack, table, core, solver, stage):
     for build, label, hand in (*table['held'], *COLLECTIBLES_BY_PACK[pack].COLLECTIBLE_HELD):
         part = pk.Part(build.__name__)
         build(part)
-        mesh = part.to_mesh()
+        morph_clips = None
+        if build.__name__ == 'held_recurve_bow':
+            mesh, morph_clips = mc.finalize_held_recurve_bow(part)
+        else:
+            mesh = part.to_mesh()
         path = f'held/{mesh.name}.glb'
-        held.append(pk.held_entry(mesh, pack, label, hand, path, pk.write_static_glb(characters / path, mesh)))
+        held.append(pk.held_entry(mesh, pack, label, hand, path, pk.write_static_glb(characters / path, mesh, morph_clips=morph_clips)))
 
     props = []
     for build, label in table['props']:
