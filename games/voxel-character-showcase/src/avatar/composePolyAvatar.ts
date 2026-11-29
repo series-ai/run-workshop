@@ -138,7 +138,7 @@ export function assetRefFor(pack: LevelPackKey, leaf: 'characters' | 'world', re
 
 export function createDefaultSelection(
   index: PolyPartIndex,
-  context: 'heist' | 'industrial' | 'security' | 'creatures' | 'fantasy' = 'heist',
+  context: 'heist' | 'industrial' | 'security' | 'creatures' | 'fantasy' | 'apocalypse' = 'heist',
 ): PolyAvatarSelection {
   const firstOf = (slot: AvatarSlot, prefix?: string, rigId: RigId = 'ual1') => {
     const list = (index.partsBySlot.get(slot) ?? []).filter((p) => p.rigId === rigId)
@@ -148,7 +148,7 @@ export function createDefaultSelection(
   return {
     rigId: 'ual1',
     body: firstOf('body', context === 'creatures' ? 'creatures' : undefined) ?? 'body_athletic',
-    head: firstOf('head') ?? 'head_rugged_hero',
+    head: firstOf('head', context === 'apocalypse' ? 'apocalypse' : undefined) ?? 'head_rugged_hero',
     hair: firstOf('hair'),
     torso: firstOf('torso', context) ?? 'torso_heist_tee',
     legs: firstOf('legs', context) ?? 'legs_heist_holster_jeans',
@@ -165,7 +165,9 @@ export function createDefaultSelection(
             ? 'Idle_Torch_Loop'
             : context === 'fantasy'
               ? 'Sword_Idle'
-              : 'Walk_Loop',
+              : context === 'apocalypse'
+                ? 'Ranged_2H_Aiming'
+                : 'Walk_Loop',
     palette: { ...CONTEXT_DEFAULT_PALETTES[context] },
     // The creatures context starts on the sculpted Scrap Bot. The other contexts start on a voxel human.
     proportions: { ...(context === 'creatures' ? PROPORTION_DEFAULTS : HUMANOID_PROPORTION_DEFAULTS) },

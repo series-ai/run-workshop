@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import { levelPropEntrySchema, type LevelPropEntry, type PackCatalog } from './catalog'
-import { BOARD_PACK_KEYS, type LevelPackKey } from './levelPacks'
+import { BOARD_PACK_KEYS, ORIGINAL_LEVEL_PACK_KEYS, type LevelPackKey, type OriginalLevelPackKey } from './levelPacks'
 import { paletteColorsSchema } from './palette'
-import { VOXCHAR_PACK_KEYS, type VoxCharPackKey } from './packs'
+import { type VoxCharPackKey } from './packs'
 
 const position = z.tuple([z.number(), z.number(), z.number()])
 const hexColor = z.string().regex(/^#[0-9a-f]{6}$/i)
@@ -43,9 +43,9 @@ const layout = z.object({
   })).min(1),
 })
 
-export const levelKitsSchema = z.record(z.enum(VOXCHAR_PACK_KEYS), layout)
+export const levelKitsSchema = z.record(z.enum(ORIGINAL_LEVEL_PACK_KEYS as [OriginalLevelPackKey, ...OriginalLevelPackKey[]]), layout)
 export type LevelKits = z.infer<typeof levelKitsSchema>
-type LevelKit = LevelKits[VoxCharPackKey]
+type LevelKit = LevelKits[OriginalLevelPackKey]
 export const boardKitsSchema = z.record(z.enum(BOARD_PACK_KEYS), z.object({
   layout,
   palette: paletteColorsSchema,
@@ -64,9 +64,9 @@ export function withLevelProps(catalog: PackCatalog, levelKitProps: PackCatalog[
   return { ...catalog, levelKitProps }
 }
 
-export function resolveLevelKits(kits: LevelKits, catalogs: readonly PackCatalog[]): ReadonlyMap<VoxCharPackKey, ResolvedLevelKit> {
-  const resolved = new Map<VoxCharPackKey, ResolvedLevelKit>()
-  for (const pack of VOXCHAR_PACK_KEYS) {
+export function resolveLevelKits(kits: LevelKits, catalogs: readonly PackCatalog[]): ReadonlyMap<OriginalLevelPackKey, ResolvedLevelKit> {
+  const resolved = new Map<OriginalLevelPackKey, ResolvedLevelKit>()
+  for (const pack of ORIGINAL_LEVEL_PACK_KEYS) {
     const props = catalogs.find((catalog) => catalog.pack === pack)?.levelKitProps ?? []
     resolved.set(pack, resolveLevelKit(pack, kits[pack], props))
   }

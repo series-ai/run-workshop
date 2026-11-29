@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { levelPropEntrySchema, type PackCatalog } from './catalog'
 import { resolveLevelKits, levelKitsSchema, withLevelProps, type LevelKits } from './levelKits'
-import { VOXCHAR_PACK_KEYS } from './packs'
+import { ORIGINAL_LEVEL_PACK_KEYS } from './levelPacks'
 import { levelFinishesSchema } from './levelFinishes'
 import finishes from './data/level-finishes.json'
 
 function fixture() {
-  const catalogs: PackCatalog[] = VOXCHAR_PACK_KEYS.map((pack) => ({
+  const catalogs: PackCatalog[] = ORIGINAL_LEVEL_PACK_KEYS.map((pack) => ({
     version: 1,
     pack,
     label: pack,

@@ -21,6 +21,7 @@ import {
 } from '@voxchar/contracts/catalog'
 import { RIG_IDS, RIG_SPECS, type RigId } from '@voxchar/contracts/rig'
 import { PolyAvatar, type PolyAvatarStats } from '../avatar/PolyAvatar'
+import { copyTextToClipboard, downloadAvatarConfigJson, serializeAvatarConfigJson } from '../avatar/avatarConfigJson'
 import {
   CLIP_REVIEW_CATALOG,
   UAL1_REVIEW_CATEGORIES,
@@ -379,6 +380,25 @@ export function AnimationReviewerTab({ catalogs, index }: { catalogs: PackCatalo
 
   const heldRightItems = useMemo(() => [...index.heldById.values()].filter((h) => h.hand === 'hand_r'), [index])
   const heldLeftItems = useMemo(() => [...index.heldById.values()].filter((h) => h.hand === 'hand_l'), [index])
+  const [avatarCopied, setAvatarCopied] = useState(false)
+
+  const exportAvatarJsonText = () =>
+    serializeAvatarConfigJson(effectiveSelection, index, {
+      presetId: physique === 'preset' && heldRightOverride === 'auto' && heldLeftOverride === 'auto' ? (activePreset?.id ?? null) : null,
+      holdPhase: paused ? progress.phase : null,
+    })
+
+  const copyAvatarJson = async () => {
+    const ok = await copyTextToClipboard(exportAvatarJsonText())
+    if (ok) {
+      setAvatarCopied(true)
+      window.setTimeout(() => setAvatarCopied(false), 1800)
+    }
+  }
+
+  const downloadAvatarJson = () => {
+    downloadAvatarConfigJson(exportAvatarJsonText(), `${activePreset?.id ?? rigId}-${activeClipSpec.name}`)
+  }
 
   const selectRig = useCallback(
     (nextRig: RigId) => {
@@ -950,6 +970,20 @@ export function AnimationReviewerTab({ catalogs, index }: { catalogs: PackCatalo
                 onClick={() => setShowSkeleton((s) => !s)}
               >
                 Skeleton: {showSkeleton ? 'On' : 'Off'}
+              </button>
+              <button
+                className={`pill-btn ${avatarCopied ? 'active' : ''}`}
+                title="Copy current avatar + pose as run-cubix-avatar/v1 JSON"
+                onClick={() => void copyAvatarJson()}
+              >
+                {avatarCopied ? 'Copied!' : 'Copy Avatar JSON'}
+              </button>
+              <button
+                className="pill-btn"
+                title="Download current avatar + pose as .cubix-avatar.json"
+                onClick={downloadAvatarJson}
+              >
+                Download JSON
               </button>
               {viewMode === 'wall' && (
                 <button className="pill-btn" onClick={() => setPaused((p) => !p)}>

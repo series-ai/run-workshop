@@ -6,8 +6,15 @@ import { ZodError } from 'zod'
 import type { LevelPropEntry } from '@voxchar/contracts/catalog'
 import { BUDGETS } from '@voxchar/contracts/budgets'
 import { boardKitsSchema, levelKitsSchema, resolveLevelKit, resolveLevelKits, type ResolvedLevelKit } from '@voxchar/contracts/levelKits'
-import { VOXCHAR_PACK_KEYS, type VoxCharPackKey } from '@voxchar/contracts/packs'
-import { BOARD_PACK_KEYS, isCharacterPack, LEVEL_PACK_KEYS, type LevelPackKey } from '@voxchar/contracts/levelPacks'
+import { VOXCHAR_PACK_KEYS } from '@voxchar/contracts/packs'
+import {
+  BOARD_PACK_KEYS,
+  isBoardPack,
+  isOriginalLevelPack,
+  LEVEL_PACK_KEYS,
+  type LevelPackKey,
+  type OriginalLevelPackKey,
+} from '@voxchar/contracts/levelPacks'
 import type { PaletteColors } from '@voxchar/contracts/palette'
 import { PolyProp } from '../avatar/PolyAvatar'
 import type { PolyPartIndex } from '../avatar/composePolyAvatar'
@@ -51,7 +58,7 @@ type LevelLight = {
   fixtures: [position: [number, number, number], color: string][]
 }
 
-const LEVEL_LIGHTS: Record<VoxCharPackKey, LevelLight> = {
+const LEVEL_LIGHTS: Record<OriginalLevelPackKey, LevelLight> = {
   core: {
     zenith: '#6f8eaa', horizon: '#d5d4c2', sun: [-2.1, 2.2, 1.8, '#ffe6bc'],
     fixtures: [[[-6, 2.35, -3.55], '#ffce8a'], [[3.6, 2.7, -5.8], '#b7d6ff']],
@@ -86,8 +93,8 @@ function LevelEnvironment({ pack, reach, eyeLevel, fixtures, environment, viewpo
   environment: ResolvedLevelKit['environment']
   viewpoint?: Viewpoint
 }) {
-  const standalone = !isCharacterPack(pack)
-  const legacy = LEVEL_LIGHTS[isCharacterPack(pack) ? pack : 'core']
+  const standalone = isBoardPack(pack)
+  const legacy = LEVEL_LIGHTS[isOriginalLevelPack(pack) ? pack : 'core']
   const { zenith, horizon } = environment ?? legacy
   const defaultFixtures = legacy.fixtures
   const allFixtures = fixtures ?? defaultFixtures.map(([position, color]) => ({ position, color, intensity: 8, distance: 4.5 }))
@@ -288,7 +295,7 @@ function KitModels({ pack, palette, layout, subject, motion, lightsOn, eyeLevel,
     const base = createPolyMaterial(palette, 'level', optimized)
     const overrides = new Map<string, MeshStandardMaterial>()
     const models = subject ? [subject] : groups.map(({ item }) => item)
-    const { zenith, horizon } = layout?.environment ?? LEVEL_LIGHTS[isCharacterPack(pack) ? pack : 'core']
+    const { zenith, horizon } = layout?.environment ?? LEVEL_LIGHTS[isOriginalLevelPack(pack) ? pack : 'core']
     for (const item of models) {
       if (item.palette || item.surface) {
         const surface = item.surface === 'water' ? { water: { zenith, horizon, reflection } } : item.surface ?? 'level'
@@ -342,9 +349,9 @@ export function LevelKitsTab({ bundle, index }: { bundle: PolyCatalogBundle; ind
   const [viewIndex, setViewIndex] = useState(0)
   const [renderer, setRenderer] = useState<'mesh' | 'voxel'>('mesh')
   const [optimized, setOptimized] = useState(false)
-  const board = state.kind === 'ready' && !isCharacterPack(pack) ? state.boards[pack] : undefined
-  const palette = board?.palette ?? PALETTES[isCharacterPack(pack) ? pack : 'core']
-  const props = isCharacterPack(pack) ? bundle.packs[pack].levelKitProps : board?.props
+  const board = state.kind === 'ready' && isBoardPack(pack) ? state.boards[pack] : undefined
+  const palette = board?.palette ?? PALETTES[isOriginalLevelPack(pack) ? pack : 'core']
+  const props = isOriginalLevelPack(pack) ? bundle.packs[pack].levelKitProps : board?.props
   const items = useMemo(() => new Map(props?.map((prop) => [prop.id, prop])), [props])
   const subject = items.get(selected)
   const sceneKey = `${pack}:${selected}`
@@ -475,7 +482,7 @@ export function LevelKitsTab({ bundle, index }: { bundle: PolyCatalogBundle; ind
                   lightsOn={lightsOn} eyeLevel={eyeLevel} renderer={renderer} optimized={!subject && optimized} />
               </Suspense>
               <Suspense fallback={null}>
-                {!subject && isCharacterPack(pack) && <LevelWorkstations pack={pack} stop={viewStop?.label} bundle={bundle} index={index} />}
+                {!subject && isOriginalLevelPack(pack) && <LevelWorkstations pack={pack} stop={viewStop?.label} bundle={bundle} index={index} />}
               </Suspense>
             </Canvas>
           </div>

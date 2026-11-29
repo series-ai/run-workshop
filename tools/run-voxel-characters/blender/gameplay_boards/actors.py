@@ -87,6 +87,12 @@ def actors_for(key):
                                       {'skin': '#79916f', 'hair': '#3f453c', 'primary': '#51594d', 'secondary': '#4b544c'}),
             'field_medic': Actor('Quarantine medic', 'civilian', 'human', 'respirator',
                                  {'skin': '#9f7155', 'hair': '#514336', 'primary': '#7e8e7d', 'secondary': '#4d6261'}),
+            'wasteland_raider': Actor('Wasteland raider', 'worker', 'human', 'rag',
+                                      {'skin': '#b88262', 'hair': '#3c2c22', 'primary': '#94583c', 'secondary': '#4d4842'}),
+            'hazmat_tech': Actor('Biohazard technician', 'medic', 'human', 'respirator',
+                                 {'skin': '#c69374', 'hair': '#3a3028', 'primary': '#c99f38', 'secondary': '#444c50'}),
+            'riot_trooper': Actor('Quarantine riot trooper', 'guard', 'human', 'helmet',
+                                  {'skin': '#a8785a', 'hair': '#2f2c28', 'primary': '#4d606c', 'secondary': '#3f4850'}),
         }
     if key == 'medieval':
         return {

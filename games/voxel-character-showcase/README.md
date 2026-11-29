@@ -1,6 +1,6 @@
 # RUN Cubix Showcase
 
-Interactive 3D showcase for the **canonical orthogonal voxel character & context system** (`tools/run-voxel-characters`), built on one shared **53-joint Quaternius UAL1 CC0 skeleton** (`43` animation clips) plus **23-joint Quadruped**, **28-joint Arachnid**, and external creature rigs across **Heist**, **Industrial**, **Security**, **Creatures**, and **Fantasy** contexts, engineered for **120 Hz on Samsung Galaxy S23 Ultra** and `jam-ready-assets` distribution.
+Interactive 3D showcase for the **canonical orthogonal voxel character & context system** (`tools/run-voxel-characters`), built on one shared **53-joint Quaternius UAL1 CC0 skeleton** (`96` animation clips) plus **23-joint Quadruped**, **28-joint Arachnid**, and external creature rigs across **Heist**, **Industrial**, **Security**, **Creatures**, **Fantasy**, and **Apocalypse** contexts, with portable `run-cubix-avatar/v1` JSON export/import, engineered for **120 Hz on Samsung Galaxy S23 Ultra** and `jam-ready-assets` distribution.
 
 Production app: https://w.run/panysaurusrex/run-cubix
 
@@ -29,10 +29,10 @@ Other scripts: `npm run build:local`, `npm run preview` (port `4195`), `npm run 
 ## Tabs
 
 - **Art Direction & Spec** — System summary, canonical voxel grammar (`5 cm` body / `2.5 cm` headwear lattice, 3×5×4 faces in a 5×7 head envelope, C-claw hands, baked crevice AO + `TEXCOORD_1` mottling), S23 Ultra 120 Hz budgets, and `jam-ready-assets` leaf mapping.
-- **Parametric Voxel Lab** — Mix & match body builds (`body_slim`, `body_athletic`, `body_heavy`, `body_orc_*`, `body_troll_*`, `body_scrap_bot`, `body_dire_wolf`, `body_giant_spider`, and 7 animal mounts/pets), sculpted voxel heads, hair, stepped 1-voxel outfits, hats, backpacks, and held weapons/tools/shields; tune parametric skeletal proportions and 10 semantic UV shader palette regions live; play all 43 UAL1 / creature clips.
-- **Animation Reviewer** — Inspect any preset or custom rig across all clips with ragdoll collider overlays and bounds readouts.
-- **Context Stage (Heist · Industrial · Security · Creatures · Fantasy)** — Side-by-side themed dioramas sharing the exact same rig, dual-UV shader, and blob-shadow policy.
-- **Level Kits** — Explore the six Cubix layouts. Select **Mesh** for the published
+- **Parametric Voxel Lab** — Mix & match body builds (`body_slim`, `body_athletic`, `body_heavy`, `body_orc_*`, `body_troll_*`, `body_scrap_bot`, `body_dire_wolf`, `body_giant_spider`, and 12 creature/animal rigs), sculpted voxel heads, hair, stepped 1-voxel outfits, hats, backpacks, and held weapons/tools/shields across 58 presets; tune all 12 UAL1 parametric skeletal proportions (including Neck Width, Hand Size, Foot Size) and 10 semantic UV shader palette regions live; play all 96 UAL1 / creature clips; and copy, download, or apply `run-cubix-avatar/v1` JSON configs.
+- **Animation Reviewer** — Inspect any preset or custom rig across all clips with ragdoll collider overlays, bounds readouts, and one-click `run-cubix-avatar/v1` JSON export.
+- **Context Stage (Heist · Industrial · Security · Creatures · Fantasy · Apocalypse)** — Side-by-side themed dioramas sharing the exact same rig, dual-UV shader, and blob-shadow policy.
+- **Level Kits** — Explore all ten Cubix level kits and gameplay boards (including the expanded 223-prop *Last Light* post-apocalypse board). Select **Mesh** for the published
   GLBs or **Voxel** to build the static level from its published cell data.
   Both use the same camera, palette, and lights. Prop inspection still loads
   the GLB. Select **Optimized rendering** to cache static shadows and reduce

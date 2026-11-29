@@ -31,7 +31,7 @@ from vehicle_surfaces import apply_vehicle_wear
 FACTORIES = {'caverns': caverns.make_board, 'apocalypse': apocalypse.make_board, 'ww2': ww2.make_board,
              'medieval': medieval.make_board}
 THEMES = vk.load_json('board-themes.json')
-ORIGINAL_THEMES = {key: spec['worldTheme'] for key, spec in vk.PACKS.items() if spec['hasWorldLeaf']}
+ORIGINAL_THEMES = {key: spec['worldTheme'] for key, spec in vk.PACKS.items() if spec['hasWorldLeaf'] and key not in THEMES}
 README = Path(__file__).resolve().parents[1] / 'docs/gameplay-boards.md'
 LICENSE = Path(__file__).resolve().parents[3] / 'LICENSE.md'
 SOURCE = 'https://github.com/series-ai/run-workshop/tree/main/tools/run-voxel-characters'
