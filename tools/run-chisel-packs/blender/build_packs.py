@@ -1882,9 +1882,13 @@ def build_pack(pack, table, core, solver, stage):
     for build, label, hand in (*table['held'], *COLLECTIBLES_BY_PACK[pack].COLLECTIBLE_HELD):
         part = pk.Part(build.__name__)
         build(part)
-        mesh = part.to_mesh()
+        morph_clips = None
+        if build.__name__ == 'held_recurve_bow':
+            mesh, morph_clips = mc.finalize_held_recurve_bow(part)
+        else:
+            mesh = part.to_mesh()
         path = f'held/{mesh.name}.glb'
-        held.append(pk.held_entry(mesh, pack, label, hand, path, pk.write_static_glb(characters / path, mesh)))
+        held.append(pk.held_entry(mesh, pack, label, hand, path, pk.write_static_glb(characters / path, mesh, morph_clips=morph_clips)))
 
     props = []
     for build, label in table['props']:

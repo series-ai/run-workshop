@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { AnimationMixer, Euler, Matrix4, Mesh, Quaternion, SkinnedMesh, Vector3, type Object3D } from 'three'
+import { AnimationMixer, Euler, Matrix4, Mesh, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three'
 import { z } from 'zod'
 import { BUDGETS, propTierForBounds } from '../contracts/budgets'
 import { buildManifestSchema, type AvatarPartEntry, type AvatarProportions, type CharacterPreset, type HeldItemEntry, type PackCatalog, type WorldPropEntry } from '../contracts/catalog'
@@ -2370,28 +2370,56 @@ function assertDestructibleProp(glb: ParsedGlb, prop: WorldPropEntry, leafDir: s
     list.push([[p0[0]!, p0[1]!, p0[2]!], [p1[0]!, p1[1]!, p1[2]!], [p2[0]!, p2[1]!, p2[2]!]])
   }
 
+  // Exact Ericson §5.1.5 7-region closest-point-on-triangle (face, 3 edges, 3 vertices)
   const pointToTriSq = (p: [number, number, number], [a, b, c]: Tri3): number => {
     const abx = b[0] - a[0], aby = b[1] - a[1], abz = b[2] - a[2]
     const acx = c[0] - a[0], acy = c[1] - a[1], acz = c[2] - a[2]
     const apx = p[0] - a[0], apy = p[1] - a[1], apz = p[2] - a[2]
-    const abab = abx * abx + aby * aby + abz * abz
-    const abac = abx * acx + aby * acy + abz * acz
-    const acac = acx * acx + acy * acy + acz * acz
     const d1 = abx * apx + aby * apy + abz * apz
     const d2 = acx * apx + acy * apy + acz * apz
-    const denom = abab * acac - abac * abac
-    let s = denom > 1e-12 ? (acac * d1 - abac * d2) / denom : 0
-    let t = denom > 1e-12 ? (abab * d2 - abac * d1) / denom : 0
-    s = Math.max(0, Math.min(1, s))
-    t = Math.max(0, Math.min(1, t))
-    if (s + t > 1) {
-      const sn = Math.max(0, Math.min(1, 0.5 * (1 + s - t)))
-      s = sn
-      t = 1 - sn
+    let cx: number, cy: number, cz: number
+    if (d1 <= 0 && d2 <= 0) {
+      cx = a[0]; cy = a[1]; cz = a[2]
+    } else {
+      const bpx = p[0] - b[0], bpy = p[1] - b[1], bpz = p[2] - b[2]
+      const d3 = abx * bpx + aby * bpy + abz * bpz
+      const d4 = acx * bpx + acy * bpy + acz * bpz
+      if (d3 >= 0 && d4 <= d3) {
+        cx = b[0]; cy = b[1]; cz = b[2]
+      } else {
+        const vc = d1 * d4 - d3 * d2
+        if (vc <= 0 && d1 >= 0 && d3 <= 0) {
+          const v = d1 / (d1 - d3)
+          cx = a[0] + v * abx; cy = a[1] + v * aby; cz = a[2] + v * abz
+        } else {
+          const cpx = p[0] - c[0], cpy = p[1] - c[1], cpz = p[2] - c[2]
+          const d5 = abx * cpx + aby * cpy + abz * cpz
+          const d6 = acx * cpx + acy * cpy + acz * cpz
+          if (d6 >= 0 && d5 <= d6) {
+            cx = c[0]; cy = c[1]; cz = c[2]
+          } else {
+            const vb = d5 * d2 - d1 * d6
+            if (vb <= 0 && d2 >= 0 && d6 <= 0) {
+              const w = d2 / (d2 - d6)
+              cx = a[0] + w * acx; cy = a[1] + w * acy; cz = a[2] + w * acz
+            } else {
+              const va = d3 * d6 - d5 * d4
+              if (va <= 0 && (d4 - d3) >= 0 && (d5 - d6) >= 0) {
+                const w = (d4 - d3) / ((d4 - d3) + (d5 - d6))
+                cx = b[0] + w * (c[0] - b[0]); cy = b[1] + w * (c[1] - b[1]); cz = b[2] + w * (c[2] - b[2])
+              } else {
+                const denom = 1 / (va + vb + vc)
+                const v = vb * denom
+                const w = vc * denom
+                cx = a[0] + abx * v + acx * w
+                cy = a[1] + aby * v + acy * w
+                cz = a[2] + abz * v + acz * w
+              }
+            }
+          }
+        }
+      }
     }
-    const cx = a[0] + s * abx + t * acx
-    const cy = a[1] + s * aby + t * acy
-    const cz = a[2] + s * abz + t * acz
     const dx = p[0] - cx, dy = p[1] - cy, dz = p[2] - cz
     return dx * dx + dy * dy + dz * dz
   }
@@ -2447,6 +2475,8 @@ interface RiggedSiegeChannelCheck {
   readonly joint: string
   readonly path: 'rotation' | 'translation' | 'scale'
   readonly minFinalAngleRad?: number
+  /** Expected world direction of local +Y (upright panel) after final Open rotation. */
+  readonly expectedFinalUpDir?: readonly [number, number, number]
   readonly requireScaleHide?: boolean
 }
 
@@ -2574,7 +2604,7 @@ const RIGGED_SIEGE_CONTRACTS: Readonly<Record<string, RiggedSiegeContract>> = {
         { joint: 'wheel_rl', path: 'rotation' },
         { joint: 'wheel_rr', path: 'rotation' },
       ],
-      Open: [{ joint: 'tailgate', path: 'rotation', minFinalAngleRad: 1.40 }],
+      Open: [{ joint: 'tailgate', path: 'rotation', minFinalAngleRad: 1.40, expectedFinalUpDir: [0, 0, -1] }],
     },
   },
   prop_siege_tower_rigged: {
@@ -2592,7 +2622,7 @@ const RIGGED_SIEGE_CONTRACTS: Readonly<Record<string, RiggedSiegeContract>> = {
     clips: {
       Idle: [{ joint: 'banner_flag', path: 'rotation' }],
       Open: [
-        { joint: 'boarding_ramp', path: 'rotation', minFinalAngleRad: 1.50 },
+        { joint: 'boarding_ramp', path: 'rotation', minFinalAngleRad: 1.50, expectedFinalUpDir: [0, 0, 1] },
         { joint: 'banner_flag', path: 'rotation' },
       ],
       Drive: [
@@ -2642,7 +2672,8 @@ function assertRiggedSiegeProp(glb: ParsedGlb, prop: WorldPropEntry): void {
     if (!anim) {
       throw new Error(`Rigged siege prop "${prop.id}" missing required clip "${clipName}"`)
     }
-    const channelsByKey = new Map<string, number[][]>()
+    const channelsByKey = new Map<string, { times: number[]; vals: number[][] }>()
+    const rawChannels: { node: number; path: string; times: number[]; vals: number[][] }[] = []
     for (const ch of anim.channels ?? []) {
       const targetNode = ch.target.node
       if (targetNode === undefined) continue
@@ -2650,26 +2681,89 @@ function assertRiggedSiegeProp(glb: ParsedGlb, prop: WorldPropEntry): void {
       if (!jName) continue
       const sampler = anim.samplers?.[ch.sampler]
       if (!sampler) continue
+      const times = readAccessor(glb, sampler.input).map((r) => r[0]!)
       const vals = readAccessor(glb, sampler.output)
-      channelsByKey.set(`${jName}:${ch.target.path}`, vals)
+      channelsByKey.set(`${jName}:${ch.target.path}`, { times, vals })
+      rawChannels.push({ node: targetNode, path: ch.target.path, times, vals })
     }
 
-    // Verify wheel hubs never bounce vertically in Drive
-    if (clipName === 'Drive' && spec.groundedWheels) {
+    // Evaluate full world hierarchy across playback timestamps for grounded wheel hubs & ramp direction
+    const clipDuration = Math.max(0, ...rawChannels.map((c) => c.times[c.times.length - 1] ?? 0))
+    const evalWorldPose = (t: number): Object3D[] => {
+      const objs = nodes.map((n) => {
+        const o = new Object3D()
+        if (n.translation) o.position.fromArray(n.translation)
+        if (n.rotation) o.quaternion.fromArray(n.rotation)
+        if (n.scale) o.scale.fromArray(n.scale)
+        return o
+      })
+      for (let i = 0; i < nodes.length; i++) {
+        for (const c of nodes[i]?.children ?? []) objs[i]!.add(objs[c]!)
+      }
+      const rootObj = new Object3D()
+      for (let i = 0; i < nodes.length; i++) if (!parentOf.has(i)) rootObj.add(objs[i]!)
+      for (const ch of rawChannels) {
+        if (ch.times.length === 0) continue
+        let idx = 0
+        while (idx + 1 < ch.times.length && ch.times[idx + 1]! < t) idx++
+        const t0 = ch.times[idx]!
+        const t1 = ch.times[Math.min(idx + 1, ch.times.length - 1)]!
+        const alpha = t1 > t0 ? Math.max(0, Math.min(1, (t - t0) / (t1 - t0))) : 0
+        const v0 = ch.vals[idx]!
+        const v1 = ch.vals[Math.min(idx + 1, ch.vals.length - 1)]!
+        const obj = objs[ch.node]!
+        if (ch.path === 'translation') {
+          obj.position.set(
+            v0[0]! + alpha * (v1[0]! - v0[0]!),
+            v0[1]! + alpha * (v1[1]! - v0[1]!),
+            v0[2]! + alpha * (v1[2]! - v0[2]!),
+          )
+        } else if (ch.path === 'rotation') {
+          const q0 = new Quaternion(v0[0]!, v0[1]!, v0[2]!, v0[3]!).normalize()
+          const q1 = new Quaternion(v1[0]!, v1[1]!, v1[2]!, v1[3]!).normalize()
+          obj.quaternion.copy(q0).slerp(q1, alpha)
+        } else if (ch.path === 'scale') {
+          obj.scale.set(
+            v0[0]! + alpha * (v1[0]! - v0[0]!),
+            v0[1]! + alpha * (v1[1]! - v0[1]!),
+            v0[2]! + alpha * (v1[2]! - v0[2]!),
+          )
+        }
+      }
+      rootObj.updateMatrixWorld(true)
+      return objs
+    }
+
+    // Verify evaluated WORLD-space wheel hub height never bounces vertically in Drive (catches parent lifts too!)
+    if (clipName === 'Drive' && spec.groundedWheels && clipDuration > 0) {
+      const wheelSamples = 25
+      const minY = new Map<string, number>()
+      const maxY = new Map<string, number>()
       for (const wh of spec.groundedWheels) {
-        const trans = channelsByKey.get(`${wh}:translation`)
-        if (trans && trans.length >= 2) {
-          const ys = trans.map((v) => v[1] ?? 0)
-          const dy = Math.max(...ys) - Math.min(...ys)
-          if (dy > 0.001) {
-            throw new Error(`Rigged siege prop "${prop.id}" Drive wheel "${wh}" bounces vertically by ${dy.toFixed(4)} m`)
-          }
+        minY.set(wh, Infinity)
+        maxY.set(wh, -Infinity)
+      }
+      const wPos = new Vector3()
+      for (let s = 0; s <= wheelSamples; s++) {
+        const objs = evalWorldPose((s / wheelSamples) * clipDuration)
+        for (const wh of spec.groundedWheels) {
+          const ni = jointIdxByName.get(wh)!
+          wPos.setFromMatrixPosition(objs[ni]!.matrixWorld)
+          minY.set(wh, Math.min(minY.get(wh)!, wPos.y))
+          maxY.set(wh, Math.max(maxY.get(wh)!, wPos.y))
+        }
+      }
+      for (const wh of spec.groundedWheels) {
+        const dy = maxY.get(wh)! - minY.get(wh)!
+        if (dy > 0.001) {
+          throw new Error(`Rigged siege prop "${prop.id}" Drive wheel "${wh}" world hub bounces vertically by ${dy.toFixed(4)} m`)
         }
       }
     }
 
     for (const check of reqChecks) {
-      const vals = channelsByKey.get(`${check.joint}:${check.path}`)
+      const entry = channelsByKey.get(`${check.joint}:${check.path}`)
+      const vals = entry?.vals
       if (!vals || vals.length < 2) {
         throw new Error(
           `Rigged siege prop "${prop.id}" clip "${clipName}" missing ${check.path} channel on "${check.joint}"`,
@@ -2700,15 +2794,197 @@ function assertRiggedSiegeProp(glb: ParsedGlb, prop: WorldPropEntry): void {
             `Rigged siege prop "${prop.id}" clip "${clipName}" "${check.joint}" final rotation ${angle.toFixed(3)} rad < ${check.minFinalAngleRad} rad`,
           )
         }
+        if (check.expectedFinalUpDir) {
+          // Verify the evaluated world-space opening direction of the panel's upright +Y axis!
+          const startObjs = evalWorldPose(0)
+          const endObjs = evalWorldPose(clipDuration)
+          const ni = jointIdxByName.get(check.joint)!
+          const wq0 = new Quaternion().setFromRotationMatrix(startObjs[ni]!.matrixWorld)
+          const wq1 = new Quaternion().setFromRotationMatrix(endObjs[ni]!.matrixWorld)
+          const relWorld = wq1.clone().multiply(wq0.clone().invert())
+          const finalUp = new Vector3(0, 1, 0).applyQuaternion(relWorld).normalize()
+          const expDir = new Vector3(...check.expectedFinalUpDir).normalize()
+          const align = finalUp.dot(expDir)
+          if (align < 0.95) {
+            throw new Error(
+              `Rigged siege prop "${prop.id}" clip "${clipName}" "${check.joint}" opens toward (${finalUp.x.toFixed(2)}, ${finalUp.y.toFixed(2)}, ${finalUp.z.toFixed(2)}), expected (${expDir.x}, ${expDir.y}, ${expDir.z}) (dot=${align.toFixed(3)})`,
+            )
+          }
+        }
       }
       if (check.requireScaleHide && check.path === 'scale') {
-        const minScale = Math.min(...vals.map((v) => Math.min(v[0]!, v[1]!, v[2]!)))
-        const maxScale = Math.max(...vals.map((v) => Math.max(v[0]!, v[1]!, v[2]!)))
-        if (minScale > 0.01 || maxScale < 0.95) {
+        // Ordered 3-axis projectile release handoff: visible at start (>=0.95) -> all 3 axes hidden mid-clip (<=0.01) -> visible at reload (>=0.95)
+        const startMin = Math.min(first[0]!, first[1]!, first[2]!)
+        const last = vals[vals.length - 1]!
+        const endMin = Math.min(last[0]!, last[1]!, last[2]!)
+        let hasFullMidHide = false
+        for (let k = 1; k < vals.length - 1; k++) {
+          const cur = vals[k]!
+          if (Math.max(cur[0]!, cur[1]!, cur[2]!) <= 0.01) {
+            hasFullMidHide = true
+            break
+          }
+        }
+        if (startMin < 0.95 || !hasFullMidHide || endMin < 0.95) {
           throw new Error(
-            `Rigged siege prop "${prop.id}" clip "${clipName}" "${check.joint}" scale range [${minScale.toFixed(3)}, ${maxScale.toFixed(3)}] fails release handoff check`,
+            `Rigged siege prop "${prop.id}" clip "${clipName}" "${check.joint}" fails ordered 3-axis release handoff (startMin=${startMin.toFixed(3)}, midAllHidden=${hasFullMidHide}, endMin=${endMin.toFixed(3)})`,
           )
         }
+      }
+    }
+  }
+}
+
+function assertEquippedBowStringContact(coreGlb: ParsedGlb, bowGlb: ParsedGlb): void {
+  const bowNode = bowGlb.doc.nodes?.find((n) => n.name === 'held_recurve_bow')
+  const bowMeshDef = bowNode?.mesh !== undefined ? bowGlb.doc.meshes?.[bowNode.mesh] : undefined
+  const bowPrim = bowMeshDef?.primitives[0]
+  if (!bowPrim) throw new Error('held_recurve_bow missing mesh primitive')
+  const targetNames = (bowMeshDef?.extras as { targetNames?: string[] } | undefined)?.targetNames ?? []
+  for (const req of ['Draw', 'NockX', 'NockY', 'NockZ']) {
+    if (!targetNames.includes(req)) {
+      throw new Error(`held_recurve_bow missing required morph target "${req}" (found: ${targetNames.join(', ')})`)
+    }
+  }
+  const drawIdx = targetNames.indexOf('Draw')
+  const bowBasePos = readAccessor(bowGlb, bowPrim.attributes.POSITION!)
+  const drawDeltas = readAccessor(bowGlb, bowPrim.targets![drawIdx]!.POSITION!)
+  const nockXIdx = targetNames.indexOf('NockX')
+  const nockXDeltas = readAccessor(bowGlb, bowPrim.targets![nockXIdx]!.POSITION!)
+  const nockVertIndices: number[] = []
+  for (let i = 0; i < nockXDeltas.length; i++) {
+    if (Math.abs(nockXDeltas[i]![0] ?? 0) > 0.5) nockVertIndices.push(i)
+  }
+  if (nockVertIndices.length < 4) {
+    throw new Error(`held_recurve_bow has only ${nockVertIndices.length} movable center nock vertices (expected >= 4)`)
+  }
+
+  // Verify embedded glTF morph-weight animations match core-rig durations
+  const bowAnims = bowGlb.doc.animations ?? []
+  const coreNodes = coreGlb.doc.nodes ?? []
+  const coreJoints = coreGlb.doc.skins?.[0]?.joints ?? []
+  const invBinds = readAccessor(coreGlb, coreGlb.doc.skins![0]!.inverseBindMatrices!).map((m) => new Matrix4().fromArray(m))
+  const bodyNode = coreNodes.find((n) => n.name === 'body_athletic')!
+  const bodyPrim = coreGlb.doc.meshes![bodyNode.mesh!]!.primitives[0]!
+  const bodyPos = readAccessor(coreGlb, bodyPrim.attributes.POSITION!)
+  const bodyJnts = readAccessor(coreGlb, bodyPrim.attributes.JOINTS_0!)
+  const bodyWgts = readAccessor(coreGlb, bodyPrim.attributes.WEIGHTS_0!)
+  const jNameToIdx = new Map<string, number>()
+  coreJoints.forEach((ni, ji) => jNameToIdx.set(coreNodes[ni]?.name ?? '', ji))
+  const rHandJoints = new Set(
+    ['hand_r', 'index_01_r', 'index_02_r', 'index_03_r', 'middle_01_r', 'middle_02_r', 'middle_03_r',
+      'ring_01_r', 'ring_02_r', 'ring_03_r', 'thumb_01_r', 'thumb_02_r', 'thumb_03_r']
+      .map((s) => jNameToIdx.get(s)!),
+  )
+
+  const evalBowWeight = (clipName: string, t: number): number => {
+    const anim = bowAnims.find((a) => a.name === clipName)
+    if (!anim) throw new Error(`held_recurve_bow missing embedded glTF animation "${clipName}"`)
+    const ch = anim.channels?.find((c) => c.target.path === 'weights')
+    if (!ch) throw new Error(`held_recurve_bow clip "${clipName}" missing weights channel`)
+    const sampler = anim.samplers?.[ch.sampler]!
+    const times = readAccessor(bowGlb, sampler.input).map((r) => r[0]!)
+    const flatW = readAccessor(bowGlb, sampler.output).map((r) => r[0]!)
+    const nT = targetNames.length
+    let idx = 0
+    while (idx + 1 < times.length && times[idx + 1]! < t) idx++
+    const t0 = times[idx]!, t1 = times[Math.min(idx + 1, times.length - 1)]!
+    const a = t1 > t0 ? Math.max(0, Math.min(1, (t - t0) / (t1 - t0))) : 0
+    const w0 = flatW[idx * nT + drawIdx]!
+    const w1 = flatW[Math.min(idx + 1, times.length - 1) * nT + drawIdx]!
+    return w0 + a * (w1 - w0)
+  }
+
+  for (const clipName of ['Bow_Draw_Hold', 'Bow_Shoot'] as const) {
+    const cAnim = (coreGlb.doc.animations ?? []).find((a) => a.name === clipName)
+    if (!cAnim) throw new Error(`core-rig.glb missing clip "${clipName}"`)
+    const bAnim = bowAnims.find((a) => a.name === clipName)
+    if (!bAnim) throw new Error(`held_recurve_bow missing clip "${clipName}"`)
+    const cChannels = (cAnim.channels ?? []).map((ch) => {
+      const s = cAnim.samplers![ch.sampler]!
+      return { node: ch.target.node!, path: ch.target.path, times: readAccessor(coreGlb, s.input).map((r) => r[0]!), vals: readAccessor(coreGlb, s.output) }
+    })
+    const cDur = Math.max(...cChannels.map((c) => c.times[c.times.length - 1]!))
+    const bTimes = readAccessor(bowGlb, bAnim.samplers![0]!.input).map((r) => r[0]!)
+    const bDur = bTimes[bTimes.length - 1]!
+    if (Math.abs(cDur - bDur) > 0.002) {
+      throw new Error(`held_recurve_bow "${clipName}" duration ${bDur.toFixed(3)}s != core-rig ${cDur.toFixed(3)}s`)
+    }
+
+    const holdPhases = clipName === 'Bow_Draw_Hold' ? [0.0, 0.25, 0.5, 0.75] : [0.0, 0.09, 0.18]
+    for (const ph of holdPhases) {
+      const t = ph * cDur
+      const objs = coreNodes.map((n) => {
+        const o = new Object3D()
+        o.name = n.name ?? ''
+        if (n.translation) o.position.fromArray(n.translation)
+        if (n.rotation) o.quaternion.fromArray(n.rotation)
+        if (n.scale) o.scale.fromArray(n.scale)
+        return o
+      })
+      const coreParentOf = new Set<number>()
+      for (let i = 0; i < coreNodes.length; i++) {
+        for (const c of coreNodes[i]?.children ?? []) {
+          objs[i]!.add(objs[c]!)
+          coreParentOf.add(c)
+        }
+      }
+      const rootObj = new Object3D()
+      for (let i = 0; i < coreNodes.length; i++) if (!coreParentOf.has(i)) rootObj.add(objs[i]!)
+      for (const ch of cChannels) {
+        let idx = 0
+        while (idx + 1 < ch.times.length && ch.times[idx + 1]! < t) idx++
+        const t0 = ch.times[idx]!, t1 = ch.times[Math.min(idx + 1, ch.times.length - 1)]!
+        const a = t1 > t0 ? Math.max(0, Math.min(1, (t - t0) / (t1 - t0))) : 0
+        const v0 = ch.vals[idx]!, v1 = ch.vals[Math.min(idx + 1, ch.vals.length - 1)]!
+        if (ch.path === 'translation') objs[ch.node]!.position.set(v0[0]! + a * (v1[0]! - v0[0]!), v0[1]! + a * (v1[1]! - v0[1]!), v0[2]! + a * (v1[2]! - v0[2]!))
+        else if (ch.path === 'rotation') objs[ch.node]!.quaternion.set(v0[0]!, v0[1]!, v0[2]!, v0[3]!).normalize().slerp(new Quaternion(v1[0]!, v1[1]!, v1[2]!, v1[3]!).normalize(), a)
+      }
+      const handL = objs.find((o) => o.name === 'hand_l')!
+      const sock = UAL1_RIG.heldSockets.hand_l
+      const bowFrame = new Object3D()
+      bowFrame.position.fromArray(sock.palmOffset)
+      bowFrame.rotation.set(sock.rotationEuler[0], sock.rotationEuler[1], sock.rotationEuler[2], 'XYZ')
+      handL.add(bowFrame)
+      rootObj.updateMatrixWorld(true)
+
+      const skinMats = coreJoints.map((ni, ji) => objs[ni]!.matrixWorld.clone().multiply(invBinds[ji]!))
+      const rHandVerts: Vector3[] = []
+      const tmp = new Vector3()
+      for (let vi = 0; vi < bodyPos.length; vi++) {
+        if (!rHandJoints.has(bodyJnts[vi]![0]!)) continue
+        const p = bodyPos[vi]!
+        const out = new Vector3()
+        for (let k = 0; k < 4; k++) {
+          const w = bodyWgts[vi]![k]!
+          if (w > 1e-6) out.add(tmp.set(p[0]!, p[1]!, p[2]!).applyMatrix4(skinMats[bodyJnts[vi]![k]!]!).multiplyScalar(w))
+        }
+        rHandVerts.push(out)
+      }
+
+      const wDraw = evalBowWeight(clipName, t)
+      let minDist = Infinity
+      for (const vi of nockVertIndices) {
+        const bp = bowBasePos[vi]!
+        const dp = drawDeltas[vi]!
+        const wNock = new Vector3(bp[0]! + wDraw * dp[0]!, bp[1]! + wDraw * dp[1]!, bp[2]! + wDraw * dp[2]!).applyMatrix4(bowFrame.matrixWorld)
+        for (const hv of rHandVerts) {
+          const d = wNock.distanceTo(hv)
+          if (d < minDist) minDist = d
+        }
+      }
+      if (minDist > 0.015) {
+        throw new Error(
+          `held_recurve_bow drawn string nock in "${clipName}" @ph=${ph.toFixed(2)} is ${(minDist * 1000).toFixed(1)} mm from draw hand (max 15.0 mm)`,
+        )
+      }
+    }
+
+    if (clipName === 'Bow_Shoot') {
+      // Verify string snaps cleanly back to straight rest after release (ph = 0.50)
+      const wRest = evalBowWeight('Bow_Shoot', 0.50 * cDur)
+      if (Math.abs(wRest) > 0.01) {
+        throw new Error(`held_recurve_bow "Bow_Shoot" post-release Draw weight is ${wRest.toFixed(3)} (expected ~0.0)`)
       }
     }
   }
@@ -2897,6 +3173,10 @@ async function main(): Promise<void> {
             throw new Error(`Held "${held.id}" assigns linen vertices to "skin" region (u=${uv[0]!.toFixed(3)}) — use cloth/accent region`)
           }
         }
+      }
+      if (held.id === 'held_recurve_bow') {
+        const coreRigGlb = parseGlb(join(STAGE_DIR, 'run-chisel-core/3D/characters/core-rig.glb'))
+        assertEquippedBowStringContact(coreRigGlb, glb)
       }
       const node = glb.doc.nodes!.find((n) => n.name === held.nodeName)!
       const tris = nodeTriangleCount(glb, node)

@@ -478,8 +478,9 @@ def _build_drag_ally_clip(u1: Ual1SkeletonState, body_mesh, partner_collars: tup
 
     # Partner placed at world z = +0.62 m in front of rescuer (same +Z facing -> rescuer grips partner's outer shoulders/underarms!)
     partner_offset = Vector((0.0, 0.0, 0.62))
-    grip_l_base = partner_collars[0] + partner_offset + Vector((0.075, 0.02, -0.02))
-    grip_r_base = partner_collars[1] + partner_offset + Vector((-0.075, 0.02, -0.02))
+    # Target the partner's outer upper shoulder/collar surface directly with palm/fingers (within natural arm reach!)
+    grip_l_base = partner_collars[0] + partner_offset + Vector((0.055, 0.050, -0.052))
+    grip_r_base = partner_collars[1] + partner_offset + Vector((-0.055, 0.050, -0.052))
     print(f'  [tactical-drag] partner_offset={tuple(round(c,3) for c in partner_offset)}, '
           f'grip_l={tuple(round(c,3) for c in grip_l_base)}, grip_r={tuple(round(c,3) for c in grip_r_base)}')
 
@@ -494,16 +495,16 @@ def _build_drag_ally_clip(u1: Ual1SkeletonState, body_mesh, partner_collars: tup
 
         world_q, local_rot = _init_frame(u1)
 
-        # Back-leaning rescue drag: hips dropped low so arms comfortably reach the seated downed partner's shoulders!
-        bob = 0.014 * abs(math.sin(ph))
-        p_world = Vector((0.018 * s1, u1.rest_pos[u1.index['pelvis']].y - 0.24 + bob, -0.10))
+        # Low athletic rescue drag: stands cleanly behind the downed ally's head, leaning forward to grip both shoulders!
+        bob = 0.010 * abs(math.sin(ph))
+        p_world = Vector((0.014 * s1, u1.rest_pos[u1.index['pelvis']].y - 0.28 + bob, -0.02))
         spine_deltas = {
-            'pelvis': _world_q_from_euler(2.0, -4.0 * s1, 2.0 * s1),
-            'spine_01': _world_q_from_euler(-4.0, -2.5 * s1, 1.0 * s1),
-            'spine_02': _world_q_from_euler(-8.0, 0.0, 0.0),
-            'spine_03': _world_q_from_euler(-10.0, 2.5 * s1, 0.0),
-            'neck_01': _world_q_from_euler(10.0, 0.0, 0.0),
-            'Head': _world_q_from_euler(18.0, 0.0, 0.0),
+            'pelvis': _world_q_from_euler(12.0, -3.0 * s1, 1.5 * s1),
+            'spine_01': _world_q_from_euler(18.0, -2.0 * s1, 1.0 * s1),
+            'spine_02': _world_q_from_euler(18.0, 0.0, 0.0),
+            'spine_03': _world_q_from_euler(16.0, 2.0 * s1, 0.0),
+            'neck_01': _world_q_from_euler(-12.0, 0.0, 0.0),
+            'Head': _world_q_from_euler(-16.0, 0.0, 0.0),
         }
         _set_world_chain(u1, world_q, local_rot, spine_deltas)
         d_chest = spine_deltas['spine_03']
@@ -520,19 +521,19 @@ def _build_drag_ally_clip(u1: Ual1SkeletonState, body_mesh, partner_collars: tup
         hip_r = fk_pos[u1.index['thigh_r']]
 
         # Both hands locked onto the actual posed Downed_Idle_Loop partner's shoulder/collar grab points!
-        pull_z = 0.015 * math.sin(ph * 2.0)
-        tgt_hl = grip_l_base + Vector((0.0, bob * 0.25, pull_z))
-        tgt_hr = grip_r_base + Vector((0.0, bob * 0.25, pull_z))
-        pole_l = sh_l + Vector((0.26, -0.34, 0.02))
-        pole_r = sh_r + Vector((-0.26, -0.34, 0.02))
+        pull_z = 0.006 * math.sin(ph * 2.0)
+        tgt_hl = grip_l_base + Vector((0.0, bob * 0.20, pull_z))
+        tgt_hr = grip_r_base + Vector((0.0, bob * 0.20, pull_z))
+        pole_l = sh_l + Vector((0.28, -0.26, 0.02))
+        pole_r = sh_r + Vector((-0.28, -0.26, 0.02))
 
-        # True lock-stepped backpedal gait: stance foot sweeps +Z relative to pelvis while flat on floor!
-        zl, lift_l, pitch_l = _backpedal_foot_phase(u, 0.21, 0.085)
-        zr, lift_r, pitch_r = _backpedal_foot_phase(u + 0.5, 0.21, 0.085)
-        tgt_fl = Vector((0.17, u1_ankle_y + lift_l, zl + 0.04))
-        tgt_fr = Vector((-0.17, u1_ankle_y + lift_r, zr + 0.04))
-        pole_kl = hip_l + Vector((0.14, -0.22, 0.58))
-        pole_kr = hip_r + Vector((-0.14, -0.22, 0.58))
+        # True lock-stepped backpedal gait: wide braced stance stepping cleanly behind hips & ally!
+        zl, lift_l, pitch_l = _backpedal_foot_phase(u, 0.16, 0.045)
+        zr, lift_r, pitch_r = _backpedal_foot_phase(u + 0.5, 0.16, 0.045)
+        tgt_fl = Vector((0.22, u1_ankle_y + lift_l, zl - 0.22))
+        tgt_fr = Vector((-0.22, u1_ankle_y + lift_r, zr - 0.22))
+        pole_kl = hip_l + Vector((0.26, -0.24, 0.36))
+        pole_kr = hip_r + Vector((-0.26, -0.24, 0.36))
 
         _solve_and_write_arm(u1, world_q, local_rot, 'l', sh_l, tgt_hl, pole_l)
         _solve_and_write_arm(u1, world_q, local_rot, 'r', sh_r, tgt_hr, pole_r)
@@ -624,9 +625,9 @@ def _build_bow_clip(u1: Ual1SkeletonState, body_mesh, *, shoot: bool) -> dict:
         hip_l = fk_pos[u1.index['thigh_l']]
         hip_r = fk_pos[u1.index['thigh_r']]
 
-        # Left bow arm extended straight toward +Z target at shoulder/eye level
+        # Left bow arm extended straight toward +Z target aligned with right aiming eye & draw hand
         bow_y = sh_l.y + 0.025 - 0.028 * recoil_kick + (0.006 * s1 if not shoot else 0.0)
-        tgt_hl = Vector((0.05, bow_y, sh_l.z + 0.54))
+        tgt_hl = Vector((-0.09, bow_y, sh_l.z + 0.54))
         pole_l = sh_l + Vector((0.36, -0.16, 0.14))
 
         # Orient hand_l upright so held_recurve_bow stands vertical facing +Z

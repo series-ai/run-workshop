@@ -44,32 +44,66 @@ def _aabb_gap_m(a_min, a_max, b_min, b_max) -> float:
 
 
 def _point_to_tris_min_sq(points: np.ndarray, tri_v0: np.ndarray, tri_v1: np.ndarray, tri_v2: np.ndarray) -> float:
-    """Exact minimum squared Euclidean distance from a set of 3D points to a set of triangles."""
+    """Exact minimum squared Euclidean distance from 3D points to 3D triangles (Ericson §5.1.5 Voronoi test)."""
     ab = tri_v1 - tri_v0
     ac = tri_v2 - tri_v0
-    ab_ab = np.einsum('ij,ij->i', ab, ab)
-    ab_ac = np.einsum('ij,ij->i', ab, ac)
-    ac_ac = np.einsum('ij,ij->i', ac, ac)
-    denom = ab_ab * ac_ac - ab_ac * ab_ac
-    inv_denom = np.where(denom > 1e-12, 1.0 / np.where(denom > 1e-12, denom, 1.0), 0.0)
     min_sq = float('inf')
     for p in points:
         ap = p[None, :] - tri_v0
         d1 = np.einsum('ij,ij->i', ab, ap)
         d2 = np.einsum('ij,ij->i', ac, ap)
-        # Barycentric projection clamped cleanly onto triangle (fast & accurate for convex contact)
-        s = (ac_ac * d1 - ab_ac * d2) * inv_denom
-        t = (ab_ab * d2 - ab_ac * d1) * inv_denom
-        # Clamp (s, t) onto the simplex {s >= 0, t >= 0, s + t <= 1}
-        s = np.clip(s, 0.0, 1.0)
-        t = np.clip(t, 0.0, 1.0)
-        over = s + t > 1.0
-        if np.any(over):
-            # Project onto hypotenuse s + t = 1
-            s_new = np.clip(0.5 * (1.0 + s - t), 0.0, 1.0)
-            s = np.where(over, s_new, s)
-            t = np.where(over, 1.0 - s_new, t)
-        closest = tri_v0 + s[:, None] * ab + t[:, None] * ac
+
+        bp = p[None, :] - tri_v1
+        d3 = np.einsum('ij,ij->i', ab, bp)
+        d4 = np.einsum('ij,ij->i', ac, bp)
+
+        cp = p[None, :] - tri_v2
+        d5 = np.einsum('ij,ij->i', ab, cp)
+        d6 = np.einsum('ij,ij->i', ac, cp)
+
+        vc = d1 * d4 - d3 * d2
+        vb = d5 * d2 - d1 * d6
+        va = d3 * d6 - d5 * d4
+
+        # Start with interior face projection (Voronoi region ABC)
+        denom = va + vb + vc
+        safe_denom = np.where(np.abs(denom) > 1e-12, denom, 1.0)
+        v_face = vb / safe_denom
+        w_face = vc / safe_denom
+        closest = tri_v0 + ab * v_face[:, None] + ac * w_face[:, None]
+
+        # Region BC edge
+        m_bc = (va <= 0.0) & ((d4 - d3) >= 0.0) & ((d5 - d6) >= 0.0)
+        if np.any(m_bc):
+            bc_den = (d4 - d3) + (d5 - d6)
+            w_bc = np.where(bc_den > 1e-12, (d4 - d3) / np.where(bc_den > 1e-12, bc_den, 1.0), 0.0)
+            closest = np.where(m_bc[:, None], tri_v1 + (tri_v2 - tri_v1) * w_bc[:, None], closest)
+
+        # Region AC edge
+        m_ac = (vb <= 0.0) & (d2 >= 0.0) & (d6 <= 0.0)
+        if np.any(m_ac):
+            ac_den = d2 - d6
+            w_ac = np.where(ac_den > 1e-12, d2 / np.where(ac_den > 1e-12, ac_den, 1.0), 0.0)
+            closest = np.where(m_ac[:, None], tri_v0 + ac * w_ac[:, None], closest)
+
+        # Region AB edge
+        m_ab = (vc <= 0.0) & (d1 >= 0.0) & (d3 <= 0.0)
+        if np.any(m_ab):
+            ab_den = d1 - d3
+            v_ab = np.where(ab_den > 1e-12, d1 / np.where(ab_den > 1e-12, ab_den, 1.0), 0.0)
+            closest = np.where(m_ab[:, None], tri_v0 + ab * v_ab[:, None], closest)
+
+        # Vertex regions A, B, C (applied last so vertex regions win cleanly)
+        m_c = (d6 >= 0.0) & (d5 <= d6)
+        if np.any(m_c):
+            closest = np.where(m_c[:, None], tri_v2, closest)
+        m_b = (d3 >= 0.0) & (d4 <= d3)
+        if np.any(m_b):
+            closest = np.where(m_b[:, None], tri_v1, closest)
+        m_a = (d1 <= 0.0) & (d2 <= 0.0)
+        if np.any(m_a):
+            closest = np.where(m_a[:, None], tri_v0, closest)
+
         diff = p[None, :] - closest
         sq = float(np.einsum('ij,ij->i', diff, diff).min())
         if sq < min_sq:

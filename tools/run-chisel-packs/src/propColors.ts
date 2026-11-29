@@ -29,15 +29,17 @@ export function assertPropColors(glb: ParsedGlb, nodeName: string, palette: Pale
   const { uvMin, uvMax, dark, bright } = COLOR_DIRECTION.shade
   const colors = readAccessor(glb, attributes.COLOR_0!)
   const texcoords = readAccessor(glb, attributes.TEXCOORD_0!)
+  // Float32 glTF TEXCOORD_0 export precision tolerance (rejects out-of-band values like 0.149 or 0.854 without clamping)
+  const UV_EPS = 1e-5
   for (const [index, [u, v]] of texcoords.entries()) {
     if (
       u === undefined || v === undefined || !Number.isFinite(u) || !Number.isFinite(v) ||
-      u < 0 || u >= 1 || v < uvMin - 0.005 || v > uvMax + 0.005
+      u < 0 || u >= 1 || v < uvMin - UV_EPS || v > uvMax + UV_EPS
     ) {
       throw new Error(`Prop "${nodeName}" has an out-of-range palette UV (${u}, ${v}) at vertex ${index} (expected v in [${uvMin}, ${uvMax}])`)
     }
     const tint = tints[Math.floor(u * PALETTE_REGIONS.length)]!
-    const shade = dark + (bright - dark) * Math.min(1, Math.max(0, (v - uvMin) / (uvMax - uvMin)))
+    const shade = dark + (bright - dark) * ((v - uvMin) / (uvMax - uvMin))
     const rgba = colors[index]!
     // Allow one byte for float precision and rounding at export.
     if (rgba[3] !== 255 || tint.some((channel, i) => Math.abs(rgba[i]! - Math.round(Math.min(1, channel * shade) * 255)) > 1)) {

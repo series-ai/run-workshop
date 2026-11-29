@@ -399,9 +399,24 @@ class GlbBuilder:
         return path.stat().st_size
 
 
-def write_static_glb(path, mesh):
+def write_static_glb(path, mesh, morph_clips=None):
     builder = GlbBuilder()
-    builder.add_mesh(mesh)
+    node_idx = builder.add_mesh(mesh)
+    if morph_clips and mesh.morphs:
+        n_targets = len(mesh.morphs)
+        anims = builder.doc.setdefault('animations', [])
+        for clip_name, times, weights_seq in morph_clips:
+            t_arr = np.asarray(times, dtype=np.float32)
+            w_arr = np.asarray(weights_seq, dtype=np.float32).reshape(-1)
+            if len(w_arr) != len(t_arr) * n_targets:
+                raise ValueError(f'{mesh.name}/{clip_name}: expected {len(t_arr) * n_targets} morph weights, got {len(w_arr)}')
+            t_acc = builder._accessor(t_arr, 'SCALAR', bounds=True)
+            w_acc = builder._accessor(w_arr, 'SCALAR')
+            anims.append({
+                'name': clip_name,
+                'channels': [{'sampler': 0, 'target': {'node': node_idx, 'path': 'weights'}}],
+                'samplers': [{'input': t_acc, 'interpolation': 'LINEAR', 'output': w_acc}],
+            })
     return builder.write(path)
 
 

@@ -247,7 +247,10 @@ def dest_stone_staircase(db: DestructibleBuilder):
 
     # 4 ground-anchored under-stair masonry foundation piers along Z (-1.5, -0.5, 0.5, 1.5).
     # Each pier stays strictly BELOW the treads it supports (leaving clean passage cut when tread breaks).
-    pier_ids = []
+    # 1 ground plinth under flight 0 + twin flanking side masonry piers under flights 1..3
+    # (leaving a full 1.24 m wide ground-to-sky center opening X in [-0.62, +0.62] when any flight is destroyed!)
+    pier_l_ids = []
+    pier_r_ids = []
     for i in range(4):
         pz = -1.50 + i * 1.00
         if i == 0:
@@ -256,53 +259,59 @@ def dest_stone_staircase(db: DestructibleBuilder):
                 _block(p, 0.0, -1.83, 0.0, 0.09, 1.96, 0.34, 'primary', bevel=0.01, ao=-0.08)
                 _block(p, 0.0, -1.50, 0.0, 0.22, 1.96, 0.34, 'primary', bevel=0.01, ao=-0.07)
                 _block(p, 0.0, -1.17, 0.0, 0.38, 1.96, 0.34, 'primary', bevel=0.012, ao=-0.06)
-                pier_ids.append(pid)
+                pier_l_ids.append(pid)
+                pier_r_ids.append(pid)
         else:
-            # Stepped arched under-stair masonry vault staying STRICTLY below all 3 treads across the full width!
-            # Flight treads rise at: (i*3 + 1)*0.20, (i*3 + 2)*0.20, (i*3 + 3)*0.20
+            # Twin flanking masonry piers at X = +/-0.81 (width 0.38 -> inner clear span X in [-0.62, +0.62] open to y=0!)
+            # Stepped strictly below all 3 treads (zero protrusion through treads; each pivot solidly inside its pier!)
             t0_top = (i * 3 + 1) * 0.20
             t1_top = (i * 3 + 2) * 0.20
             t2_top = (i * 3 + 3) * 0.20
             s0_y = t0_top - 0.14
             s1_y = t1_top - 0.14
             s2_y = t2_top - 0.14
-            crown_lo = max(0.18, s1_y - 0.26)
-            # Authored pivot sits SOLIDLY INSIDE the central masonry vault crown (never in open arch air!)
-            with db.fragment('stone', 260.0, supported_by=(), pivot=(0.0, (crown_lo + s1_y) * 0.5, pz)) as pid:
-                # Flanking piers stepped strictly below each tread (so X=+/-0.60 never protrudes through any tread!)
-                for sx in (-0.76, 0.76):
-                    _block(p, sx, pz - 0.33, 0.0, s0_y, 0.46, 0.34, 'primary', bevel=0.012, ao=-0.06)
-                    _block(p, sx, pz,        0.0, s1_y, 0.46, 0.34, 'primary', bevel=0.012, ao=-0.06)
-                    _block(p, sx, pz + 0.33, 0.0, s2_y, 0.46, 0.34, 'primary', bevel=0.012, ao=-0.06)
-                # Stepped central vault crown bridging left & right piers strictly below the walking treads
-                _block(p, 0.0, pz - 0.33, max(0.12, s0_y - 0.22), s0_y, 1.08, 0.34, 'skin', ao=-0.05)
-                _block(p, 0.0, pz,        crown_lo,               s1_y, 1.08, 0.34, 'skin', ao=-0.04)
-                _block(p, 0.0, pz + 0.33, max(0.24, s2_y - 0.28), s2_y, 1.08, 0.34, 'skin', ao=-0.04)
-                pier_ids.append(pid)
+            for sx, bucket in ((-0.81, pier_l_ids), (0.81, pier_r_ids)):
+                with db.fragment('stone', 240.0, supported_by=(), pivot=(sx, s1_y * 0.5, pz)) as pid:
+                    _block(p, sx, pz - 0.33, 0.0, s0_y, 0.38, 0.34, 'primary', bevel=0.012, ao=-0.06)
+                    _block(p, sx, pz,        0.0, s1_y, 0.38, 0.34, 'primary', bevel=0.012, ao=-0.06)
+                    _block(p, sx, pz + 0.33, 0.0, s2_y, 0.38, 0.34, 'primary', bevel=0.012, ao=-0.06)
+                    bucket.append(pid)
 
     # 4 climbable stepped stair flights (3 distinct treads per fragment, rising 0.60 m each to 2.40 m deck)
+    # Each upper flight carries its own spanning stone soffit between the flanking piers so destroying
+    # `stair_flight_i` breaches the entire 1.24 m walking span straight down to ground (y = 0.00 m)!
     flight_ids = []
     for f_idx in range(4):
-        sups = [pier_ids[f_idx]] + ([flight_ids[f_idx - 1]] if f_idx > 0 else [])
+        if f_idx == 0:
+            sups = [pier_l_ids[0]]
+        else:
+            sups = [pier_l_ids[f_idx], pier_r_ids[f_idx], flight_ids[f_idx - 1]]
         with db.fragment('stone', 175.0, supported_by=sups, navmesh_region=f'stair_flight_{f_idx}') as fid:
             for s in range(3):
                 step_i = f_idx * 3 + s
                 top_y = (step_i + 1) * 0.20
-                bot_y = max(0.08 if step_i == 0 else 0.0, top_y - 0.22)
+                bot_y = max(0.08 if step_i == 0 else 0.0, top_y - 0.20)
                 sz = -2.0 + (step_i + 0.5) / 3.0
-                _block(p, 0.0, sz, bot_y, top_y, 1.56, 0.34, 'skin', bevel=0.01, ao=0.03 * (s % 2))
+                # 1.64 m wide slab bears 0.20 m onto both left & right side piers (X = [-0.82, +0.82])
+                _block(p, 0.0, sz, bot_y, top_y, 1.64, 0.34, 'skin', bevel=0.01, ao=0.03 * (s % 2))
                 # Overhanging dressed bullnose tread lip so step rhythm pops visually
-                _block(p, 0.0, sz - 0.145, top_y - 0.045, top_y + 0.008, 1.54, 0.07, 'primary', bevel=0.008, ao=0.07)
+                _block(p, 0.0, sz - 0.145, top_y - 0.045, top_y + 0.008, 1.60, 0.07, 'primary', bevel=0.008, ao=0.07)
+            if f_idx > 0:
+                # Removable under-flight keystone vault beam tied to the flight (falls with the treads!)
+                pz = -1.50 + f_idx * 1.00
+                mid_top = (f_idx * 3 + 2) * 0.20
+                _block(p, 0.0, pz, mid_top - 0.30, mid_top - 0.18, 1.26, 0.62, 'primary', bevel=0.012, ao=-0.06)
             flight_ids.append(fid)
 
     # 4 left + 4 right lowered stepped cheek stringer walls (exposing tread profile in 3/4 view!)
     for side_sign in (-1, 1):
         cx = side_sign * 0.89
+        pier_bucket = pier_l_ids if side_sign < 0 else pier_r_ids
         for f_idx in range(4):
             y_base = max(0.08, f_idx * 0.60 + 0.08)
             y_top = (f_idx + 1) * 0.60 + 0.22
             cz = -1.50 + f_idx * 1.00
-            with db.fragment('stone', 120.0, supported_by=[pier_ids[f_idx], flight_ids[f_idx]]):
+            with db.fragment('stone', 120.0, supported_by=[pier_bucket[f_idx], flight_ids[f_idx]]):
                 _block(p, cx, cz, y_base, y_top, 0.22, 0.96, 'skin', bevel=0.012, ao=0.02)
                 _block(p, cx, cz, y_top, y_top + 0.07, 0.26, 0.98, 'primary', bevel=0.012, taper=0.86, ao=0.08)
 

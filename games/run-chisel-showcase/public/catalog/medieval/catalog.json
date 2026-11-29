@@ -2697,7 +2697,7 @@
       "nodeName": "held_recurve_bow",
       "label": "Recurve Bow",
       "hand": "hand_l",
-      "triangles": 78
+      "triangles": 86
     },
     {
       "id": "held_tankard",
@@ -14703,7 +14703,7 @@
       "relativePath": "props/prop_siege_tower_rigged.glb",
       "nodeName": "prop_siege_tower_rigged",
       "label": "Articulated Rolling Siege Tower",
-      "triangles": 1540,
+      "triangles": 1564,
       "bounds": {
         "min": [
           -1.588,
@@ -14821,7 +14821,7 @@
       "relativePath": "props/dest_stone_staircase.glb",
       "nodeName": "dest_stone_staircase",
       "label": "Destructible Stone Staircase",
-      "triangles": 1816,
+      "triangles": 1792,
       "bounds": {
         "min": [
           -1.01688,
@@ -14840,7 +14840,7 @@
         ]
       },
       "isDestructible": true,
-      "fragmentCount": 16,
+      "fragmentCount": 19,
       "fragmentsMetadataPath": "props/dest_stone_staircase.fragments.json"
     },
     {

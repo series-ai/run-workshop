@@ -666,14 +666,19 @@ def prop_siege_tower_rigged(part):
                 for y, r in ((2.75, low - 0.11), (4.45, low - 0.18)):
                     _block(part, 0.0, r + 0.03, y, y + 0.62, 0.24, 0.06, 'secondary')
                     _block(part, 0.0, r + 0.06, y + 0.04, y + 0.58, 0.10, 0.03, 'eye', ao=0.14)
-        # Visible rear external assault ladder climbing from ground straight up to deck level (`y = 5.40`)
-        # with side handrails rising to `y = 6.26` flanking the open rear ladder exit!
+        # Visible rear external assault ladder climbing from ground entry (first rung at 0.386 m)
+        # at uniform 0.386 m rung pitch straight up to deck level (`y = 5.40`), with handrails to `y = 6.26`!
+        lad_y0, lad_y1 = 0.06, deck_y + 0.86
+        lad_z_deck = -(high + 0.06)
+        lad_z_base = -(low + 0.08)
+        lad_slope = (lad_z_deck - lad_z_base) / (deck_y - 0.54)
+        lad_z = lambda y_val: lad_z_base + (y_val - 0.54) * lad_slope
         for lx in (-0.36, 0.36):
-            _beam(part, (lx, 0.54, -(low + 0.08)), (lx, deck_y + 0.86, -(high + 0.06)), 0.042, 'secondary')
-        for step_i in range(12):
-            frac = (step_i + 1) / 12.0
-            ry = 0.66 + frac * (deck_y - 0.66)
-            rz = -(low + 0.08 + frac * ((high + 0.06) - (low + 0.08)))
+            _beam(part, (lx, lad_y0, lad_z(lad_y0)), (lx, lad_y1, lad_z(lad_y1)), 0.042, 'secondary')
+        num_rungs = 14
+        for step_i in range(num_rungs):
+            ry = (step_i + 1) * (deck_y / num_rungs)
+            rz = lad_z(ry)
             _block(part, 0.0, rz - 0.02, ry - 0.03, ry + 0.03, 0.72, 0.055, 'primary', ao=0.06)
 
         # Walkable fighting deck (`y = 5.40`) — OPEN front assault doorway AND OPEN rear ladder exit!
