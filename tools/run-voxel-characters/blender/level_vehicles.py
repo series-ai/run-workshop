@@ -408,6 +408,185 @@ def evacuation_bus():
     return wheeled(body, 10, -17, 17, 4, trim=trim, parked_bevel=False)
 
 
+def _bike_wheel(pivot, radius):
+    x, y, z = (axis * 2 for axis in pivot)
+    r = radius * 2
+    shape = Sculpt()
+    width = span(4, x)
+    disc(shape, width, y, z, r, TIRE)
+    for side in (width[0], width[1]):
+        disc(shape, side, y, z, r - 1, TREAD_EDGE)
+        disc(shape, side, y, z, r - 2, TIRE)
+        disc(shape, side, y, z, max(2, r - 4), RIM)
+        disc(shape, side, y, z, 2, METAL)
+    return shape
+
+
+def _parked_bike_wheel(pivot, radius):
+    x, y, z = pivot
+    shape = box(2, radius * 2, radius * 2, TIRE, x=x, y=y - radius, z=z)
+    for side in (-1, 0):
+        shape.box(side, (y - 1, y), (z - 1, z), METAL)
+    return shape
+
+
+def wasteland_dirt_bike():
+    """Rugged wasteland scrambler motorcycle with knobby tires, raked fork, exposed engine, and tail rack."""
+    body = Sculpt()
+    trim = Sculpt()
+    # Tubular cradle frame & exposed air-cooled engine block between wheels (z=-5..5)
+    box(4, 3, 12, FRAME, y=4, z=0, sculpt=body)
+    box(6, 5, 6, METAL, y=5, z=-1, sculpt=body)
+    box(2, 2, 10, METAL, x=3, y=6, z=-5, sculpt=body)       # Upswept exhaust muffler
+    # Spine frame, steering head, sculpted fuel tank & stepped leather dirt-bike saddle
+    box(4, 3, 14, FRAME, y=9, z=-1, sculpt=body)
+    box(3, 5, 3, FRAME, y=9, z=6, sculpt=body)              # Steering neck head tube
+    box(6, 4, 7, PAINT, y=10, z=2, sculpt=body)             # Fuel tank
+    box(4, 1, 5, STRIPE, y=14, z=2, sculpt=body)            # Tank stripe
+    box(5, 2, 8, WOOD, y=11, z=-5, sculpt=body)             # Saddle seat
+    # High motocross rear fender (trimmed to expose knobby rear wheel), tail rack & rear lamp
+    box(4, 1, 5, PAINT_DARK, y=10, z=-9, sculpt=body)
+    box(5, 1, 4, FRAME, y=11, z=-9, sculpt=body)
+    box(2, 2, 1, TAIL, y=10, z=-11, sculpt=trim)
+    # Rear swingarm & axle pin connecting engine cradle to rear wheel (z=-9, y=4)
+    for sx in (-2, 1):
+        box(1, 2, 7, METAL, x=sx, y=4, z=-7, sculpt=body)
+    box(4, 2, 2, METAL, y=4, z=-9, sculpt=body)
+    # Visibly raked motocross front fork assembly (steps forward from steering crown z=6 -> axle z=9)
+    fork = Sculpt()
+    for sx in (-2, 1):
+        box(1, 4, 2, METAL, x=sx, y=4, z=9, sculpt=fork)
+        box(1, 4, 2, METAL, x=sx, y=7, z=8, sculpt=fork)
+        box(1, 4, 2, METAL, x=sx, y=10, z=7, sculpt=fork)
+    box(4, 2, 2, METAL, y=4, z=9, sculpt=fork)              # Front axle pin
+    box(5, 2, 2, FRAME, y=13, z=6, sculpt=fork)             # Triple clamp crown
+    box(11, 1, 1, FRAME, y=14, z=6, sculpt=fork)            # Wide scrambler handlebars
+    for sx in (-5, 5):
+        box(1, 2, 2, PAINT, x=sx, y=14, z=7, sculpt=fork)   # Slim brush handguards
+    box(3, 1, 5, PAINT_DARK, y=9, z=9, sculpt=fork)         # High front mudguard
+    box(3, 2, 2, FRAME, y=11, z=8, sculpt=fork)             # Compact round headlamp bucket
+    box(2, 2, 1, LAMP, y=11, z=9, sculpt=fork)
+    # Kickstand brace on left side for grounded parked look
+    box(1, 5, 1, FRAME, x=-2, y=0, z=-2, sculpt=body)
+
+    rig = Vehicle(body, radius=4 * CELL, trim=trim)
+    rig.parts.append(Part('front_fork_steer', (0, 12, 7), fork))
+    rear_pivot = (0, 4, -9)
+    front_pivot = (0, 4, 9)
+    rig.parts.append(Part('rear_wheel_spin', rear_pivot, _bike_wheel(rear_pivot, 4),
+                          'vehicle_root', _parked_bike_wheel(rear_pivot, 4), WHEEL_CELL))
+    rig.parts.append(Part('front_wheel_spin', front_pivot, _bike_wheel(front_pivot, 4),
+                          'front_fork_steer', _parked_bike_wheel(front_pivot, 4), WHEEL_CELL))
+    rig.clips['Drive'] = [
+        angle_track('front_wheel_spin', 0, (0, 0.25, 0.5, 0.75, 1), (0, 90, 180, 270, 360)),
+        angle_track('rear_wheel_spin', 0, (0, 0.25, 0.5, 0.75, 1), (0, 90, 180, 270, 360)),
+    ]
+    rig.clips['Steer'] = [
+        angle_track('front_fork_steer', 1, (0, 0.6, 1.2, 1.8, 2.4), (0, 24, 0, -24, 0)),
+    ]
+    return rig
+
+
+def police_cruiser():
+    """Weathered interceptor police patrol sedan with push bumper, black-and-white livery, and roof lightbar."""
+    body, trim = road_body(18, 38, cabin=(2, 13), roof=15, paint=FRAME)
+    # Classic flush high-contrast white cruiser doors & cab roof over dark interceptor hood/trunk (span(18) = -9..+8)
+    for x in (-9, 8):
+        body.paint(x, (6, 10), (-6, 6), VAN_PANEL)
+        body.paint(x, 8, (-5, 5), STRIPE)                   # Patrol door stripe
+    body.paint((-7, 7), 15, (-5, 5), VAN_PANEL)
+    # Open twin-upright police push bumper so dark interceptor grille & twin headlamps read clearly
+    box(10, 1, 2, METAL, y=5, z=20, sculpt=body)
+    box(10, 1, 2, METAL, y=8, z=20, sculpt=body)
+    for x in (-4, 4):
+        box(2, 5, 2, FRAME, x=x, y=5, z=20, sculpt=body)
+    box(2, 3, 2, METAL, x=-8, y=11, z=6, sculpt=body)       # Driver spotlight housing
+    box(2, 2, 1, LAMP, x=-8, y=12, z=7, sculpt=trim)
+    # Roof emergency lightbar solidly bolted to roof (red left, siren pod center, blue right)
+    box(13, 1, 3, FRAME, y=16, z=1, sculpt=body)
+    box(4, 2, 2, TAIL, x=-4, y=16, z=1, sculpt=body)
+    box(3, 2, 2, METAL, x=0, y=16, z=1, sculpt=body)
+    box(4, 2, 2, STRIPE, x=4, y=16, z=1, sculpt=body)
+    # Rear trunk radio whip antenna (anchored at y=10 onto trunk deck) & twin lamps
+    box(1, 8, 1, METAL, x=6, y=10, z=-15, sculpt=body)
+    for x in (-6, 6):
+        box(4, 2, 1, LAMP, x=x, y=8, z=19, sculpt=trim)
+        box(4, 2, 1, TAIL, x=x, y=8, z=-19, sculpt=trim)
+    return wheeled(body, 8, -11, 11, 4, trim=trim, parked_bevel=False)
+
+
+def military_apc():
+    """Six-wheel armored personnel carrier with sloped glacis hull, rotating cannon turret, and rear troop ramp."""
+    body = box(20, 4, 42, FRAME, y=4)
+    trim = Sculpt()
+    # Heavy armored lower hull & stepped upper casemate
+    box(22, 6, 44, PAINT, y=6, sculpt=body)
+    box(20, 5, 34, PAINT, y=12, z=-3, sculpt=body)
+    # Sharply stepped sloped armored glacis nose + armored driver viewports
+    box(20, 3, 8, PAINT_DARK, y=10, z=17, sculpt=body)
+    box(18, 3, 6, PAINT, y=13, z=14, sculpt=body)
+    box(16, 1, 4, PAINT_DARK, y=16, z=12, sculpt=body)
+    for x in (-5, 5):
+        box(5, 2, 1, GLASS, x=x, y=13, z=17, sculpt=body)
+        box(4, 2, 1, LAMP, x=x, y=8, z=22, sculpt=trim)
+    for x in (-9, 9):
+        box(3, 2, 1, TAIL, x=x, y=9, z=-22, sculpt=trim)    # Taillamps mounted on outer rear pillars clear of troop bay
+    # Bolted side armor skirts, stowage bins & rear engine deck grille
+    for x in (-11, 11):
+        box(1, 4, 34, PAINT_DARK, x=x, y=9, z=0, sculpt=body)
+        box(2, 3, 6, METAL, x=x, y=12, z=-11, sculpt=body)
+    box(16, 2, 10, METAL, y=17, z=-11, sculpt=body)         # Rear engine deck grille
+    # Cut walk-in rear troop bay doorway behind hinged ramp (z=-22..-16, y=6..15)
+    body.cut((-7, 6), (6, 15), (-22, -16))
+    box(14, 1, 9, FRAME, y=5, z=-19, sculpt=body)           # Recessed troop compartment floor extending to hinge sill
+    box(16, 1, 1, FRAME, y=5, z=-23, sculpt=body)           # Rear ramp hinge sill connecting parked ramp cleanly at y=5..6
+    # Armored turret ring collar separating turret cleanly from hull roof
+    box(12, 1, 12, FRAME, y=17, z=2, sculpt=body)
+    # Cut all 6 wheel wells (3 axles: z=-14, 0, +14)
+    track, radius = 10, 4
+    for z in (-14, 0, 14):
+        for x in (-track, track):
+            body.cut((x - 3, x + 2), (0, radius * 2), (z - radius - 2, z + radius + 1))
+        box(2 * track - 6, 2, 2, RIM, y=radius - 1, z=z, sculpt=trim)
+    rig = Vehicle(body, radius=radius * CELL, trim=trim)
+    drive, steer = [], []
+    for axle, z in (('front', 14), ('mid', 0), ('rear', -14)):
+        for side, x in (('left', track), ('right', -track)):
+            pivot = (x, radius, z)
+            name = f'{axle}_{side}'
+            parent = 'vehicle_root'
+            if axle == 'front':
+                parent = f'{name}_steer'
+                rig.parts.append(Part(parent, pivot, Sculpt()))
+                steer.append(angle_track(parent, 1, (0, 0.6, 1.2, 1.8, 2.4), (0, 22, 0, -22, 0)))
+            spin = f'{name}_spin'
+            parked = parked_wheel(pivot, radius, wagon=False, bevel=False, hub=True)
+            rig.parts.append(Part(spin, pivot, wheel(pivot, radius, wagon=False), parent, parked, WHEEL_CELL))
+            drive.append(angle_track(spin, 0, (0, 0.25, 0.5, 0.75, 1), (0, 90, 180, 270, 360)))
+    # Elevated rotating roof autocannon turret cupola seated cleanly on turret ring (y=18..23)
+    turret = box(10, 4, 10, PAINT_DARK, y=18, z=2)
+    box(8, 2, 8, METAL, y=22, z=2, sculpt=turret)
+    box(4, 2, 2, GLASS_EDGE, y=20, z=7, sculpt=turret)      # Gunner optics block
+    box(2, 2, 12, METAL, y=20, z=12, sculpt=turret)         # Heavy autocannon barrel
+    box(3, 3, 2, FRAME, y=20, z=18, sculpt=turret)          # Muzzle brake
+    box(3, 3, 4, STRIPE, x=-6, y=19, z=2, sculpt=turret)    # Side ammo feed box
+    rig.parts.append(Part('turret_yaw', (0, 18, 2), turret))
+    # Usable rear armored troop ramp: 1.0 m x 0.1 m steel ramp hinged on its outer bottom edge (0, 6, -23).
+    # Swings down -126.8 deg with ZERO hull intersections across the full arc and toe resting at Y=+0.001 m!
+    ramp = box(14, 10, 1, METAL, y=6, z=-23)
+    ramp.paint((-5, 5), (9, 11), -23, FRAME)
+    rig.parts.append(Part('rear_ramp', (0, 6, -23), ramp))
+    rig.clips['Drive'] = drive
+    rig.clips['Steer'] = steer
+    rig.clips['Sweep Turret'] = [
+        angle_track('turret_yaw', 1, (0, 0.9, 1.8, 2.7, 3.6), (0, 45, 0, -45, 0)),
+    ]
+    rig.clips['Lower Ramp'] = [
+        angle_track('rear_ramp', 0, (0, 0.8, 1.6, 2.4), (0, -126.8, -126.8, 0)),
+    ]
+    return rig
+
+
 def hatchback():
     # A low wedge and a long rear window give the car its fastback profile.
     body = box(14, 3, 30, FRAME, y=3)

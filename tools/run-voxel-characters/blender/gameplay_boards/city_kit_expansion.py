@@ -16,6 +16,7 @@ ENAMEL = vk.vox('trim', 0.35)
 FOLIAGE = vk.vox('detail', -0.05)
 BARK = vk.vox('leather', -0.28)
 TOXIC = vk.vox('accent', 0.35, mottle=False, emissive=True)
+HAZARD = vk.vox('accent', 0.12, mottle=False)
 
 
 # --------------------------------------------------------------------------
@@ -88,10 +89,11 @@ def modular_corner_pillar():
 
 
 def modular_tin_roof():
-    """Snap-ready 4.0 m x 4.0 m corrugated sheet-metal lean-to roof over exposed timber rafters."""
+    """Snap-ready 4.0 m x 4.0 m corrugated sheet-metal lean-to roof seated directly on both wall caps."""
     shape = Sculpt()
+    # Extended timber rafters (length 44 -> z=-22..+21) bear directly on top of the 3.0 m east & west wall caps
     for x in (-17, -6, 6, 17):
-        box(2, 3, 38, WOOD, x=x, y=0, sculpt=shape)
+        box(2, 3, 44, WOOD, x=x, y=0, sculpt=shape)
     for step in range(20):
         z = -19 + step * 2
         y = 3 + step // 4
@@ -554,6 +556,361 @@ def radio_relay_dish():
 
 
 # --------------------------------------------------------------------------
+# 4. Wave 2 Hero POIs: Gas Station, Fallout Bunker, Crashed Heli & Containers
+# --------------------------------------------------------------------------
+
+def gas_station_canopy():
+    """3.6 m x 4.8 m weathered roadside fuel-station canopy on twin steel I-beam columns."""
+    shape = Sculpt()
+    # Solid steel canopy pillars anchored to concrete plinth pads (y=0..32), clearing the 2.6 m central pump island
+    for z in (-19, 19):
+        box(6, 3, 5, STONE, x=0, y=0, z=z, sculpt=shape)
+        box(4, 30, 4, METAL, x=0, y=3, z=z, sculpt=shape)
+        box(5, 3, 5, RUST, x=0, y=27, z=z, sculpt=shape)
+    # Overhead steel roof deck + bold retro red/enamel fascia band
+    box(36, 2, 48, DARK, y=32, sculpt=shape)
+    box(36, 4, 48, ENAMEL, y=34, sculpt=shape)
+    box(36, 2, 48, BODY, y=35, sculpt=shape)                # Signature retro crimson fuel stripe
+    box(34, 1, 46, RUST, y=38, sculpt=shape)                # Weathered tar/rust roof cap
+    # Underside hanging fluorescent light housings
+    for z in (-7, 7):
+        box(18, 1, 3, METAL, y=31, z=z, sculpt=shape)
+        box(14, 1, 1, GLOW, y=31, z=z, sculpt=shape)
+    return shape
+
+
+def gas_pump_island():
+    """Raised concrete fuel island with twin retro gasoline pumps, hoses, and yellow bollards."""
+    shape = Sculpt()
+    box(12, 2, 26, STONE, y=0, sculpt=shape)
+    box(10, 1, 24, JOINT, y=2, sculpt=shape)
+    # Yellow steel corner bumper bollards
+    for z in (-12, 12):
+        box(3, 8, 3, HAZARD, x=0, y=2, z=z, sculpt=shape)
+        box(3, 1, 3, DARK, x=0, y=8, z=z, sculpt=shape)
+    # Twin retro fuel dispensers (z=-6 and z=+6)
+    for pz in (-6, 6):
+        box(6, 15, 7, BODY, y=3, z=pz, sculpt=shape)
+        box(6, 5, 7, ENAMEL, y=10, z=pz, sculpt=shape)
+        box(6, 3, 5, GLASS, y=11, z=pz, sculpt=shape)       # Meter display face
+        box(7, 2, 8, METAL, y=18, z=pz, sculpt=shape)       # Top cap bezel
+        # Hanging rubber nozzle hose loop cleanly anchored to side of pump
+        box(1, 7, 1, RUBBER, x=3, y=8, z=pz + 2, sculpt=shape)
+        box(1, 2, 3, RUBBER, x=3, y=7, z=pz + 1, sculpt=shape)
+        box(1, 4, 1, METAL, x=3, y=9, z=pz, sculpt=shape)
+    return shape
+
+
+def fuel_price_monolith():
+    """Roadside steel gas-station price pylon with weathered sign board and red LED numerals."""
+    shape = Sculpt()
+    box(8, 3, 6, STONE, y=0, sculpt=shape)
+    for x in (-4, 4):
+        box(2, 38, 2, METAL, x=x, y=3, sculpt=shape)
+    box(16, 18, 4, ENAMEL, y=21, sculpt=shape)
+    box(16, 5, 4, BODY, y=34, sculpt=shape)                 # Top red brand header
+    box(12, 2, 5, MARK, y=36, sculpt=shape)                 # Retro bar emblem
+    # Dark digital price board + amber/red digits on both faces
+    box(14, 10, 4, DARK, y=22, sculpt=shape)
+    for z_face in (-2, 2):
+        for y_row, col in ((29, GLOW), (25, MARK)):
+            for x in (-4, 0, 4):
+                box(2, 3, 1, col, x=x, y=y_row, z=z_face, sculpt=shape)
+    return shape
+
+
+def vending_machine():
+    """Cracked roadside soda vending machine with illuminated product display and dispense bay."""
+    shape = box(12, 20, 10, BODY)
+    box(12, 2, 10, DARK, y=0, sculpt=shape)
+    box(8, 10, 1, GLASS, x=-1, y=8, z=5, sculpt=shape)
+    box(6, 8, 1, GLOW, x=-1, y=9, z=5, sculpt=shape)        # Lit beverage panel
+    box(2, 5, 1, METAL, x=4, y=10, z=5, sculpt=shape)       # Coin slot & keypad
+    box(8, 4, 2, DARK, x=-1, y=2, z=5, sculpt=shape)        # Pickup chute
+    box(12, 1, 10, RUST, y=20, sculpt=shape)
+    return shape
+
+
+def abandoned_shopping_cart():
+    """Wire-frame grocery cart on casters loaded with a salvaged ration crate."""
+    shape = Sculpt()
+    for x in (-3, 3):
+        for z in (-5, 4):
+            box(1, 2, 1, RUBBER, x=x, y=0, z=z, sculpt=shape)
+    # Under-frame chassis + rear riser posts
+    box(7, 1, 10, METAL, y=2, sculpt=shape)
+    for x in (-3, 3):
+        box(1, 8, 1, METAL, x=x, y=3, z=-5, sculpt=shape)
+        box(1, 5, 1, METAL, x=x, y=3, z=4, sculpt=shape)
+    box(8, 1, 2, BODY, y=10, z=-5, sculpt=shape)            # Red plastic push handle
+    # Open wire basket walls + stray supply box inside
+    box(7, 1, 10, METAL, y=5, sculpt=shape)
+    for x in (-3, 3):
+        box(1, 4, 10, METAL, x=x, y=6, sculpt=shape)
+    box(7, 4, 1, METAL, y=6, z=4, sculpt=shape)
+    box(5, 3, 5, WOOD, y=6, z=0, sculpt=shape)              # Salvaged ration box
+    return shape
+
+
+def alley_dumpster():
+    """Weathered green steel alley dumpster on casters with angled open lid and distinct trash bags."""
+    shape = Sculpt()
+    for x in (-9, 9):
+        for z in (-5, 5):
+            box(2, 2, 2, RUBBER, x=x, y=0, z=z, sculpt=shape)
+    box(22, 11, 14, GREEN, y=2, sculpt=shape)
+    shape.cut((-9, 9), (5, 13), (-5, 5))
+    box(23, 2, 15, DARK, y=12, sculpt=shape)                # Heavy steel top collar
+    box(8, 5, 1, RUST, x=-6, y=5, z=7, sculpt=shape)        # Rust wear patch
+    # Angled half-open lid propped back on left + two distinct tied trash bag mounds on right
+    box(11, 2, 9, DARK, x=-5, y=14, z=-2, sculpt=shape)
+    box(11, 4, 2, DARK, x=-5, y=15, z=-6, sculpt=shape)
+    box(6, 6, 7, RUBBER, x=3, y=10, z=-1, sculpt=shape)
+    box(5, 5, 6, ENAMEL, x=7, y=11, z=1, sculpt=shape)
+    return shape
+
+
+def fallout_bunker_hatch():
+    """Sloped reinforced concrete civil-defense bunker bulkhead with octagonal circular blast vault door."""
+    shape = Sculpt()
+    # Heavy reinforced sloped concrete shell (3.2 m wide x 2.6 m deep x 2.2 m tall)
+    box(32, 16, 26, STONE, y=0, sculpt=shape)
+    box(30, 4, 22, STONE, y=16, z=-2, sculpt=shape)
+    box(26, 2, 18, JOINT, y=20, z=-3, sculpt=shape)
+    # Recessed blast surround + stepped octagonal circular steel vault door on +Z face
+    box(18, 15, 2, DARK, y=1, z=12, sculpt=shape)
+    box(14, 10, 2, METAL, y=3, z=13, sculpt=shape)          # Octagon horizontal band
+    box(10, 14, 2, METAL, y=1, z=13, sculpt=shape)          # Octagon vertical band
+    box(10, 8, 2, DARK, y=4, z=14, sculpt=shape)            # Recessed inner circular hatch bevel
+    box(8, 10, 2, DARK, y=3, z=14, sculpt=shape)
+    box(8, 6, 2, METAL, y=5, z=14, sculpt=shape)
+    # Projecting 4-spoke brass vault handwheel crank + radiation hazard lintel stripe
+    box(6, 2, 2, HAZARD, y=7, z=15, sculpt=shape)
+    box(2, 6, 2, HAZARD, y=5, z=15, sculpt=shape)
+    box(2, 2, 2, DARK, y=7, z=16, sculpt=shape)             # Center crank hub
+    box(22, 2, 1, HAZARD, y=16, z=12, sculpt=shape)
+    for x in (-8, -2, 4, 10):
+        box(2, 2, 1, DARK, x=x, y=16, z=12, sculpt=shape)
+    # Twin roof steel NBC air-intake snorkel vents + perimeter lamp
+    for x in (-8, 8):
+        box(4, 7, 4, METAL, x=x, y=22, z=-5, sculpt=shape)
+        box(6, 2, 5, DARK, x=x, y=27, z=-4, sculpt=shape)
+    box(3, 2, 2, GLOW, x=11, y=14, z=13, sculpt=shape)      # Bulkhead amber status light
+    return shape
+
+
+def automated_scrap_turret():
+    """Tripod-mounted wasteland sentry turret with armored housing, ammo drum, twin barrels, and red optic."""
+    shape = Sculpt()
+    # Chunky 6-face-connected tripod legs rising from y=0 to pedestal hub y=10 (overlapping steps by 1 cell)
+    for lx, lz in ((-5, -5), (5, -5), (0, 5)):
+        box(3, 5, 3, DARK, x=lx, y=0, z=lz, sculpt=shape)
+        mx, mz = lx // 2, lz // 2
+        box(3, 5, 3, DARK, x=mx, y=3, z=mz, sculpt=shape)
+        box(3, 4, 3, DARK, x=mx // 2, y=7, z=mz // 2, sculpt=shape)
+    box(5, 4, 5, METAL, y=10, sculpt=shape)                 # Rotating yoke
+    box(9, 6, 10, GREEN, y=14, z=-1, sculpt=shape)          # Armored turret box
+    box(3, 4, 5, MARK, x=-6, y=14, z=-1, sculpt=shape)      # Side brass ammo drum
+    box(2, 2, 7, METAL, x=-2, y=16, z=7, sculpt=shape)      # Left heavy barrel
+    box(2, 2, 7, METAL, x=2, y=16, z=7, sculpt=shape)       # Right heavy barrel
+    box(3, 3, 4, DARK, y=20, z=2, sculpt=shape)             # Top sensor pod
+    box(3, 2, 1, GLOW, y=20, z=4, sculpt=shape)             # Glowing targeting optic (matches standalone red optic via palette)
+    return shape
+
+
+def anti_horde_spike_wall():
+    """Angled timber-and-rebar anti-horde spike cheval-de-frise defense wall with tapered metallic tips."""
+    shape = Sculpt()
+    box(24, 3, 8, DARK, y=0, z=-2, sculpt=shape)            # Heavy base sleeper beam
+    box(24, 3, 4, WOOD, y=6, z=0, sculpt=shape)             # Timber crossbar log
+    for idx, sx in enumerate((-9, -3, 3, 9)):
+        mat = WOOD if idx % 2 == 0 else METAL
+        box(2, 7, 4, mat, x=sx, y=2, z=-3, sculpt=shape)
+        box(2, 7, 4, mat, x=sx, y=8, z=1, sculpt=shape)
+        box(2, 3, 3, METAL, x=sx, y=13, z=3, sculpt=shape)  # Honed tapered steel spike base
+        box(1, 3, 2, METAL, x=sx, y=15, z=4, sculpt=shape)  # Tapered sharp tip
+    return shape
+
+
+def alarm_siren_pole():
+    """Tall steel civil-defense air-raid siren pole with twin flared acoustic horns and beacon."""
+    shape = Sculpt()
+    box(6, 4, 6, STONE, y=0, sculpt=shape)
+    box(3, 34, 3, METAL, y=4, sculpt=shape)
+    box(5, 6, 4, DARK, y=10, z=2, sculpt=shape)             # Power relay box
+    # Twin flared civil-defense siren horns at y=33..36
+    box(12, 3, 3, DARK, y=34, sculpt=shape)
+    for sx in (-6, 6):
+        box(3, 5, 5, HAZARD, x=sx, y=33, sculpt=shape)
+    box(3, 3, 3, GLOW, y=38, sculpt=shape)                  # Top amber warning strobe
+    return shape
+
+
+def salvage_loot_cache():
+    """Timber pallet stacked with olive military ammo chest, purified blue water jugs, and red toolbox."""
+    shape = Sculpt()
+    box(16, 2, 12, WOOD, y=0, sculpt=shape)
+    box(9, 6, 7, GREEN, x=-3, y=2, z=-1, sculpt=shape)      # Olive ammo crate
+    box(7, 1, 1, MARK, x=-3, y=5, z=3, sculpt=shape)        # Yellow stencil band
+    box(5, 8, 5, GLASS, x=4, y=2, z=-1, sculpt=shape)       # Purified blue water jug
+    box(3, 2, 3, ENAMEL, x=4, y=10, z=-1, sculpt=shape)     # Jug cap
+    box(7, 4, 5, BODY, x=-2, y=8, z=-1, sculpt=shape)       # Red salvage toolbox
+    box(4, 1, 1, METAL, x=-2, y=12, z=-1, sculpt=shape)     # Toolbox handle
+    return shape
+
+
+def crashed_evac_helicopter():
+    """Downed military evacuation helicopter with irregular scorched crater, bent skid, displaced tail, and drooped rotors."""
+    shape = Sculpt()
+    # Irregular stepped charred impact crater & debris chunks (not a rectangular pad)
+    box(26, 1, 38, DARK, y=0, z=2, sculpt=shape)
+    box(32, 1, 20, DARK, x=-2, y=0, z=8, sculpt=shape)
+    box(20, 1, 22, DARK, x=4, y=0, z=-14, sculpt=shape)
+    box(6, 2, 5, STONE, x=-13, y=0, z=14, sculpt=shape)     # Ploughed impact berm
+    box(5, 2, 4, RUST, x=13, y=0, z=-4, sculpt=shape)       # Torn fuselage cowl debris
+    # Intact port skid (-X) vs crushed/bent starboard skid (+X) tilting the wreckage convincingly
+    box(2, 2, 24, METAL, x=-10, y=1, z=4, sculpt=shape)
+    for sz in (-4, 10):
+        box(2, 4, 2, METAL, x=-10, y=3, z=sz, sculpt=shape)
+    box(2, 2, 14, METAL, x=10, y=1, z=9, sculpt=shape)      # Forward half of snapped starboard skid
+    box(2, 3, 2, METAL, x=10, y=2, z=10, sculpt=shape)
+    box(3, 2, 10, METAL, x=12, y=1, z=-2, sculpt=shape)     # Bent aft skid splaying outward
+    box(2, 3, 2, METAL, x=10, y=2, z=-4, sculpt=shape)
+    # Olive-drab Huey cabin fuselage + stepped nose cone (settled low on impact)
+    box(18, 12, 24, GREEN, y=5, z=4, sculpt=shape)
+    box(16, 8, 10, GREEN, y=5, z=18, sculpt=shape)
+    box(14, 5, 6, DARK, y=5, z=24, sculpt=shape)            # Nose radome bumper
+    # Hollow open side cabin doors with bench seat & crisp white/red rescue cross emblem
+    shape.cut((-9, 9), (7, 15), (-1, 9))
+    box(16, 2, 10, DARK, y=6, z=4, sculpt=shape)            # Cabin floor
+    box(14, 4, 3, WOOD, y=7, z=0, sculpt=shape)             # Interior troop bench
+    for sx in (-9, 9):
+        box(1, 6, 6, ENAMEL, x=sx, y=8, z=-5, sculpt=shape) # White evac square
+        box(1, 4, 2, BODY, x=sx, y=9, z=-5, sculpt=shape)   # Red rescue cross vertical
+        box(1, 2, 4, BODY, x=sx, y=10, z=-5, sculpt=shape)  # Red rescue cross horizontal
+    # Angular cockpit windscreen & instrument glareshield
+    box(16, 6, 7, GLASS, y=11, z=17, sculpt=shape)
+    box(16, 2, 8, DARK, y=16, z=14, sculpt=shape)           # Overhead cockpit brow
+    # Engine cowling + central rotor mast + continuous 6-face-connected bent main rotor blades
+    box(12, 5, 16, DARK, y=17, z=2, sculpt=shape)
+    box(4, 5, 4, METAL, y=21, z=4, sculpt=shape)            # Rotor hub mast
+    for step in range(9):
+        bx = -2 - step * 2
+        bz = 5 + step * 2
+        by = 24 - (step // 2)
+        box(3, 1, 3, DARK, x=bx, y=by, z=bz, sculpt=shape)
+        if step > 0:
+            box(3, 2, 2, DARK, x=bx + 2, y=by, z=bz - 1, sculpt=shape)
+    for step in range(9):
+        bx = 2 + step * 2
+        bz = 3 - step * 2
+        by = 24 - (step // 2)
+        box(3, 1, 3, DARK, x=bx, y=by, z=bz, sculpt=shape)
+        if step > 0:
+            box(3, 2, 2, DARK, x=bx - 2, y=by, z=bz + 1, sculpt=shape)
+    # Displaced fractured tail boom bent +X & drooping onto crater floor
+    box(10, 8, 10, GREEN, x=0, y=8, z=-12, sculpt=shape)
+    box(8, 5, 4, DARK, x=2, y=6, z=-17, sculpt=shape)       # Exposed buckled tail fracture seam
+    box(7, 6, 10, GREEN, x=3, y=5, z=-21, sculpt=shape)     # Displaced drooping aft tail boom
+    box(7, 6, 3, HAZARD, x=3, y=5, z=-22, sculpt=shape)     # Yellow evacuation tail band
+    box(4, 13, 7, GREEN, x=3, y=5, z=-26, sculpt=shape)     # Vertical tail stabilizer fin
+    box(2, 6, 2, METAL, x=6, y=13, z=-27, sculpt=shape)     # Tail rotor hub & blade
+    return shape
+
+
+def airdrop_supply_crate():
+    """Military parachute supply drop crate with stepped draped orange chute folds and glowing red flare."""
+    shape = Sculpt()
+    box(18, 2, 16, DARK, y=0, sculpt=shape)                 # Drop skid pallet
+    box(15, 11, 13, GREEN, y=2, sculpt=shape)               # Armored military drop crate
+    for x in (-7, 7):
+        box(2, 11, 13, DARK, x=x, y=2, sculpt=shape)        # Corner bumper rails
+    box(11, 4, 1, ENAMEL, y=6, z=7, sculpt=shape)           # Stencil manifest panel
+    # Stepped organic high-vis orange parachute folds bundled over top & cascading to ground
+    box(12, 2, 10, HAZARD, y=13, z=-1, sculpt=shape)
+    box(8, 2, 6, BODY, x=2, y=15, z=-1, sculpt=shape)
+    box(5, 9, 9, HAZARD, x=8, y=5, z=-1, sculpt=shape)
+    box(6, 5, 10, HAZARD, x=9, y=0, z=-1, sculpt=shape)
+    box(4, 7, 6, BODY, x=9, y=2, z=-1, sculpt=shape)
+    # Glowing red smoke/signal flare tube at skid corner
+    box(2, 4, 2, BODY, x=-8, y=0, z=7, sculpt=shape)
+    box(2, 2, 2, GLOW, x=-8, y=4, z=7, sculpt=shape)
+    return shape
+
+
+def shipping_container_closed():
+    """2.2 m x 4.2 m x 2.4 m weathered corrugated steel cargo container with locked rear bars."""
+    shape = box(22, 24, 42, RUST)
+    for x in (-10, 10):
+        for z in (-20, 20):
+            box(2, 24, 2, DARK, x=x, y=0, z=z, sculpt=shape)
+    box(22, 2, 42, DARK, y=0, sculpt=shape)
+    box(22, 2, 42, DARK, y=22, sculpt=shape)
+    for z in range(-18, 19, 4):
+        for sx in (-11, 11):
+            box(1, 20, 2, RUST, x=sx, y=2, z=z, sculpt=shape)
+    for x in (-5, -2, 2, 5):
+        box(1, 20, 1, METAL, x=x, y=2, z=21, sculpt=shape)
+    return shape
+
+
+def shipping_container_open():
+    """2.2 m x 4.2 m x 2.4 m walk-in lootable cargo container with clear hollow interior and open doors."""
+    shape = box(22, 24, 42, GREEN)
+    shape.cut((-9, 9), (2, 21), (-19, 22))                  # Clear unobstructed walk-in interior
+    for x in (-10, 10):
+        for z in (-20, 20):
+            box(2, 24, 2, DARK, x=x, y=0, z=z, sculpt=shape)
+    box(22, 2, 42, DARK, y=0, sculpt=shape)
+    box(22, 2, 42, DARK, y=22, sculpt=shape)
+    # Exterior-only corrugated vertical steel side ribs (never cross the hollow walk-in interior!)
+    for z in range(-18, 19, 4):
+        for sx in (-11, 11):
+            box(1, 20, 2, GREEN, x=sx, y=2, z=z, sculpt=shape)
+    # Twin heavy steel cargo doors swung open outward on +Z end
+    for sx in (-11, 11):
+        box(2, 20, 9, GREEN, x=sx, y=2, z=25, sculpt=shape)
+        box(2, 18, 1, METAL, x=sx, y=3, z=29, sculpt=shape)
+    # Furnished survivor stash interior with >=0.90 m wide central walk-in aisle straight to workbench
+    box(16, 2, 8, WOOD, y=9, z=-14, sculpt=shape)
+    for sx in (-7, 7):
+        box(2, 9, 6, WOOD, x=sx, y=2, z=-14, sculpt=shape)
+    box(5, 15, 7, METAL, x=-7, y=2, z=-2, sculpt=shape)     # Tall steel weapon locker flush against left wall (x=-9..-5)
+    box(4, 6, 7, WOOD, x=8, y=2, z=4, sculpt=shape)         # Supply crate flush against right wall (x=6..9) -> 1.0 m aisle!
+    box(3, 5, 4, BODY, x=8, y=8, z=4, sculpt=shape)         # Red fuel jerrycan on crate
+    box(6, 4, 5, HAZARD, x=-4, y=11, z=-14, sculpt=shape)   # Salvage kit on bench
+    return shape
+
+
+def wooden_pallet_stack():
+    """Staggered timber cargo pallets stacked with strapped supply crates and canvas tarp."""
+    shape = Sculpt()
+    box(16, 2, 14, WOOD, y=0, sculpt=shape)
+    box(16, 2, 14, WOOD, y=2, z=1, sculpt=shape)
+    box(8, 6, 8, WOOD, x=-3, y=4, z=-1, sculpt=shape)
+    box(7, 5, 7, GREEN, x=4, y=4, z=1, sculpt=shape)
+    box(9, 4, 8, SAND, x=-1, y=10, z=0, sculpt=shape)       # Draped canvas tarp bundle
+    return shape
+
+
+def fire_hydrant_and_cones():
+    """Cast-iron red street fire hydrant flanked by two striped high-vis orange traffic cones."""
+    shape = Sculpt()
+    # Cast-iron red street hydrant on concrete curb plinth
+    box(5, 2, 5, STONE, x=-4, y=0, z=0, sculpt=shape)
+    box(4, 8, 4, BODY, x=-4, y=2, z=0, sculpt=shape)
+    box(6, 2, 2, METAL, x=-4, y=7, z=0, sculpt=shape)       # Twin hose nozzles
+    box(3, 2, 3, BODY, x=-4, y=10, z=0, sculpt=shape)
+    # Two striped orange safety traffic cones
+    for cx, cz in ((4, -3), (5, 4)):
+        box(4, 1, 4, DARK, x=cx, y=0, z=cz, sculpt=shape)
+        box(3, 3, 3, HAZARD, x=cx, y=1, z=cz, sculpt=shape)
+        box(2, 2, 2, ENAMEL, x=cx, y=4, z=cz, sculpt=shape)
+        box(1, 2, 1, HAZARD, x=cx, y=6, z=cz, sculpt=shape)
+    return shape
+
+
+# --------------------------------------------------------------------------
 # Scene integration onto Last Light (open perimeter pockets, zero route clashes)
 # --------------------------------------------------------------------------
 
@@ -631,6 +988,45 @@ def scene(board):
     place('Wild wasteland bramble', -31.2, -39.4, 3)
     place('Wild wasteland bramble', -15.0, 7.2, 0)
 
+    # --- Assembly 4: Abandoned Roadside Gas Station (East-Central Apron x=34.5..39.8, z=-8..6) ---
+    a('Gas station canopy', gas_station_canopy(), 37.2, -1.2, 0)
+    a('Fuel pump island', gas_pump_island(), 37.2, -1.2, 0)
+    board.light(37.2, 3.0, -1.2, '#ffe0a8', 580, 8)
+    a('Fuel price monolith', fuel_price_monolith(), 39.1, 4.6, 0)
+    a('Roadside soda vending machine', vending_machine(), 38.8, -5.6, 0)
+    a('Abandoned shopping cart', abandoned_shopping_cart(), 36.6, -5.6, 1)
+    a('Weathered alley dumpster', alley_dumpster(), 38.9, -2.6, 3)
+    board.vehicle('Wasteland dirt bike', 'utility', vehicles.wasteland_dirt_bike(), 37.0, 2.8, 1,
+                  primary='#c25838', detail='#c83e36', accent='#e0ae42', trim='#e6dfd0')
+
+    # --- Assembly 5: Concrete Fallout Bunker & Blast Hatch (West-North Yard x=-39.6..-33.4, z=0.2..5.8) ---
+    a('Concrete fallout bunker hatch', fallout_bunker_hatch(), -37.2, 3.2, 1)
+    board.light(-35.2, 2.0, 3.2, '#ffb668', 420, 6)
+    a('Automated scrap sentry turret', automated_scrap_turret(), -34.6, 4.8, 1)
+    a('Anti-horde spike barricade', anti_horde_spike_wall(), -34.7, 0.8, 0)
+    a('Civil-defense alarm siren pole', alarm_siren_pole(), -38.8, 0.8, 0)
+    a('Salvage loot supply cache', salvage_loot_cache(), -36.8, 0.8, 0)
+
+    # --- Assembly 6: Crashed Evac Helicopter & Military Airdrop (Stadium Pitch x=10..21, z=-8..2) ---
+    a('Crashed evacuation helicopter', crashed_evac_helicopter(), 14.8, 0.0, 1)
+    a('Military airdrop supply crate', airdrop_supply_crate(), 20.4, 1.6, 0)
+    board.light(20.4, 1.2, 1.6, '#ff6e4e', 480, 6)
+    place('Automated scrap sentry turret', 16.4, -6.6, 2)
+    place('Anti-horde spike barricade', 19.2, -6.8, 2)
+    board.vehicle('Military armored APC', 'transport', vehicles.military_apc(), 11.8, -6.4, 1,
+                  primary='#566852', detail='#c84238', accent='#d6a844', trim='#e2dcc8')
+    board.vehicle('Interceptor police cruiser', 'utility', vehicles.police_cruiser(), -0.9, 2.4, 0,
+                  primary='#2d343b', secondary='#2b3138', trim='#e4e0d2', detail='#d63a32', accent='#4a96dc')
+
+    # --- Assembly 7: Shipping Container Outpost (East-Central Yard x=34.2..39.8, z=-22.8..-14.2) ---
+    # Open doors at z=-17.3 have a wide-open 2+ m approach clear of pallets & hydrant!
+    a('Open lootable shipping container', shipping_container_open(), 35.6, -20.2, 0)
+    board.light(35.6, 2.0, -19.8, '#ffe0a8', 520, 6)
+    a('Closed corrugated shipping container', shipping_container_closed(), 38.6, -20.2, 0)
+    a('Stacked wooden cargo pallets', wooden_pallet_stack(), 38.6, -16.4, 0)
+    a('Street fire hydrant and cones', fire_hydrant_and_cones(), 37.6, -14.6, 0)
+    place('Street fire hydrant and cones', -2.2, 5.4, 0)
+
     # Animated vehicles in open pockets
     board.vehicle('Scrap scout buggy', 'utility', vehicles.wasteland_buggy(), -14.6, 4.0, 0,
                   primary='#9a6440', detail='#d4a644')
@@ -645,6 +1041,15 @@ def scene(board):
     board.set_palette('Rusting highway overhead sign', detail='#3f6e5c', trim='#ded8c2')
     board.set_palette('Leaking hazard barrel cluster', primary='#9e563c', detail='#526b48', accent='#98e86a')
     board.set_palette('Survivor lean-to shelter', trim='#c7bc98', detail='#586e56', primary='#8f5c42')
+    for label in ('Gas station canopy', 'Fuel pump island', 'Fuel price monolith', 'Roadside soda vending machine'):
+        board.set_palette(label, primary='#b2493b', trim='#dfd7c2', accent='#e0a83e', secondary='#3e464c')
+    board.set_palette('Concrete fallout bunker hatch', skin='#9e9c90', secondary='#42484d', accent='#e2b43c')
+    board.set_palette('Automated scrap sentry turret', detail='#52684c', accent='#e2483c', trim='#d8a844')
+    board.set_palette('Crashed evacuation helicopter', detail='#566a50', primary='#b84438', trim='#e2dcc8', accent='#e0b244')
+    board.set_palette('Military airdrop supply crate', detail='#52684c', accent='#e87c32', primary='#c23e34', trim='#e4dec8')
+    board.set_palette('Closed corrugated shipping container', primary='#4e6a7c', secondary='#3c444c')
+    board.set_palette('Open lootable shipping container', detail='#526a54', primary='#b4483a', leather='#7c5a40', accent='#e2a83c')
+    board.set_palette('Street fire hydrant and cones', primary='#be4236', accent='#e67e2c', trim='#e6e0cc')
 
 
 def shots(board):
@@ -652,3 +1057,8 @@ def shots(board):
     board.shot('Fortified outpost yard', [21.2, 4.6, -29.2], [30.2, 2.0, -35.4])
     board.shot('Modular corner shelter', [-27.8, 2.5, -38.8], [-35.0, 1.5, -43.2])
     board.shot('Highway roadblock', [34.8, 3.2, -97.6], [24.6, 1.9, -91.8])
+    board.shot('Abandoned gas station', [35.8, 2.7, 7.6], [37.6, 1.7, -1.6])
+    board.shot('Fallout bunker hatch', [-30.2, 2.3, 2.8], [-36.8, 1.3, 3.0])
+    board.shot('Crashed evac helicopter', [19.4, 4.5, -10.4], [15.4, 1.2, -0.6])
+    board.shot('Shipping container yard', [36.0, 2.0, -13.0], [36.0, 1.2, -20.2])
+    board.shot('Police cruiser roadblock', [3.4, 2.4, 6.2], [-0.9, 1.0, 2.4])

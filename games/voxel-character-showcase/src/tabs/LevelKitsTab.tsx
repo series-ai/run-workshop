@@ -35,6 +35,11 @@ const EXPANSION_STOP_LABELS = new Set([
   'Fortified outpost yard',
   'Modular corner shelter',
   'Highway roadblock',
+  'Abandoned gas station',
+  'Fallout bunker hatch',
+  'Crashed evac helicopter',
+  'Shipping container yard',
+  'Police cruiser roadblock',
 ])
 
 const PACK_LABELS = {
