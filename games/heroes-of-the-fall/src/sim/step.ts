@@ -614,7 +614,7 @@ export function getSpecialStratagems(
   }
 
   // 5. Location-specific: Field Refinery Surge (wire-patch terminal right at Dropzone — instant +40 Salvage & +30 Res!)
-  if (prox.nearRefinery && !state.refineryOverclocked && !state.tutorialMode) {
+  if (prox.nearRefinery && !state.refineryOverclocked) {
     specials.push({
       id: 'refinery-overclock',
       kind: 'instant',
@@ -1139,14 +1139,15 @@ export function createInitialGameState(
     }
   }
 
-  // In Drill Drop FTUE mode, place a crisp Eldritch target pack right inside the Hero's throw range so players get their first explosion in <5s!
+  // In Boot Camp tutorialMode, place a crisp Eldritch target pack outside rifle auto-fire range (70px)
+  // yet right inside the Hero's 118px Stratagem throw range so players wipe them with Cluster Airburst!
   if (tutorialMode) {
-    const drillTargetX = Math.min(WORLD_W - 60, dz.x + 88)
+    const drillTargetX = Math.min(WORLD_W - 60, dz.x + 96)
     const drillTargetY = dz.y
     for (const [k, ox, oy] of [
       ['E01', 0, -6],
-      ['E01', 10, 6],
-      ['E02', -8, 8],
+      ['E01', 6, 6],
+      ['E02', -6, 6],
     ] as const) {
       const spec = ELDRITCH_SPECS[k]
       units.push({
@@ -2570,7 +2571,14 @@ export function stepHeroesFall(
     let targetU: (typeof units)[number] | null = null
     let targetSt: (typeof structures)[number] | null = null
     const isUnalertedPatrol = u.team === 'eldritch' && u.patrolRouteIdx !== undefined && !u.patrolAlerted
-    let bestD2 = u.team === 'ally' ? 145 * 145 : isUnalertedPatrol ? 68 * 68 : 220 * 220
+    const isTutorialHold = tutorialMode && (u.team === 'eldritch' || (u.team === 'ally' && u.seatIndex > 0))
+    let bestD2 = isTutorialHold
+      ? 52 * 52
+      : u.team === 'ally'
+        ? 145 * 145
+        : isUnalertedPatrol
+          ? 68 * 68
+          : 220 * 220
 
     for (const other of units) {
       if (other.hp <= 0 || other.team === u.team) continue
@@ -2707,14 +2715,14 @@ export function stepHeroesFall(
       armorPen = u.kind === 'E08' ? 'siege' : u.kind === 'E07' ? 'heavy' : 'light'
     }
 
-    // Movement destination
+    // Movement destination (with calm formation offsets & stopping hysteresis to prevent unit jitter)
     let destX = -1
     let destY = -1
     if (!isStatic) {
       if (u.kind === 'hero' && u.orderXFx >= 0) {
         const ox = u.orderXFx >> 8
         const oy = u.orderYFx >> 8
-        if ((ox - ux) * (ox - ux) + (oy - uy) * (oy - uy) <= 10 * 10) {
+        if ((ox - ux) * (ox - ux) + (oy - uy) * (oy - uy) <= 6 * 6) {
           u.orderXFx = -1
           u.orderYFx = -1
         } else {
@@ -2724,20 +2732,30 @@ export function stepHeroesFall(
       } else if ((u.kind === 'trooper' || u.kind === 'tank') && u.seatIndex >= 0) {
         const myHero = units.find((h) => h.id === seats[u.seatIndex]!.heroUnitId && h.hp > 0)
         if (myHero) {
-          const hx = myHero.xFx >> 8
-          const hy = myHero.yFx >> 8
-          const distHero2 = (hx - ux) * (hx - ux) + (hy - uy) * (hy - uy)
-          if (distHero2 > 44 * 44) {
-            destX = hx
-            destY = hy
+          // Deterministic perimeter slot around Hero so squad mates stand calmly instead of stacking & jittering
+          const slot = u.id % 6
+          const slotDx = slot === 0 ? -18 : slot === 1 ? 18 : slot === 2 ? -14 : slot === 3 ? 14 : slot === 4 ? 0 : 0
+          const slotDy = slot === 0 ? -10 : slot === 1 ? -10 : slot === 2 ? 14 : slot === 3 ? 14 : slot === 4 ? -20 : 20
+          const gx = Math.max(16, Math.min(WORLD_W - 16, (myHero.xFx >> 8) + slotDx))
+          const gy = Math.max(16, Math.min(WORLD_H - 16, (myHero.yFx >> 8) + slotDy))
+          const distSlot2 = (gx - ux) * (gx - ux) + (gy - uy) * (gy - uy)
+          if (distSlot2 > 20 * 20) {
+            destX = gx
+            destY = gy
           } else if (targetU && bestD2 > (rangePx - 6) * (rangePx - 6)) {
             destX = targetU.xFx >> 8
             destY = targetU.yFx >> 8
           }
         }
       } else if (u.team === 'eldritch') {
-        if (targetU) {
-          if (bestD2 > (rangePx - 4) * (rangePx - 4)) {
+        if (tutorialMode) {
+          // Hold Boot Camp perimeter until player engages within close range so training pack stays in the strike zone
+          if (targetU && bestD2 > (rangePx - 6) * (rangePx - 6)) {
+            destX = targetU.xFx >> 8
+            destY = targetU.yFx >> 8
+          }
+        } else if (targetU) {
+          if (bestD2 > (rangePx - 6) * (rangePx - 6)) {
             destX = targetU.xFx >> 8
             destY = targetU.yFx >> 8
           }
@@ -2771,21 +2789,39 @@ export function stepHeroesFall(
       const dx = destX - ux
       const dy = destY - uy
       const dist = isqrt(dx * dx + dy * dy) || 1
-      let vxFx = Math.trunc((dx * speedFx) / dist)
-      let vyFx = Math.trunc((dy * speedFx) / dist)
+      const goalVxFx = Math.trunc((dx * speedFx) / dist)
+      const goalVyFx = Math.trunc((dy * speedFx) / dist)
 
-      // Gentle crowd separation
+      // Smooth inverse-distance crowd separation (stronger when close, 0 at MIN_SEP, capped so units never ping-pong)
+      const MIN_SEP = 10
+      let sepXFx = 0
+      let sepYFx = 0
       for (const o of units) {
         if (o.id === u.id || o.hp <= 0 || o.isAir !== u.isAir) continue
         const sdx = ux - (o.xFx >> 8)
         const sdy = uy - (o.yFx >> 8)
         const sd2 = sdx * sdx + sdy * sdy
-        if (sd2 > 0 && sd2 < 10 * 10) {
-          vxFx += sdx * 28
-          vyFx += sdy * 28
+        if (sd2 < MIN_SEP * MIN_SEP) {
+          const sd = isqrt(sd2)
+          if (sd > 0) {
+            const push = (MIN_SEP - sd) * 16
+            sepXFx += Math.trunc((sdx * push) / sd)
+            sepYFx += Math.trunc((sdy * push) / sd)
+          } else {
+            sepXFx += (u.id & 1 ? 1 : -1) * 40
+            sepYFx += (u.id & 2 ? 1 : -1) * 40
+          }
         }
       }
+      const maxSep = Math.max(44, speedFx >> 1)
+      const sepMag = isqrt(sepXFx * sepXFx + sepYFx * sepYFx)
+      if (sepMag > maxSep) {
+        sepXFx = Math.trunc((sepXFx * maxSep) / sepMag)
+        sepYFx = Math.trunc((sepYFx * maxSep) / sepMag)
+      }
 
+      const vxFx = goalVxFx + sepXFx
+      const vyFx = goalVyFx + sepYFx
       const nxFx = Math.max(12 * FX, Math.min((WORLD_W - 12) * FX, u.xFx + vxFx))
       const nyFx = Math.max(12 * FX, Math.min((WORLD_H - 12) * FX, u.yFx + vyFx))
       if (u.isAir || isSectorWalkable(sector, nxFx >> 8, nyFx >> 8)) {
@@ -2796,8 +2832,11 @@ export function stepHeroesFall(
       } else if (isSectorWalkable(sector, ux, nyFx >> 8)) {
         u.yFx = nyFx
       }
-      u.hullDir = dir8FromDelta(vxFx, vyFx)
-      if (!u.twoLayer) u.turretDir = u.hullDir
+      // Face along desired travel direction (ignoring micro separation nudges) so sprites never flicker facing
+      if (dist >= 4) {
+        u.hullDir = dir8FromDelta(goalVxFx, goalVyFx)
+        if (!u.twoLayer) u.turretDir = u.hullDir
+      }
     }
 
     // Attack resolution!

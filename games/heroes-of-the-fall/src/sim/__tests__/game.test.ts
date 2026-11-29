@@ -492,4 +492,63 @@ describe('Heroes of the Fall — Zero-Mana Helldivers Stratagems, Harvesters, SE
     expect(q19.primarySteps.length).toBe(2)
     expect(q19.secondaries.length).toBe(3)
   })
+
+  it('keeps units jitter-free in calm perimeter formation and exposes Boot Camp Refinery terminal', () => {
+    const sector = generateSectorMap('temperate', 17, MOCK_OBJECTS)
+    let st = createInitialGameState(sector, 'marshal', 0, 'command-aura', true, true)
+
+    // Boot Camp Eldritch target pack holds perimeter rather than rushing Dropzone
+    const dz = sector.dropzone
+    const startPack = st.units
+      .filter((u) => u.team === 'eldritch' && Math.hypot((u.xFx >> 8) - dz.x, (u.yFx >> 8) - dz.y) < 130)
+      .map((u) => ({ id: u.id, x: u.xFx, y: u.yFx }))
+    expect(startPack.length).toBeGreaterThanOrEqual(3)
+    for (let i = 0; i < 60; i++) st = stepHeroesFall(st, [EMPTY_INPUT], sector)
+    for (const before of startPack) {
+      const after = st.units.find((u) => u.id === before.id)
+      expect(after).toBeDefined()
+      expect(Math.abs((after!.xFx - before.x) >> 8)).toBeLessThanOrEqual(1)
+      expect(Math.abs((after!.yFx - before.y) >> 8)).toBeLessThanOrEqual(1)
+    }
+
+    // Boot Camp Refinery Terminal is available right near Dropzone when Hero marches onto Refinery Pad
+    const heroIdx = st.units.findIndex((u) => u.id === st.seats[0]!.heroUnitId)
+    const ref = sector.refineryPad
+    st = {
+      ...st,
+      units: st.units.map((u, i) => (i === heroIdx ? { ...u, xFx: ref.x * 256, yFx: ref.y * 256 } : u)),
+    }
+    const tutSpecials = getSpecialStratagems(st, sector)
+    expect(tutSpecials.some((sp) => sp.kind === 'instant' && sp.id === 'refinery-overclock' && sp.terminalGame === 'wire-patch')).toBe(true)
+
+    // Spawn allied troopers via Marine Pod (with enemies cleared) and confirm zero oscillation/jitter once settled
+    st = { ...st, units: st.units.filter((u) => u.team === 'ally') }
+    const squadSlot = st.seats[0]!.loadout.indexOf('marine-pod')
+    expect(squadSlot).toBeGreaterThanOrEqual(0)
+    st = stepHeroesFall(
+      st,
+      [{ ...EMPTY_INPUT, playCardSlot: (squadSlot + 1) as 1 | 2 | 3 | 4 | 5, targetX: ref.x + 12, targetY: ref.y }],
+      sector,
+    )
+    for (let i = 0; i < 150; i++) st = stepHeroesFall(st, [EMPTY_INPUT], sector)
+    const troopers = st.units.filter((u) => u.kind === 'trooper')
+    expect(troopers.length).toBeGreaterThan(0)
+
+    // Over 30 ticks with Hero stationary and no threats, settled troopers should have 0px drift and 0 facing flips
+    const prevPos = new Map(troopers.map((t) => [t.id, { x: t.xFx, y: t.yFx, dir: t.hullDir }]))
+    let maxDriftPx = 0
+    let dirFlips = 0
+    for (let i = 0; i < 30; i++) {
+      st = stepHeroesFall(st, [EMPTY_INPUT], sector)
+      for (const t of st.units.filter((u) => u.kind === 'trooper')) {
+        const p = prevPos.get(t.id)
+        if (!p) continue
+        const d = Math.hypot((t.xFx - p.x) / 256, (t.yFx - p.y) / 256)
+        if (d > maxDriftPx) maxDriftPx = d
+        if (t.hullDir !== p.dir) dirFlips++
+      }
+    }
+    expect(maxDriftPx).toBe(0)
+    expect(dirFlips).toBe(0)
+  })
 })

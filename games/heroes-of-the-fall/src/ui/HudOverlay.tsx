@@ -96,6 +96,7 @@ interface HudOverlayProps {
   readonly onRedeemAction: (action: RedeemActionId) => void
   readonly onPeekMinimap: (wx: number, wy: number) => void
   readonly onOpenTutorial: () => void
+  readonly onResetAccount: () => void
   readonly onTutorialNext: () => void
   readonly onTutorialBack: () => void
   readonly onTutorialSkip: () => void
@@ -191,6 +192,7 @@ export function HudOverlay({
   onRedeemAction,
   onPeekMinimap,
   onOpenTutorial,
+  onResetAccount,
   onTutorialNext,
   onTutorialBack,
   onTutorialSkip,
@@ -211,6 +213,7 @@ export function HudOverlay({
   const menuBtnRef = useRef<HTMLButtonElement | null>(null)
   const refineryRef = useRef<HTMLDivElement | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false)
   const [refineryOpen, setRefineryOpen] = useState(false)
   const [questsExpanded, setQuestsExpanded] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 768 : true,
@@ -241,6 +244,7 @@ export function HudOverlay({
   useEffect(() => {
     onMenuOpenChange(menuOpen)
     if (menuOpen) {
+      setConfirmResetOpen(false)
       setPendingTheme(theme)
       setPendingChassis(chassis)
       setPendingPassive(passive)
@@ -878,17 +882,6 @@ export function HudOverlay({
                 </button>
                 <button
                   type="button"
-                  className="md-btn"
-                  onClick={() => {
-                    setMenuOpen(false)
-                    onOpenTutorial()
-                  }}
-                >
-                  <HudIcon name="guide" size={13} />
-                  Replay Drill Drop
-                </button>
-                <button
-                  type="button"
                   className="md-btn redeploy"
                   onClick={() => {
                     setMenuOpen(false)
@@ -899,6 +892,58 @@ export function HudOverlay({
                   Deploy New Sector
                 </button>
               </div>
+
+              <span className="md-label">Settings &amp; Account</span>
+              <div className="md-actions">
+                <button
+                  type="button"
+                  className="md-btn"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    onOpenTutorial()
+                  }}
+                >
+                  <HudIcon name="guide" size={13} />
+                  Replay Boot Camp Tutorial
+                </button>
+
+                {!confirmResetOpen ? (
+                  <button
+                    type="button"
+                    className="md-btn danger-reset"
+                    onClick={() => setConfirmResetOpen(true)}
+                  >
+                    <HudIcon name="hazard" size={13} />
+                    Reset Account &amp; Progress
+                  </button>
+                ) : (
+                  <div className="md-reset-confirm" role="alertdialog" aria-label="Confirm account reset">
+                    <p className="md-reset-copy">
+                      Wipe career stats, saved loadout, checkpoint &amp; start fresh as a new recruit?
+                    </p>
+                    <div className="md-apply-bar">
+                      <button
+                        type="button"
+                        className="md-btn danger-confirm"
+                        onClick={() => {
+                          setConfirmResetOpen(false)
+                          setMenuOpen(false)
+                          onResetAccount()
+                        }}
+                      >
+                        Confirm Reset
+                      </button>
+                      <button
+                        type="button"
+                        className="md-btn"
+                        onClick={() => setConfirmResetOpen(false)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -906,9 +951,12 @@ export function HudOverlay({
 
       {/* ---------------- Middle Layer: Mission Orders, Alerts, Tutorial, Return & Squad Modals ---------------- */}
       <div className="hud-mid">
-        {/* Compact Helldivers Mission Orders Tracker: 1 Multi-Step Primary + Cluster of 3 Secondaries */}
-        {!ended && !activeTerminal && !resumePrompt && !squadModalOpen && (
-          <aside className={`quest-panel ${questsExpanded ? 'open' : 'compact'}`} aria-label="Mission Orders">
+        {/* Compact Helldivers Mission Orders Tracker: tucked during Boot Camp drills 0-3, revealed & spotlighted at graduation */}
+        {!ended && !activeTerminal && !resumePrompt && !squadModalOpen && (tutorialStep === null || tutorialStep >= 4) && (
+          <aside
+            className={`quest-panel ${questsExpanded ? 'open' : 'compact'} ${tutorialStep === 4 ? 'tut-spotlight' : ''}`}
+            aria-label="Mission Orders"
+          >
             <button
               type="button"
               className="quest-head"
@@ -1016,8 +1064,15 @@ export function HudOverlay({
           </button>
         )}
 
-        {tutorialStep !== null && !ended && !resumePrompt && !squadModalOpen && (
-          <TutorialOverlay step={tutorialStep} onNext={onTutorialNext} onBack={onTutorialBack} onSkip={onTutorialSkip} />
+        {tutorialStep !== null && !ended && !resumePrompt && !squadModalOpen && !activeTerminal && (
+          <TutorialOverlay
+            step={tutorialStep}
+            heroNearRefinery={prox.nearRefinery}
+            onNext={onTutorialNext}
+            onBack={onTutorialBack}
+            onSkip={onTutorialSkip}
+            onDeployLive={onTutorialSkip}
+          />
         )}
 
         {/* Returning Player: Continue Saved Run Modal */}
@@ -1383,6 +1438,9 @@ export function HudOverlay({
                       : sp.id === 'activate-seaf'
                         ? 'seaf'
                         : 'harvester'
+                  const tutHighlightSpecial =
+                    (tutorialStep === 2 && sp.id === 'eagle-rearm' && sp.ready) ||
+                    (tutorialStep === 3 && Boolean(sp.terminalGame) && sp.ready)
                   return (
                     <button
                       key={sp.id}
@@ -1394,6 +1452,7 @@ export function HudOverlay({
                         `src-${sp.source}`,
                         sp.terminalGame ? 'is-terminal' : '',
                         sp.ready ? 'ready' : sp.activeTicks > 0 ? 'rearming' : 'locked',
+                        tutHighlightSpecial ? 'tut-spotlight' : '',
                       ].join(' ')}
                       style={{ '--card-accent': sp.accentColor } as React.CSSProperties}
                       disabled={!sp.ready}
@@ -1457,6 +1516,11 @@ export function HudOverlay({
                       ? `x${usesRem}`
                       : null
 
+                const tutHighlightCard =
+                  ready &&
+                  ((tutorialStep === 1 && idx === 0) ||
+                    (tutorialStep === 2 && idx > 0))
+
                 return (
                   <button
                     key={`${idx}-${sid}`}
@@ -1468,6 +1532,7 @@ export function HudOverlay({
                       isSelected ? 'selected' : '',
                       isDragging ? 'dragging' : '',
                       lethal ? 'danger-ff' : '',
+                      tutHighlightCard ? 'tut-spotlight' : '',
                     ].join(' ')}
                     style={{ '--card-accent': def.accentColor } as React.CSSProperties}
                     onPointerDown={(e) => {

@@ -130,6 +130,35 @@ async function removeDeviceStore(key: string): Promise<void> {
   }
 }
 
+async function removeStore(key: string): Promise<void> {
+  try {
+    const sdk = await getSdk()
+    if (sdk.appStorage) {
+      await sdk.appStorage.removeItem(key as never).catch(() => {})
+    }
+    if (sdk.deviceCache) {
+      await sdk.deviceCache.removeItem(key).catch(() => {})
+    }
+  } catch {
+    // Non-fatal
+  }
+}
+
+/**
+ * Completely wipe all persisted preferences, career stats, saved checkpoints,
+ * and tutorial completion flags so the player can experience the game from scratch
+ * as a brand-new recruit.
+ */
+export async function resetAccountData(): Promise<void> {
+  await Promise.all([
+    removeStore(PREFS_KEY),
+    removeStore(TUTORIAL_KEY),
+    removeStore('hotf_tutorial_seen_v1'),
+    removeStore(CAREER_KEY),
+    removeStore(CHECKPOINT_KEY),
+  ])
+}
+
 export async function loadPlayerPrefs(): Promise<PlayerPrefs> {
   const raw = await readStore(PREFS_KEY)
   if (!raw) return DEFAULT_PREFS
@@ -173,6 +202,8 @@ export function saveTutorialProgress(progress: TutorialProgress): void {
   void writeStore(TUTORIAL_KEY, JSON.stringify(progress))
   if (progress.seen) {
     void writeStore('hotf_tutorial_seen_v1', '1', true)
+  } else {
+    void removeStore('hotf_tutorial_seen_v1')
   }
 }
 

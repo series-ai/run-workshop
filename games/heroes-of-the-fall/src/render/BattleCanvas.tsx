@@ -39,9 +39,69 @@ interface BattleCanvasProps {
   readonly stateRef: React.MutableRefObject<HeroesFallState>
   readonly cameraRef: React.MutableRefObject<{ x: number; y: number; zoom: number; shake: number; manualUntil: number }>
   readonly dragPreview: DragTargetPreview | null
+  readonly tutorialStep?: number | null
   readonly onTapWorld: (wx: number, wy: number) => void
   readonly canvasRefOut: React.MutableRefObject<HTMLCanvasElement | null>
   readonly screenToWorldRef: React.MutableRefObject<(clientX: number, clientY: number) => { x: number; y: number } | null>
+}
+
+export function collectBattleAssetRefs(
+  catalog: HotfCatalog,
+  biome: BiomeEntry,
+  sector: GeneratedSector,
+): {
+  readonly refs2d: ReadonlyArray<{ readonly leafId: string; readonly path: string }>
+  readonly refsUi: ReadonlyArray<{ readonly leafId: string; readonly path: string }>
+} {
+  const paths = new Set<string>([
+    biome.atlas,
+    biome.hazardAnim,
+    biome.bridgeH,
+    biome.bridgeV,
+    biome.ramps.N,
+    biome.ramps.S,
+    biome.ramps.E,
+    biome.ramps.W,
+    'vfx/fx-explosion-sm.png',
+    'vfx/fx-explosion-lg.png',
+    'vfx/fx-psi-burst.png',
+    'vfx/fx-hitscan-spark.png',
+  ])
+  for (const p of sector.props) paths.add(p.sheet)
+  for (const oid of ['neutral-watchtower', 'neutral-medpad', 'risen-husk', 'mineral-gold']) {
+    const o = catalog.objectsById.get(oid)
+    if (o) paths.add(o.sheet)
+  }
+  for (const bid of [
+    'eldritch-monolith',
+    'eldritch-obelisk',
+    'eldritch-reliquary',
+    'kraxen-spire',
+    'kraxen-colony',
+    'vanguard-refinery',
+    'vanguard-turret',
+  ]) {
+    const b = catalog.buildingsById.get(bid)
+    if (b?.stateSheet) paths.add(b.stateSheet)
+  }
+  const neededUnits = [
+    ...HERO_CHASSIS.map((h) => h.spriteId),
+    'V02', 'V04', 'V12', 'V16', 'V17', 'S12', 'S16',
+    'E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08',
+    'K01', 'K04', 'K05', 'K10', 'K14', 'K17', 'K19', 'K20',
+  ]
+  for (const uid of neededUnits) {
+    const u = catalog.unitsById.get(uid)
+    if (!u) continue
+    paths.add(u.sheet)
+    if (u.hullSheet) paths.add(u.hullSheet)
+    if (u.turretSheet) paths.add(u.turretSheet)
+    if (u.shadowSheet) paths.add(u.shadowSheet)
+  }
+  return {
+    refs2d: [...paths].map((path) => ({ leafId: LEAF_2D, path })),
+    refsUi: UI_ASSET_PATHS.map((path) => ({ leafId: LEAF_UI, path })),
+  }
 }
 
 interface RenderFx {
@@ -135,6 +195,7 @@ export function BattleCanvas({
   stateRef,
   cameraRef,
   dragPreview,
+  tutorialStep = null,
   onTapWorld,
   canvasRefOut,
   screenToWorldRef,
@@ -144,8 +205,13 @@ export function BattleCanvas({
   const fxRef = useRef<RenderFx[]>([])
   const pingsRef = useRef<Array<{ x: number; y: number; age: number }>>([])
   const lastEventFrameRef = useRef<number>(-1)
+  const unitPoseRef = useRef<
+    Map<number, { x: number; y: number; lastSimX: number; lastSimY: number; stillMs: number }>
+  >(new Map())
   const dragPreviewRef = useRef(dragPreview)
   dragPreviewRef.current = dragPreview
+  const tutorialStepRef = useRef(tutorialStep)
+  tutorialStepRef.current = tutorialStep
 
   // Offscreen Bayer-dither pattern for crisp 16-bit Explored Fog of War (Bos Wars / Warcraft II style!)
   const ditherPatternRef = useRef<CanvasPattern | null>(null)
@@ -170,58 +236,9 @@ export function BattleCanvas({
     ditherPatternRef.current = pctx.createPattern(p, 'repeat')
   }, [])
 
-  const assetRefs2d = useMemo(() => {
-    const paths = new Set<string>([
-      biome.atlas,
-      biome.hazardAnim,
-      biome.bridgeH,
-      biome.bridgeV,
-      biome.ramps.N,
-      biome.ramps.S,
-      biome.ramps.E,
-      biome.ramps.W,
-      'vfx/fx-explosion-sm.png',
-      'vfx/fx-explosion-lg.png',
-      'vfx/fx-psi-burst.png',
-      'vfx/fx-hitscan-spark.png',
-    ])
-    for (const p of sector.props) paths.add(p.sheet)
-    for (const oid of ['neutral-watchtower', 'neutral-medpad', 'risen-husk', 'mineral-gold']) {
-      const o = catalog.objectsById.get(oid)
-      if (o) paths.add(o.sheet)
-    }
-    for (const bid of [
-      'eldritch-monolith',
-      'eldritch-obelisk',
-      'eldritch-reliquary',
-      'kraxen-spire',
-      'kraxen-colony',
-      'vanguard-refinery',
-      'vanguard-turret',
-    ]) {
-      const b = catalog.buildingsById.get(bid)
-      if (b?.stateSheet) paths.add(b.stateSheet)
-    }
-    const neededUnits = [
-      ...HERO_CHASSIS.map((h) => h.spriteId),
-      'V02', 'V04', 'V12', 'V16', 'V17', 'S12', 'S16',
-      'E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08',
-      'K01', 'K04', 'K05', 'K10', 'K14', 'K17', 'K19', 'K20',
-    ]
-    for (const uid of neededUnits) {
-      const u = catalog.unitsById.get(uid)
-      if (!u) continue
-      paths.add(u.sheet)
-      if (u.hullSheet) paths.add(u.hullSheet)
-      if (u.turretSheet) paths.add(u.turretSheet)
-      if (u.shadowSheet) paths.add(u.shadowSheet)
-    }
-    return [...paths].map((path) => ({ leafId: LEAF_2D, path }))
-  }, [biome, sector, catalog])
-
-  const assetRefsUi = useMemo(
-    () => UI_ASSET_PATHS.map((path) => ({ leafId: LEAF_UI, path })),
-    [],
+  const { refs2d: assetRefs2d, refsUi: assetRefsUi } = useMemo(
+    () => collectBattleAssetRefs(catalog, biome, sector),
+    [biome, sector, catalog],
   )
 
   const imgs2d = useSpriteBatch(assetRefs2d)
@@ -302,11 +319,53 @@ export function BattleCanvas({
       const m2 = imgs2dRef.current
       const mui = imgsUiRef.current
 
-      // Clear render-only FX when a new sector/hero session starts at frame 0
+      // Clear render-only FX & smoothed unit poses when a new sector/hero session starts at frame 0
+      const simAdvanced = st.frame !== lastEventFrameRef.current
       if (st.frame < lastEventFrameRef.current) {
         fxRef.current = []
         pingsRef.current = []
+        unitPoseRef.current.clear()
         lastEventFrameRef.current = -1
+      }
+
+      // Smooth render-only interpolation for units (eliminates 30Hz->60Hz beat jitter & idle bobbing!)
+      const poses = unitPoseRef.current
+      const liveIds = new Set<number>()
+      const smoothFactor = 1 - Math.exp(-dt * 24)
+      for (const u of st.units) {
+        liveIds.add(u.id)
+        const tx = u.xFx / 256
+        const ty = u.yFx / 256
+        let pose = poses.get(u.id)
+        if (!pose) {
+          pose = { x: tx, y: ty, lastSimX: tx, lastSimY: ty, stillMs: 250 }
+          poses.set(u.id, pose)
+        } else {
+          if (simAdvanced) {
+            const movedSim = Math.hypot(tx - pose.lastSimX, ty - pose.lastSimY) > 0.12
+            pose.lastSimX = tx
+            pose.lastSimY = ty
+            if (movedSim) pose.stillMs = 0
+          }
+          const dxp = tx - pose.x
+          const dyp = ty - pose.y
+          const distP = Math.hypot(dxp, dyp)
+          if (distP > 24 || distP < 0.06) {
+            pose.x = tx
+            pose.y = ty
+          } else {
+            pose.x += dxp * smoothFactor
+            pose.y += dyp * smoothFactor
+          }
+          if (distP < 0.14) {
+            pose.stillMs = Math.min(500, pose.stillMs + dt * 1000)
+          }
+        }
+      }
+      if (poses.size > liveIds.size) {
+        for (const id of poses.keys()) {
+          if (!liveIds.has(id)) poses.delete(id)
+        }
       }
 
       // Ingest new sim events for explosions, screen shake, and floating callouts
@@ -340,14 +399,16 @@ export function BattleCanvas({
       pingsRef.current = pingsRef.current.filter((p) => p.age < 0.65)
       cam.shake = Math.max(0, cam.shake - dt * 22)
 
-      // Smart Hero Camera tracking (unless user tapped minimap recently)
+      // Smart Hero Camera tracking (tracks smoothed Hero pose for zero camera-vs-unit shimmer!)
       const p0Seat = st.seats[0]
       const p0Hero = p0Seat ? st.units.find((u) => u.id === p0Seat.heroUnitId) : null
       if (p0Hero && now > cam.manualUntil) {
-        const hx = p0Hero.xFx / 256
-        const hy = p0Hero.yFx / 256
-        cam.x += (hx - cam.x) * Math.min(1, dt * 4.5)
-        cam.y += (hy - cam.y) * Math.min(1, dt * 4.5)
+        const hp = poses.get(p0Hero.id)
+        const hx = hp ? hp.x : p0Hero.xFx / 256
+        const hy = hp ? hp.y : p0Hero.yFx / 256
+        const camBlend = 1 - Math.exp(-dt * 6)
+        cam.x += (hx - cam.x) * camBlend
+        cam.y += (hy - cam.y) * camBlend
       }
 
       const viewW = canvas.width / cam.zoom
@@ -355,10 +416,11 @@ export function BattleCanvas({
       cam.x = Math.max(Math.min(WORLD_W / 2, viewW / 2), Math.min(Math.max(WORLD_W / 2, WORLD_W - viewW / 2), cam.x))
       cam.y = Math.max(Math.min(WORLD_H / 2, viewH / 2), Math.min(Math.max(WORLD_H / 2, WORLD_H - viewH / 2), cam.y))
 
-      const shakeX = cam.shake > 0.2 ? Math.round((Math.sin(now * 0.08) * cam.shake) / cam.zoom) : 0
-      const shakeY = cam.shake > 0.2 ? Math.round((Math.cos(now * 0.11) * cam.shake) / cam.zoom) : 0
-      const ox = Math.round(cam.x - viewW / 2) + shakeX
-      const oy = Math.round(cam.y - viewH / 2) + shakeY
+      const snapPx = (v: number) => Math.round(v * cam.zoom) / cam.zoom
+      const shakeX = cam.shake > 0.2 ? snapPx((Math.sin(now * 0.08) * cam.shake) / cam.zoom) : 0
+      const shakeY = cam.shake > 0.2 ? snapPx((Math.cos(now * 0.11) * cam.shake) / cam.zoom) : 0
+      const ox = snapPx(cam.x - viewW / 2) + shakeX
+      const oy = snapPx(cam.y - viewH / 2) + shakeY
 
       const ctx = canvas.getContext('2d')!
       ctx.imageSmoothingEnabled = false
@@ -667,8 +729,10 @@ export function BattleCanvas({
 
       // Units (Heroes, Drop Squads, Turrets, Tanks, Eldritch Horde)
       const drawUnit = (u: SimUnit) => {
-        const ux = u.xFx / 256
-        const uy = u.yFx / 256
+        const pose = poses.get(u.id)
+        const ux = snapPx(pose ? pose.x : u.xFx / 256)
+        const uy = snapPx(pose ? pose.y : u.yFx / 256)
+        const isMoving = pose ? pose.stillMs < 120 : false
         if (u.team === 'eldritch' && !isVisiblePx(ux | 0, uy | 0)) return
         if (ux + 24 < ox || ux - 24 > ox + viewW || uy + 24 < oy || uy - 24 > oy + viewH) return
 
@@ -684,23 +748,23 @@ export function BattleCanvas({
           drawPixelEllipse(ctx, ux, uy + 1, 10, 6, isLocal ? '#62f2ff' : ch.accent)
           // Small Hero Crown/Chevron Pip above head so you never lose your Hero on 390px phone!
           ctx.fillStyle = isLocal ? '#ffe866' : ch.accent
-          ctx.fillRect(Math.round(ux - 2), Math.round(uy - def.cellH - 3), 4, 2)
-          ctx.fillRect(Math.round(ux - 1), Math.round(uy - def.cellH - 5), 2, 2)
+          ctx.fillRect(snapPx(ux - 2), snapPx(uy - def.cellH - 3), 4, 2)
+          ctx.fillRect(snapPx(ux - 1), snapPx(uy - def.cellH - 5), 2, 2)
         } else {
           const tier = ringTierFor(def)
           const ringImg = mui.get(`selection-rings/${tier}.png`)
           if (ringImg && u.team === 'ally') {
             const rw = tier === 'sel-lg' ? 26 : tier === 'sel-md' ? 20 : 14
             const rh = tier === 'sel-lg' ? 15 : tier === 'sel-md' ? 12 : 9
-            ctx.drawImage(ringImg, 3 * rw, 0, rw, rh, Math.round(ux - rw / 2), Math.round(uy - rh / 2 + 1), rw, rh)
+            ctx.drawImage(ringImg, 3 * rw, 0, rw, rh, snapPx(ux - rw / 2), snapPx(uy - rh / 2 + 1), rw, rh)
           }
         }
 
         const scale = u.kind === 'hero' ? 1.15 : 1
         const drawW = Math.round(def.cellW * scale)
         const drawH = Math.round(def.cellH * scale)
-        const dx = Math.round(ux - drawW / 2)
-        const dy = Math.round(uy - drawH * 0.72) - (u.isAir ? 6 : 0)
+        const dx = snapPx(ux - drawW / 2)
+        const dy = snapPx(uy - drawH * 0.72) - (u.isAir ? 6 : 0)
 
         // Elevated shadow offset for hovering/flying Void Wraiths & Liches (Warcraft II / Herzog Zwei cue!)
         if (u.isAir) {
@@ -717,7 +781,7 @@ export function BattleCanvas({
           if (shImg) ctx.drawImage(shImg, 0, u.hullDir * def.cellH, def.cellW, def.cellH, dx, dy, drawW, drawH)
           if (hullImg) {
             const cols = Math.max(1, Math.floor(hullImg.width / def.cellW))
-            const hc = Math.floor(now / 160) % cols
+            const hc = isMoving ? Math.floor(now / 160) % cols : 0
             ctx.drawImage(hullImg, hc * def.cellW, u.hullDir * def.cellH, def.cellW, def.cellH, dx, dy, drawW, drawH)
           }
           if (turImg) {
@@ -729,7 +793,12 @@ export function BattleCanvas({
           const img = m2.get(def.sheet)
           if (img) {
             const cols = Math.max(1, Math.floor(img.width / def.cellW))
-            const col = u.atkAnim > 0 ? Math.min(cols - 1, 6 + (u.atkAnim % 2)) : 1 + (Math.floor(now / 180 + u.id) % 4)
+            const col =
+              u.atkAnim > 0
+                ? Math.min(cols - 1, 6 + (u.atkAnim % 2))
+                : isMoving
+                  ? 1 + (Math.floor(now / 180 + u.id) % 4)
+                  : 0
             ctx.drawImage(img, col * def.cellW, u.hullDir * def.cellH, def.cellW, def.cellH, dx, dy, drawW, drawH)
           }
         }
@@ -945,6 +1014,60 @@ export function BattleCanvas({
           ctx.fillText(f.text, f.x - f.text.length * 2 + 1, f.y - t * 14 + 1)
           ctx.fillStyle = f.text.includes('FRIENDLY') || f.text.includes('DOWN') ? '#ff6b7a' : '#ffe875'
           ctx.fillText(f.text, f.x - f.text.length * 2, f.y - t * 14)
+        }
+      }
+
+      // 8b. Interactive Boot Camp In-World Waypoint Beacons
+      const tutStep = tutorialStepRef.current
+      if (tutStep !== null && st.tutorialMode) {
+        const pulse = Math.round(Math.sin(now / 220) * 2)
+        if (tutStep === 0) {
+          const wx = Math.min(WORLD_W - 48, sector.dropzone.x + 56)
+          const wy = sector.dropzone.y
+          drawPixelCircle(ctx, wx, wy, 14 + pulse, '#56f2ff', {
+            dashOn: 4,
+            dashOff: 2,
+            phase: marchPhase,
+            cardinalTicks: true,
+            shadowColor: 'rgba(6, 8, 14, 0.9)',
+          })
+          drawPixelReticle(ctx, wx, wy, '#56f2ff', 6)
+          drawPixelTag(ctx, wx, wy - 18, 'TAP HERE TO MOVE', '#d8fcff', '#56f2ff', 'rgba(6, 18, 28, 0.94)')
+        } else if (tutStep === 1) {
+          const tx = Math.min(WORLD_W - 60, sector.dropzone.x + 96)
+          const ty = sector.dropzone.y
+          drawPixelCircle(ctx, tx, ty, 24 + pulse, '#ff5c6c', {
+            dashOn: 4,
+            dashOff: 2,
+            phase: -marchPhase,
+            cardinalTicks: true,
+            shadowColor: 'rgba(6, 8, 14, 0.9)',
+          })
+          drawPixelReticle(ctx, tx, ty, '#ff5c6c', 7)
+          drawPixelTag(ctx, tx, ty - 27, 'DROP CLUSTER HERE', '#ffd0d6', '#ff5c6c', 'rgba(46, 8, 14, 0.94)')
+        } else if (tutStep === 3) {
+          const rx = sector.refineryPad.x
+          const ry = sector.refineryPad.y
+          const heroNearRef =
+            p0Hero !== null &&
+            p0Hero !== undefined &&
+            Math.hypot((p0Hero.xFx >> 8) - rx, (p0Hero.yFx >> 8) - ry) <= 44
+          drawPixelCircle(ctx, rx, ry, 22 + pulse, '#ffd24c', {
+            dashOn: 4,
+            dashOff: 2,
+            phase: marchPhase,
+            cardinalTicks: true,
+            shadowColor: 'rgba(6, 8, 14, 0.9)',
+          })
+          drawPixelTag(
+            ctx,
+            rx,
+            ry - 26,
+            heroNearRef ? 'TAP PATCH GRID BELOW' : 'MARCH HERE -> TERMINAL',
+            '#fff4c2',
+            '#ffd24c',
+            'rgba(36, 26, 6, 0.94)',
+          )
         }
       }
 

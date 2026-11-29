@@ -28,25 +28,16 @@ function encodePath(path: string): string {
 
 const baseUrls = new Map<string, Promise<string>>()
 
-async function resolvePinnedBaseUrl(leafId: string, version: string, probePath: string): Promise<string> {
-  const localFallback = `jam/${encodePath(leafId)}`
-  try {
-    const { default: RundotGameAPI } = await import('@series-inc/rundot-game-sdk/api')
-    const url = await RundotGameAPI.assetLibrary.getPackBaseUrl(leafId, version)
-    if (!url) throw new Error(`Asset library returned empty URL for ${leafId}`)
-    const cdnBase = url.replace(/\/+$/, '')
-    if (!HAS_BUNDLED_FALLBACK) return cdnBase
-    try {
-      const probe = await fetch(`${cdnBase}/${encodePath(probePath)}`, { method: 'HEAD' })
-      if (probe.ok) return cdnBase
-    } catch {
-      // CDN pack not yet published or unreachable; use bundled fallback copy in dist/jam/
-    }
-    return localFallback
-  } catch (err) {
-    if (HAS_BUNDLED_FALLBACK) return localFallback
-    throw err
+async function resolvePinnedBaseUrl(leafId: string, version: string): Promise<string> {
+  if (HAS_BUNDLED_FALLBACK) {
+    // Private builds bundle runtime assets beside index.html under dist/jam/ for instant same-origin loading
+    // while jam-ready-assets packs are still pending CDN publication.
+    return `jam/${encodePath(leafId)}`
   }
+  const { default: RundotGameAPI } = await import('@series-inc/rundot-game-sdk/api')
+  const url = await RundotGameAPI.assetLibrary.getPackBaseUrl(leafId, version)
+  if (!url) throw new Error(`Asset library returned empty URL for ${leafId}`)
+  return url.replace(/\/+$/, '')
 }
 
 export async function resolveAssetUrl(ref: AssetRef, source: AssetSource = ASSET_SOURCE): Promise<string> {
@@ -57,7 +48,7 @@ export async function resolveAssetUrl(ref: AssetRef, source: AssetSource = ASSET
   if (!version) throw new Error(`No published jam-ready-assets pin for "${ref.leafId}"`)
   let base = baseUrls.get(ref.leafId)
   if (!base) {
-    base = resolvePinnedBaseUrl(ref.leafId, version, ref.path).catch((err: unknown) => {
+    base = resolvePinnedBaseUrl(ref.leafId, version).catch((err: unknown) => {
       baseUrls.delete(ref.leafId)
       throw err
     })

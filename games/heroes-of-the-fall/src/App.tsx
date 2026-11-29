@@ -12,6 +12,7 @@ import {
   loadTutorialProgress,
   parseSquadCode,
   recordMissionOutcome,
+  resetAccountData,
   savePlayerPrefs,
   saveRunCheckpoint,
   saveTutorialProgress,
@@ -20,7 +21,8 @@ import {
   type SavedCheckpoint,
   type SquadInviteParams,
 } from './persist'
-import { BattleCanvas, type DragTargetPreview } from './render/BattleCanvas'
+import { BattleCanvas, collectBattleAssetRefs, type DragTargetPreview } from './render/BattleCanvas'
+import { preloadSpriteBatch } from './spriteCache'
 import { createHotfSyncplaySession, type HotfSyncplaySession } from './sim/runtime'
 import { generateSectorMap } from './sim/sectorGen'
 import {
@@ -48,6 +50,11 @@ export function App() {
   const [catalogAttempt, setCatalogAttempt] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [bootReady, setBootReady] = useState(false)
+  const [preloadState, setPreloadState] = useState<{ loaded: number; total: number; ready: boolean }>({
+    loaded: 0,
+    total: 0,
+    ready: false,
+  })
 
   const [theme, setTheme] = useState<PlanetThemeId>(DEFAULT_PREFS.theme)
   const [chassis, setChassis] = useState<HeroChassisId>(DEFAULT_PREFS.chassis)
@@ -85,7 +92,7 @@ export function App() {
   const stateRef = useRef<HeroesFallState | null>(null)
   const pendingInputRef = useRef<HeroesFallInput>(EMPTY_INPUT)
   const pausedRef = useRef(false)
-  pausedRef.current = paused || overlayPaused || Boolean(resumePrompt) || squadModalOpen
+  pausedRef.current = paused || overlayPaused || Boolean(resumePrompt) || squadModalOpen || !preloadState.ready
 
   const cameraRef = useRef({ x: 84, y: 256, zoom, shake: 0, manualUntil: 0 })
   cameraRef.current.zoom = zoom
@@ -173,7 +180,11 @@ export function App() {
     saveTutorialProgress({ seen: true, step: TUTORIAL_STEP_COUNT - 1 })
     setTutorialStep(null)
     startInTutorialRef.current = false
-    pendingInputRef.current = { ...pendingInputRef.current, endTutorialMode: true }
+    setPaused(false)
+    setActiveTerminal(null)
+    clearRunCheckpoint()
+    setInviteBanner('Boot Camp complete — deployed to live sector!')
+    setSessionNonce((n) => n + 1)
   }, [])
 
   const advanceTutorial = useCallback(() => {
@@ -207,6 +218,23 @@ export function App() {
     () => (catalog && bootReady ? generateSectorMap(theme, seed, catalog.objects) : null),
     [catalog, bootReady, theme, seed],
   )
+
+  // Preload every biome tile, building, unit, VFX, and UI sprite BEFORE revealing the battlefield or starting sim ticks!
+  useEffect(() => {
+    if (!catalog || !biome || !sector) return
+    let live = true
+    const { refs2d, refsUi } = collectBattleAssetRefs(catalog, biome, sector)
+    const allRefs = [...refs2d, ...refsUi]
+    setPreloadState({ loaded: 0, total: allRefs.length, ready: false })
+    void preloadSpriteBatch(allRefs, (loaded, total) => {
+      if (live) setPreloadState({ loaded, total, ready: loaded >= total && total > 0 })
+    }).then(() => {
+      if (live) setPreloadState({ loaded: allRefs.length, total: allRefs.length, ready: true })
+    })
+    return () => {
+      live = false
+    }
+  }, [catalog, biome, sector])
 
   // Initialize deterministic SyncPlay session whenever sector/chassis/passive/nonce changes
   useEffect(() => {
@@ -300,28 +328,54 @@ export function App() {
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [chassis, passive, squadCode])
 
-  // Fixed 30 Hz SyncPlay simulation tick loop + periodic checkpoint & career recording
+  // Fixed 30 Hz SyncPlay simulation tick loop via smooth rAF accumulator (zero setInterval beat jitter!)
   useEffect(() => {
-    const iv = window.setInterval(() => {
-      if (pausedRef.current || !sessionRef.current) return
-      const inp = pendingInputRef.current
-      pendingInputRef.current = EMPTY_INPUT
-      const next = sessionRef.current.stepWithLocalInput(inp)
-      stateRef.current = next
-      if (next.frame % 150 === 0 && (next.phase === 'active' || next.phase === 'extracting')) {
-        saveRunCheckpoint(next, chassis, passive, squadCode)
+    const STEP_MS = 1000 / SIM_TICK_RATE
+    let raf = 0
+    let last = performance.now()
+    let accum = 0
+
+    const loop = (now: number) => {
+      const dt = Math.min(100, Math.max(0, now - last))
+      last = now
+
+      if (pausedRef.current || !sessionRef.current) {
+        accum = 0
+        raf = requestAnimationFrame(loop)
+        return
       }
-      if ((next.phase === 'victory' || next.phase === 'defeat') && recordedOutcomeFrameRef.current !== next.frame) {
-        recordedOutcomeFrameRef.current = next.frame
-        clearRunCheckpoint()
-        const elapsedSec = Math.floor(next.frame / SIM_TICK_RATE)
-        void recordMissionOutcome(next.phase === 'victory', next.seed, elapsedSec, next.totalEldritchSlain).then(setCareer)
+
+      accum += dt
+      let stepped = 0
+      let latest: HeroesFallState | null = null
+      let hadEvents = false
+      while (accum >= STEP_MS && stepped < 3) {
+        accum -= STEP_MS
+        stepped++
+        const inp = pendingInputRef.current
+        pendingInputRef.current = EMPTY_INPUT
+        const next = sessionRef.current.stepWithLocalInput(inp)
+        stateRef.current = next
+        latest = next
+        if (next.events.length > 0) hadEvents = true
+        if (next.frame % 150 === 0 && (next.phase === 'active' || next.phase === 'extracting')) {
+          saveRunCheckpoint(next, chassis, passive, squadCode)
+        }
+        if ((next.phase === 'victory' || next.phase === 'defeat') && recordedOutcomeFrameRef.current !== next.frame) {
+          recordedOutcomeFrameRef.current = next.frame
+          clearRunCheckpoint()
+          const elapsedSec = Math.floor(next.frame / SIM_TICK_RATE)
+          void recordMissionOutcome(next.phase === 'victory', next.seed, elapsedSec, next.totalEldritchSlain).then(setCareer)
+        }
       }
-      if (next.frame % 3 === 0 || next.events.length > 0 || next.phase !== 'active') {
-        setHudState(next)
+      if (latest && (latest.frame % 3 === 0 || hadEvents || latest.phase !== 'active')) {
+        setHudState(latest)
       }
-    }, Math.round(1000 / SIM_TICK_RATE))
-    return () => window.clearInterval(iv)
+      raf = requestAnimationFrame(loop)
+    }
+
+    raf = requestAnimationFrame(loop)
+    return () => cancelAnimationFrame(raf)
   }, [chassis, passive, squadCode])
 
   // Keyboard shortcuts: 1-4 loadout, 5/F/G/T/R Special & POI Terminals, WASD/Arrows Helldivers Stratagem Dial, Escape, Space
@@ -505,7 +559,11 @@ export function App() {
       setArmedSlot(null)
       setArmedSpecialId(null)
       setDragPreview(null)
-      completeTutorialAction(0)
+      if (tutorialStepRef.current === 1) {
+        completeTutorialAction(1)
+      } else if (tutorialStepRef.current === 2) {
+        completeTutorialAction(2)
+      }
     },
     [completeTutorialAction],
   )
@@ -522,7 +580,11 @@ export function App() {
       setArmedSlot(null)
       setArmedSpecialId(null)
       setDragPreview(null)
-      completeTutorialAction(0)
+      if (tutorialStepRef.current === 1) {
+        completeTutorialAction(1)
+      } else if (tutorialStepRef.current === 2) {
+        completeTutorialAction(2)
+      }
     },
     [completeTutorialAction],
   )
@@ -543,7 +605,7 @@ export function App() {
         moveX: Math.round(wx),
         moveY: Math.round(wy),
       }
-      completeTutorialAction(1)
+      completeTutorialAction(0)
     },
     [armedSpecialId, armedSlot, issueSpecialPlay, issueCardPlay, completeTutorialAction],
   )
@@ -731,6 +793,27 @@ export function App() {
     setSessionNonce((n) => n + 1)
   }, [])
 
+  const handleResetAccount = useCallback(() => {
+    void resetAccountData().then(() => {
+      clearTerminalProgressCache()
+      setResumePrompt(null)
+      setSquadModalOpen(false)
+      setActiveTerminal(null)
+      setSquadCode(null)
+      setCareer(DEFAULT_CAREER)
+      friendlyFirePrefRef.current = DEFAULT_PREFS.friendlyFire
+      setTheme(DEFAULT_PREFS.theme)
+      setChassis(DEFAULT_PREFS.chassis)
+      setPassive(DEFAULT_PREFS.passive)
+      setSeed(DEFAULT_PREFS.lastSeed)
+      startInTutorialRef.current = true
+      setTutorialStep(0)
+      setPaused(false)
+      setInviteBanner('Account reset — starting Boot Camp as a new recruit')
+      setSessionNonce((n) => n + 1)
+    })
+  }, [])
+
   const handleJoinSquadCode = useCallback((rawCode: string): SquadInviteParams | null => {
     const parsed = parseSquadCode(rawCode)
     if (!parsed) return null
@@ -778,11 +861,24 @@ export function App() {
     )
   }
 
-  if (!catalog || !biome || !sector || !hudState || !stateRef.current || !bootReady) {
+  if (!catalog || !biome || !sector || !hudState || !stateRef.current || !bootReady || !preloadState.ready) {
+    const pct =
+      preloadState.total > 0 ? Math.min(100, Math.round((preloadState.loaded / preloadState.total) * 100)) : 0
+    const statusLabel = !catalog
+      ? 'Connecting to orbital manifest...'
+      : preloadState.total > 0
+        ? `Loading sector sprites (${preloadState.loaded}/${preloadState.total})...`
+        : 'Preparing drop pods & scanning sector...'
     return (
-      <div className="loading-screen">
-        <h1>HEROES OF THE FALL</h1>
-        <p>Preparing drop pods &amp; scanning sector...</p>
+      <div className="loading-screen" role="status" aria-live="polite">
+        <div className="loading-card">
+          <span className="loading-kicker">ORBITAL DROP UPLINK</span>
+          <h1>HEROES OF THE FALL</h1>
+          <div className="loading-bar-track" aria-hidden="true">
+            <div className="loading-bar-fill" style={{ width: `${Math.max(8, pct)}%` }} />
+          </div>
+          <p className="tnum">{statusLabel}</p>
+        </div>
       </div>
     )
   }
@@ -796,6 +892,7 @@ export function App() {
         stateRef={stateRef as React.MutableRefObject<HeroesFallState>}
         cameraRef={cameraRef}
         dragPreview={dragPreview}
+        tutorialStep={tutorialStep}
         onTapWorld={handleTapWorld}
         canvasRefOut={canvasRef}
         screenToWorldRef={screenToWorldRef}
@@ -845,6 +942,7 @@ export function App() {
         onRedeemAction={handleRedeemAction}
         onPeekMinimap={handlePeekMinimap}
         onOpenTutorial={handleReplayTutorial}
+        onResetAccount={handleResetAccount}
         onTutorialNext={advanceTutorial}
         onTutorialBack={() =>
           setTutorialStep((s) => {
@@ -871,6 +969,7 @@ export function App() {
         onCompleteTerminal={(redeemAction) => {
           setActiveTerminal(null)
           pendingInputRef.current = { ...pendingInputRef.current, redeemAction }
+          completeTutorialAction(3)
         }}
       />
     </main>

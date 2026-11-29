@@ -31,6 +31,33 @@ export function loadSpriteImage(ref: AssetRef): Promise<HTMLImageElement> {
   return promise
 }
 
+export function isSpriteLoaded(ref: AssetRef): boolean {
+  return resolvedImages.has(`${ref.leafId}::${ref.path}`)
+}
+
+export async function preloadSpriteBatch(
+  refs: readonly AssetRef[],
+  onProgress?: (loaded: number, total: number) => void,
+): Promise<void> {
+  const total = refs.length
+  let loaded = 0
+  if (total === 0) {
+    onProgress?.(0, 0)
+    return
+  }
+  onProgress?.(0, total)
+  await Promise.all(
+    refs.map((ref) =>
+      loadSpriteImage(ref)
+        .catch(() => undefined)
+        .finally(() => {
+          loaded++
+          onProgress?.(loaded, total)
+        }),
+    ),
+  )
+}
+
 export function useSpriteBatch(refs: readonly AssetRef[]): ReadonlyMap<string, HTMLImageElement> {
   const [map, setMap] = useState<ReadonlyMap<string, HTMLImageElement>>(() => {
     const init = new Map<string, HTMLImageElement>()
@@ -44,11 +71,18 @@ export function useSpriteBatch(refs: readonly AssetRef[]): ReadonlyMap<string, H
   useEffect(() => {
     let alive = true
     const next = new Map<string, HTMLImageElement>()
+    let missingCount = 0
     for (const r of refs) {
       const hit = resolvedImages.get(`${r.leafId}::${r.path}`)
       if (hit) next.set(r.path, hit)
+      else missingCount++
     }
     setMap(new Map(next))
+    if (missingCount === 0) {
+      return () => {
+        alive = false
+      }
+    }
 
     Promise.allSettled(
       refs.map((r) =>
