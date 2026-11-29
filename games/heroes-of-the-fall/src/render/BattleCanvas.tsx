@@ -646,7 +646,13 @@ export function BattleCanvas({
               const obj = catalog.objectsById.get(s.spriteId)
               const img = obj ? m2.get(obj.sheet) : undefined
               if (img && obj) {
-                const col = Math.floor(now / 320) % obj.frames
+                let col = 0
+                if (obj.stateMode === 'animated' && obj.frames > 1) {
+                  col = Math.floor(now / 320) % obj.frames
+                } else if (obj.stateMode === 'depletion' && obj.frames > 1) {
+                  const pctDone = Math.min(1, st.totalHarvested / Math.max(1, st.resourceQuota))
+                  col = pctDone >= 1 ? obj.frames - 1 : Math.min(obj.frames - 2, Math.floor(pctDone * (obj.frames - 1)))
+                }
                 ctx.drawImage(
                   img,
                   col * obj.cellW,
