@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { HeroesFallState, RedeemActionId, TerminalMiniGameKind } from '../sim/step'
 import { SIM_TICK_RATE, type StratagemArrow } from '../sim/stratagems'
-import { ArrowGlyph, HudIcon } from './Icons'
+import { ArrowGlyph } from './Icons'
+import './terminal.css'
 
 export interface ActiveTerminalSession {
   readonly key: string
@@ -20,7 +21,7 @@ interface TerminalOverlayProps {
   readonly onExit: () => void
 }
 
-/** Deterministic small PRNG for puzzle generation (UI-only, pure integer LCG). */
+/** Pure integer LCG for deterministic puzzle layouts (UI-only). */
 function makePuzzleRng(seed: number): () => number {
   let s = (seed * 2654435761 + 1013904223) >>> 0
   return () => {
@@ -31,91 +32,128 @@ function makePuzzleRng(seed: number): () => number {
 
 const ARROWS: readonly StratagemArrow[] = ['U', 'D', 'L', 'R']
 
-const WIRE_SPECS = [
-  { id: 0, label: 'BUS-A', color: '#ffd24c', shape: 'tri' },
-  { id: 1, label: 'BUS-B', color: '#5fe7ff', shape: 'dia' },
-  { id: 2, label: 'BUS-C', color: '#5ee88d', shape: 'cir' },
-  { id: 3, label: 'BUS-D', color: '#e066ff', shape: 'sqr' },
+/** 6 physical unlabeled braided military cables — identified strictly by jacket stripe, plug shape & color! */
+const CABLE_SPECS = [
+  { id: 0, color: '#ffb838', stripe: '#382206', shape: 'tri', gauge: 'HV' },
+  { id: 1, color: '#4de8ff', stripe: '#093442', shape: 'dia', gauge: 'TX' },
+  { id: 2, color: '#63f08a', stripe: '#0b3818', shape: 'cir', gauge: 'GR' },
+  { id: 3, color: '#e663ff', stripe: '#3b0c46', shape: 'sqr', gauge: 'RF' },
+  { id: 4, color: '#ff6452', stripe: '#420f0b', shape: 'hex', gauge: 'IG' },
+  { id: 5, color: '#d8e4f5', stripe: '#2d3748', shape: 'crs', gauge: 'AU' },
 ] as const
 
-const GAME_META: Record<TerminalMiniGameKind, { readonly tag: string; readonly hint: string }> = {
+const CONSOLE_STENCIL: Record<TerminalMiniGameKind, { readonly model: string; readonly brief: string }> = {
   'arrow-code': {
-    tag: 'UPLINK SEQUENCE',
-    hint: 'Use Arrow Keys / WASD or tap the D-Pad below. Battle continues live!',
+    model: 'UPLINK CIPHER // MK-IV',
+    brief: '2-STAGE KEYBOARD/D-PAD SEQUENCE · MISTAKE RESETS STAGE',
   },
   'wire-patch': {
-    tag: 'CIRCUIT PATCH',
-    hint: 'Tap a left terminal pin, then tap its matching color & symbol pin on the right.',
+    model: 'JUNCTION BOX // 6-PIN BUS',
+    brief: 'PATCH ALL 6 UNLABELED CABLES BY JACK SHAPE & STRIPE · SHORT TRIPS 1 LINE',
   },
   'radar-align': {
-    tag: 'DISH ALIGNMENT',
-    hint: 'Steer dish with A/D, Arrow Keys, or buttons until Signal reaches 100%, then LOCK.',
+    model: 'DUAL-AXIS SCOPE // AN/TPQ-9',
+    brief: 'TUNE AZIMUTH (A/D) + ELEVATION (W/S) TO >=96% HARMONIC LOCK',
   },
   'signal-diff': {
-    tag: 'CORRUPTION SCAN',
-    hint: 'Compare REFERENCE vs LIVE FEED and tap the 3 corrupted cells on the right.',
+    model: 'ROM PARITY SCOPE // 5x5',
+    brief: 'PURGE 4 SUBTLE CORRUPTED GLYPHS IN LIVE BUS · FALSE HIT REVERTS 1',
   },
   'freq-lock': {
-    tag: 'FREQUENCY LOCK',
-    hint: 'Press SPACE or tap LOCK CHANNEL when the glowing cursor passes through the green band.',
+    model: 'TURBINE IGNITION // 4-CH',
+    brief: 'SLAM LOCK [SPACE] INSIDE EACH NARROWING BAND · MISS SLIPS 1 CH',
   },
 }
 
-function formatClock(frames: number): string {
+function formatLedClock(frames: number): string {
   const total = Math.floor(frames / SIM_TICK_RATE)
   const m = Math.floor(total / 60)
   const s = total % 60
-  return `${m}:${s < 10 ? '0' : ''}${s}`
+  return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`
 }
 
-/** Crisp SVG geometric symbol so Circuit Patch wires are 100% colorblind-accessible. */
-function WireShapeGlyph({ shape }: { readonly shape: 'tri' | 'dia' | 'cir' | 'sqr' }) {
+/** Physical brass terminal plug shapes (colorblind-safe, unlabeled). */
+function SocketShapeGlyph({ shape }: { readonly shape: (typeof CABLE_SPECS)[number]['shape'] }) {
   return (
-    <svg width={12} height={12} viewBox="0 0 12 12" aria-hidden="true">
-      {shape === 'tri' && <path d="M6 1.5 10.5 10H1.5z" fill="currentColor" />}
-      {shape === 'dia' && <path d="M6 1 11 6 6 11 1 6z" fill="currentColor" />}
-      {shape === 'cir' && <circle cx="6" cy="6" r="4.2" fill="currentColor" />}
-      {shape === 'sqr' && <rect x="2" y="2" width="8" height="8" rx="1" fill="currentColor" />}
+    <svg width={15} height={15} viewBox="0 0 16 16" aria-hidden="true">
+      {shape === 'tri' && <path d="M8 2 14 13H2z" fill="currentColor" />}
+      {shape === 'dia' && <path d="M8 1.5 14.5 8 8 14.5 1.5 8z" fill="currentColor" />}
+      {shape === 'cir' && (
+        <>
+          <circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" strokeWidth="2.5" />
+          <circle cx="8" cy="8" r="2" fill="currentColor" />
+        </>
+      )}
+      {shape === 'sqr' && <rect x="3" y="3" width="10" height="10" fill="currentColor" />}
+      {shape === 'hex' && <path d="M5 2h6l3 6-3 6H5L2 8z" fill="currentColor" />}
+      {shape === 'crs' && <path d="M6.2 2h3.6v4.2H14v3.6H9.8V14H6.2V9.8H2V6.2h4.2z" fill="currentColor" />}
     </svg>
   )
 }
 
-/** Crisp 4x4 pixel-art telemetry glyph for the Corruption Scan (Spot the Difference) grid. */
-function TelemetryCellGlyph({ code }: { readonly code: number }) {
+/** 8 subtle 16x16 pixel-art oscilloscope/ROM glyphs for the 5x5 Corruption Matrix. */
+function RomGlyph({ code }: { readonly code: number }) {
   return (
-    <svg width={24} height={24} viewBox="0 0 16 16" aria-hidden="true">
+    <svg width={22} height={22} viewBox="0 0 16 16" aria-hidden="true">
       {code === 0 && (
         <>
-          <rect x="3" y="3" width="4" height="4" fill="currentColor" />
-          <rect x="9" y="9" width="4" height="4" fill="currentColor" />
+          <rect x="2" y="2" width="5" height="5" fill="currentColor" />
+          <rect x="9" y="9" width="5" height="5" fill="currentColor" />
+          <rect x="9" y="2" width="2" height="2" fill="currentColor" />
         </>
       )}
       {code === 1 && (
         <>
-          <rect x="2" y="7" width="12" height="2" fill="currentColor" />
-          <rect x="7" y="2" width="2" height="12" fill="currentColor" />
+          <rect x="2" y="9" width="5" height="5" fill="currentColor" />
+          <rect x="9" y="2" width="5" height="5" fill="currentColor" />
+          <rect x="2" y="2" width="2" height="2" fill="currentColor" />
         </>
       )}
-      {code === 2 && <path d="M8 2 14 8 8 14 2 8z" fill="none" stroke="currentColor" strokeWidth="2" />}
+      {code === 2 && (
+        <>
+          <rect x="2" y="7" width="12" height="2" fill="currentColor" />
+          <rect x="7" y="2" width="2" height="12" fill="currentColor" />
+          <rect x="2" y="2" width="3" height="3" fill="currentColor" />
+        </>
+      )}
       {code === 3 && (
         <>
-          <rect x="3" y="3" width="10" height="2" fill="currentColor" />
-          <rect x="3" y="7" width="6" height="2" fill="currentColor" />
-          <rect x="3" y="11" width="10" height="2" fill="currentColor" />
+          <rect x="2" y="7" width="12" height="2" fill="currentColor" />
+          <rect x="7" y="2" width="2" height="12" fill="currentColor" />
+          <rect x="11" y="11" width="3" height="3" fill="currentColor" />
         </>
       )}
       {code === 4 && (
         <>
-          <circle cx="8" cy="8" r="4.5" fill="none" stroke="currentColor" strokeWidth="2" />
-          <rect x="7" y="7" width="2" height="2" fill="currentColor" />
+          <rect x="2" y="2" width="12" height="2" fill="currentColor" />
+          <rect x="2" y="7" width="8" height="2" fill="currentColor" />
+          <rect x="2" y="12" width="12" height="2" fill="currentColor" />
         </>
       )}
-      {code === 5 && <path d="M3 12 8 3l5 9z" fill="none" stroke="currentColor" strokeWidth="2" />}
+      {code === 5 && (
+        <>
+          <rect x="2" y="2" width="12" height="2" fill="currentColor" />
+          <rect x="6" y="7" width="8" height="2" fill="currentColor" />
+          <rect x="2" y="12" width="12" height="2" fill="currentColor" />
+        </>
+      )}
+      {code === 6 && (
+        <>
+          <path d="M8 2 14 8 8 14 2 8z" fill="none" stroke="currentColor" strokeWidth="2" />
+          <rect x="7" y="5" width="2" height="4" fill="currentColor" />
+        </>
+      )}
+      {code === 7 && (
+        <>
+          <path d="M8 2 14 8 8 14 2 8z" fill="none" stroke="currentColor" strokeWidth="2" />
+          <rect x="5" y="7" width="4" height="2" fill="currentColor" />
+        </>
+      )}
     </svg>
   )
 }
 
-/** Session-scoped partial progress cache so ducking out to fight enemies keeps your progress! */
+/** Session-scoped partial progress cache so ducking out to fight keeps progress! */
 const progressCache = new Map<string, unknown>()
 
 export function clearTerminalProgressCache(): void {
@@ -124,20 +162,21 @@ export function clearTerminalProgressCache(): void {
 
 export function TerminalOverlay({ session, state, onComplete, onExit }: TerminalOverlayProps) {
   const [granted, setGranted] = useState(false)
-  const [errorFlash, setErrorFlash] = useState(false)
+  const [faultFlash, setFaultFlash] = useState(false)
   const completedRef = useRef(false)
 
-  // Live Battle Telemetry while inside the full-screen terminal!
+  // Live Battle Telemetry embedded directly into the physical metal console bezel!
   const seat0 = state.seats[0]
   const hero = seat0 ? state.units.find((u) => u.id === seat0.heroUnitId && u.hp > 0) : undefined
   const heroHpPct = hero ? Math.max(0, Math.min(100, Math.round((hero.hp / Math.max(1, hero.maxHp)) * 100))) : 0
   const underFire = hero ? state.frame - hero.lastDamagedFrame <= 45 : true
   const activeCaller = state.units.find((u) => u.team === 'eldritch' && (u.breachCastTicks ?? 0) > 0)
   const activeBreach = state.breaches[0] ?? null
+  const hpBarsLit = Math.ceil((heroHpPct / 100) * 10)
 
-  const triggerError = useCallback(() => {
-    setErrorFlash(true)
-    window.setTimeout(() => setErrorFlash(false), 260)
+  const triggerFault = useCallback(() => {
+    setFaultFlash(true)
+    window.setTimeout(() => setFaultFlash(false), 300)
   }, [])
 
   const finishSuccess = useCallback(() => {
@@ -147,10 +186,9 @@ export function TerminalOverlay({ session, state, onComplete, onExit }: Terminal
     setGranted(true)
     window.setTimeout(() => {
       onComplete(session.redeemAction)
-    }, 380)
+    }, 420)
   }, [onComplete, session.key, session.redeemAction])
 
-  // Escape always exits immediately so players never feel trapped while under fire!
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -163,108 +201,128 @@ export function TerminalOverlay({ session, state, onComplete, onExit }: Terminal
     return () => window.removeEventListener('keydown', onKey, true)
   }, [onExit])
 
-  const meta = GAME_META[session.kind]
+  const stencil = CONSOLE_STENCIL[session.kind]
 
   return (
     <div
       className={`terminal-backdrop ${underFire ? 'under-fire' : ''} ${granted ? 'granted' : ''}`}
       role="dialog"
       aria-modal="true"
-      aria-label={`${session.title} tactical terminal`}
+      aria-label={`${session.title} field console`}
     >
-      {/* Live Battle Telemetry Strip (Battle continues live underneath!) */}
-      <div className="term-live-bar">
-        <div className="term-live-left">
-          <span className="term-live-pill">
-            <span className="term-live-dot" />
-            LIVE BATTLE
-          </span>
-          <span className="term-clock tnum">{formatClock(state.frame)}</span>
-          <div className={`term-hp-meter ${underFire ? 'warn' : ''}`} title="Your Hero HP (battle continues live!)">
-            <HudIcon name="hero" size={12} />
-            <span className="term-hp-track">
-              <span style={{ width: `${heroHpPct}%` }} />
-            </span>
-            <span className="term-hp-val tnum">{hero ? `${hero.hp}/${hero.maxHp}` : 'DOWN'}</span>
-          </div>
-          {underFire && <span className="term-alert-badge">UNDER FIRE!</span>}
-          {activeCaller && <span className="term-alert-badge breach">BREACH CALL-IN!</span>}
-          {!activeCaller && activeBreach && <span className="term-alert-badge breach">BREACH ACTIVE</span>}
-        </div>
-        <button
-          type="button"
-          className={`term-exit-btn ${underFire ? 'urgent' : ''}`}
-          onClick={onExit}
-        >
-          <HudIcon name="close" size={13} />
-          <span>{underFire ? 'UNDER FIRE — EXIT [ESC]' : 'EXIT TERMINAL [ESC]'}</span>
-        </button>
-      </div>
-
-      {/* Main Tactical CRT Console */}
+      {/* Diegetic Bolted Gunmetal Military Field Console Chassis */}
       <div
-        className={`term-console ${errorFlash ? 'shake' : ''} ${granted ? 'granted' : ''}`}
+        className={`hw-chassis ${faultFlash ? 'fault' : ''} ${underFire ? 'damage-jolt' : ''} ${granted ? 'granted' : ''}`}
         style={{ '--term-accent': session.accentColor } as React.CSSProperties}
       >
-        <span className="bracket tl" />
-        <span className="bracket tr" />
-        <span className="bracket bl" />
-        <span className="bracket br" />
+        {/* Physical Corner Hex Bolts */}
+        <span className="hw-bolt tl" aria-hidden="true" />
+        <span className="hw-bolt tr" aria-hidden="true" />
+        <span className="hw-bolt bl" aria-hidden="true" />
+        <span className="hw-bolt br" aria-hidden="true" />
 
-        <div className="term-header">
-          <span className="term-kicker">
-            <HudIcon name="terminal" size={12} />
-            {meta.tag} · SECTOR #{state.seed}
-          </span>
-          <h2 className="term-title">{session.title}</h2>
-          <p className="term-sub">{session.subtitle}</p>
-        </div>
-
-        <div className="term-body">
-          {granted ? (
-            <div className="term-granted-banner">
-              <HudIcon name="check" size={34} />
-              <span>UPLINK CONFIRMED — ACTIVATING POI</span>
+        {/* Top Hazard Caution Seam + Embedded Live Telemetry Bezel */}
+        <div className="hw-top-bezel">
+          <div className="hw-bezel-group">
+            <div className="hw-lamp-housing">
+              <span className={`hw-led ${underFire ? 'red blink' : 'green on'}`} />
+              <span className="hw-stencil-sm">{underFire ? 'HULL HIT' : 'LIVE LINK'}</span>
             </div>
-          ) : session.kind === 'arrow-code' ? (
-            <ArrowCodeGame
-              seed={session.seed}
-              onError={triggerError}
-              onWin={finishSuccess}
-            />
-          ) : session.kind === 'wire-patch' ? (
-            <WirePatchGame
-              cacheKey={session.key}
-              seed={session.seed}
-              onError={triggerError}
-              onWin={finishSuccess}
-            />
-          ) : session.kind === 'radar-align' ? (
-            <RadarAlignGame
-              cacheKey={session.key}
-              seed={session.seed}
-              onError={triggerError}
-              onWin={finishSuccess}
-            />
-          ) : session.kind === 'signal-diff' ? (
-            <SignalDiffGame
-              cacheKey={session.key}
-              seed={session.seed}
-              onError={triggerError}
-              onWin={finishSuccess}
-            />
-          ) : (
-            <FreqLockGame
-              cacheKey={session.key}
-              seed={session.seed}
-              onError={triggerError}
-              onWin={finishSuccess}
-            />
-          )}
+
+            <div className="hw-led-clock term-clock tnum" title="Live mission clock — battle continues!">
+              {formatLedClock(state.frame)}
+            </div>
+
+            {/* Segmented Physical LED Bio-Monitor */}
+            <div className={`hw-bio-gauge ${underFire ? 'crit' : ''}`} title="Hero vital telemetry (live)">
+              <span className="hw-stencil-xs">VITALS</span>
+              <div className="hw-seg-bar">
+                {Array.from({ length: 10 }, (_, idx) => (
+                  <span
+                    key={idx}
+                    className={`hw-seg ${idx < hpBarsLit ? (hpBarsLit <= 3 || underFire ? 'red' : hpBarsLit <= 6 ? 'amber' : 'green') : ''}`}
+                  />
+                ))}
+              </div>
+              <span className="hw-bio-num tnum">{hero ? hero.hp : 0}</span>
+            </div>
+
+            {(activeCaller || activeBreach) && (
+              <div className="hw-lamp-housing breach-lamp">
+                <span className="hw-led red blink" />
+                <span className="hw-stencil-sm">{activeCaller ? 'BREACH FLARE!' : 'BREACH OPEN'}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Physical Red Guarded Disconnect Lever */}
+          <button
+            type="button"
+            className={`hw-abort-switch ${underFire ? 'urgent' : ''}`}
+            onClick={onExit}
+            aria-label="Exit terminal"
+          >
+            <span className="hw-switch-guard" aria-hidden="true" />
+            <span className="hw-switch-label">{underFire ? 'DISENGAGE [ESC]' : 'PULL PLUG [ESC]'}</span>
+          </button>
         </div>
 
-        <div className="term-footer">
-          <span>{meta.hint}</span>
+        <div className="hw-hazard-strip" aria-hidden="true" />
+
+        {/* Recessed Phosphor CRT Monitor Frame */}
+        <div className="hw-crt-well">
+          <div className={`hw-crt-glass ${faultFlash ? 'static-burst' : ''}`}>
+            <div className="hw-crt-scanlines" aria-hidden="true" />
+            <div className="hw-crt-vignette" aria-hidden="true" />
+
+            <div className="hw-crt-head">
+              <span className="hw-crt-serial tnum">
+                {stencil.model} // SEC-{state.seed}
+              </span>
+              <h2 className="hw-crt-title">{session.title}</h2>
+              <p className="hw-crt-sub">{session.subtitle}</p>
+            </div>
+
+            <div className="hw-crt-stage">
+              {granted ? (
+                <div className="term-granted-banner">
+                  <span className="hw-granted-box">ACCESS GRANTED</span>
+                  <span className="hw-granted-sub">RELAY LOCKED · RETURNING TO FIELD</span>
+                </div>
+              ) : session.kind === 'arrow-code' ? (
+                <ArrowCipherHardware seed={session.seed} onFault={triggerFault} onWin={finishSuccess} />
+              ) : session.kind === 'wire-patch' ? (
+                <JunctionBoxHardware cacheKey={session.key} seed={session.seed} onFault={triggerFault} onWin={finishSuccess} />
+              ) : session.kind === 'radar-align' ? (
+                <DualAxisScopeHardware cacheKey={session.key} seed={session.seed} onFault={triggerFault} onWin={finishSuccess} />
+              ) : session.kind === 'signal-diff' ? (
+                <RomParityHardware cacheKey={session.key} seed={session.seed} onFault={triggerFault} onWin={finishSuccess} />
+              ) : (
+                <TurbineSyncHardware cacheKey={session.key} seed={session.seed} onFault={triggerFault} onWin={finishSuccess} />
+              )}
+            </div>
+
+            <div className="hw-crt-foot tnum">{stencil.brief}</div>
+          </div>
+        </div>
+
+        {/* Bottom Metal Chassis Plate: Louvers & Stamped Serial */}
+        <div className="hw-bottom-bezel" aria-hidden="true">
+          <div className="hw-louvers">
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+          </div>
+          <span className="hw-stamped-id tnum">VANGUARD ORDNANCE CORPS · FIELD TERMINAL UNIT</span>
+          <div className="hw-louvers">
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+          </div>
         </div>
       </div>
     </div>
@@ -272,40 +330,59 @@ export function TerminalOverlay({ session, state, onComplete, onExit }: Terminal
 }
 
 /* ============================================================================
-   MINI-GAME 1: STRATAGEM UPLINK (Helldivers Directional Arrow Sequence)
+   1. STRATAGEM UPLINK CIPHER (2-Stage Directional Sequence: 5 + 7 Arrows)
    ============================================================================ */
-function ArrowCodeGame({
+function ArrowCipherHardware({
   seed,
-  onError,
+  onFault,
   onWin,
 }: {
   readonly seed: number
-  readonly onError: () => void
+  readonly onFault: () => void
   readonly onWin: () => void
 }) {
-  const sequence = useMemo<readonly StratagemArrow[]>(() => {
+  const stages = useMemo<readonly (readonly StratagemArrow[])[]>(() => {
     const rng = makePuzzleRng(seed + 101)
-    const seq: StratagemArrow[] = []
-    for (let i = 0; i < 6; i++) {
-      seq.push(ARROWS[rng() % 4]!)
+    const mk = (len: number) => {
+      const out: StratagemArrow[] = []
+      for (let i = 0; i < len; i++) {
+        // Avoid boring 3x repeats in a row
+        let next = ARROWS[rng() % 4]!
+        if (i >= 2 && out[i - 1] === next && out[i - 2] === next) {
+          next = ARROWS[(ARROWS.indexOf(next) + 1) % 4]!
+        }
+        out.push(next)
+      }
+      return out
     }
-    return seq
+    return [mk(5), mk(7)]
   }, [seed])
 
+  const [stageIdx, setStageIdx] = useState(0)
   const [cursor, setCursor] = useState(0)
+  const seq = stages[stageIdx]!
 
   const pressDir = useCallback(
     (dir: StratagemArrow) => {
-      if (sequence[cursor] === dir) {
+      if (seq[cursor] === dir) {
         const next = cursor + 1
-        setCursor(next)
-        if (next >= sequence.length) onWin()
+        if (next >= seq.length) {
+          if (stageIdx + 1 >= stages.length) {
+            setCursor(next)
+            onWin()
+          } else {
+            setStageIdx(stageIdx + 1)
+            setCursor(0)
+          }
+        } else {
+          setCursor(next)
+        }
       } else {
         setCursor(0)
-        onError()
+        onFault()
       }
     },
-    [cursor, sequence, onError, onWin],
+    [cursor, seq, stageIdx, stages.length, onFault, onWin],
   )
 
   useEffect(() => {
@@ -325,32 +402,34 @@ function ArrowCodeGame({
   }, [pressDir])
 
   return (
-    <div className="mg-arrow-wrap">
-      <div className="mg-arrow-seq" aria-label="Directional uplink code">
-        {sequence.map((dir, i) => (
-          <div
-            key={i}
-            className={`mg-arrow-slot ${i < cursor ? 'done' : i === cursor ? 'active' : ''}`}
-          >
-            <ArrowGlyph dir={dir} size={24} />
+    <div className="hw-arrow-stage">
+      <div className="hw-stage-strip tnum">
+        <span className={stageIdx >= 0 ? 'lit' : ''}>CIPHER BLOCK 1/2 {stageIdx > 0 ? '[OK]' : ''}</span>
+        <span className={stageIdx >= 1 ? 'lit' : ''}>CIPHER BLOCK 2/2</span>
+      </div>
+
+      <div className="hw-arrow-readout" aria-label="Cipher directional sequence">
+        {seq.map((dir, i) => (
+          <div key={`${stageIdx}-${i}`} className={`hw-arrow-cell ${i < cursor ? 'ok' : i === cursor ? 'cur' : ''}`}>
+            <ArrowGlyph dir={dir} size={22} />
           </div>
         ))}
       </div>
 
-      <div className="mg-dpad" role="group" aria-label="Directional pad">
+      <div className="hw-mech-dpad" role="group" aria-label="Mechanical directional keypad">
         <span />
-        <button type="button" className="mg-dpad-btn" onClick={() => pressDir('U')} aria-label="Up">
-          <ArrowGlyph dir="U" size={22} />
+        <button type="button" className="hw-keycap" onClick={() => pressDir('U')} aria-label="Up">
+          <ArrowGlyph dir="U" size={20} />
         </button>
         <span />
-        <button type="button" className="mg-dpad-btn" onClick={() => pressDir('L')} aria-label="Left">
-          <ArrowGlyph dir="L" size={22} />
+        <button type="button" className="hw-keycap" onClick={() => pressDir('L')} aria-label="Left">
+          <ArrowGlyph dir="L" size={20} />
         </button>
-        <button type="button" className="mg-dpad-btn" onClick={() => pressDir('D')} aria-label="Down">
-          <ArrowGlyph dir="D" size={22} />
+        <button type="button" className="hw-keycap" onClick={() => pressDir('D')} aria-label="Down">
+          <ArrowGlyph dir="D" size={20} />
         </button>
-        <button type="button" className="mg-dpad-btn" onClick={() => pressDir('R')} aria-label="Right">
-          <ArrowGlyph dir="R" size={22} />
+        <button type="button" className="hw-keycap" onClick={() => pressDir('R')} aria-label="Right">
+          <ArrowGlyph dir="R" size={20} />
         </button>
       </div>
     </div>
@@ -358,33 +437,32 @@ function ArrowCodeGame({
 }
 
 /* ============================================================================
-   MINI-GAME 2: CIRCUIT PATCH (Connect 4 Color + Symbol Coded Wires)
+   2. EXPOSED JUNCTION BOX (6 Unlabeled Braided Cables + Short-Circuit Penalty)
    ============================================================================ */
-function WirePatchGame({
+function JunctionBoxHardware({
   cacheKey,
   seed,
-  onError,
+  onFault,
   onWin,
 }: {
   readonly cacheKey: string
   readonly seed: number
-  readonly onError: () => void
+  readonly onFault: () => void
   readonly onWin: () => void
 }) {
   const rightOrder = useMemo<readonly number[]>(() => {
     const rng = makePuzzleRng(seed + 202)
-    const arr = [0, 1, 2, 3]
+    const arr = [0, 1, 2, 3, 4, 5]
     for (let i = arr.length - 1; i > 0; i--) {
       const j = rng() % (i + 1)
       const tmp = arr[i]!
       arr[i] = arr[j]!
       arr[j] = tmp
     }
-    // Guarantee non-trivial routing (not all straight across)
-    if (arr.every((v, idx) => v === idx)) {
-      const tmp = arr[0]!
-      arr[0] = arr[2]!
-      arr[2] = tmp
+    // Ensure a true derangement-ish routing (at least 4 crossed lines)
+    if (arr.filter((v, idx) => v === idx).length > 1) {
+      const first = arr.shift()!
+      arr.push(first)
     }
     return arr
   }, [seed])
@@ -394,96 +472,129 @@ function WirePatchGame({
     return Array.isArray(saved) ? (saved as number[]) : []
   })
   const [selectedLeft, setSelectedLeft] = useState<number | null>(null)
+  const [sparkAt, setSparkAt] = useState<number | null>(null)
 
   useEffect(() => {
     progressCache.set(cacheKey, matched)
   }, [cacheKey, matched])
 
-  const handleRightTap = (wireId: number) => {
+  const handleRightPlug = (wireId: number) => {
     if (selectedLeft === null || matched.includes(wireId)) return
     if (selectedLeft === wireId) {
       const next = [...matched, wireId]
       setMatched(next)
       setSelectedLeft(null)
-      if (next.length >= WIRE_SPECS.length) onWin()
+      if (next.length >= CABLE_SPECS.length) onWin()
     } else {
+      // Short circuit! Sparks & trips 1 already-patched cable so random guessing fails!
+      setSparkAt(wireId)
+      window.setTimeout(() => setSparkAt(null), 320)
       setSelectedLeft(null)
-      onError()
+      setMatched((prev) => (prev.length > 0 ? prev.slice(0, prev.length - 1) : prev))
+      onFault()
     }
   }
 
-  const rowY = (idx: number) => 28 + idx * 54
+  const rowY = (idx: number) => 20 + idx * 42
 
   return (
-    <div className="mg-wire-board">
-      <div className="mg-wire-col">
-        {WIRE_SPECS.map((w, idx) => {
-          const isDone = matched.includes(w.id)
-          const isSel = selectedLeft === w.id
+    <div className="hw-jbox">
+      <div className="hw-jbox-rail left">
+        {CABLE_SPECS.map((c, idx) => {
+          const isDone = matched.includes(c.id)
+          const isSel = selectedLeft === c.id
           return (
             <button
-              key={w.id}
+              key={c.id}
               type="button"
-              data-wire-left={w.id}
-              className={`mg-wire-pin ${isDone ? 'done' : ''} ${isSel ? 'selected' : ''}`}
-              style={{ '--wire-color': w.color } as React.CSSProperties}
+              data-wire-left={c.id}
+              className={`hw-plug ${isDone ? 'patched' : ''} ${isSel ? 'armed' : ''}`}
+              style={
+                {
+                  '--wire-color': c.color,
+                  '--wire-stripe': c.stripe,
+                } as React.CSSProperties
+              }
               disabled={isDone}
-              onClick={() => setSelectedLeft(isSel ? null : w.id)}
-              aria-label={`Left ${w.label} pin ${idx + 1}`}
+              onClick={() => setSelectedLeft(isSel ? null : c.id)}
+              aria-label={`Source cable ${idx + 1} (${c.shape})`}
             >
-              <WireShapeGlyph shape={w.shape} />
-              <span className="tnum">{w.label}</span>
+              <span className="hw-cable-sheath" aria-hidden="true" />
+              <span className="hw-brass-jack">
+                <SocketShapeGlyph shape={c.shape} />
+              </span>
             </button>
           )
         })}
       </div>
 
-      <svg className="mg-wire-svg" viewBox="0 0 220 220" preserveAspectRatio="none" aria-hidden="true">
-        {matched.map((wireId) => {
-          const leftIdx = wireId
-          const rightIdx = rightOrder.indexOf(wireId)
-          const y1 = rowY(leftIdx)
-          const y2 = rowY(rightIdx)
-          const color = WIRE_SPECS[wireId]!.color
-          return (
-            <g key={wireId}>
-              <path
-                d={`M 4 ${y1} C 85 ${y1}, 135 ${y2}, 216 ${y2}`}
-                fill="none"
-                stroke={color}
-                strokeWidth="7"
-                strokeLinecap="round"
-                opacity="0.28"
-              />
-              <path
-                d={`M 4 ${y1} C 85 ${y1}, 135 ${y2}, 216 ${y2}`}
-                fill="none"
-                stroke={color}
-                strokeWidth="3.5"
-                strokeLinecap="round"
-              />
-            </g>
-          )
-        })}
-      </svg>
+      {/* Exposed PCB Cavity with Braided Routing Cables */}
+      <div className="hw-jbox-cavity">
+        <svg className="hw-cable-svg" viewBox="0 0 240 252" preserveAspectRatio="none" aria-hidden="true">
+          {/* Background etched copper PCB traces */}
+          <path d="M 10 30 H 70 L 90 50 H 230" stroke="rgba(77, 245, 180, 0.09)" strokeWidth="2" fill="none" />
+          <path d="M 10 120 H 110 L 130 140 H 230" stroke="rgba(77, 245, 180, 0.09)" strokeWidth="2" fill="none" />
+          <path d="M 10 210 H 60 L 84 186 H 230" stroke="rgba(77, 245, 180, 0.09)" strokeWidth="2" fill="none" />
+          <circle cx="90" cy="50" r="3" fill="rgba(77, 245, 180, 0.14)" />
+          <circle cx="130" cy="140" r="3" fill="rgba(77, 245, 180, 0.14)" />
+          <circle cx="84" cy="186" r="3" fill="rgba(77, 245, 180, 0.14)" />
 
-      <div className="mg-wire-col">
+          {matched.map((wireId) => {
+            const leftIdx = wireId
+            const rightIdx = rightOrder.indexOf(wireId)
+            const y1 = rowY(leftIdx)
+            const y2 = rowY(rightIdx)
+            const sag = 10 + (wireId % 3) * 8
+            const spec = CABLE_SPECS[wireId]!
+            const d = `M 2 ${y1} C 82 ${y1 + sag}, 158 ${y2 + sag}, 238 ${y2}`
+            return (
+              <g key={wireId}>
+                <path d={d} fill="none" stroke="rgba(0,0,0,0.65)" strokeWidth="10" strokeLinecap="round" transform="translate(0, 3)" />
+                <path d={d} fill="none" stroke={spec.color} strokeWidth="7" strokeLinecap="round" />
+                <path d={d} fill="none" stroke={spec.stripe} strokeWidth="3" strokeDasharray="6 6" strokeLinecap="round" />
+              </g>
+            )
+          })}
+
+          {selectedLeft !== null && (
+            <line
+              x1="4"
+              y1={rowY(selectedLeft)}
+              x2="120"
+              y2={rowY(selectedLeft)}
+              stroke={CABLE_SPECS[selectedLeft]!.color}
+              strokeWidth="4"
+              strokeDasharray="4 4"
+            />
+          )}
+        </svg>
+      </div>
+
+      <div className="hw-jbox-rail right">
         {rightOrder.map((wireId, idx) => {
-          const w = WIRE_SPECS[wireId]!
-          const isDone = matched.includes(w.id)
+          const c = CABLE_SPECS[wireId]!
+          const isDone = matched.includes(c.id)
+          const sparking = sparkAt === c.id
           return (
             <button
-              key={w.id}
+              key={c.id}
               type="button"
-              data-wire-right={w.id}
-              className={`mg-wire-pin right ${isDone ? 'done' : ''} ${selectedLeft !== null && !isDone ? 'primed' : ''}`}
-              style={{ '--wire-color': w.color } as React.CSSProperties}
+              data-wire-right={c.id}
+              className={`hw-plug right ${isDone ? 'patched' : ''} ${selectedLeft !== null && !isDone ? 'targetable' : ''} ${sparking ? 'spark' : ''}`}
+              style={
+                {
+                  '--wire-color': c.color,
+                  '--wire-stripe': c.stripe,
+                } as React.CSSProperties
+              }
               disabled={isDone}
-              onClick={() => handleRightTap(w.id)}
-              aria-label={`Right ${w.label} pin ${idx + 1}`}
+              onClick={() => handleRightPlug(c.id)}
+              aria-label={`Target socket ${idx + 1} (${c.shape})`}
             >
-              <span className="tnum">{w.label}</span>
-              <WireShapeGlyph shape={w.shape} />
+              <span className="hw-brass-jack">
+                <SocketShapeGlyph shape={c.shape} />
+              </span>
+              <span className="hw-cable-sheath" aria-hidden="true" />
             </button>
           )
         })}
@@ -493,56 +604,78 @@ function WirePatchGame({
 }
 
 /* ============================================================================
-   MINI-GAME 3: DISH ALIGNMENT (Helldivers Radar Tower Compass Dial)
+   3. DUAL-AXIS RADAR OSCILLOSCOPE (Azimuth 5° + Elevation 5° Harmonic Lock)
    ============================================================================ */
-function RadarAlignGame({
+function DualAxisScopeHardware({
   cacheKey,
   seed,
-  onError,
+  onFault,
   onWin,
 }: {
   readonly cacheKey: string
   readonly seed: number
-  readonly onError: () => void
+  readonly onFault: () => void
   readonly onWin: () => void
 }) {
-  const targetDeg = useMemo(() => {
+  const target = useMemo(() => {
     const rng = makePuzzleRng(seed + 303)
-    return ((rng() % 20) + 2) * 15 // 30°..315° in 15° steps (never starts already locked at 0°)
+    const az = ((rng() % 64) + 4) * 5 // 20°..335° in 5° steps
+    const el = ((rng() % 14) + 2) * 5 // 10°..75° in 5° steps
+    return { az, el }
   }, [seed])
 
-  const [angle, setAngle] = useState<number>(() => {
+  const [stateVal, setStateVal] = useState<{ az: number; el: number }>(() => {
     const saved = progressCache.get(cacheKey)
-    return typeof saved === 'number' ? saved : 0
+    if (saved && typeof saved === 'object' && 'az' in saved && 'el' in saved) {
+      return saved as { az: number; el: number }
+    }
+    return { az: 0, el: 45 }
   })
 
   useEffect(() => {
-    progressCache.set(cacheKey, angle)
-  }, [cacheKey, angle])
+    progressCache.set(cacheKey, stateVal)
+  }, [cacheKey, stateVal])
 
-  const diff = Math.min(Math.abs(angle - targetDeg), 360 - Math.abs(angle - targetDeg))
-  const signalPct = Math.max(8, Math.round(100 - (diff / 180) * 100))
-  const isLocked = diff <= 15
+  const azDiff = Math.min(Math.abs(stateVal.az - target.az), 360 - Math.abs(stateVal.az - target.az))
+  const elDiff = Math.abs(stateVal.el - target.el)
+  const azScore = Math.max(0, 100 - (azDiff / 180) * 100)
+  const elScore = Math.max(0, 100 - (elDiff / 90) * 100)
+  const signalPct = Math.round(azScore * 0.65 + elScore * 0.35)
+  const azOk = azDiff <= 5
+  const elOk = elDiff <= 5
+  const locked = azOk && elOk
 
-  const steer = useCallback((delta: number) => {
-    setAngle((a) => (a + delta + 360) % 360)
+  const adjustAz = useCallback((d: number) => {
+    setStateVal((v) => ({ ...v, az: (v.az + d + 360) % 360 }))
+  }, [])
+
+  const adjustEl = useCallback((d: number) => {
+    setStateVal((v) => ({ ...v, el: Math.max(0, Math.min(90, v.el + d)) }))
   }, [])
 
   const tryLock = useCallback(() => {
-    if (isLocked) onWin()
-    else onError()
-  }, [isLocked, onWin, onError])
+    if (locked) onWin()
+    else onFault()
+  }, [locked, onWin, onFault])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
         e.preventDefault()
         e.stopPropagation()
-        steer(-15)
+        adjustAz(-5)
       } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
         e.preventDefault()
         e.stopPropagation()
-        steer(15)
+        adjustAz(5)
+      } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+        e.preventDefault()
+        e.stopPropagation()
+        adjustEl(5)
+      } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+        e.preventDefault()
+        e.stopPropagation()
+        adjustEl(-5)
       } else if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault()
         e.stopPropagation()
@@ -551,93 +684,103 @@ function RadarAlignGame({
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [steer, tryLock])
+  }, [adjustAz, adjustEl, tryLock])
 
-  const rad = ((angle - 90) * Math.PI) / 180
-  const beamX = 80 + Math.cos(rad) * 62
-  const beamY = 80 + Math.sin(rad) * 62
+  const rad = ((stateVal.az - 90) * Math.PI) / 180
+  const beamX = 72 + Math.cos(rad) * 56
+  const beamY = 72 + Math.sin(rad) * 56
+
+  // Live phosphor waveform points: jitter shrinks to zero as signal approaches 100%
+  const wavePath = useMemo(() => {
+    const noiseAmp = Math.max(0, (100 - signalPct) * 0.22)
+    let d = 'M 0 24'
+    for (let x = 0; x <= 180; x += 6) {
+      const base = Math.sin((x / 180) * Math.PI * 4 + stateVal.az * 0.08) * (6 + (signalPct / 100) * 12)
+      const jitter = Math.sin(x * 1.7 + stateVal.el) * noiseAmp
+      d += ` L ${x} ${(24 + base + jitter).toFixed(1)}`
+    }
+    return d
+  }, [signalPct, stateVal.az, stateVal.el])
 
   return (
-    <div className="mg-radar-wrap">
-      <div className="mg-radar-dial">
-        <svg width={160} height={160} viewBox="0 0 160 160" aria-label={`Radar bearing ${angle} degrees`}>
-          <circle cx="80" cy="80" r="68" fill="rgba(6, 14, 24, 0.9)" stroke="rgba(95, 231, 255, 0.28)" strokeWidth="2" />
-          <circle cx="80" cy="80" r="44" fill="none" stroke="rgba(95, 231, 255, 0.14)" strokeWidth="1" strokeDasharray="3 4" />
-          <line x1="80" y1="12" x2="80" y2="148" stroke="rgba(95, 231, 255, 0.12)" strokeWidth="1" />
-          <line x1="12" y1="80" x2="148" y2="80" stroke="rgba(95, 231, 255, 0.12)" strokeWidth="1" />
-          <line
-            x1="80"
-            y1="80"
-            x2={beamX}
-            y2={beamY}
-            stroke={isLocked ? '#5ee88d' : '#5fe7ff'}
-            strokeWidth="4"
-            strokeLinecap="round"
-          />
-          <circle cx={beamX} cy={beamY} r="5.5" fill={isLocked ? '#5ee88d' : '#ffd24c'} />
-          <circle cx="80" cy="80" r="6" fill="#0d1826" stroke={isLocked ? '#5ee88d' : '#5fe7ff'} strokeWidth="2" />
-        </svg>
-        <span className="mg-radar-deg tnum">{angle}°</span>
+    <div className="hw-radar-rig">
+      <div className="hw-radar-top">
+        <div className="hw-ppi-wrap">
+          <svg width={144} height={144} viewBox="0 0 144 144" aria-label={`Radar Azimuth ${stateVal.az} degrees`}>
+            <circle cx="72" cy="72" r="64" fill="#04110b" stroke="#226845" strokeWidth="2" />
+            <circle cx="72" cy="72" r="42" fill="none" stroke="#184730" strokeWidth="1" strokeDasharray="2 3" />
+            <circle cx="72" cy="72" r="20" fill="none" stroke="#184730" strokeWidth="1" />
+            <line x1="72" y1="8" x2="72" y2="136" stroke="#184730" strokeWidth="1" />
+            <line x1="8" y1="72" x2="136" y2="72" stroke="#184730" strokeWidth="1" />
+            <line x1="72" y1="72" x2={beamX} y2={beamY} stroke={azOk ? '#63f08a' : '#ffb838'} strokeWidth="3" />
+            <circle cx={beamX} cy={beamY} r="4.5" fill={azOk ? '#63f08a' : '#ffb838'} />
+          </svg>
+          <span className="hw-scope-tag tnum">AZ {stateVal.az}°</span>
+        </div>
+
+        <div className="hw-osc-col">
+          <div className="hw-osc-screen">
+            <svg width="100%" height="48" viewBox="0 0 180 48" preserveAspectRatio="none" aria-hidden="true">
+              <line x1="0" y1="24" x2="180" y2="24" stroke="#173e2b" strokeWidth="1" />
+              <path d={wavePath} fill="none" stroke={locked ? '#63f08a' : '#4de8ff'} strokeWidth="2" />
+            </svg>
+            <div className="hw-osc-readout tnum">
+              <span>GAIN {signalPct}%</span>
+              <span className={elOk ? 'ok' : ''}>EL {stateVal.el}°</span>
+            </div>
+          </div>
+
+          <div className="hw-axis-controls">
+            <div className="hw-axis-row">
+              <span className={`hw-axis-lbl ${azOk ? 'ok' : ''}`}>AZ</span>
+              <button type="button" className="hw-knurl-btn" onClick={() => adjustAz(-15)}>-15</button>
+              <button type="button" className="hw-knurl-btn" onClick={() => adjustAz(-5)}>-5</button>
+              <button type="button" className="hw-knurl-btn" onClick={() => adjustAz(5)}>+5</button>
+              <button type="button" className="hw-knurl-btn" onClick={() => adjustAz(15)}>+15</button>
+            </div>
+            <div className="hw-axis-row">
+              <span className={`hw-axis-lbl ${elOk ? 'ok' : ''}`}>EL</span>
+              <button type="button" className="hw-knurl-btn" onClick={() => adjustEl(-10)}>-10</button>
+              <button type="button" className="hw-knurl-btn" onClick={() => adjustEl(-5)}>-5</button>
+              <button type="button" className="hw-knurl-btn" onClick={() => adjustEl(5)}>+5</button>
+              <button type="button" className="hw-knurl-btn" onClick={() => adjustEl(10)}>+10</button>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div className="mg-radar-meter">
-        <div className="mg-radar-meter-head">
-          <span>SIGNAL STRENGTH</span>
-          <span className={`tnum ${isLocked ? 'ok' : ''}`}>
-            {signalPct}% {isLocked ? '· LOCKED' : ''}
-          </span>
-        </div>
-        <div className="mg-radar-bar">
-          <span className={isLocked ? 'ok' : ''} style={{ width: `${signalPct}%` }} />
-        </div>
-      </div>
-
-      <div className="mg-radar-controls">
-        <button type="button" className="mg-ctrl-btn" onClick={() => steer(-15)} aria-label="Rotate left 15 degrees">
-          <ArrowGlyph dir="L" size={14} />
-          -15°
-        </button>
-        <button
-          type="button"
-          className={`mg-lock-btn ${isLocked ? 'ready' : ''}`}
-          onClick={tryLock}
-        >
-          <HudIcon name="check" size={14} />
-          LOCK SIGNAL
-        </button>
-        <button type="button" className="mg-ctrl-btn" onClick={() => steer(15)} aria-label="Rotate right 15 degrees">
-          +15°
-          <ArrowGlyph dir="R" size={14} />
-        </button>
-      </div>
+      <button type="button" className={`hw-engage-btn ${locked ? 'armed' : ''}`} onClick={tryLock}>
+        {locked ? 'ENGAGE DISH LOCK [SPACE]' : `ALIGN AZ & EL (${signalPct}%)`}
+      </button>
     </div>
   )
 }
 
 /* ============================================================================
-   MINI-GAME 4: CORRUPTION SCAN (Spot the 3 Differences in 4x4 Pixel Telemetry)
+   4. ROM PARITY MATRIX (5x5 Subtle Pixel Corruption Scan — 4 Anomalies + Revert)
    ============================================================================ */
-function SignalDiffGame({
+function RomParityHardware({
   cacheKey,
   seed,
-  onError,
+  onFault,
   onWin,
 }: {
   readonly cacheKey: string
   readonly seed: number
-  readonly onError: () => void
+  readonly onFault: () => void
   readonly onWin: () => void
 }) {
   const puzzle = useMemo(() => {
     const rng = makePuzzleRng(seed + 404)
     const refGrid: number[] = []
-    for (let i = 0; i < 16; i++) refGrid.push(rng() % 6)
+    for (let i = 0; i < 25; i++) refGrid.push(rng() % 8)
     const diffIndices: number[] = []
-    while (diffIndices.length < 3) {
-      const idx = rng() % 16
+    while (diffIndices.length < 4) {
+      const idx = rng() % 25
       if (!diffIndices.includes(idx)) diffIndices.push(idx)
     }
-    const liveGrid = refGrid.map((v, idx) => (diffIndices.includes(idx) ? (v + 1 + (rng() % 4)) % 6 : v))
+    // Flip each corrupted cell to its mirror-pair glyph (0<->1, 2<->3, 4<->5, 6<->7) for subtle optical challenge!
+    const liveGrid = refGrid.map((v, idx) => (diffIndices.includes(idx) ? v ^ 1 : v))
     return { refGrid, liveGrid, diffIndices }
   }, [seed])
 
@@ -657,32 +800,33 @@ function SignalDiffGame({
       setFound(next)
       if (next.length >= puzzle.diffIndices.length) onWin()
     } else {
-      onError()
+      // False hit trips 1 purged cell back to corrupted!
+      setFound((prev) => (prev.length > 0 ? prev.slice(0, prev.length - 1) : prev))
+      onFault()
     }
   }
 
   return (
-    <div className="mg-diff-wrap">
-      <div className="mg-diff-status tnum">
-        ANOMALIES PURGED: <b>{found.length} / {puzzle.diffIndices.length}</b>
+    <div className="hw-rom-wrap">
+      <div className="hw-stage-strip tnum">
+        <span className="lit">PARITY FAULTS PURGED: {found.length} / {puzzle.diffIndices.length}</span>
       </div>
-      <div className="mg-diff-boards">
-        <div className="mg-diff-panel">
-          <span className="mg-diff-label">REFERENCE</span>
-          <div className="mg-diff-grid ref">
+      <div className="hw-rom-pair">
+        <div className="hw-rom-bank">
+          <span className="hw-rom-lbl">CLEAN ROM</span>
+          <div className="hw-rom-grid">
             {puzzle.refGrid.map((code, idx) => (
-              <div key={idx} className={`mg-diff-cell ${found.includes(idx) ? 'purged' : ''}`}>
-                <TelemetryCellGlyph code={code} />
+              <div key={idx} className={`hw-rom-cell ${found.includes(idx) ? 'ok' : ''}`}>
+                <RomGlyph code={code} />
               </div>
             ))}
           </div>
         </div>
-
-        <div className="mg-diff-panel">
-          <span className="mg-diff-label live">LIVE FEED (TAP 3 DIFFS)</span>
-          <div className="mg-diff-grid live">
+        <div className="hw-rom-bank">
+          <span className="hw-rom-lbl hot">LIVE BUS (PURGE 4)</span>
+          <div className="hw-rom-grid">
             {puzzle.liveGrid.map((code, idx) => {
-              const isPurged = found.includes(idx)
+              const isOk = found.includes(idx)
               const isCorrupt = puzzle.diffIndices.includes(idx)
               return (
                 <button
@@ -690,11 +834,11 @@ function SignalDiffGame({
                   type="button"
                   data-diff-cell={idx}
                   data-diff-anomaly={isCorrupt ? '1' : '0'}
-                  className={`mg-diff-cell btn ${isPurged ? 'purged' : ''}`}
+                  className={`hw-rom-cell tap ${isOk ? 'ok' : ''}`}
                   onClick={() => tapCell(idx)}
-                  aria-label={`Live cell ${idx + 1}`}
+                  aria-label={`Live bus cell ${idx + 1}`}
                 >
-                  <TelemetryCellGlyph code={isPurged ? puzzle.refGrid[idx]! : code} />
+                  <RomGlyph code={isOk ? puzzle.refGrid[idx]! : code} />
                 </button>
               )
             })}
@@ -706,26 +850,27 @@ function SignalDiffGame({
 }
 
 /* ============================================================================
-   MINI-GAME 5: FREQUENCY LOCK (3-Channel Oscillating Timing Calibration)
+   5. TURBINE IGNITION SYNC (4 Accelerating Narrowing Channels + Slip-Back Penalty)
    ============================================================================ */
-function FreqLockGame({
+function TurbineSyncHardware({
   cacheKey,
   seed,
-  onError,
+  onFault,
   onWin,
 }: {
   readonly cacheKey: string
   readonly seed: number
-  readonly onError: () => void
+  readonly onFault: () => void
   readonly onWin: () => void
 }) {
   const channels = useMemo(() => {
     const rng = makePuzzleRng(seed + 505)
-    return [0, 1, 2].map((i) => {
-      const start = 18 + (rng() % 52) // 18..69%
-      const width = 22 - i * 2 // 22%, 20%, 18%
-      const speed = 0.72 + i * 0.18
-      return { id: i, start, end: start + width, speed }
+    const widths = [18, 14, 11, 9]
+    const speeds = [0.95, 1.2, 1.48, 1.75]
+    return [0, 1, 2, 3].map((i) => {
+      const w = widths[i]!
+      const start = 14 + (rng() % (72 - w))
+      return { id: i, start, end: start + w, speed: speeds[i]! }
     })
   }, [seed])
 
@@ -747,10 +892,9 @@ function FreqLockGame({
     const t0 = performance.now()
     const tick = (now: number) => {
       const elapsed = (now - t0) / 1000
-      // Smooth triangle wave between 4% and 96%
       const phase = (elapsed * ch.speed) % 2
       const norm = phase <= 1 ? phase : 2 - phase
-      const pct = 4 + norm * 92
+      const pct = 3 + norm * 94
       cursorRef.current = pct
       setCursorPct(pct)
       raf = requestAnimationFrame(tick)
@@ -763,14 +907,16 @@ function FreqLockGame({
     if (lockedCount >= channels.length) return
     const ch = channels[lockedCount]!
     const pos = cursorRef.current
-    if (pos >= ch.start - 2 && pos <= ch.end + 2) {
+    if (pos >= ch.start - 1.5 && pos <= ch.end + 1.5) {
       const next = lockedCount + 1
       setLockedCount(next)
       if (next >= channels.length) onWin()
     } else {
-      onError()
+      // Miss slips back 1 channel!
+      setLockedCount((c) => Math.max(0, c - 1))
+      onFault()
     }
-  }, [lockedCount, channels, onWin, onError])
+  }, [lockedCount, channels, onWin, onFault])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -785,36 +931,28 @@ function FreqLockGame({
   }, [attemptLock])
 
   return (
-    <div className="mg-freq-wrap">
-      <div className="mg-freq-list">
+    <div className="hw-sync-wrap">
+      <div className="hw-sync-rack">
         {channels.map((ch, idx) => {
           const isDone = idx < lockedCount
           const isCur = idx === lockedCount
-          const lockedMid = (ch.start + ch.end) / 2
-          const pos = isDone ? lockedMid : isCur ? cursorPct : 8
-          const inBand = isCur && pos >= ch.start - 2 && pos <= ch.end + 2
+          const pos = isDone ? (ch.start + ch.end) / 2 : isCur ? cursorPct : 6
+          const hot = isCur && pos >= ch.start - 1.5 && pos <= ch.end + 1.5
           return (
-            <div key={ch.id} className={`mg-freq-row ${isDone ? 'done' : isCur ? 'active' : ''}`}>
-              <span className="mg-freq-id tnum">CH-0{idx + 1}</span>
-              <div className="mg-freq-track">
-                <span
-                  className={`mg-freq-band ${inBand ? 'hot' : ''}`}
-                  style={{ left: `${ch.start}%`, width: `${ch.end - ch.start}%` }}
-                />
-                <span
-                  className={`mg-freq-cursor ${isDone ? 'done' : inBand ? 'hot' : ''}`}
-                  style={{ left: `${pos}%` }}
-                />
+            <div key={ch.id} className={`hw-sync-ch ${isDone ? 'ok' : isCur ? 'cur' : ''}`}>
+              <span className="hw-sync-id tnum">T-0{idx + 1}</span>
+              <div className="hw-sync-slot">
+                <span className={`hw-sync-window ${hot ? 'hot' : ''}`} style={{ left: `${ch.start}%`, width: `${ch.end - ch.start}%` }} />
+                <span className={`hw-sync-needle ${isDone ? 'ok' : hot ? 'hot' : ''}`} style={{ left: `${pos}%` }} />
               </div>
-              <span className="mg-freq-state tnum">{isDone ? 'LOCK' : isCur ? 'LIVE' : 'WAIT'}</span>
+              <span className="hw-sync-led-txt tnum">{isDone ? 'LOCK' : isCur ? 'SYNC' : 'IDLE'}</span>
             </div>
           )
         })}
       </div>
 
-      <button type="button" className="mg-lock-btn ready" onClick={attemptLock}>
-        <HudIcon name="check" size={15} />
-        LOCK CHANNEL [SPACE]
+      <button type="button" className="hw-engage-btn armed" onClick={attemptLock}>
+        SLAM IGNITION LOCK [SPACE]
       </button>
     </div>
   )

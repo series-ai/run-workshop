@@ -513,7 +513,7 @@ export function getSpecialStratagems(
       activeTotal: 1,
       costLabel: 'HACK',
       terminalGame: 'freq-lock',
-      terminalSubtitle: 'LOCK ALL 3 EXTRACTION SIGNAL CHANNELS TO CALL THE SHUTTLE',
+      terminalSubtitle: 'CALIBRATE ALL 4 TURBINE IGNITION CHANNELS TO CALL THE SHUTTLE',
       terminalTargetId: 901,
       action: { type: 'redeem', redeemAction: 'activate-extraction' },
     })
@@ -530,7 +530,7 @@ export function getSpecialStratagems(
       sourceTag: 'TERMINAL',
       title: 'Arm Hellbomb',
       shortName: 'Arm Nuke',
-      summary: 'Purge 3 corrupted telemetry cells to arm a fast-fuse Hellbomb directly on this Monolith.',
+      summary: 'Purge 4 corrupted 5x5 ROM cells to arm a fast-fuse Hellbomb directly on this Monolith.',
       accentColor: '#ff7a59',
       hotkey: 'T',
       ready: cd <= 0,
@@ -538,7 +538,7 @@ export function getSpecialStratagems(
       activeTotal: def.cooldownTicks,
       costLabel: 'SCAN',
       terminalGame: 'signal-diff',
-      terminalSubtitle: 'SPOT 3 CORRUPTED TELEMETRY CELLS TO ARM THE MONOLITH HELLBOMB',
+      terminalSubtitle: 'PURGE 4 SUBTLE CORRUPTED GLYPHS TO ARM THE MONOLITH HELLBOMB',
       terminalTargetId: prox.nearMonolith.id,
       action: { type: 'redeem', redeemAction: 'arm-hellbomb' },
     })
@@ -625,7 +625,7 @@ export function getSpecialStratagems(
       activeTotal: 1,
       costLabel: '+40',
       terminalGame: 'wire-patch',
-      terminalSubtitle: 'CONNECT ALL 4 MATCHING CIRCUIT BUS WIRES TO OVERCLOCK REFINERY',
+      terminalSubtitle: 'ROUTE ALL 6 UNLABELED CABLES BY JACK SHAPE & STRIPE',
       terminalTargetId: 501,
       action: { type: 'redeem', redeemAction: 'refinery-overclock' },
     })
@@ -640,7 +640,7 @@ export function getSpecialStratagems(
       sourceTag: 'TERMINAL',
       title: 'Med-Bay Link',
       shortName: 'Nano Surge',
-      summary: 'Lock 3 frequency channels to trigger an instant +120 HP squad-wide heal burst.',
+      summary: 'Lock 4 turbine frequency channels to trigger an instant +120 HP squad-wide heal burst.',
       accentColor: '#5ee88d',
       hotkey: 'G',
       ready: true,
@@ -648,7 +648,7 @@ export function getSpecialStratagems(
       activeTotal: 1,
       costLabel: 'HEAL',
       terminalGame: 'freq-lock',
-      terminalSubtitle: 'CALIBRATE NANO-BAY FREQUENCIES FOR FULL-SQUAD HEAL BURST',
+      terminalSubtitle: 'CALIBRATE ALL 4 NANO-BAY CHANNELS FOR FULL-SQUAD HEAL BURST',
       terminalTargetId: prox.nearMedpad.id,
       action: { type: 'redeem', redeemAction: 'activate-medpad' },
     })
