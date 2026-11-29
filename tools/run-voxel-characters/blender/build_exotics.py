@@ -607,6 +607,9 @@ def _build_kaiju():
         EXOTIC_PALETTES['kaiju'],
         quadruped=False,
     )
+    # The source rig's bind pose opens the jaw +34.7 deg; retarget to the Idle closed-mouth pose
+    # so the closed jaw sculpt aligns cleanly with the upper snout and Roar drops open ~59 deg.
+    s.retarget_rest_rotation('jaw', (-0.29853, 0.0, 0.0, 0.95440))
     hide = vox('primary')
     plate = vox('secondary')
     belly = vox('skin')
@@ -615,28 +618,28 @@ def _build_kaiju():
     teeth = vox('detail', 0.125, mottle=False)
     eye = vox('accent', 0.25, mottle=False)
     brow = vox('secondary', -0.25)
+    mouth_dark = vox('visor', -0.5, mottle=False)
 
-    # Tapered predator trunk: 7-wide chamfered pelvis -> 5-wide tucked waist -> 7-wide barrel chest
+    # Powerful predator trunk: deep 7-wide pelvis -> 5-wide muscular waist -> 7-wide barrel chest
     s.seg(
         'pelvis',
-        barrel([((-9, -6), 11, 16, 2), ((-5, 1), 11, 17, 3)], hide)
-        .paint((-2, 2), 11, (-7, 1), belly)
-        .box(0, 17, (-8, -2), spine),
+        barrel([((-8, -5), 11, 17, 2), ((-4, 2), 11, 18, 3)], hide)
+        .paint((-2, 2), 11, (-6, 2), belly)
+        .box(0, 18, (-7, -2), spine),
         bake_ao=False,
     )
     s.seg(
         'spine_01',
-        barrel([((-2, 1), 14, 20, 2), ((2, 4), 16, 22, 2)], hide)
+        barrel([((-1, 2), 14, 21, 2), ((2, 4), 16, 22, 2)], hide)
         .paint((-1, 1), (14, 16), (-1, 4), belly)
-        .box(0, 21, (-1, 0), spine)
-        .box(0, 22, (1, 2), spine),
+        .box(0, 22, (-1, 2), spine),
         pad=1,
         bake_ao=False,
     )
     s.seg(
         'chest',
-        barrel([((1, 3), 20, 26, 3), ((4, 7), 20, 27, 3)], hide)
-        .paint((-2, 2), (20, 23), (5, 7), belly)
+        barrel([((1, 3), 19, 26, 3), ((4, 7), 20, 27, 3)], hide)
+        .paint((-2, 2), (19, 23), (5, 7), belly)
         .paint((-3, 3), (24, 26), (2, 6), plate)
         .box(0, 27, (1, 3), spine)
         .box(0, 28, (4, 6), spine),
@@ -655,7 +658,9 @@ def _build_kaiju():
     skull = (
         barrel([((6, 10), 30, 35, 2)], hide)
         .box((-1, 1), (31, 34), (11, 15), hide)
+        .paint(0, 31, (11, 14), mouth_dark)
         .paint((-1, 1), 35, (7, 10), plate)
+        .both(1, 34, 15, brow)
         .both(2, 34, (9, 11), brow)
         .eyes(2, 33, 10, eye, facing='side')
         .both(1, 30, 12, teeth)
@@ -665,59 +670,78 @@ def _build_kaiju():
     s.seg(
         'jaw',
         Sculpt()
-        .box((-1, 1), (28, 29), (8, 14), belly)
+        .box((-1, 1), (28, 29), (8, 14), hide)
+        .paint((-1, 1), 28, (8, 13), belly)
+        .paint(0, 29, (9, 13), mouth_dark)
+        .both(1, 30, 11, teeth)
         .both(1, 30, 13, teeth),
         pad=0,
         bake_ao=False,
     )
 
-    # Counterbalancing tapered tail
+    # Sleek, rapidly tapering predator tail (proportional to trunk)
     s.seg(
         'tail_01',
-        barrel([((-17, -14), 10, 14, 1), ((-13, -9), 10, 15, 2)], hide)
-        .paint((-1, 1), 10, (-17, -9), belly)
-        .box(0, 15, (-16, -14), spine)
-        .box(0, 16, (-13, -10), spine),
+        Sculpt()
+        .box((-1, 1), (11, 15), (-12, -8), hide)
+        .box((-1, 1), (11, 14), (-15, -13), hide)
+        .box((-1, 1), (11, 13), (-17, -16), hide)
+        .paint(0, 11, (-17, -8), belly)
+        .box(0, 16, (-11, -9), spine)
+        .box(0, 15, (-14, -13), spine),
         pad=2,
         bake_ao=False,
     )
     s.seg(
         'tail_02',
         Sculpt()
-        .box((-1, 1), (8, 12), (-26, -16), hide)
-        .paint(0, 8, (-26, -16), belly)
-        .box(0, 13, (-24, -18), spine),
+        .box((-1, 1), (10, 12), (-18, -16), hide)
+        .box((-1, 1), (9, 11), (-21, -19), hide)
+        .box(0, (9, 11), (-23, -22), hide)
+        .box(0, (9, 10), (-26, -24), hide)
+        .paint(0, 10, (-18, -16), belly)
+        .paint(0, 9, (-26, -19), belly)
+        .box(0, 12, (-20, -19), spine)
+        .box(0, 12, (-23, -22), spine),
         pad=1,
         bake_ao=False,
     )
     s.seg(
         'tail_03',
         Sculpt()
-        .box((-1, 1), (7, 10), (-30, -25), hide)
-        .box(0, (7, 9), (-35, -31), hide)
-        .box(0, 10, (-34, -32), spine),
+        .box(0, (8, 9), (-29, -25), hide)
+        .box(0, 8, (-34, -30), hide)
+        .box(0, 10, (-28, -27), spine),
         pad=2,
         bake_ao=False,
     )
 
-    # Lean vestigial T-rex arms (2x2 upper -> 1x2 forearm -> 2-claw hand)
+    # Clean, compact T-Rex forelimbs anchored into the chest with forward-pointing 2-claw hands
     s.seg(
         'arm_upper_l',
-        Sculpt().box((4, 8), (22, 23), (5, 6), hide),
+        Sculpt()
+        .box((3, 5), (21, 22), (4, 6), hide)
+        .box((6, 7), (21, 22), (5, 6), hide),
         mirror_bone='arm_upper_r',
         pad=1,
         bake_ao=False,
     )
     s.seg(
         'arm_lower_l',
-        Sculpt().box((8, 11), 22, (5, 6), plate),
+        Sculpt()
+        .box((7, 8), (21, 22), (5, 6), plate)
+        .box((9, 10), (21, 22), 6, plate),
         mirror_bone='arm_lower_r',
         pad=0,
         bake_ao=False,
     )
     s.seg(
         'hand_l',
-        Sculpt().box(11, 22, (6, 7), hide).box(11, 22, 8, claw).box(12, 22, 7, claw),
+        Sculpt()
+        .box(10, (21, 22), 6, hide)
+        .box(11, (21, 22), 6, hide)
+        .box(12, 21, 6, claw)
+        .box(12, 22, 6, claw),
         mirror_bone='hand_r',
         pad=1,
         bake_ao=False,
@@ -727,9 +751,9 @@ def _build_kaiju():
     s.seg(
         'leg_upper_l',
         Sculpt()
-        .box((4, 5), (11, 15), (-5, -3), hide)
+        .box((4, 5), (11, 16), (-5, -2), hide)
         .box((4, 5), (8, 11), (-4, -2), hide)
-        .paint(5, (12, 14), (-4, -3), plate),
+        .paint(5, (12, 15), (-4, -2), plate),
         mirror_bone='leg_upper_r',
         pad=1,
         bake_ao=False,
