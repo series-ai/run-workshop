@@ -4,7 +4,8 @@ import { homedir } from 'node:os'
 import { dirname, extname, join, normalize, sep } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
-import { rundotGameLibrariesPlugin } from '@series-inc/rundot-game-sdk/vite'
+import { rundotGameLibrariesPlugin, rundotMultiplayerPlugin } from '@series-inc/rundot-game-sdk/vite'
+import { DevSyncplayAuthorityRoom } from '@series-inc/rundot-syncplay/node'
 import { PINS, REQUIRED_LEAVES } from './src/pins'
 
 const RUNTIME_JAM_PATHS = [
@@ -116,6 +117,11 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       rundotGameLibrariesPlugin(),
+      rundotMultiplayerPlugin({
+        configPath: 'rundot/rooms.config.json',
+        devPort: 9027,
+        deterministicRoomClass: DevSyncplayAuthorityRoom,
+      }),
       ...(mode === 'production' ? [requirePins(), ...(bundleFallback ? [bundleLocalJamAssets()] : [])] : [localJamAssets()]),
     ],
     base: './',

@@ -3,6 +3,7 @@ import { loadHotfCatalog, type HotfCatalog, type PlanetThemeId } from './catalog
 import {
   claimBootcampGraduationBonus,
   clearRunCheckpoint,
+  computeMissionPayout,
   consumeLaunchInvite,
   DEFAULT_CAREER,
   DEFAULT_PREFS,
@@ -16,6 +17,7 @@ import {
   purchaseSkycallUnlock,
   recordMissionOutcome,
   resetAccountData,
+  saveCustomDeckToServer,
   savePlayerPrefs,
   saveRunCheckpoint,
   saveTutorialProgress,
@@ -25,6 +27,7 @@ import {
   type SavedCheckpoint,
   type SquadInviteParams,
 } from './persist'
+import { HotfSquadCoordinator, type SquadRoomSnapshot } from './squadRoom'
 import { diffDropPlan, resolveBridgeMode, type BridgeTab, type DropPlan } from './meta'
 import { BattleCanvas, collectBattleAssetRefs, type DragTargetPreview } from './render/BattleCanvas'
 import { preloadSpriteBatch } from './spriteCache'
@@ -119,6 +122,10 @@ export function App() {
 
   const sessionRef = useRef<HotfSyncplaySession | null>(null)
   const stateRef = useRef<HeroesFallState | null>(null)
+  const squadCoordRef = useRef<HotfSquadCoordinator | null>(null)
+  if (!squadCoordRef.current) squadCoordRef.current = new HotfSquadCoordinator()
+  const [squadSnapshot, setSquadSnapshot] = useState<SquadRoomSnapshot>(() => squadCoordRef.current!.getSnapshot())
+  const squadInitDoneRef = useRef(false)
   const pendingInputRef = useRef<HeroesFallInput>(EMPTY_INPUT)
   const pausedRef = useRef(false)
   pausedRef.current = paused || Boolean(resumePrompt) || bridgeOpen || !preloadState.ready
@@ -225,6 +232,63 @@ export function App() {
       customDeck,
     })
   }, [bootReady, chassis, passive, theme, seed, customDeck])
+
+  // Sync custom 4-slot Skycall deck into server-authoritative `active_deck` slots when Simulation API is active
+  useEffect(() => {
+    if (!bootReady || !customDeck || customDeck.length !== 4) return
+    void saveCustomDeckToServer(customDeck)
+  }, [bootReady, customDeck])
+
+  // Subscribe to Unified Syncplay Squad Coordinator (orbital_bridge <-> sector_mission continuity)
+  useEffect(() => {
+    const coord = squadCoordRef.current!
+    const unsub = coord.subscribe(setSquadSnapshot)
+    coord.onRemotePlan((remotePlan, remoteFf) => {
+      friendlyFirePrefRef.current = remoteFf
+      setFriendlyFirePref(remoteFf)
+      setDraftDrop(remotePlan)
+      setInviteBanner(`Host staged Sector #${remotePlan.seed}`)
+    })
+    coord.onRemoteMissionLaunch((outcome, remoteFf) => {
+      const p = outcome.stampedPlan
+      clearRunCheckpoint()
+      setResumePrompt(null)
+      friendlyFirePrefRef.current = remoteFf
+      setFriendlyFirePref(remoteFf)
+      setTheme(p.theme)
+      setSeed(p.seed)
+      setDraftDrop(null)
+      setBridgeOpen(false)
+      startInTutorialRef.current = false
+      setTutorialStep(null)
+      setPaused(false)
+      setSessionNonce((n) => n + 1)
+    })
+    return () => {
+      unsub()
+      coord.dispose()
+    }
+  }, [])
+
+  // Boot the persistent `orbital_bridge` room once prefs & career are hydrated
+  useEffect(() => {
+    if (!bootReady || squadInitDoneRef.current) return
+    squadInitDoneRef.current = true
+    const coord = squadCoordRef.current!
+    const initialPlan: DropPlan = { theme, chassis, passive, deck: customDeck, seed }
+    void coord.init(initialPlan, careerRef.current, friendlyFirePrefRef.current).then(() => {
+      if (squadCode && /^[A-Z0-9]{6}$/.test(squadCode)) {
+        void coord.joinLiveRoomCode(squadCode)
+      }
+    })
+  }, [bootReady, theme, chassis, passive, customDeck, seed, squadCode])
+
+  // Keep local kit & host drop plan synced into the live Bridge room
+  useEffect(() => {
+    if (!bootReady || !squadInitDoneRef.current) return
+    const plan: DropPlan = draftDrop ?? { theme, chassis, passive, deck: customDeck, seed }
+    squadCoordRef.current?.syncLocalState(plan, career, friendlyFirePref)
+  }, [bootReady, draftDrop, theme, chassis, passive, customDeck, seed, career, friendlyFirePref])
 
   const TUTORIAL_STEP_NAMES = ['move', 'strike', 'support_or_rearm', 'terminal_refinery', 'graduate'] as const
 
@@ -559,10 +623,29 @@ export function App() {
             enemy_front: ENEMY_FRONT_BY_THEME[next.theme].id,
           })
           const questsNow = sector ? resolveMissionQuests(next, sector) : null
-          void recordMissionOutcome(next.phase === 'victory', next.seed, elapsedSec, next.totalEldritchSlain, {
-            primaryComplete: questsNow?.primaryCompleteForExtraction ?? next.phase === 'victory',
-            secondariesCompleted: questsNow?.secondariesCompleted ?? 0,
+          const primaryComplete = questsNow?.primaryCompleteForExtraction ?? next.phase === 'victory'
+          const secondariesCompleted = questsNow?.secondariesCompleted ?? 0
+          const payoutPreview = computeMissionPayout({
+            victory: next.phase === 'victory',
+            primaryComplete,
+            secondariesCompleted,
             bossesSlain: next.bossesSlain,
+            elapsedSec,
+          })
+          const reportedToRoom =
+            squadCoordRef.current?.reportMissionSettlement({
+              runId: `${next.theme}_${next.seed}_${next.frame}`,
+              confirmedTick: next.frame,
+              stateChecksum: `${next.frame}:${next.totalEldritchSlain}:${next.bossesSlain}:${next.phase}`,
+              payout: payoutPreview,
+              victory: next.phase === 'victory',
+              kills: next.totalEldritchSlain,
+            }) ?? false
+          void recordMissionOutcome(next.phase === 'victory', next.seed, elapsedSec, next.totalEldritchSlain, {
+            primaryComplete,
+            secondariesCompleted,
+            bossesSlain: next.bossesSlain,
+            settledByServerRoom: reportedToRoom,
           }).then(({ career: updated, payout }) => {
             setCareer(updated)
             setLastPayout(payout)
@@ -570,8 +653,9 @@ export function App() {
               victory: payout.victory,
               marks_earned: payout.marksEarned,
               shards_earned: payout.shardsEarned,
-              secondaries: questsNow?.secondariesCompleted ?? 0,
+              secondaries: secondariesCompleted,
               bosses_slain: next.bossesSlain,
+              server_settled: reportedToRoom,
             })
           })
         }
@@ -1272,6 +1356,7 @@ export function App() {
       }
       startInTutorialRef.current = false
       setPaused(false)
+      void squadCoordRef.current?.launchMissionWithSquad(plan, friendlyFirePrefRef.current)
       setSessionNonce((n) => n + 1)
     },
     [theme, chassis, passive, customDeck, seed, hudState, finishDrillDrop],
@@ -1282,6 +1367,9 @@ export function App() {
       if (tab === null) {
         setBridgeOpen(false)
         return
+      }
+      if (stateRef.current && (stateRef.current.phase === 'victory' || stateRef.current.phase === 'defeat')) {
+        void squadCoordRef.current?.returnToBridgeWithSquad()
       }
       if (stateRef.current) saveRunCheckpoint(stateRef.current, chassis, passive, squadCode)
       heldCastRef.current = null
@@ -1413,30 +1501,50 @@ export function App() {
     })
   }, [])
 
-  const handleJoinSquadCode = useCallback((rawCode: string): SquadInviteParams | null => {
-    const parsed = parseSquadCode(rawCode)
-    if (!parsed) return null
-    clearRunCheckpoint()
-    setResumePrompt(null)
-    startInTutorialRef.current = false
-    setTutorialStep(null)
-    saveTutorialProgress({ seen: true, step: TUTORIAL_STEP_COUNT - 1 })
-    friendlyFirePrefRef.current = parsed.friendlyFire
-    setFriendlyFirePref(parsed.friendlyFire)
-    setTheme(parsed.theme)
-    setSeed(parsed.seed)
-    setSquadCode(parsed.squadCode)
-    // Stay on the Bridge: the roster now shows the joined squad's sector, ready to launch.
-    setDraftDrop(null)
-    setPaused(false)
-    setInviteBanner(`Dropped into Squad ${parsed.squadCode}`)
-    setSessionNonce((n) => n + 1)
-    return parsed
-  }, [])
+  const handleJoinSquadCode = useCallback(
+    async (rawCode: string): Promise<SquadInviteParams | null> => {
+      const clean = rawCode.trim().toUpperCase()
+      if (/^[A-Z0-9]{6}$/.test(clean) && squadCoordRef.current) {
+        const joined = await squadCoordRef.current.joinLiveRoomCode(clean)
+        if (joined) {
+          setSquadCode(clean)
+          setInviteBanner(`Joined live Squad Bridge ${clean}`)
+          return {
+            squadCode: clean,
+            seed,
+            theme,
+            friendlyFire: friendlyFirePrefRef.current,
+          }
+        }
+      }
+      const parsed = parseSquadCode(rawCode)
+      if (!parsed) return null
+      clearRunCheckpoint()
+      setResumePrompt(null)
+      startInTutorialRef.current = false
+      setTutorialStep(null)
+      saveTutorialProgress({ seen: true, step: TUTORIAL_STEP_COUNT - 1 })
+      friendlyFirePrefRef.current = parsed.friendlyFire
+      setFriendlyFirePref(parsed.friendlyFire)
+      setTheme(parsed.theme)
+      setSeed(parsed.seed)
+      setSquadCode(parsed.squadCode)
+      // Stay on the Bridge: the roster now shows the joined squad's sector, ready to launch.
+      setDraftDrop(null)
+      setPaused(false)
+      setInviteBanner(`Dropped into Squad ${parsed.squadCode}`)
+      setSessionNonce((n) => n + 1)
+      return parsed
+    },
+    [seed, theme],
+  )
 
   const activeSquadCode = useMemo(
-    () => squadCode ?? formatSquadCode(seed, theme, friendlyFirePref),
-    [squadCode, seed, theme, friendlyFirePref],
+    () =>
+      squadSnapshot.mode === 'live-room' && squadSnapshot.bridgeCode
+        ? squadSnapshot.bridgeCode
+        : (squadCode ?? formatSquadCode(seed, theme, friendlyFirePref)),
+    [squadSnapshot.mode, squadSnapshot.bridgeCode, squadCode, seed, theme, friendlyFirePref],
   )
 
   const handleShareSquad = useCallback(
@@ -1542,6 +1650,8 @@ export function App() {
         lastPayout={lastPayout}
         resumePrompt={resumePrompt?.meta ?? null}
         activeSquadCode={activeSquadCode}
+        squad={squadSnapshot}
+        onToggleSquadReady={() => squadCoordRef.current?.toggleReady()}
         friendlyFire={friendlyFirePref}
         inviteBanner={inviteBanner}
         onClearInviteBanner={() => setInviteBanner(null)}

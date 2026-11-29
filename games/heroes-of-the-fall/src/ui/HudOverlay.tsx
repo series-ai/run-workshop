@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { HotfCatalog, PlanetThemeId } from '../catalog'
 import { listAffordableUnlocks, type BridgeMode, type BridgeTab, type DropPlan } from '../meta'
 import type { CareerStats, MissionPayoutBreakdown, SavedCheckpoint, SquadInviteParams } from '../persist'
+import type { SquadRoomSnapshot } from '../squadRoom'
 import { FOG_EXPLORED, FOG_VISIBLE } from '../sim/fogOfWar'
 import { resolveMissionQuests } from '../sim/quests'
 import { MAP_TILES_H, MAP_TILES_W, WORLD_H, WORLD_W, type GeneratedSector } from '../sim/sectorGen'
@@ -48,6 +49,8 @@ interface HudOverlayProps {
   readonly lastPayout: MissionPayoutBreakdown | null
   readonly resumePrompt: SavedCheckpoint | null
   readonly activeSquadCode: string
+  readonly squad?: SquadRoomSnapshot
+  readonly onToggleSquadReady?: () => void
   readonly friendlyFire: boolean
   readonly inviteBanner: string | null
   readonly onClearInviteBanner: () => void
@@ -66,7 +69,7 @@ interface HudOverlayProps {
   readonly onDeployDrop: (plan: DropPlan) => void
   readonly onUnlockSkycall: (id: StratagemId) => Promise<boolean>
   readonly onUpgradeCruiserModule: (id: CruiserModuleId) => Promise<boolean>
-  readonly onJoinSquadCode: (rawCode: string) => SquadInviteParams | null
+  readonly onJoinSquadCode: (rawCode: string) => Promise<SquadInviteParams | null> | SquadInviteParams | null
   readonly onShareSquad: (override?: { readonly seed: number; readonly theme: PlanetThemeId }) => Promise<ShareResult>
   readonly onOpenTutorial: () => void
   readonly onResetAccount: () => void
@@ -147,6 +150,8 @@ export function HudOverlay({
   lastPayout,
   resumePrompt,
   activeSquadCode,
+  squad,
+  onToggleSquadReady,
   friendlyFire,
   inviteBanner,
   onClearInviteBanner,
@@ -1170,6 +1175,8 @@ export function HudOverlay({
           career={career}
           friendlyFire={friendlyFire}
           activeSquadCode={activeSquadCode}
+          squad={squad}
+          onToggleSquadReady={onToggleSquadReady}
           spotlightSkycall={bridgeSpotlight}
           onToggleFriendlyFire={onToggleFriendlyFire}
           onDeploy={onDeployDrop}

@@ -133,6 +133,136 @@ export const DEFAULT_CAREER: CareerStats = {
 
 export const BOOTCAMP_GRADUATION_MARKS = 100
 
+/** Canonical server-authoritative entity IDs matching `rundot/simulation/entities.json`. */
+export const SKYCALL_ENTITY_BY_ID: Readonly<Partial<Record<StratagemId, string>>> = {
+  'cluster-airburst': 'skycall_cluster_airburst',
+  'marine-pod': 'skycall_marine_pod',
+  'autocannon-pod': 'skycall_autocannon_pod',
+  'nano-repair': 'skycall_nano_repair',
+  'recon-flare': 'skycall_recon_flare',
+  'emp-dome': 'skycall_emp_dome',
+  'micro-nova': 'skycall_micro_nova',
+  'tesla-spire': 'skycall_tesla_spire',
+  railcannon: 'skycall_railcannon',
+  'tank-airlift': 'skycall_tank_airlift',
+}
+
+export const SKYCALL_ID_BY_ENTITY: Readonly<Record<string, StratagemId>> = Object.fromEntries(
+  Object.entries(SKYCALL_ENTITY_BY_ID).map(([sid, ent]) => [ent, sid]),
+) as Record<string, StratagemId>
+
+export const SKYCALL_UNLOCK_RECIPE_BY_ID: Readonly<Partial<Record<StratagemId, string>>> = {
+  'recon-flare': 'unlock_skycall_recon_flare',
+  'emp-dome': 'unlock_skycall_emp_dome',
+  'micro-nova': 'unlock_skycall_micro_nova',
+  'tesla-spire': 'unlock_skycall_tesla_spire',
+  railcannon: 'unlock_skycall_railcannon',
+  'tank-airlift': 'unlock_skycall_tank_airlift',
+}
+
+export const CRUISER_ENTITY_BY_ID: Readonly<Record<CruiserModuleId, string>> = {
+  'rearm-catapult': 'cruiser_rearm_catapult',
+  'beacon-relay': 'cruiser_beacon_relay',
+  'hull-plating': 'cruiser_hull_plating',
+  'ordnance-bay': 'cruiser_ordnance_bay',
+}
+
+export const CRUISER_UPGRADE_RECIPE_BY_ID: Readonly<Record<CruiserModuleId, string>> = {
+  'rearm-catapult': 'upgrade_cruiser_rearm_catapult',
+  'beacon-relay': 'upgrade_cruiser_beacon_relay',
+  'hull-plating': 'upgrade_cruiser_hull_plating',
+  'ordnance-bay': 'upgrade_cruiser_ordnance_bay',
+}
+
+export const ACTIVE_DECK_CONTAINER_ID = 'active_deck'
+export const DECK_SLOT_IDS = ['slot_q', 'slot_e', 'slot_r', 'slot_f'] as const
+
+function parseSimQty(v: unknown): number {
+  if (typeof v === 'number' && Number.isFinite(v)) return Math.max(0, Math.floor(v))
+  if (typeof v === 'string') {
+    const cleaned = v.startsWith('BE:') ? v.slice(3) : v
+    const n = Number(cleaned)
+    if (Number.isFinite(n)) return Math.max(0, Math.floor(n))
+  }
+  return 0
+}
+
+/**
+ * Pure parser projecting server-authoritative `SimulationPersonalState.entities`
+ * into our `CareerStats` model.
+ */
+export function parseSimulationPersonalState(
+  entities: Readonly<Record<string, unknown>>,
+  bestSecBySeed: Readonly<Record<string, number>> = {},
+): CareerStats {
+  const unlockedSet = new Set<StratagemId>(STARTER_SKYCALL_IDS)
+  for (const [entId, sid] of Object.entries(SKYCALL_ID_BY_ENTITY)) {
+    if (parseSimQty(entities[entId]) >= 1) unlockedSet.add(sid)
+  }
+  const cruiserModules: Record<CruiserModuleId, number> = { ...DEFAULT_CRUISER_MODULES }
+  for (const mod of CRUISER_MODULES) {
+    const entId = CRUISER_ENTITY_BY_ID[mod.id]
+    cruiserModules[mod.id] = Math.min(mod.maxTier, parseSimQty(entities[entId]))
+  }
+  return {
+    missionsCompleted: parseSimQty(entities['career_missions_cleared']),
+    totalKills: parseSimQty(entities['career_total_kills']),
+    bestSecBySeed,
+    marks: parseSimQty(entities['currency_marks']),
+    shards: parseSimQty(entities['currency_shards']),
+    unlockedSkycalls: Array.from(unlockedSet),
+    cruiserModules,
+    bootcampRewardClaimed: parseSimQty(entities['bootcamp_grant_claimed']) >= 1,
+  }
+}
+
+/**
+ * Pure parser reading server-stamped `active_deck` slot assignments into a 4-card deck.
+ */
+export function parseServerDeckSlots(
+  assignments: ReadonlyArray<{ readonly slotId: string; readonly itemId: string | null }>,
+): readonly StratagemId[] | null {
+  const bySlot = new Map<string, StratagemId>()
+  for (const a of assignments) {
+    if (!a.itemId) continue
+    const sid = SKYCALL_ID_BY_ENTITY[a.itemId]
+    if (sid) bySlot.set(a.slotId, sid)
+  }
+  const out: StratagemId[] = []
+  for (const slotId of DECK_SLOT_IDS) {
+    const sid = bySlot.get(slotId)
+    if (!sid || out.includes(sid)) return null
+    out.push(sid)
+  }
+  return out.length === 4 ? out : null
+}
+
+/**
+ * Pure deterministic parser for server-stamped Syncplay `admissionSnapshot`
+ * (`deterministic.admissionSnapshot` -> `profileSnapshot`).
+ */
+export function parseAdmissionProfileSnapshot(snapshot: {
+  readonly entities?: Readonly<Record<string, string | number>>
+  readonly slots?: Readonly<Record<string, Readonly<Record<string, string>>>>
+}): {
+  readonly unlockedSkycalls: readonly StratagemId[]
+  readonly cruiserModules: Readonly<Record<CruiserModuleId, number>>
+  readonly deck: readonly StratagemId[] | null
+} {
+  const career = parseSimulationPersonalState(snapshot.entities ?? {})
+  const activeDeckSlots = snapshot.slots?.[ACTIVE_DECK_CONTAINER_ID]
+  let deck: readonly StratagemId[] | null = null
+  if (activeDeckSlots) {
+    const list = Object.entries(activeDeckSlots).map(([slotId, itemId]) => ({ slotId, itemId }))
+    deck = parseServerDeckSlots(list)
+  }
+  return {
+    unlockedSkycalls: career.unlockedSkycalls,
+    cruiserModules: career.cruiserModules,
+    deck,
+  }
+}
+
 type SdkApi = typeof import('@series-inc/rundot-game-sdk/api').default
 let sdkPromise: Promise<SdkApi> | null = null
 
@@ -141,6 +271,47 @@ function getSdk(): Promise<SdkApi> {
     sdkPromise = import('@series-inc/rundot-game-sdk/api').then((m) => m.default)
   }
   return sdkPromise
+}
+
+/** True when running inside a RUN host with server-authoritative `simulation` enabled. */
+export async function isServerSimulationActive(): Promise<boolean> {
+  if (typeof window === 'undefined') return false
+  try {
+    const sdk = await getSdk()
+    return Boolean(sdk.simulation && typeof sdk.simulation.isEnabled === 'function' && sdk.simulation.isEnabled())
+  } catch {
+    return false
+  }
+}
+
+async function readServerCareerStats(fallbackBestSec: Readonly<Record<string, number>> = {}): Promise<CareerStats | null> {
+  try {
+    const sdk = await getSdk()
+    if (!sdk.simulation?.isEnabled?.()) return null
+    const st = await sdk.simulation.getStateAsync()
+    if (!st || !('entities' in st) || !st.entities) return null
+    return parseSimulationPersonalState(st.entities as Record<string, unknown>, fallbackBestSec)
+  } catch {
+    return null
+  }
+}
+
+/** Persist a custom 4-slot Skycall deck to server `active_deck` slot container when online. */
+export async function saveCustomDeckToServer(deck: readonly StratagemId[] | null): Promise<void> {
+  if (!deck || deck.length !== 4) return
+  try {
+    const sdk = await getSdk()
+    if (!sdk.simulation?.isEnabled?.()) return
+    for (let i = 0; i < 4; i++) {
+      const slotId = DECK_SLOT_IDS[i]!
+      const entId = SKYCALL_ENTITY_BY_ID[deck[i]!]
+      if (entId) {
+        await sdk.simulation.assignItemToSlotAsync(ACTIVE_DECK_CONTAINER_ID, slotId, entId).catch(() => {})
+      }
+    }
+  } catch {
+    // Non-fatal in offline/local preview
+  }
 }
 
 async function readStore(key: string, preferDevice = false): Promise<string | null> {
@@ -202,6 +373,14 @@ async function removeStore(key: string): Promise<void> {
  * as a brand-new recruit.
  */
 export async function resetAccountData(): Promise<void> {
+  try {
+    const sdk = await getSdk()
+    if (sdk.simulation?.isEnabled?.()) {
+      await sdk.simulation.resetStateAsync({ initializeRecipe: 'init_recruit_kit' }).catch(() => {})
+    }
+  } catch {
+    // Non-fatal offline
+  }
   await Promise.all([
     removeStore(PREFS_KEY),
     removeStore(TUTORIAL_KEY),
@@ -229,6 +408,17 @@ export async function loadPlayerPrefs(): Promise<PlayerPrefs> {
       const uniq = Array.from(new Set(valid)).slice(0, 4)
       if (uniq.length === 4) customDeck = uniq
     }
+    // Prefer server-stamped active_deck slot container when simulation backend is active
+    try {
+      const sdk = await getSdk()
+      if (sdk.simulation?.isEnabled?.()) {
+        const slots = await sdk.simulation.getSlotAssignmentsAsync(ACTIVE_DECK_CONTAINER_ID)
+        const serverDeck = parseServerDeckSlots(slots)
+        if (serverDeck) customDeck = serverDeck
+      }
+    } catch {
+      // Fall back to local pref
+    }
     return { chassis, passive, theme, friendlyFire, lastSeed, customDeck }
   } catch {
     return DEFAULT_PREFS
@@ -237,6 +427,9 @@ export async function loadPlayerPrefs(): Promise<PlayerPrefs> {
 
 export function savePlayerPrefs(prefs: PlayerPrefs): void {
   void writeStore(PREFS_KEY, JSON.stringify(prefs))
+  if (prefs.customDeck) {
+    void saveCustomDeckToServer(prefs.customDeck)
+  }
 }
 
 export async function loadTutorialProgress(): Promise<TutorialProgress> {
@@ -267,7 +460,7 @@ export function saveTutorialProgress(progress: TutorialProgress): void {
   }
 }
 
-export async function loadCareerStats(): Promise<CareerStats> {
+async function loadLocalCareerStats(): Promise<CareerStats> {
   const raw = await readStore(CAREER_KEY)
   if (!raw) return DEFAULT_CAREER
   try {
@@ -298,6 +491,12 @@ export async function loadCareerStats(): Promise<CareerStats> {
   } catch {
     return DEFAULT_CAREER
   }
+}
+
+export async function loadCareerStats(): Promise<CareerStats> {
+  const local = await loadLocalCareerStats()
+  const server = await readServerCareerStats(local.bestSecBySeed)
+  return server ?? local
 }
 
 export interface MissionPayoutInput {
@@ -371,7 +570,13 @@ export async function recordMissionOutcome(
   seed: number,
   elapsedSec: number,
   kills: number,
-  extra?: { readonly primaryComplete?: boolean; readonly secondariesCompleted?: number; readonly bossesSlain?: number },
+  extra?: {
+    readonly primaryComplete?: boolean
+    readonly secondariesCompleted?: number
+    readonly bossesSlain?: number
+    /** True when a live Syncplay room already settled `settle_mission_contract` server-side. */
+    readonly settledByServerRoom?: boolean
+  },
 ): Promise<{ readonly career: CareerStats; readonly payout: MissionPayoutBreakdown }> {
   const prev = await loadCareerStats()
   const payout = computeMissionPayout({
@@ -386,6 +591,16 @@ export async function recordMissionOutcome(
     const k = String(seed)
     const cur = nextBest[k]
     if (cur === undefined || elapsedSec < cur) nextBest[k] = elapsedSec
+  }
+  if (extra?.settledByServerRoom) {
+    // Re-read authoritative server balances after Syncplay quorum/soloPolicy settlement
+    const refreshed = await readServerCareerStats(nextBest)
+    const nextLocalBest: CareerStats = {
+      ...(refreshed ?? prev),
+      bestSecBySeed: nextBest,
+    }
+    void writeStore(CAREER_KEY, JSON.stringify(nextLocalBest))
+    return { career: nextLocalBest, payout }
   }
   const next: CareerStats = {
     ...prev,
@@ -403,6 +618,18 @@ export async function recordMissionOutcome(
 export async function claimBootcampGraduationBonus(): Promise<{ readonly career: CareerStats; readonly granted: number }> {
   const prev = await loadCareerStats()
   if (prev.bootcampRewardClaimed) return { career: prev, granted: 0 }
+  try {
+    const sdk = await getSdk()
+    if (sdk.simulation?.isEnabled?.()) {
+      const res = await sdk.simulation.executeRecipeAsync('claim_bootcamp_bonus')
+      const refreshed = await readServerCareerStats(prev.bestSecBySeed)
+      if (refreshed) {
+        return { career: refreshed, granted: res.success ? BOOTCAMP_GRADUATION_MARKS : 0 }
+      }
+    }
+  } catch {
+    // Fall back gracefully when offline
+  }
   const next: CareerStats = {
     ...prev,
     marks: prev.marks + BOOTCAMP_GRADUATION_MARKS,
@@ -412,7 +639,7 @@ export async function claimBootcampGraduationBonus(): Promise<{ readonly career:
   return { career: next, granted: BOOTCAMP_GRADUATION_MARKS }
 }
 
-/** Permanently unlock a Skycall using Bounty Marks. */
+/** Permanently unlock a Skycall using Bounty Marks (server-authoritative recipe when online). */
 export async function purchaseSkycallUnlock(
   id: StratagemId,
 ): Promise<{ readonly ok: boolean; readonly career: CareerStats; readonly cost: number }> {
@@ -420,6 +647,19 @@ export async function purchaseSkycallUnlock(
   const cost = SKYCALL_UNLOCK_COST[id] ?? 0
   if (prev.unlockedSkycalls.includes(id)) return { ok: true, career: prev, cost: 0 }
   if (prev.marks < cost) return { ok: false, career: prev, cost }
+  const recipeId = SKYCALL_UNLOCK_RECIPE_BY_ID[id]
+  if (recipeId) {
+    try {
+      const sdk = await getSdk()
+      if (sdk.simulation?.isEnabled?.()) {
+        const res = await sdk.simulation.executeRecipeAsync(recipeId)
+        const refreshed = await readServerCareerStats(prev.bestSecBySeed)
+        return { ok: Boolean(res.success), career: refreshed ?? prev, cost: res.success ? cost : 0 }
+      }
+    } catch {
+      return { ok: false, career: prev, cost }
+    }
+  }
   const next: CareerStats = {
     ...prev,
     marks: prev.marks - cost,
@@ -429,7 +669,7 @@ export async function purchaseSkycallUnlock(
   return { ok: true, career: next, cost }
 }
 
-/** Permanently upgrade an Orbital Cruiser Module tier using Rift Shards. */
+/** Permanently upgrade an Orbital Cruiser Module tier using Rift Shards (server-authoritative recipe when online). */
 export async function purchaseCruiserModule(
   id: CruiserModuleId,
 ): Promise<{ readonly ok: boolean; readonly career: CareerStats; readonly tier: number; readonly cost: number }> {
@@ -439,6 +679,23 @@ export async function purchaseCruiserModule(
   if (!def || curTier >= def.maxTier) return { ok: false, career: prev, tier: curTier, cost: 0 }
   const cost = def.costs[curTier] ?? 999
   if (prev.shards < cost) return { ok: false, career: prev, tier: curTier, cost }
+  const recipeId = CRUISER_UPGRADE_RECIPE_BY_ID[id]
+  try {
+    const sdk = await getSdk()
+    if (sdk.simulation?.isEnabled?.()) {
+      const res = await sdk.simulation.executeRecipeAsync(recipeId)
+      const refreshed = await readServerCareerStats(prev.bestSecBySeed)
+      const finalCareer = refreshed ?? prev
+      return {
+        ok: Boolean(res.success),
+        career: finalCareer,
+        tier: finalCareer.cruiserModules[id] ?? curTier,
+        cost: res.success ? cost : 0,
+      }
+    }
+  } catch {
+    return { ok: false, career: prev, tier: curTier, cost }
+  }
   const nextTier = curTier + 1
   const next: CareerStats = {
     ...prev,

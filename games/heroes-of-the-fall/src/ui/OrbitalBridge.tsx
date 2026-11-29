@@ -11,6 +11,7 @@ import {
   type DropPlan,
 } from '../meta'
 import { formatSquadCode, type CareerStats, type SquadInviteParams } from '../persist'
+import type { SquadRoomSnapshot } from '../squadRoom'
 import { getPrimaryOperationId, PRIMARY_OPERATION_INFO } from '../sim/quests'
 import { COLOSSAL_BOSS_META, ENEMY_FRONT_BY_THEME, type HeroesFallState } from '../sim/step'
 import {
@@ -67,6 +68,8 @@ export interface OrbitalBridgeProps {
   readonly career: CareerStats
   readonly friendlyFire: boolean
   readonly activeSquadCode: string
+  readonly squad?: SquadRoomSnapshot
+  readonly onToggleSquadReady?: () => void
   readonly spotlightSkycall: StratagemId | null
   readonly onToggleFriendlyFire: () => void
   readonly onDeploy: (plan: DropPlan) => void
@@ -74,7 +77,7 @@ export interface OrbitalBridgeProps {
   readonly onUnlockSkycall: (id: StratagemId) => Promise<boolean>
   readonly onUpgradeCruiserModule: (id: CruiserModuleId) => Promise<boolean>
   readonly onShareSquad: (override?: { readonly seed: number; readonly theme: PlanetThemeId }) => Promise<ShareResult>
-  readonly onJoinSquadCode: (rawCode: string) => SquadInviteParams | null
+  readonly onJoinSquadCode: (rawCode: string) => Promise<SquadInviteParams | null> | SquadInviteParams | null
   readonly onReplayTutorial: () => void
   readonly onResetAccount: () => void
 }
@@ -137,6 +140,8 @@ export function OrbitalBridge({
   career,
   friendlyFire,
   activeSquadCode,
+  squad,
+  onToggleSquadReady,
   spotlightSkycall,
   onToggleFriendlyFire,
   onDeploy,
@@ -209,9 +214,15 @@ export function OrbitalBridge({
       const ch = CHASSIS_BY_ID[s.chassis]
       if (ch) ids.add(ch.spriteId)
     }
+    if (squad) {
+      for (const m of squad.members) {
+        const ch = CHASSIS_BY_ID[m.chassis]
+        if (ch) ids.add(ch.spriteId)
+      }
+    }
     for (const b of BIOMES) for (const boss of ENEMY_FRONT_BY_THEME[b.id].bosses) ids.add(boss)
     return Array.from(ids)
-  }, [heroFaction, staged.chassis, state.seats])
+  }, [heroFaction, staged.chassis, state.seats, squad])
   const spriteRefs = useMemo(() => {
     const refs: Array<{ leafId: string; path: string }> = []
     for (const id of spriteIds) {
@@ -229,9 +240,11 @@ export function OrbitalBridge({
   /* ------------------------------ Actions ------------------------------ */
 
   const stagedCode =
-    changes.includes('sector') || changes.includes('biome')
-      ? formatSquadCode(staged.seed, staged.theme, friendlyFire)
-      : activeSquadCode
+    squad?.mode === 'live-room' && squad.bridgeCode
+      ? squad.bridgeCode
+      : changes.includes('sector') || changes.includes('biome')
+        ? formatSquadCode(staged.seed, staged.theme, friendlyFire)
+        : activeSquadCode
 
   const share = async () => {
     const res = await onShareSquad({ seed: staged.seed, theme: staged.theme })
@@ -245,11 +258,11 @@ export function OrbitalBridge({
     )
   }
 
-  const submitJoin = (e: React.FormEvent) => {
+  const submitJoin = async (e: React.FormEvent) => {
     e.preventDefault()
-    const parsed = onJoinSquadCode(joinInput)
+    const parsed = await onJoinSquadCode(joinInput)
     if (!parsed) {
-      setJoinError('Enter a valid code, e.g. FALL-42-TN')
+      setJoinError('Enter a 6-char room code or sector code, e.g. FALL-42-TN')
       return
     }
     setJoinError(null)
@@ -323,7 +336,17 @@ export function OrbitalBridge({
 
   /* ------------------------------ Footer CTA ------------------------------ */
 
-  const launchLabel = inTutorial ? `Deploy Live · Sector #${staged.seed}` : `Launch Drop · Sector #${staged.seed}`
+  const multiHumanLive = Boolean(squad && squad.mode === 'live-room' && squad.humanCount > 1)
+  const launchBlockedReason =
+    multiHumanLive && squad
+      ? !squad.isHost
+        ? 'Host Launches Drop'
+        : !squad.allHumansReady
+          ? 'Waiting on Squad Ready'
+          : null
+      : null
+  const launchLabel =
+    launchBlockedReason ?? (inTutorial ? `Deploy Live · Sector #${staged.seed}` : `Launch Drop · Sector #${staged.seed}`)
   const footer = (() => {
     if (inTutorial) {
       return (
@@ -332,7 +355,12 @@ export function OrbitalBridge({
             <HudIcon name="guide" size={12} />
             Back to Boot Camp
           </button>
-          <button type="button" className="br-cta-primary launch" onClick={() => onDeploy(staged)}>
+          <button
+            type="button"
+            className="br-cta-primary launch"
+            disabled={Boolean(launchBlockedReason)}
+            onClick={() => onDeploy(staged)}
+          >
             <HudIcon name="drop" size={14} />
             {launchLabel}
           </button>
@@ -346,9 +374,15 @@ export function OrbitalBridge({
             <HudIcon name="play" size={12} />
             Resume Drop
           </button>
-          <button type="button" className="br-cta-primary warn" onClick={() => onDeploy(staged)} title="Restarts the sector with the new loadout">
+          <button
+            type="button"
+            className="br-cta-primary warn"
+            disabled={Boolean(launchBlockedReason)}
+            onClick={() => onDeploy(staged)}
+            title="Restarts the sector with the new loadout"
+          >
             <HudIcon name="redeploy" size={14} />
-            Apply &amp; Redeploy Squad
+            {launchBlockedReason ?? 'Apply & Redeploy Squad'}
           </button>
         </>
       ) : (
@@ -365,7 +399,12 @@ export function OrbitalBridge({
             <HudIcon name="arrow-left" size={12} />
             Debrief
           </button>
-          <button type="button" className="br-cta-primary launch" onClick={() => onDeploy(staged)}>
+          <button
+            type="button"
+            className="br-cta-primary launch"
+            disabled={Boolean(launchBlockedReason)}
+            onClick={() => onDeploy(staged)}
+          >
             <HudIcon name="drop" size={14} />
             {launchLabel}
           </button>
@@ -376,7 +415,8 @@ export function OrbitalBridge({
       <button
         type="button"
         className="br-cta-primary launch"
-        onClick={() => (changes.length > 0 ? onDeploy(staged) : onClose())}
+        disabled={Boolean(launchBlockedReason)}
+        onClick={() => (changes.length > 0 || squad?.mode === 'live-room' ? onDeploy(staged) : onClose())}
       >
         <HudIcon name="drop" size={14} />
         {launchLabel}
@@ -436,6 +476,17 @@ export function OrbitalBridge({
             <span className="br-mode-dot" />
             {modeChip.text}
           </span>
+          {squad?.mode === 'live-room' && (
+            <span className="br-sync-chip live" title="Connected to persistent Unified Syncplay Orbital Bridge room">
+              <span className="br-mode-dot" />
+              LIVE ROOM · {squad.humanCount}/4
+            </span>
+          )}
+          {squad?.serverPersistenceActive && (
+            <span className="br-sync-chip cloud" title="Server-authoritative RUN Simulation persistence active">
+              CLOUD SYNC
+            </span>
+          )}
           <div className="br-wallet" aria-label="Treasury">
             <span className="br-coin mk" title="Bounty Marks: spend in the Skycall Armory">
               <HudIcon name="star" size={11} />
@@ -463,17 +514,47 @@ export function OrbitalBridge({
         <section className="br-roster" aria-label="Squad roster">
           <div className="br-seats">
             {[0, 1, 2, 3].map((i) => {
-              const seat = state.seats[i]
-              const isYou = i === 0
-              const chassisId: HeroChassisId | undefined = isYou ? staged.chassis : seat?.chassis
+              const member = squad?.members[i]
+              const simSeat = state.seats[i]
+              const isSelf = member ? member.isSelf : i === 0
+              const isHuman = member ? member.isHuman : i === 0
+              const isHostSeat = member ? member.isHost : i === 0
+              const isReady = member ? member.ready : true
+              const chassisId: HeroChassisId | undefined = isSelf
+                ? staged.chassis
+                : (member?.chassis ?? simSeat?.chassis)
               const ch = chassisId ? CHASSIS_BY_ID[chassisId] : undefined
-              const deck = isYou ? effectiveDeck : (seat?.loadout.slice(0, 4) ?? [])
+              const deck = isSelf ? effectiveDeck : (member?.deck ?? simSeat?.loadout.slice(0, 4) ?? [])
               const sp = ch ? spriteFor(ch.spriteId) : { entry: undefined, img: undefined }
-              const pill = isYou ? (mode === 'mid' ? 'IN DROP' : 'YOU · READY') : seat ? 'READY' : 'OPEN'
+              const seatTag = isSelf
+                ? isHostSeat
+                  ? `P${i + 1} · HOST`
+                  : `P${i + 1} · YOU`
+                : isHuman
+                  ? isHostSeat
+                    ? `P${i + 1} · HOST`
+                    : `P${i + 1} · SQUAD`
+                  : `P${i + 1} · AI`
+              const seatName = isHuman && !isSelf && member?.displayName
+                ? `${member.displayName}`
+                : (ch?.shortName ?? 'Open Seat')
+              const pill = isSelf
+                ? mode === 'mid'
+                  ? 'IN DROP'
+                  : isReady
+                    ? 'YOU · READY'
+                    : 'YOU · WAIT'
+                : isHuman
+                  ? isReady
+                    ? 'READY'
+                    : 'STAGING'
+                  : simSeat || member
+                    ? 'READY'
+                    : 'OPEN'
               return (
                 <div
                   key={i}
-                  className={`br-seat ${isYou ? 'you' : 'ai'}`}
+                  className={`br-seat ${isSelf ? 'you' : isHuman ? 'human' : 'ai'}`}
                   style={{ '--seat-accent': ch?.accent ?? '#5d6888' } as React.CSSProperties}
                 >
                   <div className="br-seat-portrait">
@@ -481,10 +562,25 @@ export function OrbitalBridge({
                   </div>
                   <div className="br-seat-meta">
                     <span className="br-seat-toprow">
-                      <span className="br-seat-tag">{isYou ? 'P1 · HOST' : `P${i + 1} · AI`}</span>
-                      <span className={`br-seat-pill ${isYou ? 'you' : 'ai'} ${mode === 'mid' && isYou ? 'live' : ''}`}>{pill}</span>
+                      <span className="br-seat-tag">{seatTag}</span>
+                      {isSelf && multiHumanLive && onToggleSquadReady ? (
+                        <button
+                          type="button"
+                          className={`br-seat-pill you clickable ${isReady ? '' : 'waiting'}`}
+                          onClick={onToggleSquadReady}
+                          title="Toggle Ready status for squad launch"
+                        >
+                          {pill}
+                        </button>
+                      ) : (
+                        <span
+                          className={`br-seat-pill ${isSelf ? 'you' : isHuman ? 'human' : 'ai'} ${mode === 'mid' && isSelf ? 'live' : ''} ${!isReady ? 'waiting' : ''}`}
+                        >
+                          {pill}
+                        </span>
+                      )}
                     </span>
-                    <span className="br-seat-name">{ch?.shortName ?? 'Open Seat'}</span>
+                    <span className="br-seat-name">{seatName}</span>
                     <span className="br-seat-deck" aria-label="Equipped Skycalls">
                       {deck.map((sid, k) => (
                         <span
@@ -498,7 +594,7 @@ export function OrbitalBridge({
                       ))}
                     </span>
                   </div>
-                  {!isYou && (
+                  {!isHuman && (
                     <button type="button" className="br-seat-invite" onClick={() => void share()} title="Invite a friend to take this seat">
                       <HudIcon name="share" size={9} />
                       Invite
@@ -512,7 +608,7 @@ export function OrbitalBridge({
           <div className="br-code">
             <div className="br-code-meta">
               <span className="br-code-label">
-                SQUAD CODE
+                {squad?.mode === 'live-room' ? 'BRIDGE ROOM' : 'SQUAD CODE'}
                 {stagedCode !== activeSquadCode && <span className="br-code-next">NEXT DROP</span>}
               </span>
               <span className="br-code-value tnum">{stagedCode}</span>

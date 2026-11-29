@@ -19,8 +19,8 @@
     "deploy": "npm run build && rundot deploy"
   },
   "dependencies": {
-    "@series-inc/rundot-game-sdk": "^5.39.0",
-    "@series-inc/rundot-syncplay": "6.0.0-rc.142",
+    "@series-inc/rundot-game-sdk": "^5.42.0",
+    "@series-inc/rundot-syncplay": "^6.0.0-rc.147",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
