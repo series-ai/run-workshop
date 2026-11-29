@@ -5,7 +5,7 @@
  * tools/run-voxel-characters/out/jam-stage/ or ~/dev/jam-ready-assets.
  */
 export const PINS: Readonly<Record<string, string>> = {
-  'run-cubix-core/3D/characters': '9a48b5629f38',
+  'run-cubix-core/3D/characters': '864e88ed1881',
   'run-cubix-core/3D/prototype-blocks': '092a17382f8f',
   'run-cubix-heist/3D/characters': 'bedb0a839aaf',
   'run-cubix-heist/3D/heist': '68a49f5f13cc',

@@ -1263,6 +1263,117 @@ def add_staff_idle(builder):
     clips.append({'name': 'Staff_Idle_Loop', 'samplers': samplers, 'channels': channels})
 
 
+def adjust_locomotion_arm_carry(builder):
+    """Supinate forearms anatomically and slightly uncross arms in Jog_Fwd_Loop and Sprint_Loop.
+
+    The raw unarmed Quaternius jog/sprint clips pronate the forearms inward across the chest,
+    causing long held weapons (staves, spears, swords, rifles) to clip through beards, chins,
+    and wide hat brims. Rotating each forearm around its own bone axis (elbow->wrist supination)
+    keeps elbows tucked naturally for unarmed runners while holding long weapons upright and
+    >26 cm clear of beards, chins, and hat brims.
+    """
+    import math
+    from mathutils import Quaternion, Vector
+
+    nodes = builder.doc['nodes']
+    name_to_idx = {node.get('name'): i for i, node in enumerate(nodes) if node.get('name')}
+    parent_of = {}
+    for i, node in enumerate(nodes):
+        for child in node.get('children', ()):
+            parent_of[child] = i
+
+    def rest_q(node_idx):
+        r = nodes[node_idx].get('rotation')
+        return Quaternion((r[3], r[0], r[1], r[2])) if r else Quaternion((1.0, 0.0, 0.0, 0.0))
+
+    def bone_axis_local(parent_name, child_name):
+        t = nodes[name_to_idx[child_name]].get('translation', (0.0, 1.0, 0.0))
+        return Vector((float(t[0]), float(t[1]), float(t[2]))).normalized()
+
+    forearm_axis_r = bone_axis_local('lowerarm_r', 'hand_r')
+    forearm_axis_l = bone_axis_local('lowerarm_l', 'hand_l')
+    # Hand longitudinal axis from wrist toward middle knuckle.
+    hand_axis_r = bone_axis_local('hand_r', 'middle_01_r')
+    hand_axis_l = bone_axis_local('hand_l', 'middle_01_l')
+
+    # Top-down order: (bone_name, world_rots, local_spin_axis, local_spin_deg)
+    deltas = (
+        ('upperarm_r', ((Vector((0.0, 0.0, 1.0)), -6.0),), None, 0.0),
+        ('lowerarm_r', ((Vector((0.0, 1.0, 0.0)), -8.0),), forearm_axis_r, 35.0),
+        ('hand_r',     (), hand_axis_r, 10.0),
+        ('upperarm_l', ((Vector((0.0, 0.0, 1.0)), 6.0),), None, 0.0),
+        ('lowerarm_l', ((Vector((0.0, 1.0, 0.0)), 8.0),), forearm_axis_l, -35.0),
+        ('hand_l',     (), hand_axis_l, -10.0),
+    )
+
+    for clip in builder.doc['animations']:
+        if clip.get('name') not in ('Jog_Fwd_Loop', 'Sprint_Loop'):
+            continue
+        rot_tracks = {}
+        for ch_idx, ch in enumerate(clip['channels']):
+            if ch['target'].get('path') != 'rotation':
+                continue
+            node_idx = ch['target']['node']
+            smp = clip['samplers'][ch['sampler']]
+            times = vk.accessor_array(builder.doc, builder.bin, smp['input']).astype(np.float64)
+            raw_q = vk.accessor_array(builder.doc, builder.bin, smp['output']).astype(np.float64)
+            quats = [Quaternion((float(q[3]), float(q[0]), float(q[1]), float(q[2]))).normalized() for q in raw_q]
+            rot_tracks[node_idx] = (ch_idx, smp, times, quats)
+
+        def sample_local(node_idx, t):
+            track = rot_tracks.get(node_idx)
+            if track is None:
+                return rest_q(node_idx)
+            _, _, times, quats = track
+            if len(times) == 1 or t <= times[0]:
+                return quats[0].copy()
+            if t >= times[-1]:
+                return quats[-1].copy()
+            hi = int(np.searchsorted(times, t, side='right'))
+            lo = hi - 1
+            span = times[hi] - times[lo]
+            alpha = (t - times[lo]) / span if span > 1e-9 else 0.0
+            return quats[lo].slerp(quats[hi], float(alpha))
+
+        def world_q(node_idx, t):
+            chain = []
+            cur = node_idx
+            while cur is not None:
+                chain.append(cur)
+                cur = parent_of.get(cur)
+            acc = Quaternion((1.0, 0.0, 0.0, 0.0))
+            for idx in reversed(chain):
+                acc = acc @ sample_local(idx, t)
+            return acc
+
+        for bone_name, world_rots, spin_axis, spin_deg in deltas:
+            node_idx = name_to_idx.get(bone_name)
+            if node_idx is None or node_idx not in rot_tracks:
+                continue
+            ch_idx, smp, times, quats = rot_tracks[node_idx]
+            parent_idx = parent_of.get(node_idx)
+            new_quats = []
+            out_arr = np.zeros((len(times), 4), dtype=np.float32)
+            for k, (t, q_old) in enumerate(zip(times, quats)):
+                p_world = world_q(parent_idx, float(t)) if parent_idx is not None else Quaternion((1.0, 0.0, 0.0, 0.0))
+                q_cur = q_old.copy()
+                for axis, deg in world_rots:
+                    q_w = Quaternion(axis, math.radians(deg))
+                    q_local_delta = p_world.inverted() @ q_w @ p_world
+                    q_cur = (q_local_delta @ q_cur).normalized()
+                if spin_axis is not None and abs(spin_deg) > 1e-6:
+                    q_cur = (q_cur @ Quaternion(spin_axis, math.radians(spin_deg))).normalized()
+                if k > 0 and q_cur.dot(new_quats[-1]) < 0.0:
+                    q_cur.negate()
+                new_quats.append(q_cur)
+                out_arr[k] = (q_cur.x, q_cur.y, q_cur.z, q_cur.w)
+            new_output = builder._accessor(out_arr, 'VEC4')
+            new_smp = dict(smp, output=new_output)
+            clip['samplers'].append(new_smp)
+            clip['channels'][ch_idx]['sampler'] = len(clip['samplers']) - 1
+            rot_tracks[node_idx] = (ch_idx, new_smp, times, new_quats)
+
+
 def main():
     args = vk.script_args('Build the core voxel character pack.', 'source', 'stage', 'meta')
     rig = vk.RigData(args.source, vk.RIG_CONTRACT['joints'])
@@ -1277,6 +1388,7 @@ def main():
             raise FileNotFoundError(f'Missing source clips GLB: {extra_path}')
         builder.add_extra_clips(extra_path)
     add_staff_idle(builder)
+    adjust_locomotion_arm_carry(builder)
     builder.check_clips(vk.RIG_CONTRACT)
 
     entries = []
