@@ -57,5 +57,19 @@ are `- [x]`. So:
   after the showcase local build. Review screenshots at desktop, 390 px, and
   320 px before staging. See the [Chisel commands](tools/run-chisel-packs/README.md).
 
+### Add or update Cubix voxel characters, props, or vehicles
+
+- Start with the [Cubix authoring guide](tools/run-voxel-characters/docs/AUTHORING_GUIDE.md),
+  [art direction](tools/run-voxel-characters/docs/art-direction.md), and
+  [gameplay boards guide](tools/run-voxel-characters/docs/gameplay-boards.md).
+- Keep all humanoid geometry on the `0.025 m` sculpt lattice (tapered `7.5 × 7.5 cm` bare forearms
+  on `FOREARM_HALF_*`, trimmed humanoid `claw_hands()` on `HAND_HALF_*`, `chunky=True` for monsters),
+  verify long held weapons clear chins/beards during `Jog_Fwd_Loop` and `Sprint_Loop`, and ensure
+  all animated vehicle wheels are round, grounded, collision-free through full spin/steer, and
+  separated from static struts/turrets into their own animated child nodes.
+- Run `npm run validate && npm run typecheck && npm test` in `tools/run-voxel-characters`
+  (including `animationAudit.test.ts` and `vehicleAudit.test.ts`) and verify staged assets in
+  `jam-ready-assets` before updating `games/voxel-character-showcase/src/pins.ts`.
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full contribution requirements and
 [GETTING_STARTED.md](GETTING_STARTED.md) for onboarding.

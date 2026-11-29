@@ -155,10 +155,10 @@ shoes use the full odd lattice so outer and inner columns stay flush with `THIGH
 | Hair cap, hat crown | rows `36 .. 38` | top at `1.90 m` to `1.95 m` | `CROWN_Y = 36`, `HEAD_Y_OFFSET = 0.0` |
 | Neck | `2 × 5 × 2` (`half_x=True`) | `10 × 10 cm` section, `10 cm` in torso, `5 cm` exposed, `10 cm` chin overhang | `NECK_X`, `NECK_Y`, `NECK_Z` |
 | Chest, waist, hips | `7 × n × 3` | `35 × 15 cm` section | `CHEST_HALF_X = 3`, `TORSO_Z = (-1, 1)` |
-| Bare arm (upper and lower) | `2 × 2` section | `10 cm` | `ARM_Y = (28, 29)`, `ARM_Z = (0, 1)` |
+| Bare arm (upper / lower) | `2 × 2` upper (`10 cm`), `3 × 3` half-voxel lower (`7.5 × 7.5 cm`) | `10 cm` / `7.5 cm` | `ARM_Y/Z`, `FOREARM_HALF_X/Y/Z` (`HAT_VOX`) |
 | Short & jacket sleeve | `2 × 2` flush (`+2..4 mm` pad) | `10 cm + pad` | `ARM_Y`, `ARM_Z`, `PAD_GARMENT` / `PAD_GARMENT_OUTER` |
 | Cyber forearm gauntlet | `3 × 3` section | `15 cm` | `SLEEVE_Y`, `SLEEVE_Z`, `SLEEVE_LATTICE` |
-| Hand (C-claw) | `3 × 3 × 2` and a thumb | `15 × 15 × 10 cm` | `HAND_X`, `HAND_Y`, `claw_hands()` |
+| Hand (C-claw, human / monster) | `5 × 4 × 3` half-voxel + `2.5 cm` thumb (`chunky=True`: `3 × 3 × 2` full-voxel) | `12.5 × 10.0 × 7.5 cm` + thumb (`15 × 15 × 10 cm` monster) | `HAND_HALF_X/Y/Z`, `claw_hands()` |
 | Thigh | `3 × 8 × 3` | `15 cm` section | `THIGH_X = (1, 3)`, `THIGH_Z` |
 | Calf (bare / shorts) | `2 × 10 × 2` (half lattice in X) | `10 × 10 cm` section | `CALF_X`, `CALF_Z` |
 | Calf (trousers / boots) | `3 × 10 × 2` | `15 × 10 cm` section | `TROUSER_CALF_X`, `CALF_Z` |
@@ -301,11 +301,23 @@ above the face. **All humanoid headwear uses `HAT_VOX = 0.025 m`** (`CHAR_VOX / 
 - **Collars**: Shirts carve `(-1..1, SHOULDER_Y, TORSO_FRONT)` (`open_neck=True`). Jackets, vests,
   aprons, coveralls, scarves, and armor add `low_collar()` on `COLLAR_Y = 30` (`turtleneck=False` opens
   the front; `turtleneck=True` with `open_neck=False` closes all 4 sides cleanly).
-- **Arms & sleeves**: Bare arms `2 × 2`. Short & jacket sleeves sit flush on `ARM_Y = (28, 29), ARM_Z = (0, 1)`
-  (`PAD_GARMENT` / `PAD_GARMENT_OUTER`) with `round_shoulder_cap()`. Only cybernetic forearm gauntlets use
-  the `3 × 3` `SLEEVE_Y / SLEEVE_Z / SLEEVE_LATTICE` grid.
-- **Hands (`claw_hands()`)**: `3 × 3 × 2` + thumb on `+Z`. Grip channel at `x = 17` matches the UAL1
-  held socket.
+- **Arms & sleeves**: Bare upper arms are `2 × 2` (`10 cm`, `ARM_Y = (28, 29)`, `ARM_Z = (0, 1)`). Bare
+  forearms taper on the `0.025 m` half-voxel lattice (`FOREARM_HALF_X = (19, 30)`, `FOREARM_HALF_Y = (57, 59)`,
+  `FOREARM_HALF_Z = (0, 2)` → `7.5 × 7.5 cm`, flush with the outer/back upper arm just like `CALF_Z` tapers
+  from the thigh). Short & jacket sleeves sit flush on `ARM_Y`, `ARM_Z` (`PAD_GARMENT` / `PAD_GARMENT_OUTER`)
+  with `round_shoulder_cap()`. Only cybernetic forearm gauntlets use the `3 × 3` `SLEEVE_Y / SLEEVE_Z /
+  SLEEVE_LATTICE` grid. In `voxchar.VoxelPart.to_mesh()`, T-pose arm tubes (`upperarm_*`, `lowerarm_*`) morph
+  their `Y/Z` cross-section (never shortening `X` length, which opens a wrist gap on `body_slim`), and hands
+  morph uniformly around the wrist joint.
+- **Hands (`claw_hands()`)**: Humanoid hands and gloves use the `0.025 m` half-voxel lattice (`HAND_HALF_X = (31, 35)`,
+  `HAND_HALF_Y = (55, 58)`, `HAND_HALF_Z = (0, 3)` → `12.5 cm` long × `10.0 cm` tall × `7.5 cm` palm + `2.5 cm`
+  thumb on `+Z`) while preserving the exact `0.825..0.875 m` grip channel so every UAL1 held socket stays
+  dead-center. Bipedal monsters (`build_orcs_trolls.py`) pass `chunky=True` for `15 × 15 × 10 cm` claws.
+- **Locomotion weapon carry (`adjust_locomotion_arm_carry()`)**: In `Jog_Fwd_Loop` and `Sprint_Loop`,
+  `build_core.py` applies longitudinal forearm supination around each forearm's elbow→wrist bone axis (`±35°`
+  on `lowerarm`, `±10°` on `hand`, `±8°` forearm yaw, `±6°` shoulder abduction) so long staves, spears, and
+  blades clear beards, chins, shoulders, and wide hats (`>= 0.22 m` chin clearance) while keeping unarmed
+  elbows tucked naturally. `animationAudit.test.ts` enforces this contract.
 - **Forearm shields (`gripStyle = 'forearm_shield'`, `hand_l` only)**:
   - Held shields do **not** stick edge-on off the thumb side into the thigh (`hand_l` handle rule).
   - Mount the shield board flat along the **outer left forearm (`+X_held >= 0.098 m`, `maxX >= 0.115 m`,

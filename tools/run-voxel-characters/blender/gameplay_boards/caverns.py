@@ -65,14 +65,17 @@ def mine_cart(loaded=False):
     shape = Sculpt()
     for x, (lo, hi), z, code, filled in body.ops:
         shape.ops.append((x, (lo + 2, hi + 2), z, code, filled))
+    for z in (-5, 5):
+        for x in (-6, 6):
+            shape.cut((x - 3, x + 2), (0, 5), (z - 3, z + 2))
     rig = v.Vehicle(shape, radius=0.2)
     tracks = []
     for axle, z in (('front', 5), ('rear', -5)):
-        for side, x in (('left', -6), ('right', 6)):
+        for side, x in (('left', 6), ('right', -6)):
             pivot = (x, 2, z)
             name = f'{axle}_{side}_spin'
-            wheel = v.parked_wheel(pivot, 2, wagon=False, bevel=False, hub=False)
-            rig.parts.append(v.Part(name, pivot, wheel))
+            parked = v.parked_wheel(pivot, 2, wagon=False, bevel=True, hub=False)
+            rig.parts.append(v.Part(name, pivot, v.wheel(pivot, 2, wagon=False), 'vehicle_root', parked, v.WHEEL_CELL))
             tracks.append(v.angle_track(name, 0, (0, 0.25, 0.5, 0.75, 1), (0, 90, 180, 270, 360)))
     rig.clips['Drive'] = tracks
     return rig

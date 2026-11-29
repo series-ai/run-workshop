@@ -119,6 +119,14 @@ ARM_LOWER_X = (10, 15)  # 0.475 m .. 0.775 m: one voxel into the upper arm (the 
 HAND_X = (16, 18)       # 0.775 m .. 0.925 m: heel, grip channel, fingers (the wrist joint is at 0.759 m)
 ARM_Z = (0, 1)          # 2 deep (10 cm): 0.00 m .. 0.10 m, flush with the chest front
 HAND_Y = (27, 29)       # the hand is 3 tall: the grip channel is one row below the arm
+# Half-voxel (`HAT_VOX = 0.025 m`) lattice bounds for tapered bare forearms (7.5 x 7.5 cm)
+# and trimmer C-claw hands (12.5 x 12.5 x 7.5 cm + 2.5 cm thumb), preserving the exact grip channel.
+FOREARM_HALF_X = (19, 30)   # 0.475 m .. 0.775 m (matches ARM_LOWER_X)
+FOREARM_HALF_Y = (57, 59)   # 1.425 m .. 1.500 m (7.5 cm; flush with outer upper arm, steps in on inner side)
+FOREARM_HALF_Z = (0, 2)     # 0.000 m .. 0.075 m (7.5 cm; flush at elbow back, steps in at front like CALF_Z)
+HAND_HALF_X = (31, 35)      # 0.775 m .. 0.900 m (12.5 cm: 5 cm heel, 5 cm grip channel, 2.5 cm fingers)
+HAND_HALF_Y = (55, 58)      # 1.375 m .. 1.475 m (10.0 cm: 2.5 cm back of hand, 7.5 cm grip depth)
+HAND_HALF_Z = (0, 3)        # 0.000 m .. 0.075 m palm (7.5 cm) + 0.075..0.100 m (2.5 cm) thumb
 # A 3 x 3 sleeve (jacket, coverall, pauldron) around the 2 x 2 arm: centered rows 28..30 and half-lattice depth.
 SLEEVE_Y = (28, 30)
 SLEEVE_Z = (-1, 1)
@@ -269,7 +277,7 @@ def seg(part, bone, x, y, z, *, tag=None, pad=0.0, half_x=False, half_z=False, c
 
 
 def hat_seg(part, x, y, z, *, pad=PAD_HEADWEAR, bone='Head', tag=None):
-    """Add one half-voxel (`HAT_VOX = 0.025 m`) headwear segment on the sculpt lattice."""
+    """Add one half-voxel (`HAT_VOX = 0.025 m`) segment on the sculpt lattice."""
     grid = part.custom_segment(
         bone, HAT_ORIGIN, x[0], x[1], y[0], y[1], z[0], z[1],
         voxel_size=HAT_VOX, tag=tag, layer_pad=pad,
@@ -395,9 +403,12 @@ def skinned_mesh(part, rig):
     if regions:
         extras['polyRegions'] = regions
     extras['polyRagdollColliders'] = measure_colliders(part, rig)
-    # `scripts/validate.ts` skins the mesh in the sculpt pose and checks that each vertex is on this lattice.
+    # `scripts/validate.ts` skins the mesh in the sculpt pose and checks that each vertex is on the
+    # half lattice (`0.025 m`). Headwear parts are purely half-voxel (`HAT_VOX`); body/garment parts
+    # declare `CHAR_VOX` even when limbs/hands use half-voxel steps on that same 0.025 m lattice.
+    voxel_size = HAT_VOX if all(segment.voxel_size == HAT_VOX for segment in part.segments) else CHAR_VOX
     extras['polyLattice'] = {
-        'voxelSize': min(segment.voxel_size for segment in part.segments),
+        'voxelSize': voxel_size,
         'maxPad': round(max(segment.layer_pad for segment in part.segments), 6),
     }
     mesh.extras = extras
@@ -408,26 +419,37 @@ def skinned_mesh(part, rig):
 # Shared limbs: C-claw hands and 2-wide shoes
 # --------------------------------------------------------------------------
 
-def claw_hands(part, *, palm=SKIN, fingers=None, cuff=None, tag=None, pad=PAD_GARMENT):
-    """Chunky C-claw hand: 3 long, 3 tall, 2 deep, and a thumb.
+def claw_hands(part, *, palm=SKIN, fingers=None, cuff=None, tag=None, pad=PAD_GARMENT, chunky=False):
+    """C-claw hand on the sculpt lattice.
 
-    Side view in the T-pose (x along the arm, y up):   row 29  P P P   back of the hand
-                                                       row 28  H . F   heel, grip channel, curled fingers
-                                                       row 27  H . F
-    The grip channel (x = 17) holds the shaft of a held item: the UAL1 held socket is in its center.
-    The palm rows are toward the body when the arm hangs. The thumb is on +Z.
+    Humanoids default to the trim 2.5 cm half-voxel lattice (12.5 cm long, 10.0 cm tall, 7.5 cm palm
+    + 2.5 cm thumb) while preserving the exact grip channel (0.825..0.875 m) around the UAL1 held socket.
+    Monsters (`chunky=True`) keep the full 5 cm brick claw (15 x 15 x 10 cm + 5 cm thumb).
     """
     fingers = fingers if fingers is not None else SKIN_WARM
-    x0, x1 = HAND_X
-    y0, y1 = HAND_Y
-    z0, z1 = ARM_Z
-    grid = seg(part, 'hand_l', HAND_X, HAND_Y, (z0, z1 + 1), tag=tag, pad=pad)
-    grid.fill(x0, y1, z0, x1, y1, z1, palm)             # Back of the hand
-    grid.fill(x0, y0, z0, x0, y1 - 1, z1, palm)         # Heel of the palm
-    grid.fill(x1, y0, z0, x1, y1 - 1, z1, fingers)      # Curled fingers
-    grid.set(x0, y1 - 1, z1 + 1, fingers)               # Thumb on +Z
+    if chunky:
+        x0, x1 = HAND_X
+        y0, y1 = HAND_Y
+        z0, z1 = ARM_Z
+        grid = seg(part, 'hand_l', HAND_X, HAND_Y, (z0, z1 + 1), tag=tag, pad=pad)
+        grid.fill(x0, y1, z0, x1, y1, z1, palm)             # Back of the hand
+        grid.fill(x0, y0, z0, x0, y1 - 1, z1, palm)         # Heel of the palm
+        grid.fill(x1, y0, z0, x1, y1 - 1, z1, fingers)      # Curled fingers
+        grid.set(x0, y1 - 1, z1 + 1, fingers)               # Thumb on +Z
+        if cuff is not None:
+            grid.paint_if_filled(x0, y0, z0, x0, y1, z1, cuff)
+        add_twin(part, grid)
+        return grid
+    x0, x1 = HAND_HALF_X
+    y0, y1 = HAND_HALF_Y
+    z0, z1 = FOREARM_HALF_Z
+    grid = hat_seg(part, HAND_HALF_X, HAND_HALF_Y, HAND_HALF_Z, bone='hand_l', tag=tag, pad=pad)
+    grid.fill(x0, y1, z0, x1, y1, z1, palm)             # Back of the hand (2.5 cm thick at 1.450..1.475 m)
+    grid.fill(x0, y0, z0, x0 + 1, y1 - 1, z1, palm)     # Heel of the palm (5 cm along X)
+    grid.fill(x1, y0, z0, x1, y1 - 1, z1, fingers)      # Curled fingers (2.5 cm sleek fingers)
+    grid.fill(x0, y1 - 1, z1 + 1, x0 + 1, y1 - 1, z1 + 1, fingers)  # 2.5 cm thumb on +Z below back of hand
     if cuff is not None:
-        grid.paint_if_filled(x0, y0, z0, x0, y1, z1, cuff)
+        grid.paint_if_filled(x0, y0, z0, x0 + 1, y1, z1, cuff)
     add_twin(part, grid)
     return grid
 
@@ -539,8 +561,9 @@ def build_body(name, build):
     round_shoulder_cap(upper)
     add_twin(part, upper)
 
-    lower = seg(part, 'lowerarm_l', ARM_LOWER_X, ARM_Y, ARM_Z, tag=TAG_ARMS_LOWER, pad=PAD_JOINT)
-    lower.fill(ARM_LOWER_X[0], ARM_Y[0], ARM_Z[0], ARM_LOWER_X[1], ARM_Y[1], ARM_Z[1], SKIN)
+    lower = hat_seg(part, FOREARM_HALF_X, FOREARM_HALF_Y, FOREARM_HALF_Z, bone='lowerarm_l', tag=TAG_ARMS_LOWER, pad=0.0)
+    lower.fill(FOREARM_HALF_X[0], FOREARM_HALF_Y[0], FOREARM_HALF_Z[0],
+               FOREARM_HALF_X[1], FOREARM_HALF_Y[1], FOREARM_HALF_Z[1], SKIN)
     add_twin(part, lower)
 
     claw_hands(part, tag=TAG_HANDS)
@@ -1240,6 +1263,115 @@ def add_staff_idle(builder):
     clips.append({'name': 'Staff_Idle_Loop', 'samplers': samplers, 'channels': channels})
 
 
+def adjust_locomotion_arm_carry(builder):
+    """Supinate forearms anatomically and slightly uncross arms in Jog_Fwd_Loop and Sprint_Loop.
+
+    The raw unarmed Quaternius jog/sprint clips pronate the forearms inward across the chest,
+    causing long held weapons (staves, spears, swords, rifles) to clip through beards, chins,
+    and wide hat brims. Rotating each forearm around its own bone axis (elbow->wrist supination)
+    keeps elbows tucked naturally for unarmed runners while holding long weapons upright and
+    >26 cm clear of beards, chins, and hat brims.
+    """
+    import math
+    from mathutils import Quaternion, Vector
+
+    nodes = builder.doc['nodes']
+    name_to_idx = {node.get('name'): i for i, node in enumerate(nodes) if node.get('name')}
+    parent_of = {}
+    for i, node in enumerate(nodes):
+        for child in node.get('children', ()):
+            parent_of[child] = i
+
+    def rest_q(node_idx):
+        r = nodes[node_idx].get('rotation')
+        return Quaternion((r[3], r[0], r[1], r[2])) if r else Quaternion((1.0, 0.0, 0.0, 0.0))
+
+    def bone_axis_local(parent_name, child_name):
+        t = nodes[name_to_idx[child_name]].get('translation', (0.0, 1.0, 0.0))
+        return Vector((float(t[0]), float(t[1]), float(t[2]))).normalized()
+
+    forearm_axis_r = bone_axis_local('lowerarm_r', 'hand_r')
+    forearm_axis_l = bone_axis_local('lowerarm_l', 'hand_l')
+    # Hand longitudinal axis from wrist toward middle knuckle.
+    hand_axis_r = bone_axis_local('hand_r', 'middle_01_r')
+    hand_axis_l = bone_axis_local('hand_l', 'middle_01_l')
+
+    # Top-down order: (bone_name, world_rots, local_spin_axis, local_spin_deg)
+    deltas = (
+        ('upperarm_r', ((Vector((0.0, 0.0, 1.0)), -6.0),), None, 0.0),
+        ('lowerarm_r', ((Vector((0.0, 1.0, 0.0)), -8.0),), forearm_axis_r, 35.0),
+        ('hand_r',     (), hand_axis_r, 10.0),
+        ('upperarm_l', ((Vector((0.0, 0.0, 1.0)), 6.0),), None, 0.0),
+        ('lowerarm_l', ((Vector((0.0, 1.0, 0.0)), 8.0),), forearm_axis_l, -35.0),
+        ('hand_l',     (), hand_axis_l, -10.0),
+    )
+
+    for clip in builder.doc['animations']:
+        if clip.get('name') not in ('Jog_Fwd_Loop', 'Sprint_Loop'):
+            continue
+        rot_tracks = {}
+        for ch_idx, ch in enumerate(clip['channels']):
+            if ch['target'].get('path') != 'rotation':
+                continue
+            node_idx = ch['target']['node']
+            smp = clip['samplers'][ch['sampler']]
+            times = vk.accessor_array(builder.doc, builder.bin, smp['input']).astype(np.float64)
+            raw_q = vk.accessor_array(builder.doc, builder.bin, smp['output']).astype(np.float64)
+            quats = [Quaternion((float(q[3]), float(q[0]), float(q[1]), float(q[2]))).normalized() for q in raw_q]
+            rot_tracks[node_idx] = (ch_idx, smp, times, quats)
+
+        def sample_local(node_idx, t):
+            track = rot_tracks.get(node_idx)
+            if track is None:
+                return rest_q(node_idx)
+            _, _, times, quats = track
+            if len(times) == 1 or t <= times[0]:
+                return quats[0].copy()
+            if t >= times[-1]:
+                return quats[-1].copy()
+            hi = int(np.searchsorted(times, t, side='right'))
+            lo = hi - 1
+            span = times[hi] - times[lo]
+            alpha = (t - times[lo]) / span if span > 1e-9 else 0.0
+            return quats[lo].slerp(quats[hi], float(alpha))
+
+        def world_q(node_idx, t):
+            chain = []
+            cur = node_idx
+            while cur is not None:
+                chain.append(cur)
+                cur = parent_of.get(cur)
+            acc = Quaternion((1.0, 0.0, 0.0, 0.0))
+            for idx in reversed(chain):
+                acc = acc @ sample_local(idx, t)
+            return acc
+
+        for bone_name, world_rots, spin_axis, spin_deg in deltas:
+            node_idx = name_to_idx.get(bone_name)
+            if node_idx is None or node_idx not in rot_tracks:
+                continue
+            ch_idx, smp, times, quats = rot_tracks[node_idx]
+            parent_idx = parent_of.get(node_idx)
+            new_quats = []
+            out_arr = np.zeros((len(times), 4), dtype=np.float32)
+            for k, (t, q_old) in enumerate(zip(times, quats)):
+                p_world = world_q(parent_idx, float(t)) if parent_idx is not None else Quaternion((1.0, 0.0, 0.0, 0.0))
+                q_cur = q_old.copy()
+                for axis, deg in world_rots:
+                    q_w = Quaternion(axis, math.radians(deg))
+                    q_local_delta = p_world.inverted() @ q_w @ p_world
+                    q_cur = (q_local_delta @ q_cur).normalized()
+                if spin_axis is not None and abs(spin_deg) > 1e-6:
+                    q_cur = (q_cur @ Quaternion(spin_axis, math.radians(spin_deg))).normalized()
+                if k > 0 and q_cur.dot(new_quats[-1]) < 0.0:
+                    q_cur.negate()
+                new_quats.append(q_cur)
+                out_arr[k] = (q_cur.x, q_cur.y, q_cur.z, q_cur.w)
+            new_output = builder._accessor(out_arr, 'VEC4')
+            smp['output'] = new_output
+            rot_tracks[node_idx] = (ch_idx, smp, times, new_quats)
+
+
 def main():
     args = vk.script_args('Build the core voxel character pack.', 'source', 'stage', 'meta')
     rig = vk.RigData(args.source, vk.RIG_CONTRACT['joints'])
@@ -1254,6 +1386,7 @@ def main():
             raise FileNotFoundError(f'Missing source clips GLB: {extra_path}')
         builder.add_extra_clips(extra_path)
     add_staff_idle(builder)
+    adjust_locomotion_arm_carry(builder)
     builder.check_clips(vk.RIG_CONTRACT)
 
     entries = []

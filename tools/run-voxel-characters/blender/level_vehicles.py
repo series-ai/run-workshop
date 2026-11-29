@@ -139,15 +139,20 @@ def wheel(pivot, radius, *, wagon):
 
 def wheeled(chassis, track, rear, front, radius, *, steer_rear=False, wagon=False,
             trim=None, parked_bevel=True, parked_hubs=True):
-    for z in (rear, front):
-        clearance = 1 if wagon and z == front else 0
-        for x in (-track, track):
-            chassis.cut(
-                (x - 3 - clearance, x + 2 + clearance), (0, radius * 2),
-                (z - radius - 2 - clearance, z + radius + 1 + clearance),
-            )
     if trim is None:
         trim = Sculpt()
+    for axle, z in (('rear', rear), ('front', front)):
+        is_steer = (axle == 'rear') == steer_rear if not wagon else axle == 'front'
+        # Wagon front solid axle pivots around x=0 (sweeping ±3 cells fore/aft); standard knuckles
+        # pivot at each wheel center (sweeping ±1 extra cell in X/Z at ±27 deg lock).
+        x_pad = 1 if is_steer else 0
+        z_pad = 3 if (wagon and axle == 'front') else (1 if is_steer else 0)
+        for x in (-track, track):
+            cut_x = (x - 3 - x_pad, x + 2 + x_pad)
+            cut_y = (0, radius * 2)
+            cut_z = (z - radius - 2 - z_pad, z + radius + 1 + z_pad)
+            chassis.cut(cut_x, cut_y, cut_z)
+            trim.cut(cut_x, cut_y, cut_z)
     for z in (rear, front):
         if wagon and z == front:
             continue
@@ -157,7 +162,7 @@ def wheeled(chassis, track, rear, front, radius, *, steer_rear=False, wagon=Fals
     steer = []
     if wagon:
         pivot = (0, radius, front)
-        beam = box(2*track, 2, 2, WOOD, y=radius-1, z=front)
+        beam = box(2*track-2, 2, 2, WOOD, y=radius-1, z=front)
         rig.parts.append(Part('front_axle_yaw', pivot, beam))
         steer.append(angle_track('front_axle_yaw', 1, (0, 0.65, 1.3, 1.95, 2.6), (0, 22, 0, -22, 0)))
     for axle, z in (('front', front), ('rear', rear)):
@@ -412,7 +417,9 @@ def _bike_wheel(pivot, radius):
     x, y, z = (axis * 2 for axis in pivot)
     r = radius * 2
     shape = Sculpt()
-    width = span(4, x)
+    # 15 cm knobby motocross tire (span(3, 0) = -1..+1 -> [-0.05..+0.10], centered at [-0.075..+0.075] with x-1..x+1 ->
+    # use (-1, 1) at WHEEL_CELL: [-0.05, +0.10]? Keep symmetric (-2, 1) minus outer bevel -> (-1, 0) is 10cm, strictly inside [-0.10, +0.10]!)
+    width = (x - 1, x)
     disc(shape, width, y, z, r, TIRE)
     for side in (width[0], width[1]):
         disc(shape, side, y, z, r - 1, TREAD_EDGE)
@@ -434,40 +441,39 @@ def wasteland_dirt_bike():
     """Rugged wasteland scrambler motorcycle with knobby tires, raked fork, exposed engine, and tail rack."""
     body = Sculpt()
     trim = Sculpt()
-    # Tubular cradle frame & exposed air-cooled engine block between wheels (z=-5..5)
-    box(4, 3, 12, FRAME, y=4, z=0, sculpt=body)
+    # Tubular cradle frame & exposed air-cooled engine block strictly between wheels (z=-4..+2)
+    box(4, 3, 7, FRAME, y=4, z=-1, sculpt=body)
     box(6, 5, 6, METAL, y=5, z=-1, sculpt=body)
-    box(2, 2, 10, METAL, x=3, y=6, z=-5, sculpt=body)       # Upswept exhaust muffler
+    box(2, 2, 8, METAL, x=3, y=7, z=-3, sculpt=body)       # Upswept exhaust muffler clear of rear tire
     # Spine frame, steering head, sculpted fuel tank & stepped leather dirt-bike saddle
     box(4, 3, 14, FRAME, y=9, z=-1, sculpt=body)
     box(3, 5, 3, FRAME, y=9, z=6, sculpt=body)              # Steering neck head tube
     box(6, 4, 7, PAINT, y=10, z=2, sculpt=body)             # Fuel tank
     box(4, 1, 5, STRIPE, y=14, z=2, sculpt=body)            # Tank stripe
     box(5, 2, 8, WOOD, y=11, z=-5, sculpt=body)             # Saddle seat
-    # High motocross rear fender (trimmed to expose knobby rear wheel), tail rack & rear lamp
+    # High motocross rear fender (trimmed above rear tire), tail rack & rear lamp
     box(4, 1, 5, PAINT_DARK, y=10, z=-9, sculpt=body)
     box(5, 1, 4, FRAME, y=11, z=-9, sculpt=body)
     box(2, 2, 1, TAIL, y=10, z=-11, sculpt=trim)
-    # Rear swingarm & axle pin connecting engine cradle to rear wheel (z=-9, y=4)
+    # Dual rear swingarm rails strictly outside rear wheel width (wheel occupies x=-1..0; rails at x=-2,+1)
     for sx in (-2, 1):
         box(1, 2, 7, METAL, x=sx, y=4, z=-7, sculpt=body)
-    box(4, 2, 2, METAL, y=4, z=-9, sculpt=body)
-    # Visibly raked motocross front fork assembly (steps forward from steering crown z=6 -> axle z=9)
+    # Retracted side-stand tucked cleanly along frame above road clearance (y=3, no ground drag)
+    box(1, 1, 4, FRAME, x=-2, y=3, z=-2, sculpt=body)
+    # Visibly raked motocross front fork assembly (steps forward from steering crown z=6 -> axle z=9;
+    # lower fork sliders at x=-2,+1 straddle the spinning front wheel cleanly without intersecting it)
     fork = Sculpt()
     for sx in (-2, 1):
         box(1, 4, 2, METAL, x=sx, y=4, z=9, sculpt=fork)
         box(1, 4, 2, METAL, x=sx, y=7, z=8, sculpt=fork)
         box(1, 4, 2, METAL, x=sx, y=10, z=7, sculpt=fork)
-    box(4, 2, 2, METAL, y=4, z=9, sculpt=fork)              # Front axle pin
     box(5, 2, 2, FRAME, y=13, z=6, sculpt=fork)             # Triple clamp crown
     box(11, 1, 1, FRAME, y=14, z=6, sculpt=fork)            # Wide scrambler handlebars
     for sx in (-5, 5):
         box(1, 2, 2, PAINT, x=sx, y=14, z=7, sculpt=fork)   # Slim brush handguards
-    box(3, 1, 5, PAINT_DARK, y=9, z=9, sculpt=fork)         # High front mudguard
+    box(3, 1, 5, PAINT_DARK, y=9, z=9, sculpt=fork)         # High front mudguard above front tire
     box(3, 2, 2, FRAME, y=11, z=8, sculpt=fork)             # Compact round headlamp bucket
     box(2, 2, 1, LAMP, y=11, z=9, sculpt=fork)
-    # Kickstand brace on left side for grounded parked look
-    box(1, 5, 1, FRAME, x=-2, y=0, z=-2, sculpt=body)
 
     rig = Vehicle(body, radius=4 * CELL, trim=trim)
     rig.parts.append(Part('front_fork_steer', (0, 12, 7), fork))
@@ -564,13 +570,15 @@ def military_apc():
             rig.parts.append(Part(spin, pivot, wheel(pivot, radius, wagon=False), parent, parked, WHEEL_CELL))
             drive.append(angle_track(spin, 0, (0, 0.25, 0.5, 0.75, 1), (0, 90, 180, 270, 360)))
     # Elevated rotating roof autocannon turret cupola seated cleanly on turret ring (y=18..23)
+    # with an independently pitching cannon barrel child (`barrel_pitch`).
     turret = box(10, 4, 10, PAINT_DARK, y=18, z=2)
     box(8, 2, 8, METAL, y=22, z=2, sculpt=turret)
     box(4, 2, 2, GLASS_EDGE, y=20, z=7, sculpt=turret)      # Gunner optics block
-    box(2, 2, 12, METAL, y=20, z=12, sculpt=turret)         # Heavy autocannon barrel
-    box(3, 3, 2, FRAME, y=20, z=18, sculpt=turret)          # Muzzle brake
     box(3, 3, 4, STRIPE, x=-6, y=19, z=2, sculpt=turret)    # Side ammo feed box
     rig.parts.append(Part('turret_yaw', (0, 18, 2), turret))
+    barrel = box(2, 2, 12, METAL, y=20, z=12)               # Heavy autocannon barrel
+    box(3, 3, 2, FRAME, y=20, z=18, sculpt=barrel)          # Muzzle brake
+    rig.parts.append(Part('barrel_pitch', (0, 21, 7), barrel, 'turret_yaw'))
     # Usable rear armored troop ramp: 1.0 m x 0.1 m steel ramp hinged on its outer bottom edge (0, 6, -23).
     # Swings down -126.8 deg with ZERO hull intersections across the full arc and toe resting at Y=+0.001 m!
     ramp = box(14, 10, 1, METAL, y=6, z=-23)
@@ -580,6 +588,9 @@ def military_apc():
     rig.clips['Steer'] = steer
     rig.clips['Sweep Turret'] = [
         angle_track('turret_yaw', 1, (0, 0.9, 1.8, 2.7, 3.6), (0, 45, 0, -45, 0)),
+    ]
+    rig.clips['Elevate Cannon'] = [
+        angle_track('barrel_pitch', 0, (0, 0.7, 1.4, 2.1, 2.8), (0, -18, 0, 6, 0)),
     ]
     rig.clips['Lower Ramp'] = [
         angle_track('rear_ramp', 0, (0, 0.8, 1.6, 2.4), (0, -126.8, -126.8, 0)),
@@ -653,28 +664,28 @@ def forklift():
     box(8, 1, 5, TIRE, y=14, z=-6, sculpt=body)
     for x in (-6, 6):
         box(2, 12, 2, FRAME, x=x, y=14, z=-10, sculpt=body)
-        box(2, 25, 3, FRAME, x=x, y=3, z=7, sculpt=body)
-    box(15, 1, 15, STRIPE, y=26, z=-3, sculpt=body)
+        box(2, 25, 3, FRAME, x=x, y=3, z=10, sculpt=body)
+    box(15, 1, 15, STRIPE, y=26, z=-1, sculpt=body)
     trim = box(8, 4, 2, TIRE, y=14, z=-8)
     box(3, 2, 3, FRAME, y=15, z=-2, sculpt=trim)
     box(4, 1, 3, METAL, y=17, z=-2, sculpt=trim)
     for x in (-6, 6):
-        box(1, 18, 1, METAL, x=x, y=7, z=8, sculpt=trim)
+        box(1, 18, 1, METAL, x=x, y=7, z=11, sculpt=trim)
         box(2, 1, 1, LAMP, x=x, y=9, z=-14, sculpt=trim)
         for z in (-13, -11, -9):
             trim.paint(x + (-1 if x < 0 else 1), 11, z, FRAME)
     for x in (-4, 0, 4):
-        body.cut(x, 26, (-7, 1))
+        body.cut(x, 26, (-5, 3))
     for x in (-6, 6):
         box(2, 8, 2, STRIPE, x=x, y=16, z=-10, sculpt=trim)
     box(8, 4, 3, METAL, y=14, z=-12, sculpt=trim)
-    box(9, 1, 2, FRAME, y=25, z=7, sculpt=trim)
-    box(2, 15, 2, METAL, y=6, z=7, sculpt=trim)
-    rig = wheeled(body, 7, -10, 5, 4, steer_rear=True, trim=trim, parked_bevel=False)
-    fork = box(13, 5, 3, FRAME, y=4, z=10)
+    box(9, 1, 2, FRAME, y=25, z=10, sculpt=trim)
+    box(2, 15, 2, METAL, y=6, z=10, sculpt=trim)
+    rig = wheeled(body, 7, -10, 4, 4, steer_rear=True, trim=trim, parked_bevel=False)
+    fork = box(13, 5, 3, FRAME, y=4, z=12)
     for x in (-4, 4):
-        box(2, 2, 12, METAL, x=x, y=3, z=16, sculpt=fork)
-    rig.parts.append(Part('fork_carriage', (0, 3, 10), fork))
+        box(2, 2, 12, METAL, x=x, y=3, z=18, sculpt=fork)
+    rig.parts.append(Part('fork_carriage', (0, 3, 12), fork))
     rig.clips['Lift Forks'] = [offset_track('fork_carriage', 1, (0, 1.45, 2.1, 3.6), (0, 1.65, 1.65, 0))]
     return rig
 
@@ -687,7 +698,7 @@ def yard_crane():
     for x in (-9, 9):
         box(1, 2, 7, METAL, x=x, y=5, z=1, sculpt=trim)
         box(3, 1, 7, FRAME, x=x, y=3, z=1, sculpt=trim)
-        box(2, 1, 1, LAMP, x=x, y=8, z=18, sculpt=trim)
+        box(2, 1, 1, LAMP, x=x, y=9, z=17, sculpt=trim)
     rig = wheeled(body, 9, -12, 13, 4, trim=trim, parked_bevel=False, parked_hubs=False)
     upper = box(17, 4, 15, PAINT, y=14, z=-3)
     box(11, 7, 9, GLASS, x=-3, y=18, z=-4, sculpt=upper)
