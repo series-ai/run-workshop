@@ -153,6 +153,7 @@ def monster(body_id, *, troll=False, boss=False, cave=False):
         fingers=IVORY if troll else BROW,
         cuff=IRON if boss else None,
         tag='hands',
+        chunky=True,
     )
 
     # Thigh: clean x=(1,3), z=(-1,1) for arm clearance; limbThickness scales them into sturdy trunks.

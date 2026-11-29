@@ -119,6 +119,14 @@ ARM_LOWER_X = (10, 15)  # 0.475 m .. 0.775 m: one voxel into the upper arm (the 
 HAND_X = (16, 18)       # 0.775 m .. 0.925 m: heel, grip channel, fingers (the wrist joint is at 0.759 m)
 ARM_Z = (0, 1)          # 2 deep (10 cm): 0.00 m .. 0.10 m, flush with the chest front
 HAND_Y = (27, 29)       # the hand is 3 tall: the grip channel is one row below the arm
+# Half-voxel (`HAT_VOX = 0.025 m`) lattice bounds for tapered bare forearms (7.5 x 7.5 cm)
+# and trimmer C-claw hands (12.5 x 12.5 x 7.5 cm + 2.5 cm thumb), preserving the exact grip channel.
+FOREARM_HALF_X = (19, 30)   # 0.475 m .. 0.775 m (matches ARM_LOWER_X)
+FOREARM_HALF_Y = (57, 59)   # 1.425 m .. 1.500 m (7.5 cm; flush with outer upper arm, steps in on inner side)
+FOREARM_HALF_Z = (0, 2)     # 0.000 m .. 0.075 m (7.5 cm; flush at elbow back, steps in at front like CALF_Z)
+HAND_HALF_X = (31, 35)      # 0.775 m .. 0.900 m (12.5 cm: 5 cm heel, 5 cm grip channel, 2.5 cm fingers)
+HAND_HALF_Y = (55, 58)      # 1.375 m .. 1.475 m (10.0 cm: 2.5 cm back of hand, 7.5 cm grip depth)
+HAND_HALF_Z = (0, 3)        # 0.000 m .. 0.075 m palm (7.5 cm) + 0.075..0.100 m (2.5 cm) thumb
 # A 3 x 3 sleeve (jacket, coverall, pauldron) around the 2 x 2 arm: centered rows 28..30 and half-lattice depth.
 SLEEVE_Y = (28, 30)
 SLEEVE_Z = (-1, 1)
@@ -269,7 +277,7 @@ def seg(part, bone, x, y, z, *, tag=None, pad=0.0, half_x=False, half_z=False, c
 
 
 def hat_seg(part, x, y, z, *, pad=PAD_HEADWEAR, bone='Head', tag=None):
-    """Add one half-voxel (`HAT_VOX = 0.025 m`) headwear segment on the sculpt lattice."""
+    """Add one half-voxel (`HAT_VOX = 0.025 m`) segment on the sculpt lattice."""
     grid = part.custom_segment(
         bone, HAT_ORIGIN, x[0], x[1], y[0], y[1], z[0], z[1],
         voxel_size=HAT_VOX, tag=tag, layer_pad=pad,
@@ -395,9 +403,12 @@ def skinned_mesh(part, rig):
     if regions:
         extras['polyRegions'] = regions
     extras['polyRagdollColliders'] = measure_colliders(part, rig)
-    # `scripts/validate.ts` skins the mesh in the sculpt pose and checks that each vertex is on this lattice.
+    # `scripts/validate.ts` skins the mesh in the sculpt pose and checks that each vertex is on the
+    # half lattice (`0.025 m`). Headwear parts are purely half-voxel (`HAT_VOX`); body/garment parts
+    # declare `CHAR_VOX` even when limbs/hands use half-voxel steps on that same 0.025 m lattice.
+    voxel_size = HAT_VOX if all(segment.voxel_size == HAT_VOX for segment in part.segments) else CHAR_VOX
     extras['polyLattice'] = {
-        'voxelSize': min(segment.voxel_size for segment in part.segments),
+        'voxelSize': voxel_size,
         'maxPad': round(max(segment.layer_pad for segment in part.segments), 6),
     }
     mesh.extras = extras
@@ -408,26 +419,37 @@ def skinned_mesh(part, rig):
 # Shared limbs: C-claw hands and 2-wide shoes
 # --------------------------------------------------------------------------
 
-def claw_hands(part, *, palm=SKIN, fingers=None, cuff=None, tag=None, pad=PAD_GARMENT):
-    """Chunky C-claw hand: 3 long, 3 tall, 2 deep, and a thumb.
+def claw_hands(part, *, palm=SKIN, fingers=None, cuff=None, tag=None, pad=PAD_GARMENT, chunky=False):
+    """C-claw hand on the sculpt lattice.
 
-    Side view in the T-pose (x along the arm, y up):   row 29  P P P   back of the hand
-                                                       row 28  H . F   heel, grip channel, curled fingers
-                                                       row 27  H . F
-    The grip channel (x = 17) holds the shaft of a held item: the UAL1 held socket is in its center.
-    The palm rows are toward the body when the arm hangs. The thumb is on +Z.
+    Humanoids default to the trim 2.5 cm half-voxel lattice (12.5 cm long, 10.0 cm tall, 7.5 cm palm
+    + 2.5 cm thumb) while preserving the exact grip channel (0.825..0.875 m) around the UAL1 held socket.
+    Monsters (`chunky=True`) keep the full 5 cm brick claw (15 x 15 x 10 cm + 5 cm thumb).
     """
     fingers = fingers if fingers is not None else SKIN_WARM
-    x0, x1 = HAND_X
-    y0, y1 = HAND_Y
-    z0, z1 = ARM_Z
-    grid = seg(part, 'hand_l', HAND_X, HAND_Y, (z0, z1 + 1), tag=tag, pad=pad)
-    grid.fill(x0, y1, z0, x1, y1, z1, palm)             # Back of the hand
-    grid.fill(x0, y0, z0, x0, y1 - 1, z1, palm)         # Heel of the palm
-    grid.fill(x1, y0, z0, x1, y1 - 1, z1, fingers)      # Curled fingers
-    grid.set(x0, y1 - 1, z1 + 1, fingers)               # Thumb on +Z
+    if chunky:
+        x0, x1 = HAND_X
+        y0, y1 = HAND_Y
+        z0, z1 = ARM_Z
+        grid = seg(part, 'hand_l', HAND_X, HAND_Y, (z0, z1 + 1), tag=tag, pad=pad)
+        grid.fill(x0, y1, z0, x1, y1, z1, palm)             # Back of the hand
+        grid.fill(x0, y0, z0, x0, y1 - 1, z1, palm)         # Heel of the palm
+        grid.fill(x1, y0, z0, x1, y1 - 1, z1, fingers)      # Curled fingers
+        grid.set(x0, y1 - 1, z1 + 1, fingers)               # Thumb on +Z
+        if cuff is not None:
+            grid.paint_if_filled(x0, y0, z0, x0, y1, z1, cuff)
+        add_twin(part, grid)
+        return grid
+    x0, x1 = HAND_HALF_X
+    y0, y1 = HAND_HALF_Y
+    z0, z1 = FOREARM_HALF_Z
+    grid = hat_seg(part, HAND_HALF_X, HAND_HALF_Y, HAND_HALF_Z, bone='hand_l', tag=tag, pad=pad)
+    grid.fill(x0, y1, z0, x1, y1, z1, palm)             # Back of the hand (2.5 cm thick at 1.450..1.475 m)
+    grid.fill(x0, y0, z0, x0 + 1, y1 - 1, z1, palm)     # Heel of the palm (5 cm along X)
+    grid.fill(x1, y0, z0, x1, y1 - 1, z1, fingers)      # Curled fingers (2.5 cm sleek fingers)
+    grid.fill(x0, y1 - 1, z1 + 1, x0 + 1, y1 - 1, z1 + 1, fingers)  # 2.5 cm thumb on +Z below back of hand
     if cuff is not None:
-        grid.paint_if_filled(x0, y0, z0, x0, y1, z1, cuff)
+        grid.paint_if_filled(x0, y0, z0, x0 + 1, y1, z1, cuff)
     add_twin(part, grid)
     return grid
 
@@ -539,8 +561,9 @@ def build_body(name, build):
     round_shoulder_cap(upper)
     add_twin(part, upper)
 
-    lower = seg(part, 'lowerarm_l', ARM_LOWER_X, ARM_Y, ARM_Z, tag=TAG_ARMS_LOWER, pad=PAD_JOINT)
-    lower.fill(ARM_LOWER_X[0], ARM_Y[0], ARM_Z[0], ARM_LOWER_X[1], ARM_Y[1], ARM_Z[1], SKIN)
+    lower = hat_seg(part, FOREARM_HALF_X, FOREARM_HALF_Y, FOREARM_HALF_Z, bone='lowerarm_l', tag=TAG_ARMS_LOWER, pad=0.0)
+    lower.fill(FOREARM_HALF_X[0], FOREARM_HALF_Y[0], FOREARM_HALF_Z[0],
+               FOREARM_HALF_X[1], FOREARM_HALF_Y[1], FOREARM_HALF_Z[1], SKIN)
     add_twin(part, lower)
 
     claw_hands(part, tag=TAG_HANDS)
