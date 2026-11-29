@@ -50,7 +50,7 @@ function dressGround(context: ContextPackKey, face: Face) {
     }
   }
 
-  PATCHES[context].forEach((surface, i) => patch(surface, -0.009 + i * 0.0009))
+  PATCHES[context].forEach((surface, i) => patch(surface, -0.018 + i * 0.002))
 
   if (context === 'sim') {
     // A stone landing connects the café sill to the sidewalk.
@@ -87,7 +87,7 @@ function dressGround(context: ContextPackKey, face: Face) {
     }
     water.lerp(new Color(palette.skin), 0.34)
     for (const [x, z, span] of [[-6.4, -0.42, 0.65], [-5.35, 0.36, 0.91], [-3.67, -0.24, 1.3], [-2.75, 0.43, 0.73], [0.38, -0.32, 0.9], [1.42, 0.28, 1.06], [2.36, -0.44, 0.61], [4.19, 0.43, 0.72], [5.02, -0.38, 1.2], [6.6, 0.26, 0.56]] as const) {
-      const y = waterline + 0.002
+      const y = waterline + 0.008
       face([x - span / 2, y, z], [x, y, z + 0.05], [x + span / 2, y, z], water)
       face([x + span / 2, y, z], [x, y, z - 0.053], [x - span / 2, y, z], water, 0.79)
     }
@@ -135,7 +135,7 @@ function cutawayGeometry(context: ContextPackKey, width: number, depth: number) 
     point[0] * (1 - inset), height, point[1] * (1 - inset),
   ]
 
-  const top = -0.012
+  const top = -0.024
   for (const [i, point] of rim.entries()) {
     const next = rim[(i + 1) % rim.length]!
     const a = level(point, top)

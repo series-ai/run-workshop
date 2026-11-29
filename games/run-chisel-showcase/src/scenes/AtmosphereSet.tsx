@@ -8,8 +8,8 @@ import { createPolyMaterial, setPolyMaterialSpecular } from '../avatar/polyMater
 import { apronMesh, cloudPuffs, type RouteAtmosphere, type StageFogSettings } from './stageAtmosphere'
 import type { CloudLayer } from './stageLighting'
 
-/** Below the floor tiles, so the apron never covers a tile top. */
-const APRON_HEIGHT = -0.02
+/** Below the floor tiles (and any millimeter coplanar-separation shifts), so the apron never fights a tile top. */
+const APRON_HEIGHT = -0.035
 /**
  * Shade ramp value of the apron (0 is dark, 1 is the bright value of a tile top). The rim light of the
  * palette shader makes a far ground plane bright at a low view angle. A middle value keeps the apron

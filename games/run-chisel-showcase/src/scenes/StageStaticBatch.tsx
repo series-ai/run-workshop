@@ -9,6 +9,7 @@ import type { PolyOptics } from '../avatar/polyMaterial'
 import { findStaticMesh, readGltf } from '../avatar/polyRig'
 import { useAssetUrls } from '../useAssetUrl'
 import { mergeStaticPlacements, pickStaticBatchPlacement, type StaticBatchRange } from './mergeStaticProps'
+import { resolveCoplanarOffsets } from './resolveCoplanarZFighting'
 import type { StaticChunk, StaticChunkItem } from './stageBatches'
 
 export interface StaticChunkLook {
@@ -92,12 +93,28 @@ function LoadedStaticChunks({
   const loaded = loadGlbsInParallel(refs, urlOf)
 
   const built = useMemo(() => {
+    const geomFor = (entry: StaticChunkItem) => {
+      const ref = assetRefFor(entry.item.pack, entry.item.leaf, entry.item.relativePath)
+      const gltf = loaded.get(fileKey(ref))
+      if (!gltf) throw new Error(`Static prop "${entry.item.id}" GLB is not loaded.`)
+      return findStaticMesh(gltf, entry.item.nodeName).geometry
+    }
+    // Resolve coplanar z-fighting once across all opaque static chunks of the diorama so even
+    // cross-chunk and roof-vs-wall overlaps receive clean watertight millimeter separation.
+    const coplanarInputs = chunks.flatMap((chunk) =>
+      chunk.layer === 'translucent'
+        ? []
+        : chunk.items.map((entry) => ({
+            placementIndex: entry.placementIndex,
+            placement: entry.placement,
+            geometry: geomFor(entry),
+          })),
+    )
+    const coplanarOffsets = resolveCoplanarOffsets(coplanarInputs)
+
     return chunks.map((chunk) => {
       const entries = chunk.items.map((entry) => {
-        const ref = assetRefFor(entry.item.pack, entry.item.leaf, entry.item.relativePath)
-        const gltf = loaded.get(fileKey(ref))
-        if (!gltf) throw new Error(`Static prop "${entry.item.id}" GLB is not loaded.`)
-        const geometry = findStaticMesh(gltf, entry.item.nodeName).geometry
+        const geometry = geomFor(entry)
         const { palette, optics } = lookFor(entry)
         return {
           placementIndex: entry.placementIndex,
@@ -106,6 +123,7 @@ function LoadedStaticChunks({
           geometry,
           palette,
           optics,
+          positionOffset: coplanarOffsets.get(entry.placementIndex),
         }
       })
       return { key: chunk.key, layer: chunk.layer, merged: mergeStaticPlacements(entries) }

@@ -645,10 +645,21 @@ function SignDecal({ spec }: { spec: RouteDecalSpec }) {
           transparent={additiveHolo}
           blending={additiveHolo ? AdditiveBlending : undefined}
           depthWrite={!additiveHolo}
+          polygonOffset
+          polygonOffsetFactor={-2}
+          polygonOffsetUnits={-2}
           toneMapped={false}
         />
       ) : (
-        <meshStandardMaterial map={texture} roughness={0.78} metalness={0.05} side={DoubleSide} />
+        <meshStandardMaterial
+          map={texture}
+          roughness={0.78}
+          metalness={0.05}
+          side={DoubleSide}
+          polygonOffset
+          polygonOffsetFactor={-2}
+          polygonOffsetUnits={-2}
+        />
       )}
     </mesh>
   )

@@ -12,6 +12,8 @@ export interface StaticMergeEntry {
   geometry: BufferGeometry
   palette: PaletteColors
   optics?: PolyOptics
+  /** Tiny deterministic micro-offset (in meters) to separate coplanar overlapping static faces. */
+  positionOffset?: readonly [number, number, number]
 }
 
 /** Triangle index range `[startTri, endTri)` inside a merged static chunk, for raycast picking. */
@@ -85,7 +87,7 @@ export function mergeStaticPlacements(entries: readonly StaticMergeEntry[]): Mer
   let vertexOffset = 0
   let indexOffset = 0
 
-  for (const { placementIndex, placement, item, geometry, palette, optics } of entries) {
+  for (const { placementIndex, placement, item, geometry, palette, optics, positionOffset } of entries) {
     const pos = geometry.getAttribute('position')
     const norm = geometry.getAttribute('normal')
     const uv = geometry.getAttribute('uv')
@@ -95,7 +97,11 @@ export function mergeStaticPlacements(entries: readonly StaticMergeEntry[]): Mer
     quat.setFromEuler(euler)
     const [sx, sy, sz] = placement.scale ?? [1, 1, 1]
     scaleVec.set(sx, sy, sz)
-    posVec.set(...placement.position)
+    posVec.set(
+      placement.position[0] + (positionOffset ? positionOffset[0] : 0),
+      placement.position[1] + (positionOffset ? positionOffset[1] : 0),
+      placement.position[2] + (positionOffset ? positionOffset[2] : 0),
+    )
     matrix.compose(posVec, quat, scaleVec)
     normalMatrix.getNormalMatrix(matrix)
     const flipWinding = matrix.determinant() < 0

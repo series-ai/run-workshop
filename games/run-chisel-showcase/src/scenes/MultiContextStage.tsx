@@ -266,7 +266,7 @@ function Diorama({
     <group>
       {!kitLayout && <ContextTerrain context={context} width={layout.width} depth={layout.depth} />}
       {showBackdrop && (
-        <mesh position={[0, -0.025, -50]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={sunShadows}>
+        <mesh position={[0, -0.045, -50]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow={sunShadows}>
           <planeGeometry args={[160, 160]} />
           <meshStandardMaterial color={STAGE_LOOK[context].ground[0]} roughness={1} />
         </mesh>
@@ -524,7 +524,7 @@ function StageCamera({
   const target = useMemo(() => close ? new Vector3(...close.target) : frame.center, [close, frame])
   const isClose = close !== null
   const camera = useMemo(
-    () => isClose ? new ThreePerspectiveCamera(50, 1, 0.06, 140) : new OrthographicCamera(-1, 1, 1, -1, 0.1, 220),
+    () => isClose ? new ThreePerspectiveCamera(50, 1, 0.22, 140) : new OrthographicCamera(-1, 1, 1, -1, 1, 220),
     [isClose],
   )
 
@@ -568,7 +568,7 @@ function StageCamera({
 function RouteCamera({ position, target }: ReturnType<typeof routeView>) {
   const set = useThree((state) => state.set)
   const size = useThree((state) => state.size)
-  const camera = useMemo(() => new ThreePerspectiveCamera(ROUTE_FOV_DEG, 1, 0.04, 160), [])
+  const camera = useMemo(() => new ThreePerspectiveCamera(ROUTE_FOV_DEG, 1, 0.22, 160), [])
   useLayoutEffect(() => {
     camera.position.set(...position)
     camera.lookAt(...target)
