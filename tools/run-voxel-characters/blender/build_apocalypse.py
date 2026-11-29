@@ -154,6 +154,56 @@ def head_apoc_infected_feral():
     return part
 
 
+def head_apoc_infected_bloater():
+    """Toxic acid bloater head with swollen blister sacs and glowing yellow-green pustules."""
+    part = vk.VoxelPart('head_apoc_infected_bloater', covers=(TAG_HEAD,))
+    grid = core.head_base(part)
+    sac = vox('accent', 0.42, mottle=False, emissive=True)
+    bruise = vox('skin', -0.40)
+    vein = vox('detail', -0.25)
+    core.paint_face(grid, (
+        'BHB',
+        'EsE',
+        'BnB',
+        'HDH',
+        'sHs',
+    ), (
+        '+.+',
+        '...',
+        '+.+',
+        '...',
+        '...',
+    ), {**core.FACE_TONES, 'E': sac, 'B': sac, 'H': bruise, 'D': vein})
+    grid.set(-1, HEAD_TOP_Y - 1, HEAD_FACE_Z, sac)
+    grid.set(1, HEAD_MOUTH_Y, HEAD_FACE_Z + 1, sac)
+    return part
+
+
+def head_apoc_infected_brute():
+    """Juggernaut brute skull with bolted scrap steel brow-plate and jagged bared teeth."""
+    part = vk.VoxelPart('head_apoc_infected_brute', covers=(TAG_HEAD,))
+    grid = core.head_base(part)
+    plate = vox('metal', -0.15)
+    rivet = vox('metal', 0.45, mottle=False)
+    eye = vox('accent', 0.4, mottle=False, emissive=True)
+    tooth = vox('trim', 0.35, mottle=False)
+    bruise = vox('skin', -0.42)
+    core.paint_face(grid, (
+        'PRP',
+        'EsE',
+        'HnH',
+        'TTT',
+        'HHH',
+    ), (
+        '+++',
+        '...',
+        '.+.',
+        '...',
+        '...',
+    ), {**core.FACE_TONES, 'P': plate, 'R': rivet, 'E': eye, 'T': tooth, 'H': bruise})
+    return part
+
+
 # --------------------------------------------------------------------------
 # Snug 2.5 cm headwear (HAT_VOX)
 # --------------------------------------------------------------------------
@@ -329,6 +379,33 @@ def headwear_apoc_boonie_hat():
         grid.set(x, y_brim + 1, 4, vox('accent', -0.1, mottle=False))
     grid.fill(-4, y_brim + 2, -3, 3, y_brim + 2, 4, cloth)
     grid.fill(-3, y_brim + 3, -2, 2, y_brim + 3, 3, cloth)
+    return part
+
+
+def headwear_apoc_welding_mask():
+    """Tall full-face industrial welder's shield hood with narrow dark-tinted rectangular lens frame and rivets."""
+    part = vk.VoxelPart('headwear_apoc_welding_mask', covers=('hair',))
+    steel = vox('secondary', -0.05)
+    steel_dark = vox('secondary', -0.32)
+    bezel = vox('metal', 0.15, mottle=False)
+    lens = vox('visor', -0.22, mottle=False)
+    rivet = vox('accent', 0.25, mottle=False)
+    y0, y1 = core.HAT_NOSE_Y - 3, core.HAT_CROWN_Y + 4
+    grid = core.hat_seg(part, core.HAT_SHELL_X, (y0, y1), (-4, core.HAT_VISOR_Z + 1))
+    # Rear suspension headband + high protective welder hood dome
+    grid.fill(-4, core.HAT_CROWN_Y, -4, 3, core.HAT_CROWN_Y + 2, 5, steel_dark)
+    grid.clear(-3, core.HAT_CROWN_Y, -3, 2, core.HAT_CROWN_Y + 1, 4)
+    grid.fill(-3, core.HAT_CROWN_Y + 3, -3, 2, core.HAT_CROWN_Y + 3, 5, steel)
+    grid.fill(-4, core.HAT_CROWN_Y + 2, 6, 3, core.HAT_CROWN_Y + 4, core.HAT_VISOR_Z, steel_dark)
+    # Tall flat-shield curved steel welding faceplate extending from chin to high brow
+    grid.fill(-4, y0, 6, 3, core.HAT_CROWN_Y + 2, 6, steel_dark)
+    grid.fill(-4, y0, core.HAT_VISOR_Z, 3, core.HAT_CROWN_Y + 2, core.HAT_VISOR_Z, steel)
+    # Raised bolted rectangular flip-down welder's glass frame around narrow eye slit
+    grid.fill(-3, core.HAT_EYE_Y - 1, core.HAT_VISOR_Z + 1, 2, core.HAT_BROW_Y + 1, core.HAT_VISOR_Z + 1, bezel)
+    grid.fill(-2, core.HAT_EYE_Y, core.HAT_VISOR_Z + 1, 1, core.HAT_EYE_Y, core.HAT_VISOR_Z + 1, lens)
+    for rx in (-4, 3):
+        grid.set(rx, core.HAT_CROWN_Y + 2, core.HAT_VISOR_Z, rivet)
+        grid.set(rx, core.HAT_NOSE_Y - 1, core.HAT_VISOR_Z, rivet)
     return part
 
 
@@ -558,6 +635,73 @@ def torso_apoc_infected_riot():
         core.round_shoulder_cap(arm)
 
     paired(part, 'upperarm_l', ARM_UPPER_X, ARM_Y, ARM_Z, left_pauldron, right_ripped, pad=PAD_GARMENT_OUTER)
+    return part
+
+
+def torso_apoc_infected_bloater():
+    """Distended infected bloater torso with asymmetric projecting belly and uneven glowing toxic sacs."""
+    part = vk.VoxelPart('torso_apoc_infected_bloater', covers=core.TORSO_COVERS)
+    skin = vox('skin', -0.05)
+    bruise = vox('skin', -0.35)
+    rag = vox('primary', -0.15)
+    sac = vox('accent', 0.42, mottle=False, emissive=True)
+    sac_rim = vox('detail', -0.15)
+    torso = core.shirt_torso(part, skin, hem=rag, grid_y=(BELT_Y, SHOULDER_Y), z=(OUTER_BACK, OUTER_FRONT + 1))
+    torso.fill(-3, BELT_Y, TORSO_BACK, 3, BELT_Y + 1, TORSO_FRONT, rag)
+    torso.fill(-3, BELT_Y + 2, TORSO_BACK, -2, SHOULDER_Y, TORSO_FRONT, bruise)
+    # Projecting swollen lower belly & asymmetric uneven glowing blister sacs (no flat chest stripe)
+    torso.fill(-2, BELT_Y, OUTER_FRONT, 2, BELT_Y + 3, OUTER_FRONT + 1, skin)
+    torso.fill(-2, BELT_Y + 1, OUTER_FRONT + 1, 0, BELT_Y + 2, OUTER_FRONT + 1, sac)
+    torso.set(1, BELT_Y + 1, OUTER_FRONT + 1, sac_rim)
+    torso.fill(1, SHOULDER_Y - 2, OUTER_FRONT, 2, SHOULDER_Y - 1, OUTER_FRONT, sac)
+    torso.set(-2, SHOULDER_Y - 2, OUTER_FRONT, bruise)
+    # Uneven rear hunch blister clusters
+    torso.fill(-2, BELT_Y + 1, OUTER_BACK, 2, SHOULDER_Y - 1, OUTER_BACK, bruise)
+    torso.fill(-2, SHOULDER_Y - 3, OUTER_BACK, 0, SHOULDER_Y - 1, OUTER_BACK, sac)
+    torso.set(2, BELT_Y + 2, OUTER_BACK, sac)
+    core.low_collar(part, rag)
+
+    def sleeve(arm):
+        arm.fill(ARM_UPPER_X[0], ARM_Y[0], ARM_Z[0], ARM_UPPER_X[0] + 1, ARM_Y[1], ARM_Z[1], rag)
+        arm.set(ARM_UPPER_X[0], ARM_Y[1], ARM_Z[1], sac)
+        core.round_shoulder_cap(arm)
+
+    paired(part, 'upperarm_l', ARM_UPPER_X, ARM_Y, ARM_Z, sleeve, pad=PAD_GARMENT_OUTER)
+    return part
+
+
+def torso_apoc_infected_brute():
+    """Towering juggernaut brute torso fused with bolted chest steel, diagonal rebar brace, and asymmetric raised pauldron."""
+    part = vk.VoxelPart('torso_apoc_infected_brute', covers=core.TORSO_COVERS)
+    skin = vox('skin', -0.15)
+    plate = vox('metal', -0.15)
+    rust = vox('primary', -0.2)
+    strap = vox('leather', -0.35)
+    rivet = vox('metal', 0.45, mottle=False)
+    torso = core.shirt_torso(part, skin, hem=strap, grid_y=(BELT_Y, SHOULDER_Y), z=TORSO_OUTER_Z)
+    torso.fill(-3, BELT_Y, TORSO_BACK, 3, BELT_Y + 1, TORSO_FRONT, strap)
+    # Heavy bolted steel half-cuirass + diagonal rebar brace exposing scarred brute skin
+    torso.fill(-3, BELT_Y + 1, OUTER_FRONT, 1, SHOULDER_Y - 1, OUTER_FRONT, plate)
+    torso.fill(2, BELT_Y + 1, OUTER_FRONT, 3, BELT_Y + 3, OUTER_FRONT, rust)
+    torso.fill(-2, SHOULDER_Y - 3, OUTER_FRONT, 0, SHOULDER_Y - 2, OUTER_FRONT, rust)
+    for rx, ry in ((-3, SHOULDER_Y - 1), (1, SHOULDER_Y - 1), (-3, BELT_Y + 1), (1, BELT_Y + 1)):
+        torso.set(rx, ry, OUTER_FRONT, rivet)
+    torso.fill(-3, BELT_Y + 1, OUTER_BACK, 3, SHOULDER_Y - 1, OUTER_BACK, plate)
+    core.low_collar(part, rust)
+
+    # Asymmetric silhouette: raised bolted steel right pauldron vs scarred exposed left shoulder
+    def left_bare_brace(arm):
+        arm.fill(ARM_UPPER_X[0], ARM_Y[0], ARM_Z[0], ARM_UPPER_X[0] + 1, ARM_Y[1], ARM_Z[1], strap)
+        core.round_shoulder_cap(arm)
+
+    def right_heavy_pauldron(arm):
+        arm.fill(ARM_UPPER_X[0], ARM_Y[0], ARM_Z[0], ARM_UPPER_X[0] + 4, ARM_Y[1] + 1, ARM_Z[1], plate)
+        arm.fill(ARM_UPPER_X[0], ARM_Y[1] + 1, ARM_Z[0], ARM_UPPER_X[0] + 3, ARM_Y[1] + 1, ARM_Z[1], rust)
+        arm.set(ARM_UPPER_X[0] + 1, ARM_Y[1] + 1, ARM_Z[1], rivet)
+        core.round_shoulder_cap(arm)
+
+    paired(part, 'upperarm_l', ARM_UPPER_X, (ARM_Y[0], ARM_Y[1] + 1), ARM_Z,
+           left_bare_brace, right_heavy_pauldron, pad=PAD_GARMENT_OUTER)
     return part
 
 
@@ -795,6 +939,50 @@ def back_apoc_scrap_quiver():
     return part
 
 
+def back_apoc_arrow_quiver():
+    """Slung leather-and-pipe scavenger quiver holding three fletched survival arrows."""
+    part = vk.VoxelPart('back_apoc_arrow_quiver')
+    near, far = OUTER_BACK, OUTER_BACK - 1
+    y0 = SHOULDER_Y - 5
+    grid = seg(part, 'spine_02', (-2, 2), (y0, SHOULDER_Y + 3), (far, near), pad=PAD_BACK)
+    leather = vox('leather', -0.15)
+    trim = vox('leather', -0.4)
+    shaft = vox('trim', 0.15)
+    fletch = vox('detail', 0.15, mottle=False)
+    # Slanted quiver cylinder across back
+    grid.fill(-1, y0, far, 1, SHOULDER_Y - 1, near, leather)
+    grid.fill(-1, SHOULDER_Y - 1, far, 1, SHOULDER_Y - 1, near, trim)
+    grid.fill(-1, y0, far, 1, y0, near, trim)
+    # Three protruding arrow shafts + red fletchings above shoulder
+    for x, h in ((-1, 2), (0, 3), (1, 2)):
+        grid.fill(x, SHOULDER_Y, far, x, SHOULDER_Y + h - 1, far, shaft)
+        grid.set(x, SHOULDER_Y + h, far, fletch)
+    core.harness_straps(part, trim, (-2, 2), y0 + 1, pad=PAD_BACK)
+    return part
+
+
+def back_apoc_trader_pack():
+    """Oversized framed wasteland merchant pack stacked with bedroll, skillet, and supply crate."""
+    part = vk.VoxelPart('back_apoc_trader_pack')
+    near, far = OUTER_BACK, OUTER_BACK - 2
+    y0 = SHOULDER_Y - 5
+    grid = seg(part, 'spine_02', (-3, 3), (y0, SHOULDER_Y + 3), (far, near), pad=PAD_BACK)
+    frame = vox('metal', -0.15)
+    canvas = vox('primary', -0.1)
+    roll = vox('trim', 0.15)
+    crate = vox('leather', -0.1)
+    pot = vox('metal', 0.35, mottle=False)
+    strap = vox('leather', -0.35)
+    grid.fill(-3, y0, near, 3, SHOULDER_Y + 1, near, frame)
+    grid.fill(-2, y0, far + 1, 2, SHOULDER_Y, near - 1, canvas)
+    grid.fill(-3, SHOULDER_Y + 1, far + 1, 3, SHOULDER_Y + 2, near, roll)     # Wide top tarp roll
+    grid.fill(-2, SHOULDER_Y + 3, far + 1, 2, SHOULDER_Y + 3, near - 1, crate)  # Top trade crate
+    grid.fill(-1, y0 + 1, far, 1, y0 + 3, far, pot)                           # Dangling steel skillet
+    grid.fill(3, y0 + 1, far + 1, 3, y0 + 3, near, vox('detail', 0.1))        # Side red canteen
+    core.harness_straps(part, strap, (-2, 2), y0 + 1, pad=PAD_BACK)
+    return part
+
+
 # --------------------------------------------------------------------------
 # Held weapons & survival gear (@ 2.6 cm HELD_VOX, forearm shield @ 2.8 cm)
 # Bounds keep X in [-1..0] for handle items so palm clearance passes cleanly.
@@ -1007,6 +1195,193 @@ def held_apoc_jerrycan():
     return part
 
 
+def held_apoc_compound_bow():
+    """Salvaged scrap compound bow (hand_l) with wide string gap, bold twin cam pulleys, and sight pin."""
+    part, g = static_part('held_apoc_compound_bow', (-1, 0, -15, 15, -2, 9), HELD_VOX)
+    riser, limb, cam, string, tape = (
+        vox('secondary', -0.25),
+        vox('metal', -0.05),
+        vox('accent', 0.22, mottle=False),
+        vox('trim', 0.38, mottle=False),
+        vox('leather', -0.2),
+    )
+    g.fill(-1, -3, -1, 0, 3, 0, tape)                # Wrapped riser grip at origin
+    g.fill(-1, 3, 0, 0, 6, 1, riser)                 # Upper riser + sight window
+    g.fill(-1, -6, 0, 0, -3, 1, riser)               # Lower riser
+    g.fill(-1, 4, 2, -1, 4, 3, cam)                  # Sight pin bracket
+    # Deeply swept upper & lower limbs opening a crisp negative-space bow window before the string at z=8
+    for s in (1, -1):
+        g.fill(-1, s * 6, 1, 0, s * 9, 3, limb)
+        g.fill(-1, s * 9, 3, 0, s * 11, 5, limb)
+        g.fill(-1, s * 11, 5, 0, s * 13, 7, limb)
+        # Distinct oversized cam pulley wheels at both tips
+        g.fill(-1, s * 12, 7, 0, s * 15, 9, cam)
+        g.set(-1, s * 13, 8, riser)                  # Cam axle hub
+    # Taut vertical bowstring spanning z=8 between cam pulleys
+    g.fill(-1, -12, 8, -1, 12, 8, string)
+    return part
+
+
+def held_apoc_sawn_off_shotgun():
+    """Compact twin-barrel break-action sawn-off shotgun (hand_r, stub grip, 1 connected component)."""
+    part, g = static_part('held_apoc_sawn_off_shotgun', (-1, 1, -4, 4, -2, 10), HELD_VOX)
+    wood, dark, steel, brass = (
+        vox('leather', -0.15),
+        vox('secondary', -0.35),
+        vox('metal', 0.1, mottle=False),
+        vox('accent', 0.25, mottle=False),
+    )
+    g.fill(-1, -4, -2, 0, 0, 0, wood)                # Stubby sawn-off curved pistol grip (no long stock)
+    g.fill(-1, 1, -1, 1, 3, 3, dark)                 # Heavy break-action twin receiver
+    g.fill(-1, 2, 4, -1, 3, 10, steel)               # Left shortened barrel
+    g.fill(1, 2, 4, 1, 3, 10, steel)                 # Right shortened barrel
+    g.fill(0, 1, 3, 0, 2, 7, wood)                   # Chunky under-barrel wooden forend
+    g.fill(-1, 3, 9, 1, 3, 10, steel)                # Rib bridge joining both barrels cleanly
+    g.set(0, 4, 10, brass)                           # Brass bead sight seated solidly on barrel rib
+    return part
+
+
+def held_apoc_chainsaw():
+    """Gas-powered salvage chainsaw (hand_r) with open top wrap handle, red engine, and toothed steel bar."""
+    part, g = static_part('held_apoc_chainsaw', (-1, 1, -4, 7, -4, 19), HELD_VOX)
+    red, dark, bar, tooth, grip = (
+        vox('detail', 0.1),
+        vox('secondary', -0.35),
+        vox('metal', -0.05),
+        vox('metal', 0.45, mottle=False),
+        vox('leather', -0.25),
+    )
+    g.fill(-1, -3, -1, 0, 1, 0, grip)                # Rear trigger handle in [-1..0]
+    g.fill(-1, -2, -4, 1, 3, 4, red)                 # Engine housing
+    g.fill(-1, 3, -3, 1, 3, 1, dark)                 # Top air intake & muffler vents
+    # Raised open wrap-around front handle with clear visible opening (y=4..5) above engine
+    g.fill(-1, 6, 0, 1, 7, 3, dark)
+    g.fill(-1, 3, 0, -1, 6, 1, dark)
+    g.fill(1, 3, 2, 1, 6, 3, dark)
+    g.fill(-1, 0, 5, 0, 3, 18, bar)                  # Long steel guide bar
+    g.fill(-1, 1, 18, 0, 2, 19, bar)                 # Rounded bar nose
+    for z in range(6, 18, 2):
+        g.set(-1, 4, z, tooth)                       # Top cutting chain teeth
+        g.set(0, -1, z, tooth)                       # Bottom cutting chain teeth
+    return part
+
+
+def held_apoc_flamethrower():
+    """Improvised wasteland flamethrower (hand_r) with large underslung red fuel tank, gauge, shroud, and pilot flame."""
+    part, g = static_part('held_apoc_flamethrower', (-1, 1, -6, 6, -5, 18), HELD_VOX)
+    dark, steel, tank, brass, flame = (
+        vox('secondary', -0.35),
+        vox('metal', 0.1),
+        vox('detail', 0.1, mottle=False),
+        vox('accent', 0.22, mottle=False),
+        vox('accent', 0.48, mottle=False, emissive=True),
+    )
+    g.fill(-1, -4, -1, 0, 0, 0, dark)                # Pistol trigger grip
+    g.fill(-1, 1, -5, 0, 3, 7, dark)                 # Main regulator manifold
+    g.fill(-1, 4, 2, 0, 5, 4, brass)                 # Top pressure gauge & valve wheel
+    # Oversized bulbous pressurized red fuel cylinder slung prominently beneath barrel
+    g.fill(-1, -6, 2, 1, 0, 10, tank)
+    g.fill(-1, -5, 1, 1, -1, 11, tank)
+    g.fill(-1, -3, 11, 0, 1, 12, brass)              # Brass fuel feed elbow to projector tube
+    g.fill(-1, 1, 8, 0, 3, 15, steel)                # Projector tube
+    g.fill(-1, 0, 14, 1, 4, 17, dark)                # Wide flared hooded igniter nozzle
+    g.fill(-1, 1, 18, 1, 4, 18, flame)               # Pilot flame tongue
+    return part
+
+
+def held_apoc_sledgehammer():
+    """Heavy steel demolition sledgehammer (hand_r) with taped hickory haft and twin striking faces."""
+    part, g = static_part('held_apoc_sledgehammer', (-1, 1, -7, 19, -4, 4), HELD_VOX)
+    wood, tape, iron, edge = (
+        vox('leather', 0.08),
+        vox('secondary', -0.35),
+        vox('metal', -0.25),
+        vox('metal', 0.35, mottle=False),
+    )
+    g.fill(-1, -7, -1, 0, 17, 0, wood)               # Long hickory haft
+    g.fill(-1, -7, -1, 0, -2, 0, tape)               # Taped lower grip
+    g.fill(-1, 14, -4, 1, 19, 4, iron)               # Heavy forged steel head
+    g.fill(-1, 15, 4, 1, 18, 4, edge)                # Front striking face
+    g.fill(-1, 15, -4, 1, 18, -4, edge)              # Rear striking face
+    return part
+
+
+def held_apoc_scrap_spear():
+    """Welded rebar polearm spear (hand_r) tipped with a wide flanged survival spearhead."""
+    part, g = static_part('held_apoc_scrap_spear', (-1, 0, -10, 24, -3, 3), HELD_VOX)
+    shaft, wrap, blade, edge = (
+        vox('leather', -0.15),
+        vox('detail', -0.05),
+        vox('metal', 0.05),
+        vox('metal', 0.48, mottle=False),
+    )
+    g.fill(-1, -10, -1, 0, 13, 0, shaft)             # Long weathered pole shaft
+    g.fill(-1, -2, -1, 0, 3, 0, wrap)                # Grip lashing
+    g.fill(-1, 12, -3, 0, 14, 2, wrap)               # Heavy bolted cross-lug & red wrap
+    # Broad unmistakable flanged spearhead tapering from width 6 at base to sharp tip at y=24
+    g.fill(-1, 15, -3, 0, 17, 2, blade)
+    g.fill(-1, 18, -2, 0, 20, 1, blade)
+    g.fill(-1, 21, -1, 0, 22, 0, edge)
+    g.fill(-1, 15, 2, 0, 20, 2, edge)                # Front honed cutting bevel
+    g.fill(-1, 23, -1, 0, 24, 0, edge)               # Sharp spear point
+    return part
+
+
+def held_apoc_combat_shiv():
+    """Compact stealth trench knife / taped shiv (hand_r) with wide knuckle crossguard and short dagger point."""
+    part, g = static_part('held_apoc_combat_shiv', (-1, 0, -4, 9, -2, 3), HELD_VOX)
+    tape, guard, blade, edge = (
+        vox('leather', -0.22),
+        vox('secondary', -0.35),
+        vox('metal', -0.05),
+        vox('metal', 0.48, mottle=False),
+    )
+    g.fill(-1, -4, -1, 0, 1, 0, tape)                # Compact taped handle
+    g.fill(-1, -3, 1, 0, 1, 2, guard)                # Trench knuckle-duster D-guard
+    g.fill(-1, 2, -2, 0, 2, 3, guard)                # Wide steel crossguard
+    g.fill(-1, 3, -1, 0, 7, 1, blade)                # Short broad dagger blade
+    g.fill(-1, 3, 1, 0, 8, 1, edge)                  # Honed leading edge
+    g.fill(-1, 8, 0, 0, 9, 0, edge)                  # Compact point
+    return part
+
+
+def held_apoc_pipe_bomb():
+    """Galvanized steel pipe bomb (hand_l) with heavy bolted end-caps, side timer LED, and thin fuse."""
+    part, g = static_part('held_apoc_pipe_bomb', (-2, 0, -5, 6, -2, 3), HELD_VOX)
+    pipe, cap, tape, led, fuse = (
+        vox('metal', -0.15),
+        vox('secondary', -0.38),
+        vox('detail', 0.1, mottle=False),
+        vox('detail', 0.45, mottle=False, emissive=True),
+        vox('trim', 0.1),
+    )
+    g.fill(-2, -4, -1, 0, 3, 1, pipe)                # Heavy steel pipe body
+    g.fill(-2, -5, -2, 0, -4, 2, cap)                # Flanged bottom end-cap
+    g.fill(-2, 3, -2, 0, 4, 2, cap)                  # Flanged top end-cap
+    g.fill(-2, -1, -1, 0, 1, 1, tape)                # Hazard wrap
+    g.fill(-1, -1, 2, 0, 1, 3, cap)                  # Side digital timer box
+    g.set(-1, 0, 3, led)                             # Blinking red LED diode (distinct from Molotov)
+    g.fill(-1, 5, 0, -1, 6, 0, fuse)                 # Thin cloth fuse
+    return part
+
+
+def held_apoc_road_flare():
+    """Sleek crimson highway emergency road flare (hand_l) with wire bipod stand and focused glowing tip."""
+    part, g = static_part('held_apoc_road_flare', (-1, 0, -6, 8, -2, 2), HELD_VOX)
+    tube, cap, stripe, flame = (
+        vox('detail', 0.12, mottle=False),
+        vox('trim', 0.35, mottle=False),
+        vox('secondary', -0.35),
+        vox('detail', 0.48, mottle=False, emissive=True),
+    )
+    g.fill(-1, -6, -1, 0, 4, 0, tube)                # Tall slender crimson flare tube
+    g.fill(-1, -6, -1, 0, -5, 0, cap)                # White striker base
+    g.fill(-1, -1, -1, 0, 0, 0, cap)                 # White warning stripe
+    g.fill(-1, 3, -2, 0, 4, 1, stripe)               # Wire stand collar
+    g.fill(-1, 5, -1, 0, 8, 0, flame)                # Focused burning crimson flare tip
+    return part
+
+
 # --------------------------------------------------------------------------
 # Grounded diorama world props for Context Stage (5.0 cm PROP_VOX)
 # --------------------------------------------------------------------------
@@ -1091,6 +1466,278 @@ def prop_apoc_field_generator():
     return part
 
 
+def prop_apoc_canned_rations():
+    """Open wooden supply crate packed with dented canned food tins and MRE ration pouches."""
+    part, g = static_part('prop_apoc_canned_rations', (-7, 7, 0, 10, -5, 5), PROP_VOX, center_x=True)
+    wood, dark = vox('leather', 0.05), vox('leather', -0.28)
+    tin, red, mre = vox('metal', 0.25, mottle=False), vox('detail', 0.12), vox('primary', -0.05)
+    g.fill(-7, 0, -5, 7, 5, 5, wood)
+    g.clear(-6, 2, -4, 6, 5, 4)
+    g.fill(-7, 0, -5, 7, 1, 5, dark)
+    # Stacked canned food tins (narrow recessed silver rims + red soup labels)
+    for cx, cz, h in ((-4, -2, 8), (-1, -2, 9), (-4, 2, 7), (2, -2, 8)):
+        g.fill(cx, 2, cz, cx + 2, h - 1, cz + 2, red)
+        g.fill(cx, h - 1, cz, cx + 2, h - 1, cz + 2, tin)
+        g.fill(cx, h, cz, cx + 1, h, cz + 1, tin)
+    # Olive MRE pouches stacked on right
+    g.fill(2, 2, 1, 6, 6, 4, mre)
+    g.fill(3, 7, 1, 5, 8, 3, vox('trim', 0.2))
+    return part
+
+
+def prop_apoc_water_jugs():
+    """Clustered clean blue 5-gallon water jugs with stepped shoulders & carry handles on a wood skid."""
+    part, g = static_part('prop_apoc_water_jugs', (-7, 7, 0, 12, -5, 5), PROP_VOX, center_x=True)
+    wood, blue, blue_hi, cap = (
+        vox('leather', -0.2),
+        vox('visor', 0.05),
+        vox('visor', 0.35, mottle=False),
+        vox('trim', 0.35, mottle=False),
+    )
+    g.fill(-7, 0, -5, 7, 1, 5, wood)
+    # Two tall 5-gallon purified water jugs with stepped neck shoulders & recessed carry handle loop
+    for sx, h in ((-5, 11), (1, 10)):
+        g.fill(sx, 2, -3, sx + 4, h - 3, 3, blue)
+        g.fill(sx + 1, h - 2, -2, sx + 3, h - 1, 2, blue)
+        g.fill(sx, h - 3, -1, sx, h - 1, 1, blue_hi)  # Molded side carry handle
+        g.clear(sx, h - 3, 0, sx, h - 2, 0)
+        g.fill(sx + 1, h, -1, sx + 3, h, 1, cap)
+    g.fill(-2, 2, 2, 1, 6, 4, vox('metal', 0.15))     # Metal canteen beside jugs
+    return part
+
+
+def prop_apoc_ammo_crate():
+    """Military olive steel ammunition chest with recessed lid seam, steel latches, and open brass shell box."""
+    part, g = static_part('prop_apoc_ammo_crate', (-8, 8, 0, 10, -5, 5), PROP_VOX, center_x=True)
+    olive, dark, latch, stencil, brass = (
+        vox('primary', -0.05),
+        vox('secondary', -0.35),
+        vox('metal', 0.32, mottle=False),
+        vox('accent', 0.25, mottle=False),
+        vox('accent', 0.12, mottle=False),
+    )
+    g.fill(-8, 0, -5, 3, 5, 5, olive)
+    g.fill(-8, 5, -5, 3, 5, 5, dark)                 # Recessed dark lid gasket break
+    g.fill(-8, 6, -5, 3, 7, 5, olive)                # Hinged heavy top lid
+    g.fill(-6, 2, 5, 1, 3, 5, stencil)               # Yellow ammo stencil stripe
+    for lx in (-6, 1):
+        g.fill(lx, 4, 5, lx, 6, 5, latch)            # Proud steel lid toggle clasps
+    # Smaller open shotgun shell box stacked beside chest
+    g.fill(4, 0, -3, 8, 4, 3, vox('detail', 0.08))
+    g.fill(5, 5, -2, 7, 5, 2, brass)                 # Brass shell rims
+    g.fill(-4, 8, -3, 1, 10, 2, olive)               # Top 5.56 ammo tin
+    return part
+
+
+def prop_apoc_medical_cache():
+    """Open white trauma supply locker stocked with red cross medkit, bandage rolls, and pill bottles."""
+    part, g = static_part('prop_apoc_medical_cache', (-7, 7, 0, 11, -5, 5), PROP_VOX, center_x=True)
+    white, dark, cross, blue, amber = (
+        vox('trim', 0.32),
+        vox('secondary', -0.3),
+        vox('detail', 0.15, mottle=False),
+        vox('visor', 0.25),
+        vox('accent', 0.2),
+    )
+    g.fill(-7, 0, -5, 7, 6, 5, white)
+    g.clear(-6, 2, -4, 6, 6, 4)
+    g.fill(-7, 6, -5, 7, 11, -4, white)              # Propped open lid
+    # Bold red cross on front
+    g.fill(-1, 1, 5, 1, 5, 5, cross)
+    g.fill(-2, 2, 5, 2, 4, 5, cross)
+    # Distinct interior medical supplies separated by 1-cell air gaps
+    g.fill(-5, 2, -2, -3, 8, 1, blue)                # Tall saline bottle
+    g.fill(-1, 2, -2, 1, 6, 1, amber)                # Antibiotic pill jar
+    g.fill(3, 2, -2, 5, 7, 2, white)                 # Bandage roll stack
+    g.fill(3, 4, 2, 5, 5, 2, cross)
+    return part
+
+
+def prop_apoc_car_battery():
+    """Salvaged dual 12V car battery power bank with distinct red/black terminal posts and low bus jumper."""
+    part, g = static_part('prop_apoc_car_battery', (-7, 7, 0, 9, -5, 5), PROP_VOX, center_x=True)
+    case, lid, pos, neg, metal, glow = (
+        vox('secondary', -0.3),
+        vox('secondary', -0.15),
+        vox('detail', 0.18, mottle=False),
+        vox('hair', -0.2, mottle=False),
+        vox('metal', 0.35, mottle=False),
+        vox('accent', 0.42, mottle=False, emissive=True),
+    )
+    g.fill(-7, 0, -5, 7, 1, 5, metal)                # Steel battery tray
+    for bx in (-6, 1):
+        g.fill(bx, 2, -4, bx + 5, 6, 4, case)
+        g.fill(bx, 7, -4, bx + 5, 7, 4, lid)
+        g.fill(bx + 1, 8, -2, bx + 1, 9, -1, pos)    # Tall positive red terminal post
+        g.fill(bx + 4, 8, -2, bx + 4, 9, -1, metal)  # Distinct silver/black negative post
+        g.set(bx + 4, 8, 0, neg)
+    g.fill(-5, 7, -2, 2, 7, -1, pos)                 # Recessed low bus cable bridging batteries
+    g.fill(-2, 3, 4, 1, 5, 5, glow)                  # Lit charge meter
+    return part
+
+
+def prop_apoc_propane_tanks():
+    """Paired pressurized steel propane cylinders with stepped tank domes and separated brass valve wheels."""
+    part, g = static_part('prop_apoc_propane_tanks', (-7, 7, 0, 15, -4, 4), PROP_VOX, center_x=True)
+    tank, rust, collar, brass = (
+        vox('trim', 0.15),
+        vox('detail', 0.08),
+        vox('metal', -0.1),
+        vox('accent', 0.28, mottle=False),
+    )
+    g.fill(-7, 0, -4, 7, 1, 4, vox('secondary', -0.35))
+    for cx, col in ((-4, tank), (4, rust)):
+        g.fill(cx - 2, 2, -2, cx + 2, 10, 2, col)    # Cylindrical tank body
+        g.fill(cx - 1, 11, -1, cx + 1, 12, 1, col)   # Stepped rounded tank shoulder dome
+        g.fill(cx - 1, 13, -1, cx + 1, 13, 1, collar)
+        g.fill(cx, 14, 0, cx, 15, 0, brass)          # Separated brass shutoff valve stem & wheel
+    return part
+
+
+def prop_apoc_salvage_toolbox():
+    """Open red steel mechanic's toolbox overflowing with wrenches, duct tape roll, and scrap gears."""
+    part, g = static_part('prop_apoc_salvage_toolbox', (-7, 7, 0, 9, -4, 4), PROP_VOX, center_x=True)
+    red, dark, steel, tape = (
+        vox('detail', 0.1),
+        vox('secondary', -0.35),
+        vox('metal', 0.35, mottle=False),
+        vox('trim', 0.25, mottle=False),
+    )
+    g.fill(-7, 0, -4, 7, 5, 4, red)
+    g.clear(-6, 2, -3, 6, 5, 3)
+    g.fill(-7, 5, -4, 7, 8, -3, red)                 # Open hinged lid
+    g.fill(-2, 9, -4, 2, 9, -3, dark)                # Top carry handle
+    g.fill(-5, 2, -1, -4, 8, 0, steel)               # Protruding steel wrench shaft + jaw
+    g.fill(-6, 7, -1, -3, 8, 0, steel)
+    g.fill(-1, 2, -2, 2, 6, 2, tape)                 # Hollow silver duct tape roll
+    g.clear(0, 3, -1, 1, 6, 1)
+    g.fill(4, 2, -1, 5, 7, 1, vox('accent', 0.15))   # Yellow screwdriver handle
+    return part
+
+
+def prop_apoc_scrap_turret():
+    """Tripod-mounted automated scrap sentry turret (1 connected component, glowing red sensor)."""
+    part, g = static_part('prop_apoc_scrap_turret', (-8, 8, 0, 22, -8, 8), PROP_VOX, center_x=True)
+    dark, steel, olive, brass, optic = (
+        vox('secondary', -0.35),
+        vox('metal', 0.1),
+        vox('primary', -0.05),
+        vox('accent', 0.25, mottle=False),
+        vox('detail', 0.42, mottle=False, emissive=True),
+    )
+    # Chunky 6-face-connected tripod legs rising to central hub at y=11 (overlapping steps cleanly!)
+    for lx, lz in ((-6, -6), (6, -6), (0, 5)):
+        g.fill(lx - 1, 0, lz - 1, lx + 1, 5, lz + 1, dark)
+        mx, mz = lx // 2, lz // 2
+        g.fill(min(lx, mx) - 1, 4, min(lz, mz) - 1, max(lx, mx) + 1, 5, max(lz, mz) + 1, dark)
+        g.fill(mx - 1, 4, mz - 1, mx + 1, 9, mz + 1, dark)
+        g.fill(mx // 2 - 1, 8, mz // 2 - 1, mx // 2 + 1, 11, mz // 2 + 1, dark)
+    g.fill(-2, 11, -2, 2, 14, 2, steel)              # Rotating yoke pedestal
+    g.fill(-4, 15, -6, 4, 20, 3, olive)              # Armored turret housing
+    g.fill(-6, 15, -3, -4, 19, 1, brass)             # Side belt-fed ammo drum
+    g.fill(-2, 17, 4, -1, 18, 7, steel)              # Left heavy barrel
+    g.fill(1, 17, 4, 2, 18, 7, steel)                # Right heavy barrel
+    g.fill(-1, 20, 0, 1, 22, 3, dark)                # Top optical sensor housing
+    g.fill(-1, 21, 3, 1, 21, 3, optic)               # Glowing red targeting eye
+    return part
+
+
+def prop_apoc_spike_barricade():
+    """Angled timber-and-rebar anti-horde spike cheval-de-frise defense wall with tapered iron tips."""
+    part, g = static_part('prop_apoc_spike_barricade', (-12, 12, 0, 18, -7, 7), PROP_VOX, center_x=True)
+    wood, dark, iron, tip = (
+        vox('leather', 0.05, mottle=False),
+        vox('secondary', -0.35, mottle=False),
+        vox('metal', -0.1, mottle=False),
+        vox('metal', 0.45, mottle=False),
+    )
+    g.fill(-11, 0, -5, 11, 2, 2, dark)               # Heavy base sleeper beam
+    g.fill(-11, 5, -2, 11, 7, 0, wood)               # Crossbar log
+    for idx, sx in enumerate((-9, -3, 2, 8)):
+        mat = wood if idx % 2 == 0 else iron
+        g.fill(sx, 2, -5, sx + 1, 8, -1, mat)
+        g.fill(sx, 8, -1, sx + 1, 14, 3, mat)
+        g.fill(sx, 14, 3, sx + 1, 16, 4, tip)        # Tapered honed metallic spear tips
+        g.fill(sx, 16, 4, sx, 18, 5, tip)
+    return part
+
+
+def prop_apoc_bear_trap_cluster():
+    """Grounded pair of open toothed steel bear traps anchored by chain to a red hazard marker stake."""
+    part, g = static_part('prop_apoc_bear_trap_cluster', (-8, 8, 0, 8, -6, 6), PROP_VOX, center_x=True)
+    iron, dark, teeth, flag = (
+        vox('metal', -0.15, mottle=False),
+        vox('secondary', -0.35, mottle=False),
+        vox('metal', 0.48, mottle=False),
+        vox('detail', 0.18, mottle=False),
+    )
+    # Two open semi-circular toothed jaw assemblies
+    for cx, cz in ((-4, -1), (4, 1)):
+        g.fill(cx - 3, 0, cz - 3, cx + 3, 1, cz + 3, dark)
+        g.clear(cx - 2, 0, cz - 2, cx + 2, 1, cz + 2)
+        g.fill(cx - 1, 0, cz - 1, cx + 1, 0, cz + 1, iron)  # Central trigger pan
+        for tx in (cx - 3, cx - 1, cx + 1, cx + 3):
+            g.fill(tx, 2, cz - 3, tx, 3, cz - 3, teeth)     # Prominent raised steel jaw teeth
+            g.fill(tx, 2, cz + 3, tx, 3, cz + 3, teeth)
+    g.fill(-2, 0, -1, 2, 0, 1, iron)
+    g.fill(0, 0, -4, 1, 8, -3, dark)
+    g.fill(1, 6, -4, 4, 8, -3, flag)
+    return part
+
+
+def prop_apoc_airdrop_crate():
+    """Military parachute supply drop crate with stepped draped orange chute folds and glowing red flare."""
+    part, g = static_part('prop_apoc_airdrop_crate', (-10, 10, 0, 16, -9, 9), PROP_VOX, center_x=True)
+    olive, frame, chute, chute_dark, flare = (
+        vox('primary', -0.05),
+        vox('secondary', -0.3),
+        vox('accent', 0.15),
+        vox('detail', 0.05),
+        vox('detail', 0.42, mottle=False, emissive=True),
+    )
+    g.fill(-8, 0, -7, 8, 2, 7, frame)                # Heavy shock-absorbing drop skid
+    g.fill(-7, 2, -6, 7, 13, 6, olive)               # Armored airdrop container
+    for x in (-7, 7):
+        g.fill(x, 2, -6, x, 13, 6, frame)            # Corner steel bumper ribs
+    g.fill(-5, 6, 6, 5, 9, 6, vox('trim', 0.35, mottle=False))  # White stencil panel
+    # Draped stepped parachute cloth folds spilling organically over top & right flank
+    g.fill(-5, 14, -5, 5, 15, 3, chute)
+    g.fill(-2, 16, -3, 4, 16, 1, chute_dark)
+    g.fill(6, 5, -5, 9, 14, 3, chute)
+    g.fill(7, 0, -4, 10, 6, 2, chute)
+    g.fill(8, 2, -2, 10, 9, 1, chute_dark)
+    # Lit red smoke/signal flare on corner of skid
+    g.fill(-9, 0, 5, -8, 3, 6, chute_dark)
+    g.fill(-9, 4, 5, -8, 5, 6, flare)
+    return part
+
+
+def prop_apoc_dumpster():
+    """Weathered alley steel dumpster with angled open lid and distinct overflowing garbage bags."""
+    part, g = static_part('prop_apoc_dumpster', (-12, 12, 0, 19, -8, 8), PROP_VOX, center_x=True)
+    green, dark, rust, bag, bag_hi = (
+        vox('primary', -0.1),
+        vox('secondary', -0.35),
+        vox('leather', -0.15),
+        vox('hair', -0.1),
+        vox('trim', -0.05),
+    )
+    for wx in (-10, 9):
+        for wz in (-6, 5):
+            g.fill(wx, 0, wz, wx + 1, 1, wz + 1, dark)
+    g.fill(-12, 2, -7, 12, 13, 7, green)
+    g.clear(-10, 4, -5, 10, 13, 5)
+    g.fill(-12, 12, -8, 12, 13, 8, dark)             # Top rim collar
+    g.fill(-12, 4, 7, -4, 9, 7, rust)                # Weathered rust patch
+    # Angled half-open lid propped back on left + two distinct tied trash bag mounds on right
+    g.fill(-12, 14, -7, -1, 15, 2, dark)
+    g.fill(-12, 16, -7, -1, 18, -5, dark)            # Tilted rear lid flap
+    g.fill(1, 10, -4, 6, 16, 3, bag)                 # Dark tied trash bag 1
+    g.fill(3, 17, -1, 4, 18, 0, bag)
+    g.fill(6, 11, -3, 10, 17, 4, bag_hi)             # Lighter salvage sack 2
+    return part
+
+
 # --------------------------------------------------------------------------
 # Pack catalog & 14 presets
 # --------------------------------------------------------------------------
@@ -1100,6 +1747,8 @@ PARTS = (
     (head_apoc_raider_goggles, 'head', 'War-Paint Raider', False, False),
     (head_apoc_infected_shambler, 'head', 'Infected Shambler', False, False),
     (head_apoc_infected_feral, 'head', 'Feral Infected', False, False),
+    (head_apoc_infected_bloater, 'head', 'Acid Bloater', False, False),
+    (head_apoc_infected_brute, 'head', 'Juggernaut Brute', False, False),
     (headwear_apoc_gas_mask, 'headwear', 'Respirator Gas Mask', True, False),
     (headwear_apoc_hazmat_hood, 'headwear', 'Biohazard Hood', True, False),
     (headwear_apoc_riot_helmet, 'headwear', 'Riot Helmet', True, False),
@@ -1107,6 +1756,7 @@ PARTS = (
     (headwear_apoc_raider_helm, 'headwear', 'Welded Raider Helm', True, False),
     (headwear_apoc_scavenger_hood, 'headwear', 'Scavenger Dust Hood', True, False),
     (headwear_apoc_boonie_hat, 'headwear', 'Patrol Boonie Hat', True, False),
+    (headwear_apoc_welding_mask, 'headwear', 'Welder Shield Mask', True, False),
     (torso_apoc_scavenger_coat, 'torso', 'Scavenger Field Coat', False, False),
     (torso_apoc_medic_jacket, 'torso', 'Quarantine Medic Parka', False, False),
     (torso_apoc_hazmat_suit, 'torso', 'Biohazard Containment Suit', False, False),
@@ -1115,6 +1765,8 @@ PARTS = (
     (torso_apoc_militia_poncho, 'torso', 'Militia Rain Poncho', False, False),
     (torso_apoc_infected_rags, 'torso', 'Tattered Infected Jacket', False, False),
     (torso_apoc_infected_riot, 'torso', 'Shattered Riot Vest', False, False),
+    (torso_apoc_infected_bloater, 'torso', 'Acid Bloater Husk', False, False),
+    (torso_apoc_infected_brute, 'torso', 'Rebar Brute Plate', False, False),
     (legs_apoc_cargo_boots, 'legs', 'Survivor Cargo & Boots', False, True),
     (legs_apoc_hazmat_boots, 'legs', 'Hazmat Trousers & Boots', False, True),
     (legs_apoc_raider_greaves, 'legs', 'Scrap Raider Greaves', False, True),
@@ -1125,6 +1777,8 @@ PARTS = (
     (back_apoc_oxygen_tank, 'back', 'Twin Oxygen Cylinders', False, False),
     (back_apoc_radio_pack, 'back', 'Evacuation Radio Pack', False, False),
     (back_apoc_scrap_quiver, 'back', 'Scavenger Fuel Frame', False, False),
+    (back_apoc_arrow_quiver, 'back', 'Scrap Arrow Quiver', False, False),
+    (back_apoc_trader_pack, 'back', 'Wasteland Trader Pack', False, False),
 )
 
 HELD = (
@@ -1133,14 +1787,23 @@ HELD = (
     (held_apoc_hunting_rifle, 'Scoped Hunting Rifle', 'hand_r', 'handle'),
     (held_apoc_submachine_gun, 'Scrap SMG', 'hand_r', 'handle'),
     (held_apoc_revolver, 'Survival Revolver', 'hand_r', 'handle'),
+    (held_apoc_sawn_off_shotgun, 'Sawn-Off Double Barrel', 'hand_r', 'handle'),
+    (held_apoc_chainsaw, 'Salvage Chainsaw', 'hand_r', 'handle'),
+    (held_apoc_flamethrower, 'Scrap Flamethrower', 'hand_r', 'handle'),
     (held_apoc_fire_axe, 'Fire Axe', 'hand_r', 'handle'),
     (held_apoc_spiked_bat, 'Spiked Salvager Bat', 'hand_r', 'handle'),
+    (held_apoc_sledgehammer, 'Demolition Sledgehammer', 'hand_r', 'handle'),
+    (held_apoc_scrap_spear, 'Rebar Scrap Spear', 'hand_r', 'handle'),
     (held_apoc_machete, 'Survival Machete', 'hand_r', 'handle'),
     (held_apoc_crowbar, 'Steel Crowbar', 'hand_r', 'handle'),
+    (held_apoc_combat_shiv, 'Stealth Survival Shiv', 'hand_r', 'handle'),
+    (held_apoc_compound_bow, 'Scrap Compound Bow', 'hand_l', 'handle'),
     (held_apoc_scrap_shield, 'Stop-Sign Scrap Shield', 'hand_l', 'forearm_shield'),
     (held_apoc_flashlight, 'Tactical Flashlight', 'hand_l', 'handle'),
     (held_apoc_medkit, 'Quarantine Trauma Kit', 'hand_l', 'handle'),
     (held_apoc_molotov, 'Molotov Cocktail', 'hand_l', 'handle'),
+    (held_apoc_pipe_bomb, 'Improvised Pipe Bomb', 'hand_l', 'handle'),
+    (held_apoc_road_flare, 'Emergency Road Flare', 'hand_l', 'handle'),
     (held_apoc_jerrycan, 'Steel Fuel Can', 'hand_l', 'handle'),
 )
 
@@ -1149,6 +1812,18 @@ PROPS = (
     (prop_apoc_burn_barrel, 'Burn Barrel'),
     (prop_apoc_supply_stash, 'Relief Supply Pallet'),
     (prop_apoc_field_generator, 'Field Diesel Generator'),
+    (prop_apoc_canned_rations, 'Canned Rations Crate'),
+    (prop_apoc_water_jugs, 'Purified Water Jugs'),
+    (prop_apoc_ammo_crate, 'Military Ammo Crate'),
+    (prop_apoc_medical_cache, 'Triage Medical Cache'),
+    (prop_apoc_car_battery, 'Salvaged Battery Bank'),
+    (prop_apoc_propane_tanks, 'Pressurized Propane Tanks'),
+    (prop_apoc_salvage_toolbox, 'Mechanic Salvage Toolbox'),
+    (prop_apoc_scrap_turret, 'Automated Scrap Turret'),
+    (prop_apoc_spike_barricade, 'Anti-Horde Spike Wall'),
+    (prop_apoc_bear_trap_cluster, 'Steel Bear Trap Pair'),
+    (prop_apoc_airdrop_crate, 'Military Airdrop Crate'),
+    (prop_apoc_dumpster, 'Overflowing Alley Dumpster'),
 )
 
 
@@ -1295,6 +1970,70 @@ PRESETS = [
          'visor': '#5c7a76', 'detail': '#8a342e'},
         proportions={'height': 1.04, 'torsoBulk': 1.1, 'shoulderWidth': 1.45, 'limbThickness': 1.04},
     ),
+    make_preset(
+        'apoc_bloater', 'Acid Bloater', 'Walk_Loop',
+        'body_heavy', 'head_apoc_infected_bloater', 'hair_buzz_crew',
+        'torso_apoc_infected_bloater', 'legs_apoc_infected_trousers', None, None,
+        None, None,
+        {'skin': '#7e9664', 'hair': '#3f4739', 'primary': '#58664e', 'secondary': '#495248',
+         'accent': '#a6e854', 'metal': '#7d8882', 'trim': '#c8ccb0', 'leather': '#52483c',
+         'visor': '#78b85c', 'detail': '#8e4034'},
+        proportions={'height': 1.03, 'torsoBulk': 1.22, 'waistScale': 1.18, 'shoulderWidth': 1.48, 'limbThickness': 1.08},
+    ),
+    make_preset(
+        'apoc_brute', 'Juggernaut Brute', 'Walk_Loop',
+        'body_heavy', 'head_apoc_infected_brute', 'hair_buzz_crew',
+        'torso_apoc_infected_brute', 'legs_apoc_raider_greaves', None, None,
+        'held_apoc_sledgehammer', None,
+        {'skin': '#6e8268', 'hair': '#3a403a', 'primary': '#7c4c3c', 'secondary': '#474c4c',
+         'accent': '#e09838', 'metal': '#848e92', 'trim': '#cfc6b0', 'leather': '#544236',
+         'visor': '#88a880', 'detail': '#94342e'},
+        proportions={'height': 1.10, 'torsoBulk': 1.18, 'shoulderWidth': 1.50, 'limbThickness': 1.10},
+    ),
+    make_preset(
+        'apoc_stalker', 'Bow Stalker', 'Idle_Loop',
+        'body_slim', 'head_apoc_survivor_bandaged', 'hair_cropped_fade',
+        'torso_apoc_militia_poncho', 'legs_apoc_cargo_boots', 'headwear_apoc_scavenger_hood', 'back_apoc_arrow_quiver',
+        'held_apoc_combat_shiv', 'held_apoc_compound_bow',
+        {'skin': '#d49670', 'hair': '#362920', 'primary': '#53624c', 'secondary': '#454d48',
+         'accent': '#d9a441', 'metal': '#8d9699', 'trim': '#d4cab2', 'leather': '#5e4432',
+         'visor': '#5db3bf', 'detail': '#b83c32'},
+        proportions={'height': 0.98, 'build': -0.35},
+    ),
+    make_preset(
+        'apoc_trader', 'Wasteland Mechanic', 'Idle_Loop',
+        'body_athletic', 'head_bearded_craftsman', 'hair_buzz_crew',
+        'torso_apoc_scavenger_coat', 'legs_apoc_cargo_boots', 'headwear_apoc_welding_mask', 'back_apoc_trader_pack',
+        'held_apoc_sawn_off_shotgun', 'held_apoc_pipe_bomb',
+        {'skin': '#dc9c74', 'hair': '#442e22', 'primary': '#825842', 'secondary': '#4a525a',
+         'accent': '#e2a238', 'metal': '#949ea6', 'trim': '#dcd2bc', 'leather': '#624432',
+         'visor': '#4ca4b8', 'detail': '#c24034'},
+    ),
+    {
+        'id': 'apoc_infected_hound',
+        'pack': PACK,
+        'label': 'Infected Hound',
+        'rigId': 'gsd',
+        'clip': 'trot',
+        'body': 'body_k9_gsd',
+        'head': None,
+        'hair': None,
+        'torso': None,
+        'legs': None,
+        'headwear': None,
+        'back': None,
+        'heldRight': None,
+        'heldLeft': None,
+        'palette': {
+            'skin': '#7a8a62', 'hair': '#3e4438', 'primary': '#586248', 'secondary': '#454c40',
+            'accent': '#c8e468', 'metal': '#828a88', 'trim': '#c2bca4', 'leather': '#584434',
+            'visor': '#c8e468', 'detail': '#5c3832',
+        },
+        'proportions': {
+            'height': 0.96, 'shoulderWidth': 1.0, 'torsoBulk': 0.96,
+            'waistScale': 0.92, 'headScale': 1.04, 'limbThickness': 0.95,
+        },
+    },
 ]
 
 
@@ -1303,6 +2042,11 @@ def main():
     rig = vk.RigData(args.core, vk.RIG_CONTRACT['joints'])
     core.load_pose(rig, args.meta)
     core_parts = json.loads((Path(args.meta) / 'core.json').read_text(encoding='utf-8'))['parts']
+    creatures_meta_path = Path(args.meta) / 'creatures.json'
+    creatures_parts = (
+        json.loads(creatures_meta_path.read_text(encoding='utf-8'))['parts']
+        if creatures_meta_path.is_file() else []
+    )
     char_dir = vk.leaf_dir(args.stage, PACK, 'characters')
     world_dir = vk.leaf_dir(args.stage, PACK, 'world')
     char_dir.mkdir(parents=True, exist_ok=True)
@@ -1338,7 +2082,7 @@ def main():
         props_meta.append(vk.prop_entry(mesh, PACK, label, rel, size))
         print(f'  prop     {mesh.name:<30} {mesh.triangles:>5} triangles  size {mesh.bounds()["size"]}')
 
-    core.check_preset_budgets(PRESETS, [*core_parts, *parts_meta], held_meta)
+    core.check_preset_budgets(PRESETS, [*core_parts, *creatures_parts, *parts_meta], held_meta)
     catalog = vk.pack_catalog(PACK, parts=parts_meta, held=held_meta, props=props_meta, presets=PRESETS)
     path = core.write_catalog(args.meta, catalog)
     print(f'[build_apocalypse] Wrote {PARTS_FILE} ({len(parts_meta)} parts), {len(held_meta)} held items, '

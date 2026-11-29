@@ -69,12 +69,42 @@ const FANTASY_PROP_SLOTS: readonly (readonly [number, number, number])[] = [
   [0.0, -0.15, 0.15],
 ]
 
-/** Place all 4 apocalypse props well inside the viewport along unobstructed central and foreground corridors clear of every character's feet. */
+/** Explicit staggered sightline placement by ID for all 19 apocalypse presets so Wave 2 heroes/infected stay unobstructed. */
+const APOCALYPSE_AVATAR_SLOT_BY_ID: Readonly<Record<string, readonly [number, number, number]>> = {
+  // Front hero tier (staggered gaps give clear sightlines to Row 2 & 3)
+  apoc_medic: [-2.8, 3.85, 0.2],
+  apoc_hazmat: [-0.95, 4.15, 0.06],
+  apoc_stalker: [0.95, 4.15, -0.08],
+  apoc_infected_hound: [2.75, 4.05, 0.45],
+  // Second tier (offset in X from Row 1 for zero occlusion)
+  apoc_scavenger: [-4.15, 1.55, 0.26],
+  apoc_trader: [-2.0, 1.75, 0.14],
+  apoc_bloater: [0.0, 1.85, 0.0],
+  apoc_brute: [2.1, 1.7, -0.14],
+  apoc_raider_bruiser: [4.15, 1.45, -0.26],
+  // Third tier
+  apoc_riot_survivor: [-4.25, -1.25, 0.24],
+  apoc_breacher: [-2.1, -1.15, 0.12],
+  apoc_militia_sniper: [0.0, -1.2, 0.0],
+  apoc_shambler: [2.1, -1.15, -0.12],
+  apoc_armored_infected: [4.25, -1.25, -0.24],
+  // Back tier
+  apoc_raider_gunner: [-3.9, -4.05, 0.22],
+  apoc_commando: [-1.95, -4.25, 0.1],
+  apoc_drifter: [0.0, -4.35, 0.0],
+  apoc_evacuee: [1.95, -4.25, -0.1],
+  apoc_runner: [3.9, -4.05, -0.22],
+}
+
+const APOCALYPSE_AVATAR_SLOTS: readonly (readonly [number, number, number])[] = Object.values(APOCALYPSE_AVATAR_SLOT_BY_ID)
+
+/** Place 5 hero apocalypse props cleanly around the outer perimeter of the diorama pad, clear of all 19 characters and viewport edges. */
 const APOCALYPSE_PROP_SLOTS: readonly (readonly [number, number, number])[] = [
-  [0.0, -5.65, 0.0],
-  [0.0, 2.35, 0.12],
-  [2.75, 4.25, -0.40],
-  [-2.75, 4.25, 0.35],
+  [0.0, -5.95, 0.0],
+  [-3.15, -5.65, 0.28],
+  [3.15, -5.65, -0.28],
+  [-5.35, 0.05, 0.55],
+  [5.35, 0.05, -0.55],
 ]
 
 /** Explicit 4-tier non-overlapping placement for all 15 creature presets (winged/giant back -> mid -> low front). */
@@ -132,11 +162,15 @@ function Diorama({
   const padRadius = padRadiusFor(context)
 
   const avatarPlacements = useMemo(() => {
-    const slots = isLargeCast ? FANTASY_AVATAR_SLOTS : AVATAR_SLOTS
+    const slots = context === 'apocalypse' ? APOCALYPSE_AVATAR_SLOTS : isLargeCast ? FANTASY_AVATAR_SLOTS : AVATAR_SLOTS
     const list = isCreatures ? catalog.presets : catalog.presets.slice(0, slots.length)
     return list.map((preset: CharacterPreset, i: number) => {
       const selection = selectionFromPreset(preset)
-      const explicit = isCreatures ? CREATURE_AVATAR_SLOT_BY_ID[preset.id] : undefined
+      const explicit = isCreatures
+        ? CREATURE_AVATAR_SLOT_BY_ID[preset.id]
+        : context === 'apocalypse'
+          ? APOCALYPSE_AVATAR_SLOT_BY_ID[preset.id]
+          : undefined
       const fallback = slots[i % slots.length]!
       const [sx, sz, turn] = explicit ?? [
         fallback[0],
@@ -145,7 +179,7 @@ function Diorama({
       ]
       return { preset, selection, sx, sz, turn }
     })
-  }, [catalog, isCreatures, isLargeCast])
+  }, [catalog, context, isCreatures, isLargeCast])
 
   const propPlacements = useMemo(() => {
     const sorted = catalog.props

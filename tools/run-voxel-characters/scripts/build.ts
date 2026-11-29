@@ -85,6 +85,22 @@ function main(): void {
     '--meta', META_DIR,
   ])
 
+  runBlender(join(TOOL_ROOT, 'blender/render_apocalypse_icons.py'), [
+    '--stage', STAGE_DIR,
+    '--meta', META_DIR,
+    '--size', '256',
+    '--samples', '24',
+  ])
+  const sheetRes = spawnSync(
+    'python3',
+    [join(TOOL_ROOT, 'scripts/build-apocalypse-icons-sheet.py'), '--stage', STAGE_DIR, '--meta', META_DIR],
+    { stdio: 'inherit', encoding: 'utf8' },
+  )
+  if (sheetRes.error) throw sheetRes.error
+  if (sheetRes.status !== 0) {
+    throw new Error(`Icon contact sheet generator exited with status ${sheetRes.status}`)
+  }
+
   runBlender(join(TOOL_ROOT, 'blender/build_level_props.py'), [
     '--stage', STAGE_DIR,
     '--meta', META_DIR,
