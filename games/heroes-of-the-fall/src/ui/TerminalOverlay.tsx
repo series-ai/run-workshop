@@ -32,14 +32,14 @@ function makePuzzleRng(seed: number): () => number {
 
 const ARROWS: readonly StratagemArrow[] = ['U', 'D', 'L', 'R']
 
-/** 6 physical unlabeled braided military cables — identified strictly by jacket stripe, plug shape & color! */
+/** 6 monochrome industrial brass cables — identified strictly by milled connector shape (zero color hints!). */
 const CABLE_SPECS = [
-  { id: 0, color: '#ffb838', stripe: '#382206', shape: 'tri', gauge: 'HV' },
-  { id: 1, color: '#4de8ff', stripe: '#093442', shape: 'dia', gauge: 'TX' },
-  { id: 2, color: '#63f08a', stripe: '#0b3818', shape: 'cir', gauge: 'GR' },
-  { id: 3, color: '#e663ff', stripe: '#3b0c46', shape: 'sqr', gauge: 'RF' },
-  { id: 4, color: '#ff6452', stripe: '#420f0b', shape: 'hex', gauge: 'IG' },
-  { id: 5, color: '#d8e4f5', stripe: '#2d3748', shape: 'crs', gauge: 'AU' },
+  { id: 0, shape: 'tri' },
+  { id: 1, shape: 'dia' },
+  { id: 2, shape: 'cir' },
+  { id: 3, shape: 'sqr' },
+  { id: 4, shape: 'hex' },
+  { id: 5, shape: 'crs' },
 ] as const
 
 const CONSOLE_STENCIL: Record<TerminalMiniGameKind, { readonly model: string; readonly brief: string }> = {
@@ -48,8 +48,8 @@ const CONSOLE_STENCIL: Record<TerminalMiniGameKind, { readonly model: string; re
     brief: '2-STAGE KEYBOARD/D-PAD SEQUENCE · MISTAKE RESETS STAGE',
   },
   'wire-patch': {
-    model: 'JUNCTION BOX // 6-PIN BUS',
-    brief: 'PATCH ALL 6 UNLABELED CABLES BY JACK SHAPE & STRIPE · SHORT TRIPS 1 LINE',
+    model: 'ROTARY JUNCTION BOX // 6-PIN',
+    brief: 'MATCH MILLED JACK SHAPES ONLY · BUS SHIFTS EVERY 5s · SHORT TRIPS 1 LINE',
   },
   'radar-align': {
     model: 'DUAL-AXIS SCOPE // AN/TPQ-9',
@@ -437,8 +437,31 @@ function ArrowCipherHardware({
 }
 
 /* ============================================================================
-   2. EXPOSED JUNCTION BOX (6 Unlabeled Braided Cables + Short-Circuit Penalty)
+   2. ROTARY 6-PIN JUNCTION BOX (Monochrome Brass Shapes + 5s Bus Shift + Short Penalty)
    ============================================================================ */
+const BUS_SHIFT_MS = 5000
+
+function shuffleSix(seed: number, prevOrder?: readonly number[]): readonly number[] {
+  const rng = makePuzzleRng(seed)
+  const arr = [0, 1, 2, 3, 4, 5]
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = rng() % (i + 1)
+    const tmp = arr[i]!
+    arr[i] = arr[j]!
+    arr[j] = tmp
+  }
+  if (arr.filter((v, idx) => v === idx).length > 1) {
+    const first = arr.shift()!
+    arr.push(first)
+  }
+  // Ensure the rotor actually changes order from the previous shift
+  if (prevOrder && arr.every((v, idx) => v === prevOrder[idx])) {
+    const first = arr.shift()!
+    arr.push(first)
+  }
+  return arr
+}
+
 function JunctionBoxHardware({
   cacheKey,
   seed,
@@ -450,22 +473,10 @@ function JunctionBoxHardware({
   readonly onFault: () => void
   readonly onWin: () => void
 }) {
-  const rightOrder = useMemo<readonly number[]>(() => {
-    const rng = makePuzzleRng(seed + 202)
-    const arr = [0, 1, 2, 3, 4, 5]
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = rng() % (i + 1)
-      const tmp = arr[i]!
-      arr[i] = arr[j]!
-      arr[j] = tmp
-    }
-    // Ensure a true derangement-ish routing (at least 4 crossed lines)
-    if (arr.filter((v, idx) => v === idx).length > 1) {
-      const first = arr.shift()!
-      arr.push(first)
-    }
-    return arr
-  }, [seed])
+  const [shiftCount, setShiftCount] = useState(0)
+  const [shiftMsLeft, setShiftMsLeft] = useState(BUS_SHIFT_MS)
+  const [shiftPulse, setShiftPulse] = useState(false)
+  const [rightOrder, setRightOrder] = useState<readonly number[]>(() => shuffleSix(seed + 202))
 
   const [matched, setMatched] = useState<number[]>(() => {
     const saved = progressCache.get(cacheKey)
@@ -478,6 +489,28 @@ function JunctionBoxHardware({
     progressCache.set(cacheKey, matched)
   }, [cacheKey, matched])
 
+  // Mechanical rotor bus shifts all right-side sockets every 5 seconds!
+  useEffect(() => {
+    let cycleStart = performance.now()
+    const iv = window.setInterval(() => {
+      const elapsed = performance.now() - cycleStart
+      if (elapsed >= BUS_SHIFT_MS) {
+        cycleStart = performance.now()
+        setShiftMsLeft(BUS_SHIFT_MS)
+        setShiftCount((c) => {
+          const next = c + 1
+          setRightOrder((prev) => shuffleSix(seed + 202 + next * 97, prev))
+          return next
+        })
+        setShiftPulse(true)
+        window.setTimeout(() => setShiftPulse(false), 260)
+      } else {
+        setShiftMsLeft(Math.max(0, BUS_SHIFT_MS - elapsed))
+      }
+    }, 80)
+    return () => window.clearInterval(iv)
+  }, [seed])
+
   const handleRightPlug = (wireId: number) => {
     if (selectedLeft === null || matched.includes(wireId)) return
     if (selectedLeft === wireId) {
@@ -486,7 +519,7 @@ function JunctionBoxHardware({
       setSelectedLeft(null)
       if (next.length >= CABLE_SPECS.length) onWin()
     } else {
-      // Short circuit! Sparks & trips 1 already-patched cable so random guessing fails!
+      // Short circuit! Sparks & trips 1 already-patched cable so guessing fails!
       setSparkAt(wireId)
       window.setTimeout(() => setSparkAt(null), 320)
       setSelectedLeft(null)
@@ -496,108 +529,109 @@ function JunctionBoxHardware({
   }
 
   const rowY = (idx: number) => 20 + idx * 42
+  const shiftPct = Math.max(0, Math.min(100, (shiftMsLeft / BUS_SHIFT_MS) * 100))
+  const shiftSoon = shiftMsLeft <= 1250
 
   return (
-    <div className="hw-jbox">
-      <div className="hw-jbox-rail left">
-        {CABLE_SPECS.map((c, idx) => {
-          const isDone = matched.includes(c.id)
-          const isSel = selectedLeft === c.id
-          return (
-            <button
-              key={c.id}
-              type="button"
-              data-wire-left={c.id}
-              className={`hw-plug ${isDone ? 'patched' : ''} ${isSel ? 'armed' : ''}`}
-              style={
-                {
-                  '--wire-color': c.color,
-                  '--wire-stripe': c.stripe,
-                } as React.CSSProperties
-              }
-              disabled={isDone}
-              onClick={() => setSelectedLeft(isSel ? null : c.id)}
-              aria-label={`Source cable ${idx + 1} (${c.shape})`}
-            >
-              <span className="hw-cable-sheath" aria-hidden="true" />
-              <span className="hw-brass-jack">
-                <SocketShapeGlyph shape={c.shape} />
-              </span>
-            </button>
-          )
-        })}
+    <div className="hw-jbox-wrap">
+      <div className={`hw-rotor-bar ${shiftSoon ? 'warn' : ''} ${shiftPulse ? 'clunk' : ''}`} data-shift-count={shiftCount}>
+        <span className="hw-rotor-lbl tnum">
+          {shiftPulse ? 'ROTOR SHIFTING!' : `ROTOR SHIFT ${(shiftMsLeft / 1000).toFixed(1)}s`}
+        </span>
+        <span className="hw-rotor-track">
+          <span style={{ width: `${shiftPct}%` }} />
+        </span>
+        <span className="hw-rotor-count tnum">{matched.length}/6</span>
       </div>
 
-      {/* Exposed PCB Cavity with Braided Routing Cables */}
-      <div className="hw-jbox-cavity">
-        <svg className="hw-cable-svg" viewBox="0 0 240 252" preserveAspectRatio="none" aria-hidden="true">
-          {/* Background etched copper PCB traces */}
-          <path d="M 10 30 H 70 L 90 50 H 230" stroke="rgba(77, 245, 180, 0.09)" strokeWidth="2" fill="none" />
-          <path d="M 10 120 H 110 L 130 140 H 230" stroke="rgba(77, 245, 180, 0.09)" strokeWidth="2" fill="none" />
-          <path d="M 10 210 H 60 L 84 186 H 230" stroke="rgba(77, 245, 180, 0.09)" strokeWidth="2" fill="none" />
-          <circle cx="90" cy="50" r="3" fill="rgba(77, 245, 180, 0.14)" />
-          <circle cx="130" cy="140" r="3" fill="rgba(77, 245, 180, 0.14)" />
-          <circle cx="84" cy="186" r="3" fill="rgba(77, 245, 180, 0.14)" />
-
-          {matched.map((wireId) => {
-            const leftIdx = wireId
-            const rightIdx = rightOrder.indexOf(wireId)
-            const y1 = rowY(leftIdx)
-            const y2 = rowY(rightIdx)
-            const sag = 10 + (wireId % 3) * 8
-            const spec = CABLE_SPECS[wireId]!
-            const d = `M 2 ${y1} C 82 ${y1 + sag}, 158 ${y2 + sag}, 238 ${y2}`
+      <div className={`hw-jbox ${shiftPulse ? 'clunk' : ''}`}>
+        <div className="hw-jbox-rail left">
+          {CABLE_SPECS.map((c, idx) => {
+            const isDone = matched.includes(c.id)
+            const isSel = selectedLeft === c.id
             return (
-              <g key={wireId}>
-                <path d={d} fill="none" stroke="rgba(0,0,0,0.65)" strokeWidth="10" strokeLinecap="round" transform="translate(0, 3)" />
-                <path d={d} fill="none" stroke={spec.color} strokeWidth="7" strokeLinecap="round" />
-                <path d={d} fill="none" stroke={spec.stripe} strokeWidth="3" strokeDasharray="6 6" strokeLinecap="round" />
-              </g>
+              <button
+                key={c.id}
+                type="button"
+                data-wire-left={c.id}
+                className={`hw-plug ${isDone ? 'patched' : ''} ${isSel ? 'armed' : ''}`}
+                disabled={isDone}
+                onClick={() => setSelectedLeft(isSel ? null : c.id)}
+                aria-label={`Source cable ${idx + 1} (${c.shape})`}
+              >
+                <span className="hw-cable-sheath" aria-hidden="true" />
+                <span className="hw-brass-jack">
+                  <SocketShapeGlyph shape={c.shape} />
+                </span>
+              </button>
             )
           })}
+        </div>
 
-          {selectedLeft !== null && (
-            <line
-              x1="4"
-              y1={rowY(selectedLeft)}
-              x2="120"
-              y2={rowY(selectedLeft)}
-              stroke={CABLE_SPECS[selectedLeft]!.color}
-              strokeWidth="4"
-              strokeDasharray="4 4"
-            />
-          )}
-        </svg>
-      </div>
+        {/* Exposed PCB Cavity with Uniform Braided Copper Conduits */}
+        <div className="hw-jbox-cavity">
+          <svg className="hw-cable-svg" viewBox="0 0 240 252" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M 10 30 H 70 L 90 50 H 230" stroke="rgba(99, 240, 138, 0.08)" strokeWidth="2" fill="none" />
+            <path d="M 10 120 H 110 L 130 140 H 230" stroke="rgba(99, 240, 138, 0.08)" strokeWidth="2" fill="none" />
+            <path d="M 10 210 H 60 L 84 186 H 230" stroke="rgba(99, 240, 138, 0.08)" strokeWidth="2" fill="none" />
+            <circle cx="90" cy="50" r="3" fill="rgba(99, 240, 138, 0.14)" />
+            <circle cx="130" cy="140" r="3" fill="rgba(99, 240, 138, 0.14)" />
+            <circle cx="84" cy="186" r="3" fill="rgba(99, 240, 138, 0.14)" />
 
-      <div className="hw-jbox-rail right">
-        {rightOrder.map((wireId, idx) => {
-          const c = CABLE_SPECS[wireId]!
-          const isDone = matched.includes(c.id)
-          const sparking = sparkAt === c.id
-          return (
-            <button
-              key={c.id}
-              type="button"
-              data-wire-right={c.id}
-              className={`hw-plug right ${isDone ? 'patched' : ''} ${selectedLeft !== null && !isDone ? 'targetable' : ''} ${sparking ? 'spark' : ''}`}
-              style={
-                {
-                  '--wire-color': c.color,
-                  '--wire-stripe': c.stripe,
-                } as React.CSSProperties
-              }
-              disabled={isDone}
-              onClick={() => handleRightPlug(c.id)}
-              aria-label={`Target socket ${idx + 1} (${c.shape})`}
-            >
-              <span className="hw-brass-jack">
-                <SocketShapeGlyph shape={c.shape} />
-              </span>
-              <span className="hw-cable-sheath" aria-hidden="true" />
-            </button>
-          )
-        })}
+            {matched.map((wireId) => {
+              const leftIdx = wireId
+              const rightIdx = rightOrder.indexOf(wireId)
+              const y1 = rowY(leftIdx)
+              const y2 = rowY(rightIdx)
+              const sag = 10 + (wireId % 3) * 8
+              const d = `M 2 ${y1} C 82 ${y1 + sag}, 158 ${y2 + sag}, 238 ${y2}`
+              return (
+                <g key={wireId}>
+                  <path d={d} fill="none" stroke="rgba(0,0,0,0.72)" strokeWidth="10" strokeLinecap="round" transform="translate(0, 3)" />
+                  <path d={d} fill="none" stroke="#a68952" strokeWidth="7" strokeLinecap="round" />
+                  <path d={d} fill="none" stroke="#302614" strokeWidth="3" strokeDasharray="5 5" strokeLinecap="round" />
+                </g>
+              )
+            })}
+
+            {selectedLeft !== null && (
+              <line
+                x1="4"
+                y1={rowY(selectedLeft)}
+                x2="120"
+                y2={rowY(selectedLeft)}
+                stroke="#e8cf94"
+                strokeWidth="3.5"
+                strokeDasharray="4 4"
+              />
+            )}
+          </svg>
+        </div>
+
+        <div className="hw-jbox-rail right">
+          {rightOrder.map((wireId, idx) => {
+            const c = CABLE_SPECS[wireId]!
+            const isDone = matched.includes(c.id)
+            const sparking = sparkAt === c.id
+            return (
+              <button
+                key={c.id}
+                type="button"
+                data-wire-right={c.id}
+                data-wire-pos={idx}
+                className={`hw-plug right ${isDone ? 'patched' : ''} ${selectedLeft !== null && !isDone ? 'targetable' : ''} ${sparking ? 'spark' : ''}`}
+                disabled={isDone}
+                onClick={() => handleRightPlug(c.id)}
+                aria-label={`Target socket ${idx + 1} (${c.shape})`}
+              >
+                <span className="hw-brass-jack">
+                  <SocketShapeGlyph shape={c.shape} />
+                </span>
+                <span className="hw-cable-sheath" aria-hidden="true" />
+              </button>
+            )
+          })}
+        </div>
       </div>
     </div>
   )

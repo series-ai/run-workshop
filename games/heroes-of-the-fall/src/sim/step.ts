@@ -625,7 +625,7 @@ export function getSpecialStratagems(
       activeTotal: 1,
       costLabel: '+40',
       terminalGame: 'wire-patch',
-      terminalSubtitle: 'ROUTE ALL 6 UNLABELED CABLES BY JACK SHAPE & STRIPE',
+      terminalSubtitle: 'MATCH ALL 6 MONOCHROME BRASS SHAPES — ROTOR BUS SHIFTS EVERY 5s',
       terminalTargetId: 501,
       action: { type: 'redeem', redeemAction: 'refinery-overclock' },
     })
