@@ -2307,6 +2307,174 @@
     }
   },
   {
+    "id": "V25",
+    "name": "Aegis AT-Strider",
+    "faction": "vanguard",
+    "role": "Boss Command Walker",
+    "layer": "ground",
+    "twoLayer": true,
+    "source": "rig-baked",
+    "cellW": 42,
+    "cellH": 38,
+    "cols": 12,
+    "sheet": "V25-8way.png",
+    "hullSheet": "V25-hull.png",
+    "turretSheet": "V25-turret.png",
+    "shadowSheet": "V25-shadow.png",
+    "muzzleRel8": {
+      "N": [
+        0,
+        -26
+      ],
+      "NE": [
+        9,
+        -24
+      ],
+      "E": [
+        13,
+        -18
+      ],
+      "SE": [
+        9,
+        -11
+      ],
+      "S": [
+        0,
+        -9
+      ],
+      "SW": [
+        -9,
+        -11
+      ],
+      "W": [
+        -13,
+        -17
+      ],
+      "NW": [
+        -9,
+        -24
+      ]
+    },
+    "muzzleCell8": {
+      "N": [
+        21,
+        5
+      ],
+      "NE": [
+        30,
+        7
+      ],
+      "E": [
+        34,
+        13
+      ],
+      "SE": [
+        30,
+        20
+      ],
+      "S": [
+        21,
+        22
+      ],
+      "SW": [
+        12,
+        20
+      ],
+      "W": [
+        8,
+        14
+      ],
+      "NW": [
+        12,
+        7
+      ]
+    }
+  },
+  {
+    "id": "V26",
+    "name": "Colossus Siege-Mech",
+    "faction": "vanguard",
+    "role": "Boss Dreadnought",
+    "layer": "ground",
+    "twoLayer": true,
+    "source": "rig-baked",
+    "cellW": 34,
+    "cellH": 40,
+    "cols": 12,
+    "sheet": "V26-8way.png",
+    "hullSheet": "V26-hull.png",
+    "turretSheet": "V26-turret.png",
+    "shadowSheet": "V26-shadow.png",
+    "muzzleRel8": {
+      "N": [
+        1,
+        -25
+      ],
+      "NE": [
+        8,
+        -22
+      ],
+      "E": [
+        11,
+        -17
+      ],
+      "SE": [
+        7,
+        -11
+      ],
+      "S": [
+        0,
+        -9
+      ],
+      "SW": [
+        -8,
+        -11
+      ],
+      "W": [
+        -11,
+        -17
+      ],
+      "NW": [
+        -8,
+        -22
+      ]
+    },
+    "muzzleCell8": {
+      "N": [
+        18,
+        8
+      ],
+      "NE": [
+        25,
+        11
+      ],
+      "E": [
+        28,
+        16
+      ],
+      "SE": [
+        24,
+        22
+      ],
+      "S": [
+        17,
+        24
+      ],
+      "SW": [
+        9,
+        22
+      ],
+      "W": [
+        6,
+        16
+      ],
+      "NW": [
+        9,
+        11
+      ]
+    }
+  },
+  {
     "id": "HK1",
     "name": "Kraxen Brood-Alpha",
     "faction": "kraxen",
@@ -4599,6 +4767,174 @@
       "NW": [
         5,
         2
+      ]
+    }
+  },
+  {
+    "id": "K25",
+    "name": "Acid-Spire Strider",
+    "faction": "kraxen",
+    "role": "Boss Strider",
+    "layer": "ground",
+    "twoLayer": true,
+    "source": "rig-baked",
+    "cellW": 38,
+    "cellH": 44,
+    "cols": 12,
+    "sheet": "K25-8way.png",
+    "hullSheet": "K25-hull.png",
+    "turretSheet": "K25-turret.png",
+    "shadowSheet": "K25-shadow.png",
+    "muzzleRel8": {
+      "N": [
+        0,
+        -24
+      ],
+      "NE": [
+        6,
+        -21
+      ],
+      "E": [
+        8,
+        -17
+      ],
+      "SE": [
+        5,
+        -14
+      ],
+      "S": [
+        0,
+        -12
+      ],
+      "SW": [
+        -6,
+        -14
+      ],
+      "W": [
+        -8,
+        -17
+      ],
+      "NW": [
+        -6,
+        -21
+      ]
+    },
+    "muzzleCell8": {
+      "N": [
+        19,
+        13
+      ],
+      "NE": [
+        25,
+        16
+      ],
+      "E": [
+        27,
+        20
+      ],
+      "SE": [
+        24,
+        23
+      ],
+      "S": [
+        19,
+        25
+      ],
+      "SW": [
+        13,
+        23
+      ],
+      "W": [
+        11,
+        20
+      ],
+      "NW": [
+        13,
+        16
+      ]
+    }
+  },
+  {
+    "id": "K26",
+    "name": "Brood-Mother Impaler",
+    "faction": "kraxen",
+    "role": "Boss Siege Crab",
+    "layer": "ground",
+    "twoLayer": true,
+    "source": "rig-baked",
+    "cellW": 38,
+    "cellH": 34,
+    "cols": 12,
+    "sheet": "K26-8way.png",
+    "hullSheet": "K26-hull.png",
+    "turretSheet": "K26-turret.png",
+    "shadowSheet": "K26-shadow.png",
+    "muzzleRel8": {
+      "N": [
+        0,
+        -16
+      ],
+      "NE": [
+        5,
+        -14
+      ],
+      "E": [
+        9,
+        -10
+      ],
+      "SE": [
+        6,
+        -6
+      ],
+      "S": [
+        0,
+        -5
+      ],
+      "SW": [
+        -6,
+        -6
+      ],
+      "W": [
+        -8,
+        -10
+      ],
+      "NW": [
+        -6,
+        -14
+      ]
+    },
+    "muzzleCell8": {
+      "N": [
+        19,
+        11
+      ],
+      "NE": [
+        24,
+        13
+      ],
+      "E": [
+        28,
+        17
+      ],
+      "SE": [
+        25,
+        21
+      ],
+      "S": [
+        19,
+        22
+      ],
+      "SW": [
+        13,
+        21
+      ],
+      "W": [
+        11,
+        17
+      ],
+      "NW": [
+        13,
+        13
       ]
     }
   },
@@ -6902,6 +7238,174 @@
     }
   },
   {
+    "id": "S25",
+    "name": "Zenith Tripod",
+    "faction": "solaris",
+    "role": "Boss Strider",
+    "layer": "ground",
+    "twoLayer": true,
+    "source": "rig-baked",
+    "cellW": 36,
+    "cellH": 44,
+    "cols": 12,
+    "sheet": "S25-8way.png",
+    "hullSheet": "S25-hull.png",
+    "turretSheet": "S25-turret.png",
+    "shadowSheet": "S25-shadow.png",
+    "muzzleRel8": {
+      "N": [
+        0,
+        -26
+      ],
+      "NE": [
+        4,
+        -26
+      ],
+      "E": [
+        7,
+        -22
+      ],
+      "SE": [
+        5,
+        -18
+      ],
+      "S": [
+        0,
+        -17
+      ],
+      "SW": [
+        -5,
+        -18
+      ],
+      "W": [
+        -7,
+        -22
+      ],
+      "NW": [
+        -5,
+        -25
+      ]
+    },
+    "muzzleCell8": {
+      "N": [
+        18,
+        11
+      ],
+      "NE": [
+        22,
+        11
+      ],
+      "E": [
+        25,
+        15
+      ],
+      "SE": [
+        23,
+        19
+      ],
+      "S": [
+        18,
+        20
+      ],
+      "SW": [
+        13,
+        19
+      ],
+      "W": [
+        11,
+        15
+      ],
+      "NW": [
+        13,
+        12
+      ]
+    }
+  },
+  {
+    "id": "S26",
+    "name": "Astrolabe Monolith-Walker",
+    "faction": "solaris",
+    "role": "Boss Orrery Titan",
+    "layer": "ground",
+    "twoLayer": true,
+    "source": "rig-baked",
+    "cellW": 40,
+    "cellH": 40,
+    "cols": 12,
+    "sheet": "S26-8way.png",
+    "hullSheet": "S26-hull.png",
+    "turretSheet": "S26-turret.png",
+    "shadowSheet": "S26-shadow.png",
+    "muzzleRel8": {
+      "N": [
+        0,
+        -24
+      ],
+      "NE": [
+        5,
+        -23
+      ],
+      "E": [
+        5,
+        -20
+      ],
+      "SE": [
+        3,
+        -18
+      ],
+      "S": [
+        0,
+        -17
+      ],
+      "SW": [
+        -3,
+        -18
+      ],
+      "W": [
+        -5,
+        -20
+      ],
+      "NW": [
+        -5,
+        -23
+      ]
+    },
+    "muzzleCell8": {
+      "N": [
+        20,
+        9
+      ],
+      "NE": [
+        25,
+        10
+      ],
+      "E": [
+        25,
+        13
+      ],
+      "SE": [
+        23,
+        15
+      ],
+      "S": [
+        20,
+        16
+      ],
+      "SW": [
+        17,
+        15
+      ],
+      "W": [
+        15,
+        13
+      ],
+      "NW": [
+        15,
+        10
+      ]
+    }
+  },
+  {
     "id": "E01",
     "name": "Thrall Husk",
     "faction": "eldritch",
@@ -7552,6 +8056,174 @@
       "NW": [
         7,
         5
+      ]
+    }
+  },
+  {
+    "id": "E09",
+    "name": "Ossuary Stilter",
+    "faction": "eldritch",
+    "role": "Boss Strider",
+    "layer": "ground",
+    "twoLayer": true,
+    "source": "rig-baked",
+    "cellW": 36,
+    "cellH": 42,
+    "cols": 12,
+    "sheet": "E09-8way.png",
+    "hullSheet": "E09-hull.png",
+    "turretSheet": "E09-turret.png",
+    "shadowSheet": "E09-shadow.png",
+    "muzzleRel8": {
+      "N": [
+        0,
+        -25
+      ],
+      "NE": [
+        6,
+        -23
+      ],
+      "E": [
+        8,
+        -19
+      ],
+      "SE": [
+        5,
+        -15
+      ],
+      "S": [
+        0,
+        -14
+      ],
+      "SW": [
+        -6,
+        -15
+      ],
+      "W": [
+        -8,
+        -19
+      ],
+      "NW": [
+        -6,
+        -23
+      ]
+    },
+    "muzzleCell8": {
+      "N": [
+        18,
+        10
+      ],
+      "NE": [
+        24,
+        12
+      ],
+      "E": [
+        26,
+        16
+      ],
+      "SE": [
+        23,
+        20
+      ],
+      "S": [
+        18,
+        21
+      ],
+      "SW": [
+        12,
+        20
+      ],
+      "W": [
+        10,
+        16
+      ],
+      "NW": [
+        12,
+        12
+      ]
+    }
+  },
+  {
+    "id": "E10",
+    "name": "Abyssal Dredge-Mother",
+    "faction": "eldritch",
+    "role": "Boss Siege Crawler",
+    "layer": "ground",
+    "twoLayer": true,
+    "source": "rig-baked",
+    "cellW": 40,
+    "cellH": 36,
+    "cols": 12,
+    "sheet": "E10-8way.png",
+    "hullSheet": "E10-hull.png",
+    "turretSheet": "E10-turret.png",
+    "shadowSheet": "E10-shadow.png",
+    "muzzleRel8": {
+      "N": [
+        0,
+        -22
+      ],
+      "NE": [
+        6,
+        -19
+      ],
+      "E": [
+        8,
+        -15
+      ],
+      "SE": [
+        6,
+        -11
+      ],
+      "S": [
+        0,
+        -9
+      ],
+      "SW": [
+        -6,
+        -11
+      ],
+      "W": [
+        -8,
+        -15
+      ],
+      "NW": [
+        -6,
+        -19
+      ]
+    },
+    "muzzleCell8": {
+      "N": [
+        20,
+        7
+      ],
+      "NE": [
+        26,
+        10
+      ],
+      "E": [
+        28,
+        14
+      ],
+      "SE": [
+        26,
+        18
+      ],
+      "S": [
+        20,
+        20
+      ],
+      "SW": [
+        14,
+        18
+      ],
+      "W": [
+        12,
+        14
+      ],
+      "NW": [
+        14,
+        10
       ]
     }
   },

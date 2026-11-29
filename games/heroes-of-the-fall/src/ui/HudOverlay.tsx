@@ -5,6 +5,7 @@ import { FOG_EXPLORED, FOG_VISIBLE } from '../sim/fogOfWar'
 import { resolveMissionQuests } from '../sim/quests'
 import { MAP_TILES_H, MAP_TILES_W, WORLD_H, WORLD_W, type GeneratedSector } from '../sim/sectorGen'
 import {
+  COLOSSAL_BOSS_META,
   getHeroProximityInfo,
   getSpecialStratagems,
   isPassiveSlotOccupied,
@@ -21,6 +22,8 @@ import {
   PASSIVE_MODS,
   SIM_TICK_RATE,
   STRATAGEM_BY_ID,
+  STRATAGEM_DOCTRINE_BY_ID,
+  STRATAGEM_DOCTRINES,
   type HeroChassisId,
   type HeroFactionId,
   type PassiveModId,
@@ -837,6 +840,39 @@ export function HudOverlay({
                     <p className="md-hero-perk">
                       <b>{activePassive.name}</b> · {activePassive.summary}
                     </p>
+
+                    <span className="md-label">Stratagem armory (by faction)</span>
+                    <div className="md-doctrine-list">
+                      {STRATAGEM_DOCTRINES.map((doc) => (
+                        <div
+                          key={doc.id}
+                          className="md-doctrine-group"
+                          style={{ '--doc-accent': doc.accent } as React.CSSProperties}
+                        >
+                          <div className="md-doctrine-head">
+                            <FactionIcon id={doc.id} size={11} />
+                            <span className="md-doctrine-name">{doc.label}</span>
+                            <span className="md-doctrine-tech">{doc.techTag}</span>
+                          </div>
+                          <div className="md-doctrine-chips">
+                            {doc.stratagemIds.map((sid) => {
+                              const sdef = STRATAGEM_BY_ID[sid]
+                              const inDeck = activeHero.defaultDeck.includes(sid)
+                              return (
+                                <span
+                                  key={sid}
+                                  className={`md-doctrine-chip ${inDeck ? 'equipped' : ''} ${sdef.mapBonusOnly ? 'special' : ''}`}
+                                  title={`${doc.label} · ${sdef.name}: ${sdef.summary}`}
+                                >
+                                  <StratagemIcon id={sid} size={11} />
+                                  <span>{sdef.shortName}</span>
+                                </span>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </>
                 )
               })()}
@@ -949,8 +985,41 @@ export function HudOverlay({
         </div>
       </header>
 
-      {/* ---------------- Middle Layer: Mission Orders, Alerts, Tutorial, Return & Squad Modals ---------------- */}
+      {/* ---------------- Middle Layer: Mission Orders, Apex Boss Bar, Alerts, Tutorial, Return & Squad Modals ---------------- */}
       <div className="hud-mid">
+        {/* Colossal Apex Boss Walker Threat Bar (shows live HP + Siege Armor / Weakpoint state!) */}
+        {!ended && !activeTerminal && (() => {
+          const bosses = state.units.filter(
+            (u) => u.hp > 0 && u.isColossal && (u.kind === 'E09' || u.kind === 'E10'),
+          )
+          if (bosses.length === 0) return null
+          return (
+            <div className="apex-boss-stack" role="status" aria-label="Colossal Boss Threat">
+              {bosses.map((boss) => {
+                const meta = COLOSSAL_BOSS_META[boss.kind as 'E09' | 'E10']
+                const hpPct = Math.max(0, Math.min(100, (boss.hp / Math.max(1, boss.maxHp)) * 100))
+                return (
+                  <div key={boss.id} className={`apex-boss-bar ${boss.bossArmorBroken ? 'cracked' : ''}`}>
+                    <div className="apex-boss-top">
+                      <span className="apex-boss-badge">APEX</span>
+                      <span className="apex-boss-name">{meta.name}</span>
+                      <span className="apex-boss-state">
+                        {boss.bossArmorBroken ? `${meta.weakpoint} CRACKED` : `SIEGE ARMOR · FLANK UNDER`}
+                      </span>
+                      <span className="apex-boss-hp tnum">
+                        {boss.hp}/{boss.maxHp}
+                      </span>
+                    </div>
+                    <div className="apex-boss-track">
+                      <div className="apex-boss-fill" style={{ width: `${hpPct}%` }} />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )
+        })()}
+
         {/* Compact Helldivers Mission Orders Tracker: tucked during Boot Camp drills 0-3, revealed & spotlighted at graduation */}
         {!ended && !activeTerminal && !resumePrompt && !squadModalOpen && (tutorialStep === null || tutorialStep >= 4) && (
           <aside
@@ -1343,6 +1412,10 @@ export function HudOverlay({
               role="status"
             >
               <StratagemIcon id={focusDef.id} size={13} className="card-tip-icon" />
+              <span className="card-tip-faction" title={`${STRATAGEM_DOCTRINE_BY_ID[focusDef.faction].label} — ${STRATAGEM_DOCTRINE_BY_ID[focusDef.faction].techTag}`}>
+                <FactionIcon id={focusDef.faction} size={10} />
+                {STRATAGEM_DOCTRINE_BY_ID[focusDef.faction].label}
+              </span>
               <span className="card-tip-name">{focusDef.name}</span>
               <span className="card-tip-code" title="Directional Stratagem dial code (Arrow Keys / WASD)">
                 {focusDef.dialCode.map((dir, i) => (

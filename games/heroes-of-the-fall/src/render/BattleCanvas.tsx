@@ -22,6 +22,8 @@ import {
   drawPixelReticle,
   useSpriteBatch,
 } from '../spriteCache'
+import { playStratagemCastSfx, playStratagemImpactSfx } from '../audio'
+import { drawJuicyStratagemBeacon, drawPixelLightning, StratagemVfxSystem } from './stratagemVfx'
 import { bakeSectorTerrain } from './terrainBaker'
 
 export type DesktopCursorAction = 'default' | 'move' | 'attack' | 'ability' | 'terminal' | 'invalid'
@@ -93,7 +95,7 @@ export function collectBattleAssetRefs(
   const neededUnits = [
     ...HERO_CHASSIS.map((h) => h.spriteId),
     'V02', 'V04', 'V12', 'V16', 'V17', 'S12', 'S16',
-    'E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08',
+    'E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08', 'E09', 'E10',
     'K01', 'K04', 'K05', 'K10', 'K14', 'K17', 'K19', 'K20',
   ]
   for (const uid of neededUnits) {
@@ -129,6 +131,8 @@ const ELDRITCH_FALLBACK: Readonly<Record<string, string>> = {
   E06: 'K19',
   E07: 'K14',
   E08: 'K17',
+  E09: 'K25',
+  E10: 'K26',
 }
 
 const BUILDING_FALLBACK: Readonly<Record<string, string>> = {
@@ -212,6 +216,7 @@ export function BattleCanvas({
   const localCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const bakedTerrainRef = useRef<HTMLCanvasElement | null>(null)
   const fxRef = useRef<RenderFx[]>([])
+  const stratVfxRef = useRef<StratagemVfxSystem>(new StratagemVfxSystem())
   const pingsRef = useRef<Array<{ x: number; y: number; age: number }>>([])
   const lastEventFrameRef = useRef<number>(-1)
   const unitPoseRef = useRef<
@@ -341,6 +346,7 @@ export function BattleCanvas({
       const simAdvanced = st.frame !== lastEventFrameRef.current
       if (st.frame < lastEventFrameRef.current) {
         fxRef.current = []
+        stratVfxRef.current.clear()
         pingsRef.current = []
         unitPoseRef.current.clear()
         lastEventFrameRef.current = -1
@@ -386,11 +392,19 @@ export function BattleCanvas({
         }
       }
 
-      // Ingest new sim events for explosions, screen shake, and floating callouts
+      // Ingest new sim events for explosions, juicy Stratagem VFX, screen shake, audio & floating callouts
+      const stratVfx = stratVfxRef.current
       if (st.frame !== lastEventFrameRef.current) {
         lastEventFrameRef.current = st.frame
         for (const ev of st.events) {
-          if (ev.kind === 'nova-blast') {
+          if (ev.kind === 'stratagem-cast' && ev.stratagemId) {
+            stratVfx.spawnThrownOrb(ev.fromX ?? ev.x, ev.fromY ?? ev.y, ev.x, ev.y, ev.stratagemId)
+            playStratagemCastSfx(ev.stratagemId)
+          } else if (ev.stratagemId) {
+            const shakeAmt = stratVfx.spawnImpact(ev.stratagemId, ev.x, ev.y, ev.radius ?? 32)
+            cam.shake = Math.max(cam.shake, shakeAmt)
+            playStratagemImpactSfx(ev.stratagemId)
+          } else if (ev.kind === 'nova-blast') {
             cam.shake = Math.max(cam.shake, 9)
             fxRef.current.push({ kind: 'nova', x: ev.x, y: ev.y, radius: ev.radius ?? 46, age: 0, duration: 0.72 })
           } else if (ev.kind === 'rail-beam') {
@@ -410,7 +424,10 @@ export function BattleCanvas({
         }
       }
 
-      // Update render-only FX & pings
+      // Update render-only FX, juicy Stratagem particles & pings
+      stratVfx.update(dt, (s) => {
+        cam.shake = Math.max(cam.shake, s)
+      })
       for (const f of fxRef.current) f.age += dt
       fxRef.current = fxRef.current.filter((f) => f.age < f.duration)
       for (const p of pingsRef.current) p.age += dt
@@ -827,14 +844,49 @@ export function BattleCanvas({
           }
         }
 
-        // EMP Stun static shimmer or Recon Mark target diamond
+        // Solaris Tesla Arc Spire: pulsing gold/cyan plasma crown orb + crackling idle micro-arcs + high-voltage lethal ring!
+        if (u.kind === 'tesla') {
+          const arcPulse = (Math.floor(now / 110) % 2) === 0
+          const crownY = dy + 2
+          // Gold-rimmed cyan lethal danger perimeter
+          drawPixelCircle(ctx, ux, uy, 38, arcPulse ? 'rgba(255, 210, 76, 0.58)' : 'rgba(77, 248, 255, 0.45)', {
+            dashOn: 4,
+            dashOff: 4,
+            phase: Math.floor(now / 100),
+          })
+          // Pulsing plasma orb crowning the spire
+          drawPixelDitherDisc(ctx, ux, crownY, arcPulse ? 6 : 5, 'rgba(77, 248, 255, 0.55)', 2, 1)
+          ctx.fillStyle = '#ffd24c'
+          ctx.fillRect(Math.round(ux - 3), Math.round(crownY - 2), 6, 4)
+          ctx.fillStyle = '#4df8ff'
+          ctx.fillRect(Math.round(ux - 2), Math.round(crownY - 2), 4, 4)
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(Math.round(ux - 1), Math.round(crownY - 1), 2, 2)
+          // Crackling idle static arcs snapping around the coil!
+          const idleSeed = u.id * 37 + Math.floor(now / 85)
+          const ang1 = ((idleSeed % 12) / 12) * Math.PI * 2
+          drawPixelLightning(
+            ctx,
+            ux,
+            crownY,
+            ux + Math.cos(ang1) * 14,
+            uy + Math.sin(ang1) * 10,
+            arcPulse ? '#4df8ff' : '#ffd24c',
+            idleSeed,
+            { width: 1, jitter: 6, segments: 4 },
+          )
+        }
+
+        // EMP Stun static shimmer or Solaris Recon Mark target diamond
         if (u.empStunTicks > 0) {
-          ctx.strokeStyle = '#5eeeff'
+          ctx.strokeStyle = '#4df8ff'
           ctx.strokeRect(dx + 1, dy + 1, drawW - 2, drawH - 2)
         }
         if (u.markedTicks > 0) {
-          ctx.fillStyle = '#a8ff60'
-          ctx.fillRect(Math.round(ux - 1), dy - 4, 2, 2)
+          ctx.fillStyle = '#ffd24c'
+          ctx.fillRect(Math.round(ux - 2), dy - 5, 4, 2)
+          ctx.fillStyle = '#4df8ff'
+          ctx.fillRect(Math.round(ux - 1), dy - 6, 2, 4)
         }
 
         // Harvester cargo glow + crisp HP bar
@@ -863,13 +915,44 @@ export function BattleCanvas({
           drawPixelTag(ctx, ux, dy - 7, `BREACH ${(castTicks / 30).toFixed(1)}s!`, '#ff9ab8', '#ff4d88', 'rgba(48, 6, 20, 0.94)')
         }
 
+        // Colossal Boss Walker special ability telegraphs & cracked-weakpoint sparks!
+        if (u.isColossal) {
+          if ((u.bossWindupTicks ?? 0) > 0) {
+            const wt = u.bossWindupTicks ?? 0
+            if (u.kind === 'E09') {
+              // Expanding purple cathedral bell-toll ring!
+              const bellR = Math.max(12, Math.round((1 - wt / 36) * 96))
+              drawPixelCircle(ctx, ux, uy, bellR, '#d07cff', {
+                pixelSize: 2,
+                dashOn: 5,
+                dashOff: 3,
+                phase: Math.floor(now / 70),
+              })
+              drawPixelTag(ctx, ux, dy - 10, `BELL TOLL ${(wt / 30).toFixed(1)}s!`, '#f2b8ff', '#c85cff', 'rgba(34, 8, 48, 0.94)')
+            } else if (u.kind === 'E10') {
+              // Pulsing dorsal Rift Portal spawn charge!
+              const pr = 8 + Math.round((1 - wt / 30) * 14)
+              drawPixelDitherDisc(ctx, ux, dy + 10, pr, 'rgba(200, 92, 255, 0.55)', 2, 1)
+              drawPixelCircle(ctx, ux, dy + 10, pr, '#5cf2ff', { pixelSize: 2 })
+              drawPixelTag(ctx, ux, dy - 10, `RIFT SPAWN ${(wt / 30).toFixed(1)}s!`, '#a8f8ff', '#c85cff', 'rgba(24, 8, 44, 0.94)')
+            }
+          }
+          if (u.bossArmorBroken) {
+            // Crackling exposed weakpoint sparks so players know light/medium weapons shred it now!
+            const sp = Math.floor(now / 90 + u.id) % 4
+            ctx.fillStyle = sp % 2 === 0 ? '#ffd24c' : '#4df8ff'
+            ctx.fillRect(Math.round(ux - 3 + sp), Math.round(dy + drawH * 0.45), 3, 3)
+          }
+        }
+
         // HP bar for Heroes, Harvesters, damaged units, and bosses
-        if (u.kind === 'hero' || u.kind === 'harvester' || u.hp < u.maxHp || u.twoLayer) {
-          const bw = u.kind === 'hero' ? 16 : u.kind === 'harvester' ? 16 : u.twoLayer ? 18 : 10
+        if (u.kind === 'hero' || u.kind === 'harvester' || u.hp < u.maxHp || u.twoLayer || u.isColossal) {
+          const bw = u.isColossal ? 34 : u.kind === 'hero' ? 16 : u.kind === 'harvester' ? 16 : u.twoLayer ? 18 : 10
+          const bh = u.isColossal ? 3 : 2
           const bx = Math.round(ux - bw / 2)
-          const by = dy - 3
+          const by = dy - (u.isColossal ? 5 : 3)
           ctx.fillStyle = '#090c14'
-          ctx.fillRect(bx, by, bw, 2)
+          ctx.fillRect(bx - (u.isColossal ? 1 : 0), by - (u.isColossal ? 1 : 0), bw + (u.isColossal ? 2 : 0), bh + (u.isColossal ? 2 : 0))
           ctx.fillStyle =
             u.team === 'ally'
               ? u.kind === 'hero'
@@ -877,13 +960,39 @@ export function BattleCanvas({
                 : u.kind === 'harvester'
                   ? '#ffd24c'
                   : '#4fe085'
-              : '#ff5588'
-          ctx.fillRect(bx, by, Math.max(1, Math.round((bw * u.hp) / u.maxHp)), 2)
+              : u.isColossal
+                ? u.bossArmorBroken
+                  ? '#ff9642'
+                  : '#ff3b6b'
+                : '#ff5588'
+          ctx.fillRect(bx, by, Math.max(1, Math.round((bw * u.hp) / u.maxHp)), bh)
         }
       }
 
+      // Split pass-under rendering for Colossal Boss Walkers:
+      // Ground shadow & pass-under weakpoint ring draw UNDER regular infantry; towering walker chassis draws ABOVE infantry!
       for (const u of st.units) {
-        queue.push({ y: u.yFx / 256 + (u.isAir ? 400 : 0), draw: () => drawUnit(u) })
+        const uy = u.yFx / 256
+        if (u.isColossal) {
+          const ux = u.xFx / 256
+          queue.push({
+            y: uy - 500,
+            draw: () => {
+              drawPixelDitherDisc(ctx, ux, uy + 2, 20, 'rgba(8, 6, 18, 0.52)', 2, 1)
+              drawPixelCircle(
+                ctx,
+                ux,
+                uy + 1,
+                24,
+                u.bossArmorBroken ? 'rgba(255, 210, 76, 0.55)' : 'rgba(255, 68, 120, 0.45)',
+                { dashOn: 4, dashOff: 4, phase: Math.floor(now / 120) },
+              )
+            },
+          })
+          queue.push({ y: uy + 260, draw: () => drawUnit(u) })
+        } else {
+          queue.push({ y: uy + (u.isAir ? 400 : 0), draw: () => drawUnit(u) })
+        }
       }
       queue.sort((a, b) => a.y - b.y)
       for (const item of queue) item.draw()
@@ -892,9 +1001,28 @@ export function BattleCanvas({
       for (const p of st.projectiles) {
         const px = p.xFx / 256
         const py = p.yFx / 256
-        if (p.kind === 'tesla-arc' || p.kind === 'void-lance' || p.kind === 'beam') {
-          drawPixelLine(ctx, px, py, p.txFx / 256, p.tyFx / 256, p.color, p.kind === 'void-lance' ? 2 : 1)
-          drawPixelLine(ctx, px, py, p.txFx / 256, p.tyFx / 256, '#ffffff', 1)
+        const tx = p.txFx / 256
+        const ty = p.tyFx / 256
+        if (p.kind === 'tesla-arc') {
+          // Jagged forked Solaris high-voltage chain lightning + impact spark flash!
+          const seed = p.id * 97 + Math.floor(now / 45)
+          drawPixelLightning(ctx, px, py - 4, tx, ty - 2, '#4df8ff', seed, {
+            width: 3,
+            jitter: 11,
+            segments: 6,
+            fork: true,
+          })
+          drawPixelLightning(ctx, px, py - 4, tx, ty - 2, '#ffd24c', seed + 31, {
+            width: 1,
+            jitter: 8,
+            segments: 5,
+          })
+          drawPixelDitherDisc(ctx, tx, ty - 2, 6, 'rgba(77, 248, 255, 0.72)', 2, 1)
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(Math.round(tx - 2), Math.round(ty - 4), 4, 4)
+        } else if (p.kind === 'void-lance' || p.kind === 'beam') {
+          drawPixelLine(ctx, px, py, tx, ty, p.color, p.kind === 'void-lance' ? 2 : 1)
+          drawPixelLine(ctx, px, py, tx, ty, '#ffffff', 1)
         } else {
           // Smoke/energy contrail behind warhead
           const tailX = px - (p.vxFx / 256) * 0.7
@@ -905,49 +1033,13 @@ export function BattleCanvas({
         }
       }
 
-      // 6. Active Orbital Stratagem Beacons & Sky-to-Ground Calldown Lasers!
+      // 6. Active Solaris Recon Flares & Rift Breach Portals
       const marchPhase = Math.floor(now / 120)
-      for (const b of st.beacons) {
-        const def = STRATAGEM_BY_ID[b.stratagemId]
-        const pct = 1 - b.ticksLeft / Math.max(1, b.totalTicks)
-        const isDanger = def.friendlyFire === 'lethal'
-        const ringCol = isDanger ? '#ff4d5a' : def.accentColor
-        const showBlastRadius = isDanger || b.stratagemId === 'emp-dome'
-        const displayRadius = showBlastRadius ? b.radiusPx : Math.min(b.radiusPx, 12)
-
-        // Crisp pixel-art drop/blast ring (compact drop zone for utility pods, full blast radius for ordnance)
-        drawPixelCircle(ctx, b.x, b.y, displayRadius, ringCol, {
-          dashOn: isDanger ? 4 : 3,
-          dashOff: 3,
-          phase: marchPhase,
-          shadowColor: 'rgba(6, 8, 14, 0.72)',
-        })
-
-        // Shrinking pixel-dithered orbital impact shadow
-        const dropShadowR = Math.max(2, Math.round((1 - pct) * 14))
-        drawPixelDitherDisc(
-          ctx,
-          b.x,
-          b.y,
-          dropShadowR,
-          isDanger ? 'rgba(255, 65, 80, 0.42)' : 'rgba(90, 230, 255, 0.35)',
-          2,
-        )
-
-        // Vertical orbital laser beam piercing into sky
-        ctx.fillStyle = ringCol
-        ctx.fillRect(b.x - 1, b.y - 240, 2, 240)
-        ctx.fillStyle = '#ffffff'
-        ctx.fillRect(b.x, b.y - 240, 1, 240)
-
-        // Compact pixel countdown tag
-        drawBeaconPill(ctx, b.x, b.y - 6, b.ticksLeft, isDanger ? beaconTag(def.shortName) : null)
-      }
-
-      // Active Recon Flare subtle pixel pulse
       for (const fl of st.flares) {
         const pulseR = 7 + (Math.floor(now / 180) % 4)
-        drawPixelCircle(ctx, fl.x, fl.y, pulseR, 'rgba(168, 255, 96, 0.45)', { dashOn: 2, dashOff: 2 })
+        drawPixelCircle(ctx, fl.x, fl.y, pulseR, 'rgba(255, 210, 76, 0.65)', { dashOn: 2, dashOff: 2 })
+        ctx.fillStyle = '#4df8ff'
+        ctx.fillRect(Math.round(fl.x - 1), Math.round(fl.y - 1), 2, 2)
       }
 
       // Active Escalated-Combat Rift Breach Portals (pulsing pixel-art vortex!)
@@ -1007,7 +1099,13 @@ export function BattleCanvas({
         )
       }
 
-      // 8. Explosive VFX & Floating Callouts (always crisp on top of Fog edge)
+      // 8. Juicy Inbound Stratagem Beacons, Aircraft, Falling Hellpods & Signature Impact VFX!
+      for (const b of st.beacons) {
+        drawJuicyStratagemBeacon(ctx, b, now, marchPhase, drawPixelTag)
+      }
+      stratVfx.drawWorld(ctx, m2, now)
+
+      // Ambient Explosive VFX & Floating Callouts (always crisp on top of Fog edge)
       for (const f of fxRef.current) {
         const t = f.age / f.duration
         if (f.kind === 'nova') {
@@ -1366,6 +1464,7 @@ export function BattleCanvas({
       }
 
       ctx.restore()
+      stratVfx.drawScreenFlash(ctx, canvas.width, canvas.height)
       raf = requestAnimationFrame(render)
     }
 

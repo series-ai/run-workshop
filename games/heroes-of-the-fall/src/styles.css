@@ -205,6 +205,98 @@ svg {
   pointer-events: none;
 }
 
+.apex-boss-stack {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: min(360px, calc(100vw - 24px));
+  z-index: 20;
+  pointer-events: none;
+}
+
+.apex-boss-bar {
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: rgba(14, 7, 22, 0.88);
+  border: 1px solid rgba(255, 59, 107, 0.65);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55), 0 0 18px rgba(255, 59, 107, 0.2);
+  backdrop-filter: blur(8px);
+}
+
+.apex-boss-bar.cracked {
+  border-color: rgba(255, 198, 76, 0.85);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55), 0 0 18px rgba(255, 198, 76, 0.25);
+}
+
+.apex-boss-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 9.5px;
+}
+
+.apex-boss-badge {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #ff3b6b;
+  color: #fff;
+  font-weight: 900;
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+}
+
+.apex-boss-bar.cracked .apex-boss-badge {
+  background: #ff9642;
+  color: #140a08;
+}
+
+.apex-boss-name {
+  font-weight: 900;
+  color: #fff;
+  letter-spacing: 0.04em;
+}
+
+.apex-boss-state {
+  margin-left: auto;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ff9ab8;
+}
+
+.apex-boss-bar.cracked .apex-boss-state {
+  color: #ffd24c;
+}
+
+.apex-boss-hp {
+  font-size: 9px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.apex-boss-track {
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.apex-boss-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #ff2e63, #ff6b98);
+  transition: width 120ms linear;
+}
+
+.apex-boss-bar.cracked .apex-boss-fill {
+  background: linear-gradient(90deg, #ff7b24, #ffd24c);
+}
+
 /* ---------------------------------------------------------------------
    Floating minimal top HUD: translucent pills, no full-width strip.
    The battlefield shows edge to edge behind them.
@@ -706,6 +798,77 @@ svg {
 
 .md-hero-perk b {
   color: #fff;
+}
+
+.md-doctrine-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.md-doctrine-group {
+  padding: 5px 6px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid color-mix(in srgb, var(--doc-accent, #4db8ff) 28%, transparent);
+}
+
+.md-doctrine-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 4px;
+  color: var(--doc-accent, #4db8ff);
+}
+
+.md-doctrine-name {
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.md-doctrine-tech {
+  margin-left: auto;
+  font-size: 8.5px;
+  color: var(--text-dim);
+}
+
+.md-doctrine-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.md-doctrine-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 5px;
+  border-radius: 5px;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--text-dim);
+  background: rgba(8, 12, 22, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.md-doctrine-chip svg {
+  color: var(--doc-accent, #4db8ff);
+  flex-shrink: 0;
+}
+
+.md-doctrine-chip.equipped {
+  color: #fff;
+  border-color: color-mix(in srgb, var(--doc-accent, #4db8ff) 70%, transparent);
+  background: color-mix(in srgb, var(--doc-accent, #4db8ff) 16%, rgba(8, 12, 22, 0.72));
+}
+
+.md-doctrine-chip.special {
+  border-style: dashed;
 }
 
 .md-hero-kit {
@@ -2263,6 +2426,21 @@ svg {
 
 .card-tip-icon {
   color: var(--card-accent);
+}
+
+.card-tip-faction {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--card-accent);
+  background: color-mix(in srgb, var(--card-accent) 16%, rgba(8, 12, 22, 0.8));
+  border: 1px solid color-mix(in srgb, var(--card-accent) 42%, transparent);
 }
 
 .card-tip-name {

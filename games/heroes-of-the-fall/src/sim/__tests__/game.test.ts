@@ -27,6 +27,7 @@ import {
   PASSIVE_MODS,
   RECON_FLARE_RANGE_BONUS_PX,
   STRATAGEM_BY_ID,
+  STRATAGEM_DOCTRINES,
   STRATAGEMS,
 } from '../stratagems'
 
@@ -587,5 +588,71 @@ describe('Heroes of the Fall — Zero-Mana Helldivers Stratagems, Harvesters, SE
     )
     expect(stAllowed.beacons.length).toBe(1)
     expect(stAllowed.seats[0]!.wingCharges['cluster-airburst']).toBe(chargesBefore - 1)
+  })
+
+  it('clusters all 12 Stratagems by faction doctrine and runs Colossal Boss Walkers (pass-under, carapace crack & collapse)', () => {
+    // 1. All 12 Stratagems map cleanly 4/4/4 across Vanguard, Frontier, Solaris with matching faction color
+    const docIds = STRATAGEM_DOCTRINES.flatMap((d) => d.stratagemIds)
+    expect(docIds.length).toBe(STRATAGEMS.length)
+    for (const doc of STRATAGEM_DOCTRINES) {
+      expect(doc.stratagemIds.length).toBe(4)
+      for (const sid of doc.stratagemIds) {
+        expect(STRATAGEM_BY_ID[sid].faction).toBe(doc.id)
+        expect(STRATAGEM_BY_ID[sid].accentColor).toBe(doc.accent)
+      }
+    }
+
+    // 2. Purging a Monolith provokes a Colossal Boss Walker (E09 or E10)
+    const sector = generateSectorMap('temperate', 17, MOCK_OBJECTS)
+    let st = createInitialGameState(sector, 'marshal', 0)
+    const mono = st.structures.find((s) => s.kind === 'monolith' && !s.destroyed)!
+    st = {
+      ...st,
+      structures: st.structures.map((s) => (s.id === mono.id ? { ...s, hp: 0 } : s)),
+    }
+    st = stepHeroesFall(st, [EMPTY_INPUT], sector)
+    const boss = st.units.find((u) => u.isColossal && (u.kind === 'E09' || u.kind === 'E10'))
+    expect(boss).toBeDefined()
+    expect(boss!.armor).toBe('siege')
+    expect(boss!.bossArmorBroken).toBe(false)
+
+    // 3. Orbital Railcannon locks onto the Colossal Boss, cracks its Siege carapace to medium, and deals bonus damage
+    const bx = boss!.xFx >> 8
+    const by = boss!.yFx >> 8
+    const heroIdx = st.units.findIndex((u) => u.id === st.seats[0]!.heroUnitId)
+    st = {
+      ...st,
+      units: st.units.map((u, idx) =>
+        idx === heroIdx ? { ...u, xFx: Math.max(24, bx - 40) * 256, yFx: by * 256, hp: 600, maxHp: 600 } : u,
+      ),
+      beacons: [
+        {
+          id: 99999,
+          seatIndex: 0,
+          stratagemId: 'railcannon',
+          x: bx,
+          y: by,
+          ticksLeft: 1,
+          totalTicks: 45,
+          radiusPx: 26,
+        },
+      ],
+    }
+    const hpBefore = boss!.hp
+    st = stepHeroesFall(st, [EMPTY_INPUT], sector)
+    const crackedBoss = st.units.find((u) => u.id === boss!.id)!
+    expect(crackedBoss.hp).toBeLessThan(hpBefore - 500)
+    expect(crackedBoss.bossArmorBroken).toBe(true)
+    expect(crackedBoss.armor).toBe('medium')
+
+    // 4. Killing the Colossal Boss triggers lethal collapse & awards +50 salvage
+    const salvageBefore = st.salvage
+    st = {
+      ...st,
+      units: st.units.map((u) => (u.id === boss!.id ? { ...u, hp: 0 } : u)),
+    }
+    st = stepHeroesFall(st, [EMPTY_INPUT], sector)
+    expect(st.salvage).toBeGreaterThanOrEqual(salvageBefore + 50)
+    expect(st.events.some((e) => e.text?.includes('COLOSSAL DOWN'))).toBe(true)
   })
 })

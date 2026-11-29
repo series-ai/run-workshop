@@ -28,6 +28,7 @@ import {
   hexToU32,
   type PixelSurface,
 } from './pixel.ts';
+import { BOSS_RIGS } from './roster-bosses.ts';
 import { KRAXEN_RIGS } from './roster-kraxen.ts';
 import { ELDRITCH_RIGS } from './roster-eldritch.ts';
 import { HERO_RIGS } from './roster-heroes.ts';
@@ -264,8 +265,8 @@ function main(): void {
     });
   }
 
-  // 2. Bake all articulated 3D micro-pixel rigs across Vanguard, Kraxen, Solaris, Eldritch, and the 5 Faction Heroes
-  const allRigs: readonly UnitRigSpec[] = [...VANGUARD_RIGS, ...KRAXEN_RIGS, ...SOLARIS_RIGS, ...ELDRITCH_RIGS, ...HERO_RIGS];
+  // 2. Bake all articulated 3D micro-pixel rigs across Vanguard, Kraxen, Solaris, Eldritch, 25 Heroes, and 8 Colossal Boss Walkers
+  const allRigs: readonly UnitRigSpec[] = [...VANGUARD_RIGS, ...KRAXEN_RIGS, ...SOLARIS_RIGS, ...ELDRITCH_RIGS, ...HERO_RIGS, ...BOSS_RIGS];
   for (const spec of allRigs) {
     rigById.set(spec.id, spec);
     const baked = bakeRigUnit(spec, 'default');
@@ -343,7 +344,8 @@ function main(): void {
   };
 
   for (const f of ['vanguard', 'kraxen', 'solaris', 'eldritch'] as const) {
-    const fEntries = manifest.filter((m) => m.faction === f);
+    const bossIds = new Set(BOSS_RIGS.map((r) => r.id));
+    const fEntries = manifest.filter((m) => m.faction === f && !bossIds.has(m.id));
     const cellW = 58;
     const cellH = 46;
     const pad = 2;
@@ -468,8 +470,45 @@ function main(): void {
     writeFileSync(resolve(OUT_DIR, 'proof-8way-heroes.png'), encodePNG(proof));
   }
 
-  // 4. Render dedicated 2-Layer Independent Turret Rotation Proof (12 rows x 8 turret headings on fixed SE hull!)
-  const twoLayerIds = manifest.filter(unit => unit.twoLayer).map(unit => unit.id);
+  // 3c. Dedicated 8-Boss Colossal Walker proof sheet (8 bosses x 8 headings idle at 2x zoom!)
+  {
+    const bossEntries = BOSS_RIGS.map((r) => manifest.find((m) => m.id === r.id)!);
+    const cellW = 92;
+    const cellH = 92;
+    const pad = 2;
+    const labelW = 46;
+    const proof = createSurface(
+      labelW + 8 * cellW + 9 * pad,
+      bossEntries.length * cellH + (bossEntries.length + 1) * pad,
+      hexToU32('#0d1018'),
+    );
+    for (let r = 0; r < bossEntries.length; r++) {
+      const ent = bossEntries[r]!;
+      const info = sheetsById.get(ent.id)!;
+      const [cA, cB, badgeCol] = bgMap[ent.faction];
+      const cy = pad + r * (cellH + pad);
+      fillRect(proof, pad, cy, labelW - pad, cellH, hexToU32('#141925'));
+      drawBadgeText(proof, ent.id, pad + 5, cy + Math.floor((cellH - 10) / 2), 2, badgeCol);
+      for (let d = 0; d < 8; d++) {
+        const cx = labelW + pad + d * (cellW + pad);
+        for (let py = 0; py < cellH; py += 8) {
+          for (let px = 0; px < cellW; px += 8) {
+            fillRect(proof, cx + px, cy + py, Math.min(8, cellW - px), Math.min(8, cellH - py), (((px >> 3) + (py >> 3)) & 1) ? cB : cA);
+          }
+        }
+        const frame = cropCell(info.sheet, 0, d, info.cellW, info.cellH);
+        const ox = cx + Math.floor((cellW - frame.width * 2) / 2);
+        const oy = cy + Math.floor((cellH - frame.height * 2) / 2);
+        drawEllipse(proof, cx + Math.floor(cellW / 2), oy + frame.height * 2 - 6, Math.max(14, Math.floor(frame.width * 0.65)), 6, SHADOW_GROUND);
+        blitScaled(proof, frame, ox, oy, 2);
+      }
+    }
+    writeFileSync(resolve(OUT_DIR, 'proof-8way-bosses.png'), encodePNG(proof));
+  }
+
+  // 4. Render dedicated 2-Layer Independent Turret Rotation Proof (fixed SE hull x 8 turret headings!)
+  const bossIdSet = new Set(BOSS_RIGS.map((r) => r.id));
+  const twoLayerIds = manifest.filter((unit) => unit.twoLayer && !bossIdSet.has(unit.id)).map((unit) => unit.id);
   {
     const cellW = 72;
     const cellH = 66;
