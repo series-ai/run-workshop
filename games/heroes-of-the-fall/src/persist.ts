@@ -615,10 +615,11 @@ export function recordMissionOutcome(
       if (cur === undefined || elapsedSec < cur) nextBest[k] = elapsedSec
     }
     if (extra?.settledByServerRoom) {
-      // Poll briefly for server settlement quorum/soloPolicy to commit into Simulation state
+      // Poll briefly for server settlement quorum/soloPolicy to commit into Simulation state.
+      // Trust the authoritative server snapshot verbatim once reachable (never fabricate phantom local payouts if voided).
       let refreshed: CareerStats | null = null
-      for (let attempt = 0; attempt < 4; attempt++) {
-        if (attempt > 0) await new Promise((r) => setTimeout(r, 250))
+      for (let attempt = 0; attempt < 6; attempt++) {
+        if (attempt > 0) await new Promise((r) => setTimeout(r, 300))
         refreshed = await readServerCareerStats(nextBest)
         if (!refreshed) break
         const progressed =
@@ -630,21 +631,7 @@ export function recordMissionOutcome(
         if (progressed) break
       }
       if (refreshed) {
-        const progressed =
-          refreshed.marks > prev.marks ||
-          refreshed.shards > prev.shards ||
-          refreshed.totalKills > prev.totalKills ||
-          refreshed.missionsCompleted > prev.missionsCompleted
-        const resolvedCareer: CareerStats = progressed
-          ? { ...refreshed, bestSecBySeed: nextBest }
-          : {
-              ...refreshed,
-              missionsCompleted: refreshed.missionsCompleted + (victory ? 1 : 0),
-              totalKills: refreshed.totalKills + kills,
-              marks: refreshed.marks + payout.marksEarned,
-              shards: refreshed.shards + payout.shardsEarned,
-              bestSecBySeed: nextBest,
-            }
+        const resolvedCareer: CareerStats = { ...refreshed, bestSecBySeed: nextBest }
         await writeStore(CAREER_KEY, JSON.stringify(resolvedCareer))
         return { career: resolvedCareer, payout }
       }
