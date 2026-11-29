@@ -175,14 +175,18 @@ def torso_work_polo():
     return part
 ```
 
-- **TorsoBox split**: Trunk is `rows 20..27` (`spine_02`), yoke is `rows 28..29` (`spine_03`). Keep
-  pockets/badges strictly inside `<= 27` or `>= 28`. Keep `open_neck=True` unless wearing a 4-sided
-  `core.low_collar(..., turtleneck=True)`.
+- **TorsoBox split & hip/belt clearance**: Trunk is `rows 20..27` (`spine_02`), yoke is `rows 28..29`
+  (`spine_03`). Keep pockets/badges strictly inside `<= 27` or `>= 28`. Keep `open_neck=True` unless wearing
+  a 4-sided `core.low_collar(..., turtleneck=True)`. Never place proud `OUTER_FRONT` (`z = 2`) belts, pouches,
+  aprons, coat lapels, or holsters on `BELT_Y = 19` or below — start all proud front waist gear at `TORSO_Y[0] = 20`
+  (`y = 1.00 m`) or higher so forward-swinging thighs (`THIGH_Y = 11..18`) never clip through them during `Walk_Loop` or `Jog_Fwd_Loop`.
 - **Sleeves & shoulder caps**: Use flush `2 × 2` sleeves (`ARM_UPPER_X` starting at `4`, `ARM_Y`, `ARM_Z`)
   with `core.round_shoulder_cap()` (`PAD_GARMENT` for tees, `PAD_GARMENT_OUTER` for jackets/coveralls/tunics).
   Reserve `SLEEVE_Y / SLEEVE_Z / SLEEVE_LATTICE` (`3 × 3`) strictly for armored forearm gauntlets.
 - **Gloves**: `core.claw_hands(part, palm=..., fingers=..., cuff=...)` and include `core.TAG_HANDS` in `covers`.
-- **Legs & boots**: `core.trouser_hips()` + `3 × 3` thighs (`PAD_JOINT`) + `TROUSER_CALF_X` (`3 × 2`) +
+- **Legs & boots**: `core.trouser_hips()` + `3 × 3` thighs (`PAD_JOINT`, always chamfering the hidden top-front
+  overlap row `grid.clear(tx0, THIGH_Y[1], THIGH_FRONT, tx1, THIGH_Y[1], THIGH_FRONT)` so thighs never poke
+  through the `BELT_Y` belt during forward walk/jog strides) + `TROUSER_CALF_X` (`3 × 2`) +
   `core.shoes(..., wide=True)` (or `CALF_X` + `wide=False` for shorts). Stop calf at `CALF_Y[0] = 2`. Use
   `leather` (not `metal`) for dark boot soles.
 
@@ -192,8 +196,11 @@ def torso_work_polo():
 
 ### Handle weapons & tools (`grip_style = 'handle'`, default)
 
-Origin `(0, 0, 0)` sits in the C-claw grip channel; `+Y` is the shaft, `+Z` is forward, `+X` is toward
-the palm for `hand_r`. Enforce `minX >= -0.032 m` (`hand_r`) or `maxX <= +0.032 m` (`hand_l`).
+Origin `(0, 0, 0)` sits in the C-claw grip channel; `+Y` is the shaft (or front-to-back carry handle bar),
+`+Z` is forward on upright weapons or **straight down** on hanging cases/bags/medkits/jerrycans carried at
+the side in `hand_l` (place the carry handle at `z = 0` along `Y`, leave a `z = 1..2` finger opening, and
+hang the case body along `+Z` from `z >= 3`), and `+X` is toward the palm for `hand_r`. Enforce
+`minX >= -0.032 m` (`hand_r`) or `maxX <= +0.032 m` (`hand_l`).
 
 ```python
 def held_mallet():

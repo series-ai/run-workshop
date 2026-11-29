@@ -799,12 +799,15 @@ def head_keen_scout():
 
 
 def head_core_runner():
-    """Give the Runner a tapered chin and a shallow nose."""
+    """Give the Runner a tapered chin and a 2.5 cm half-voxel nose."""
     part = vk.VoxelPart('head_core_runner', covers=(TAG_HEAD,))
     grid = head_base(part)
     paint_face(grid, ('wLw', 'EwE', 'CnC', 'wmw', 'sLs'), ('...',) * FACE_ROWS, {
         **FACE_TONES, 'E': vox('leather', -0.35, mottle=False),
     })
+    # Subtle 2.5 cm proud nose on the half-voxel sculpt lattice (matches 5 x 5 cm nose cell, half the standard depth).
+    nose = hat_seg(part, (-1, 0), (HAT_NOSE_Y, HAT_NOSE_Y + 1), (6, 6), pad=0.0)
+    nose.fill(-1, HAT_NOSE_Y, 6, 0, HAT_NOSE_Y + 1, 6, NOSE)
     for side in (-1, 1):
         grid.clear(side, HEAD_JAW_Y, HEAD_FACE_Z, side, HEAD_JAW_Y, HEAD_FACE_Z)
     return part
@@ -1131,6 +1134,7 @@ def legs_core_shorts():
     hem = THIGH_Y[1] - 4                                           # The shorts end above the knee
     thigh = seg(part, 'thigh_l', THIGH_X, THIGH_Y, THIGH_Z, pad=PAD_JOINT)
     thigh.fill(tx0, hem, THIGH_BACK, tx1, THIGH_Y[1], THIGH_FRONT, cloth)
+    thigh.clear(tx0, THIGH_Y[1], THIGH_FRONT, tx1, THIGH_Y[1], THIGH_FRONT)
     thigh.fill(tx1, hem + 1, THIGH_BACK + 1, tx1, THIGH_Y[1], THIGH_FRONT - 1, vox('trim', 0.25))   # Side stripe
     thigh.fill(tx0, hem, THIGH_BACK, tx1, hem, THIGH_FRONT, vox('secondary', -0.25))                # Hem band
     add_twin(part, thigh)

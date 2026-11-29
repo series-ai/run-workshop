@@ -447,7 +447,7 @@
       "nodeName": "torso_apoc_scavenger_coat",
       "slot": "torso",
       "label": "Scavenger Field Coat",
-      "triangles": 358,
+      "triangles": 344,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -457,16 +457,16 @@
         "pelvis": {
           "type": "capsule",
           "a": [
-            -0.08942,
+            -0.08945,
             0.15378,
             0.03234
           ],
           "b": [
-            0.08942,
+            0.08945,
             0.15378,
             0.03234
           ],
-          "radius": 0.12585
+          "radius": 0.12581
         },
         "spine_01": {
           "type": "capsule",
@@ -562,7 +562,7 @@
       "nodeName": "torso_apoc_medic_jacket",
       "slot": "torso",
       "label": "Quarantine Medic Parka",
-      "triangles": 452,
+      "triangles": 444,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -572,16 +572,16 @@
         "pelvis": {
           "type": "capsule",
           "a": [
-            -0.10411,
-            0.16002,
-            0.05654
+            -0.09629,
+            0.18326,
+            0.05055
           ],
           "b": [
-            0.10411,
-            0.16002,
-            0.05654
+            0.09629,
+            0.18326,
+            0.05055
           ],
-          "radius": 0.10425
+          "radius": 0.11575
         },
         "spine_01": {
           "type": "capsule",
@@ -848,7 +848,7 @@
       "nodeName": "torso_apoc_raider_armor",
       "slot": "torso",
       "label": "Scrap Raider Armor",
-      "triangles": 198,
+      "triangles": 194,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -858,16 +858,16 @@
         "pelvis": {
           "type": "capsule",
           "a": [
-            -0.10093,
-            0.16002,
-            0.05654
+            -0.09629,
+            0.18326,
+            0.05055
           ],
           "b": [
-            0.10093,
-            0.16002,
-            0.05654
+            0.09629,
+            0.18326,
+            0.05055
           ],
-          "radius": 0.10892
+          "radius": 0.11575
         },
         "spine_01": {
           "type": "capsule",
@@ -1193,7 +1193,7 @@
       "nodeName": "torso_apoc_infected_rags",
       "slot": "torso",
       "label": "Tattered Infected Jacket",
-      "triangles": 174,
+      "triangles": 170,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -1203,16 +1203,16 @@
         "pelvis": {
           "type": "capsule",
           "a": [
-            -0.10411,
-            0.16002,
-            0.05654
+            -0.09629,
+            0.18326,
+            0.05055
           ],
           "b": [
-            0.10411,
-            0.16002,
-            0.05654
+            0.09629,
+            0.18326,
+            0.05055
           ],
-          "radius": 0.10425
+          "radius": 0.11575
         },
         "spine_01": {
           "type": "capsule",
@@ -1367,7 +1367,7 @@
       "nodeName": "torso_apoc_infected_bloater",
       "slot": "torso",
       "label": "Acid Bloater Husk",
-      "triangles": 296,
+      "triangles": 304,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -1377,30 +1377,30 @@
         "pelvis": {
           "type": "capsule",
           "a": [
-            -0.07434,
+            -0.07436,
             0.16002,
             0.05654
           ],
           "b": [
-            0.07434,
+            0.07436,
             0.16002,
             0.05654
           ],
-          "radius": 0.14803
+          "radius": 0.148
         },
         "spine_01": {
           "type": "capsule",
           "a": [
-            -0.10193,
-            0.0554,
-            -0.02513
+            -0.07044,
+            0.06153,
+            0.0245
           ],
           "b": [
-            0.10193,
-            0.0554,
-            -0.02513
+            0.07044,
+            0.06153,
+            0.0245
           ],
-          "radius": 0.09614
+          "radius": 0.14243
         },
         "spine_03": {
           "type": "capsule",
@@ -1541,7 +1541,7 @@
       "nodeName": "legs_apoc_cargo_boots",
       "slot": "legs",
       "label": "Survivor Cargo & Boots",
-      "triangles": 274,
+      "triangles": 280,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -1656,7 +1656,7 @@
       "nodeName": "legs_apoc_hazmat_boots",
       "slot": "legs",
       "label": "Hazmat Trousers & Boots",
-      "triangles": 260,
+      "triangles": 272,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -1771,7 +1771,7 @@
       "nodeName": "legs_apoc_raider_greaves",
       "slot": "legs",
       "label": "Scrap Raider Greaves",
-      "triangles": 248,
+      "triangles": 256,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -1886,7 +1886,7 @@
       "nodeName": "legs_apoc_tactical_pants",
       "slot": "legs",
       "label": "Tactical Knee-Pad Pants",
-      "triangles": 282,
+      "triangles": 296,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -2001,7 +2001,7 @@
       "nodeName": "legs_apoc_tattered_jeans",
       "slot": "legs",
       "label": "Tattered Jeans & Sneakers",
-      "triangles": 220,
+      "triangles": 230,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -2116,7 +2116,7 @@
       "nodeName": "legs_apoc_infected_trousers",
       "slot": "legs",
       "label": "Grimy Infected Trousers",
-      "triangles": 220,
+      "triangles": 230,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -2702,7 +2702,7 @@
       "label": "Quarantine Trauma Kit",
       "hand": "hand_l",
       "gripStyle": "handle",
-      "triangles": 148
+      "triangles": 158
     },
     {
       "id": "held_apoc_molotov",
@@ -2746,7 +2746,7 @@
       "label": "Steel Fuel Can",
       "hand": "hand_l",
       "gripStyle": "handle",
-      "triangles": 214
+      "triangles": 230
     }
   ],
   "props": [

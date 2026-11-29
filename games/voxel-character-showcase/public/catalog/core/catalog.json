@@ -1020,7 +1020,7 @@
       "nodeName": "head_core_runner",
       "slot": "head",
       "label": "Runner Head",
-      "triangles": 140,
+      "triangles": 152,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -1031,15 +1031,15 @@
           "type": "capsule",
           "a": [
             0,
-            -0.02743,
-            0.02598
+            -0.02146,
+            0.03829
           ],
           "b": [
             0,
-            0.08621,
-            0.02228
+            0.08106,
+            0.03496
           ],
-          "radius": 0.1175
+          "radius": 0.1271
         }
       }
     },
@@ -1411,7 +1411,7 @@
       "nodeName": "legs_core_shorts",
       "slot": "legs",
       "label": "Core Shorts",
-      "triangles": 296,
+      "triangles": 308,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,

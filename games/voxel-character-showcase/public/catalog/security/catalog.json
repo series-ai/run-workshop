@@ -13,7 +13,7 @@
       "nodeName": "torso_sec_guard_shirt",
       "slot": "torso",
       "label": "Guard Shirt & Utility Belt",
-      "triangles": 326,
+      "triangles": 336,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -23,16 +23,16 @@
         "pelvis": {
           "type": "capsule",
           "a": [
-            -0.08466,
-            0.13059,
-            0.03832
+            -0.0951,
+            0.15378,
+            0.03234
           ],
           "b": [
-            0.08466,
-            0.13059,
-            0.03832
+            0.0951,
+            0.15378,
+            0.03234
           ],
-          "radius": 0.13286
+          "radius": 0.1175
         },
         "spine_01": {
           "type": "capsule",
@@ -100,7 +100,7 @@
       "nodeName": "legs_sec_kneepad_cargo",
       "slot": "legs",
       "label": "Knee-Pad Cargo Pants",
-      "triangles": 308,
+      "triangles": 324,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,

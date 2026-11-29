@@ -114,7 +114,7 @@
       "nodeName": "legs_heist_holster_jeans",
       "slot": "legs",
       "label": "Holster Jeans",
-      "triangles": 300,
+      "triangles": 312,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -344,7 +344,7 @@
       "nodeName": "legs_heist_denim_sneakers",
       "slot": "legs",
       "label": "Denim and Sneakers",
-      "triangles": 270,
+      "triangles": 278,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -574,7 +574,7 @@
       "nodeName": "legs_heist_tactical_strap",
       "slot": "legs",
       "label": "Tactical Strap Trousers",
-      "triangles": 280,
+      "triangles": 294,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -804,7 +804,7 @@
       "nodeName": "legs_heist_cargo_shorts",
       "slot": "legs",
       "label": "Cargo Shorts",
-      "triangles": 320,
+      "triangles": 336,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
