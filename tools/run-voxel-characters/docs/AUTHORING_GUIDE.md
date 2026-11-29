@@ -25,10 +25,13 @@ Python recipes, lattice constants, shader pitfalls, and validation rules for LLM
    deep (`HEAD_Z = (-1, 2)`) gives `2` cheek columns ahead of `z = 0` ears and a `2`-voxel chin overhang.
 5. **Head envelope (`5 × 7` hair, snug `20–25 cm` headwear).** Hair adds `1` voxel (`5 cm`) per side
    (`>= 65%` chest width). Snug `0.025 m` hats hug at `20–25 cm` wide (`<= 0.36 m` tall).
-6. **Sturdy neck, limbs, and flush shoes.** Neck `2 × 5 × 2` (`half_x=True`, regular `NECK_Z = (-1, 0)`)
-   drops `1` block into the `open_neck=True` chest socket. Bare arms `2 × 2` with `round_shoulder_cap()`;
-   thighs `3 × 3`; bare calves `2 × 2` (`half_x=True`) or trouser calves `3 × 2`; shoes flush at calf
-   back (`FOOT_Z = (-1, 1)` + `TOE_Z = (2, 2)`), `wide=True` under trousers/boots.
+6. **Sturdy neck, tapered forearms/hands, and flush shoes.** Neck `2 × 5 × 2` (`half_x=True`, regular `NECK_Z = (-1, 0)`)
+   drops `1` block into the `open_neck=True` chest socket. Bare upper arms `2 × 2` with `round_shoulder_cap()`;
+   bare forearms taper to `7.5 × 7.5 cm` on the `0.025 m` half-voxel lattice (`FOREARM_HALF_*`) and humanoid
+   hands/gloves use `claw_hands()` on `HAND_HALF_*` (`12.5 × 10.0 × 7.5 cm` + `2.5 cm` thumb; pass `chunky=True`
+   only for bipedal monsters); thighs `3 × 3`; bare calves `2 × 2` (`half_x=True`) or trouser calves `3 × 2`;
+   shoes flush at calf back (`FOOT_Z = (-1, 1)` + `TOE_Z = (2, 2)`), `wide=True` under trousers/boots.
+   Never scale humanoid vertices off the `0.025 m` sculpt lattice.
 7. **Flush eyes, warm skin tones, `mottle=False` sharp details.** Keep eyes flush (`.`) on `z = 2` (no
    carved `-` pits). Mouths use skin shade `m` (never `detail` red). Set `mottle=False` on eyes, lenses,
    lips, badges, heraldry, tusks, keypads, and LEDs.
@@ -38,8 +41,13 @@ Python recipes, lattice constants, shader pitfalls, and validation rules for LLM
    or yoke (`>= 28`). Step collars (`row 30`), outer vests (`z = ±2`), pouches, and knee pads by `1` voxel.
 10. **Dark-albedo floor & material region rules.** `primary`, `secondary`, and `leather` must have WCAG
     relative luminance `>= 0.03` (`#333333` or lighter). **Never use `metal` on dark boot soles** (use `leather`).
-11. **Budgets & rig checks.** Composed avatar `<= 2,200` tris (`body <= 1,100`, `head <= 280`, `hair <= 220`,
-    `torso <= 700`, `legs <= 520`, `headwear <= 360`, `back <= 320`, `held <= 400`, `prop <= 650`).
+11. **Budgets, locomotion clearance, and vehicle drivability.** Composed avatar `<= 2,200` tris (`body <= 1,100`,
+    `head <= 280`, `hair <= 220`, `torso <= 700`, `legs <= 520`, `headwear <= 360`, `back <= 320`, `held <= 400`,
+    `prop <= 650`). Long held weapons (`+Y` shaft) must clear chins/beards and hats across `Jog_Fwd_Loop` and
+    `Sprint_Loop` (`animationAudit.test.ts`). Animated vehicles must use round chamfered wheels (`v.wheel()` at
+    `WHEEL_CELL`), centered spin pivots, carved wheel wells in both `chassis` and `trim` with zero spin/steer
+    collisions, grounded tires with chassis clearance, and independently parented animated sub-parts (aircraft
+    `gear_*_wheel_spin` under `gear_*_hinge`, turret `barrel_pitch` under `turret_yaw`), enforced by `vehicleAudit.test.ts`.
 12. **Visual proof + Squint Test.** Run `verify-visual.mjs` and check every asset at thumbnail/squint scale.
 
 ---

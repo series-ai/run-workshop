@@ -3,6 +3,9 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   AnimationClip,
+  AnimationMixer,
+  Euler,
+  Matrix4,
   Quaternion,
   QuaternionKeyframeTrack,
   Vector3,
@@ -11,6 +14,7 @@ import {
 } from 'three'
 import { type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { packCatalogSchema, type CharacterPreset, type PackCatalog } from '../contracts/catalog'
+import { UAL1_RIG } from '../contracts/rig'
 import { auditRigClips, loadPresetForAudit } from './animationAudit'
 import { META_DIR, STAGE_DIR } from './paths'
 
@@ -283,5 +287,68 @@ describe.skipIf(!HAS_BUILT_MANIFEST)('geometry-accurate animation audit engine',
     const sit = byName.get('Sitting_Idle_Loop')!
     expect(sit.errors).toBeGreaterThan(0)
     expect(sit.findings.some((f) => f.kind === 'self_collision' && f.severity === 'error')).toBe(true)
+  })
+
+  it('keeps long held weapons clear of chin, beard, and head across Jog_Fwd_Loop and Sprint_Loop', async () => {
+    const packs = loadBuiltPacks()
+    const archmage = findPreset(packs, 'fantasy_arcane_mage')
+    const loaded = await loadPresetForAudit(archmage, packs, STAGE_DIR, cache)
+
+    const boneByName = new Map<string, Bone>()
+    loaded.root.traverse((obj) => {
+      if ((obj as Bone).isBone) boneByName.set(obj.name, obj as Bone)
+    })
+    const handR = boneByName.get('hand_r')!
+    const head = boneByName.get('Head')!
+
+    const socket = UAL1_RIG.heldSockets.hand_r
+    const socketMat = new Matrix4().compose(
+      new Vector3(...socket.palmOffset),
+      new Quaternion().setFromEuler(new Euler(...socket.rotationEuler, 'XYZ')),
+      new Vector3(1, 1, 1),
+    )
+
+    const mixer = new AnimationMixer(loaded.root)
+    const chinOffset = new Vector3(0, -0.08, 0.16)
+    const headOffset = new Vector3(0, 0.05, 0.05)
+    const worldMat = new Matrix4()
+    const weaponPt = new Vector3()
+    const chinPt = new Vector3()
+    const headPt = new Vector3()
+
+    for (const clipName of ['Jog_Fwd_Loop', 'Sprint_Loop'] as const) {
+      const clip = loaded.clips.find((c) => c.name === clipName)
+      expect(clip, `Missing clip ${clipName}`).toBeDefined()
+
+      const action = mixer.clipAction(clip!)
+      action.reset().play()
+
+      let minChinDist = Infinity
+      let minHeadDist = Infinity
+      const steps = Math.max(12, Math.ceil(clip!.duration * 24))
+
+      for (let step = 0; step <= steps; step++) {
+        mixer.setTime((clip!.duration * step) / steps)
+        loaded.root.updateMatrixWorld(true)
+
+        worldMat.copy(handR.matrixWorld).multiply(socketMat)
+        chinPt.copy(chinOffset).applyMatrix4(head.matrixWorld)
+        headPt.copy(headOffset).applyMatrix4(head.matrixWorld)
+
+        // Sample along a 1.34 m long staff/spear shaft (+Y in held-socket space).
+        for (let s = 0.15; s <= 1.35; s += 0.05) {
+          weaponPt.set(0, s, 0).applyMatrix4(worldMat)
+          const dChin = weaponPt.distanceTo(chinPt)
+          const dHead = weaponPt.distanceTo(headPt)
+          if (dChin < minChinDist) minChinDist = dChin
+          if (dHead < minHeadDist) minHeadDist = dHead
+        }
+      }
+      action.stop()
+
+      expect(minChinDist, `${clipName} staff-to-chin clearance`).toBeGreaterThanOrEqual(0.22)
+      expect(minHeadDist, `${clipName} staff-to-head clearance`).toBeGreaterThanOrEqual(0.26)
+    }
+    mixer.uncacheRoot(loaded.root)
   })
 })

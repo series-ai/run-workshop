@@ -1368,10 +1368,8 @@ def adjust_locomotion_arm_carry(builder):
                 new_quats.append(q_cur)
                 out_arr[k] = (q_cur.x, q_cur.y, q_cur.z, q_cur.w)
             new_output = builder._accessor(out_arr, 'VEC4')
-            new_smp = dict(smp, output=new_output)
-            clip['samplers'].append(new_smp)
-            clip['channels'][ch_idx]['sampler'] = len(clip['samplers']) - 1
-            rot_tracks[node_idx] = (ch_idx, new_smp, times, new_quats)
+            smp['output'] = new_output
+            rot_tracks[node_idx] = (ch_idx, smp, times, new_quats)
 
 
 def main():
