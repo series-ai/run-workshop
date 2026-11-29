@@ -31,6 +31,12 @@ import { useLevelVoxels } from '../scenes/useLevelVoxels'
 import { useLevelWater } from '../scenes/useLevelWater'
 import { KitVehicle } from './KitVehicle'
 
+const EXPANSION_STOP_LABELS = new Set([
+  'Fortified outpost yard',
+  'Modular corner shelter',
+  'Highway roadblock',
+])
+
 const PACK_LABELS = {
   core: 'Core',
   heist: 'Heist',
@@ -416,7 +422,26 @@ export function LevelKitsTab({ bundle, index }: { bundle: PolyCatalogBundle; ind
             <select value={viewIndex} onChange={(event) => setViewIndex(Number(event.target.value))}>
               <option value={0}>Overview</option>
               <option value={1}>Approach</option>
-              {stops.map((stop, index) => <option key={index} value={index + 2}>{stop.label}</option>)}
+              {pack === 'apocalypse' && stops.some((s) => EXPANSION_STOP_LABELS.has(s.label)) ? (
+                <>
+                  <optgroup label="Last Light district">
+                    {stops.map((stop, index) =>
+                      !EXPANSION_STOP_LABELS.has(stop.label) ? (
+                        <option key={index} value={index + 2}>{stop.label}</option>
+                      ) : null,
+                    )}
+                  </optgroup>
+                  <optgroup label="Last Light expansion">
+                    {stops.map((stop, index) =>
+                      EXPANSION_STOP_LABELS.has(stop.label) ? (
+                        <option key={index} value={index + 2}>{stop.label}</option>
+                      ) : null,
+                    )}
+                  </optgroup>
+                </>
+              ) : (
+                stops.map((stop, index) => <option key={index} value={index + 2}>{stop.label}</option>)
+              )}
             </select>
           </label>
         )}

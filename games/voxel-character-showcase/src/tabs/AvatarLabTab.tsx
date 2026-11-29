@@ -182,8 +182,8 @@ export function AvatarLabTab({ catalogs, index }: { catalogs: PackCatalog[]; ind
   const [holdPhase, setHoldPhase] = useState<number | null>(null)
   const [jsonDraft, setJsonDraft] = useState('')
   const [jsonDirty, setJsonDirty] = useState(false)
-  const [jsonFeedback, setJsonFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
-  const [copiedFlash, setCopiedFlash] = useState(false)
+  const [jsonFeedback, setJsonFeedback] = useState<{ kind: 'ok' | 'warn' | 'err'; text: string } | null>(null)
+  const [copiedFlash, setCopiedFlash] = useState<'hud' | 'card' | null>(null)
   const [presetPackFilter, setPresetPackFilter] = useState<string>('all')
   const jsonCardRef = useRef<HTMLDivElement | null>(null)
   const jsonAreaRef = useRef<HTMLTextAreaElement | null>(null)
@@ -210,23 +210,33 @@ export function AvatarLabTab({ catalogs, index }: { catalogs: PackCatalog[]; ind
     }, 60)
   }
 
-  const copyConfigJson = async () => {
-    const text = jsonDirty ? jsonDraft : liveConfigJson
+  const copyConfigJson = async (source: 'live' | 'draft') => {
+    const text = source === 'draft' && jsonDirty ? jsonDraft : liveConfigJson
     const copied = await copyTextToClipboard(text)
     if (copied) {
-      setCopiedFlash(true)
-      setJsonFeedback({ kind: 'ok', text: 'Copied avatar JSON to clipboard.' })
-      window.setTimeout(() => setCopiedFlash(false), 1800)
+      setCopiedFlash(source === 'live' ? 'hud' : 'card')
+      setJsonFeedback({
+        kind: 'ok',
+        text: source === 'draft' && jsonDirty ? 'Copied draft JSON to clipboard.' : 'Copied live avatar JSON to clipboard.',
+      })
+      window.setTimeout(() => setCopiedFlash(null), 1800)
     } else {
+      if (source === 'live' && jsonDirty) {
+        setJsonDraft(liveConfigJson)
+        setJsonDirty(false)
+      }
       revealJsonEditor()
       setJsonFeedback({ kind: 'ok', text: 'Selected JSON below — press Cmd/Ctrl+C to copy.' })
     }
   }
 
-  const downloadConfigJson = () => {
-    const text = jsonDirty ? jsonDraft : liveConfigJson
+  const downloadConfigJson = (source: 'live' | 'draft') => {
+    const text = source === 'draft' && jsonDirty ? jsonDraft : liveConfigJson
     downloadAvatarConfigJson(text, activePresetId ?? selection.body ?? selection.rigId)
-    setJsonFeedback({ kind: 'ok', text: 'Downloaded avatar JSON file.' })
+    setJsonFeedback({
+      kind: 'ok',
+      text: source === 'draft' && jsonDirty ? 'Downloaded draft JSON file.' : 'Downloaded live avatar JSON file.',
+    })
   }
 
   const applyConfigJson = () => {
@@ -240,7 +250,14 @@ export function AvatarLabTab({ catalogs, index }: { catalogs: PackCatalog[]; ind
     setActivePresetId(parsed.presetId)
     setHoldPhase(parsed.holdPhase)
     setJsonDirty(false)
-    setJsonFeedback({ kind: 'ok', text: 'Applied avatar JSON.' })
+    if (parsed.warnings.length > 0) {
+      setJsonFeedback({
+        kind: 'warn',
+        text: `Applied avatar JSON with pin notice: ${parsed.warnings.join(' ')}`,
+      })
+    } else {
+      setJsonFeedback({ kind: 'ok', text: 'Applied avatar JSON.' })
+    }
   }
 
   const resolved = useMemo(() => resolveVisibleParts(selection, index), [selection, index])
@@ -612,11 +629,14 @@ export function AvatarLabTab({ catalogs, index }: { catalogs: PackCatalog[]; ind
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <h3 className="section-title">Avatar Config JSON</h3>
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-              <button className={`pill-btn ${copiedFlash ? 'active' : ''}`} onClick={() => void copyConfigJson()}>
-                {copiedFlash ? 'Copied!' : 'Copy JSON'}
+              <button
+                className={`pill-btn ${copiedFlash === 'card' ? 'active' : ''}`}
+                onClick={() => void copyConfigJson('draft')}
+              >
+                {copiedFlash === 'card' ? 'Copied!' : jsonDirty ? 'Copy Draft' : 'Copy JSON'}
               </button>
-              <button className="pill-btn" onClick={downloadConfigJson}>
-                Download
+              <button className="pill-btn" onClick={() => downloadConfigJson('draft')}>
+                {jsonDirty ? 'Download Draft' : 'Download'}
               </button>
               <button className="pill-btn active" onClick={applyConfigJson}>
                 Apply JSON
@@ -665,7 +685,12 @@ export function AvatarLabTab({ catalogs, index }: { catalogs: PackCatalog[]; ind
               style={{
                 marginTop: 4,
                 fontSize: 11,
-                color: jsonFeedback.kind === 'err' ? '#ff8a8a' : '#8ce0a8',
+                color:
+                  jsonFeedback.kind === 'err'
+                    ? '#ff8a8a'
+                    : jsonFeedback.kind === 'warn'
+                      ? '#f5c46b'
+                      : '#8ce0a8',
               }}
             >
               {jsonFeedback.text}
@@ -722,10 +747,18 @@ export function AvatarLabTab({ catalogs, index }: { catalogs: PackCatalog[]; ind
             <button className="pill-btn" onClick={revealJsonEditor}>
               Edit JSON
             </button>
-            <button className={`pill-btn ${copiedFlash ? 'active' : ''}`} onClick={() => void copyConfigJson()}>
-              {copiedFlash ? 'Copied!' : 'Copy JSON'}
+            <button
+              className={`pill-btn ${copiedFlash === 'hud' ? 'active' : ''}`}
+              title="Copy the currently visible avatar as run-cubix-avatar/v1 JSON"
+              onClick={() => void copyConfigJson('live')}
+            >
+              {copiedFlash === 'hud' ? 'Copied!' : 'Copy JSON'}
             </button>
-            <button className="pill-btn" onClick={downloadConfigJson}>
+            <button
+              className="pill-btn"
+              title="Download the currently visible avatar as .cubix-avatar.json"
+              onClick={() => downloadConfigJson('live')}
+            >
               Download JSON
             </button>
           </div>

@@ -69,6 +69,14 @@ const FANTASY_PROP_SLOTS: readonly (readonly [number, number, number])[] = [
   [0.0, -0.15, 0.15],
 ]
 
+/** Flank the perimeter of the 14-character apocalypse pad so back-row silhouettes stay clear down the center. */
+const APOCALYPSE_PROP_SLOTS: readonly (readonly [number, number, number])[] = [
+  [-3.25, -2.85, 0.24],
+  [3.25, -2.85, -0.24],
+  [-3.45, 2.95, 0.32],
+  [3.45, 2.95, -0.32],
+]
+
 /** Explicit 4-tier non-overlapping placement for all 15 creature presets (winged/giant back -> mid -> low front). */
 const CREATURE_AVATAR_SLOT_BY_ID: Readonly<Record<string, readonly [number, number, number]>> = {
   creature_ember_dragon: [-2.35, -2.55, 0.55],
@@ -143,13 +151,13 @@ function Diorama({
     const sorted = catalog.props
       .slice()
       .sort((a, b) => reach(b) - reach(a))
-    const slots = isLargeCast ? FANTASY_PROP_SLOTS : PROP_SLOTS
+    const slots = context === 'apocalypse' ? APOCALYPSE_PROP_SLOTS : isLargeCast ? FANTASY_PROP_SLOTS : PROP_SLOTS
     const list = isCreatures ? sorted : sorted.slice(0, slots.length)
     return list.map((prop, i) => {
       const [px, pz, turn] = (isCreatures ? CREATURE_PROP_SLOT_BY_ID[prop.id] : undefined) ?? slots[i % slots.length]!
       return { prop, px, pz, turn }
     })
-  }, [catalog, isCreatures, isLargeCast])
+  }, [catalog, context, isCreatures, isLargeCast])
 
   // One material for all props of the context: one program, one palette.
   const propMaterial = useMemo(() => createPolyMaterial(PROP_PALETTES[context]), [context])

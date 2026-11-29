@@ -74,6 +74,7 @@ const structuredConfigSchema = z.object({
     .optional(),
   clip: z.string().min(1).optional(),
   holdPhase: z.number().min(0).max(1).nullable().optional(),
+  leaves: z.record(z.string(), z.string()).optional(),
 })
 
 const flatSelectionSchema = z.object({
@@ -92,6 +93,7 @@ const flatSelectionSchema = z.object({
   holdPhase: z.number().min(0).max(1).nullable().optional(),
   palette: paletteSchema,
   proportions: proportionsPatchSchema.optional(),
+  leaves: z.record(z.string(), z.string()).optional(),
 })
 
 export interface AvatarConfigDocument {
@@ -261,7 +263,7 @@ export function downloadAvatarConfigJson(jsonText: string, baseName = 'cubix-ava
 }
 
 export type ParseAvatarConfigResult =
-  | { ok: true; selection: PolyAvatarSelection; presetId: string | null; holdPhase: number | null }
+  | { ok: true; selection: PolyAvatarSelection; presetId: string | null; holdPhase: number | null; warnings: string[] }
   | { ok: false; error: string }
 
 /** Parse and validate an avatar JSON config (structured `run-cubix-avatar/v1` or flat selection) against the catalog. */
@@ -336,10 +338,25 @@ export function parseAvatarConfigJson(rawText: string, index: PolyPartIndex): Pa
   const holdPhase = ('animation' in data ? data.animation?.holdPhase : undefined) ?? data.holdPhase ?? null
   const baseProps = rigId === 'ual1' ? HUMANOID_PROPORTION_DEFAULTS : PROPORTION_DEFAULTS
 
+  const warnings: string[] = []
+  if (data.leaves) {
+    for (const [leafId, importedHash] of Object.entries(data.leaves)) {
+      const activeHash = PINS[leafId]
+      if (!activeHash) {
+        warnings.push(`Leaf "${leafId}" is not pinned in this build.`)
+      } else if (activeHash !== importedHash) {
+        warnings.push(
+          `Leaf "${leafId}" version differs (${importedHash.slice(0, 8)} vs active ${activeHash.slice(0, 8)}).`,
+        )
+      }
+    }
+  }
+
   return {
     ok: true,
     presetId: data.presetId ?? null,
     holdPhase,
+    warnings,
     selection: {
       rigId,
       body: slots.body,

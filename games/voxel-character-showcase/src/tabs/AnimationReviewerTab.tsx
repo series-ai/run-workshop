@@ -381,6 +381,9 @@ export function AnimationReviewerTab({ catalogs, index }: { catalogs: PackCatalo
   const heldRightItems = useMemo(() => [...index.heldById.values()].filter((h) => h.hand === 'hand_r'), [index])
   const heldLeftItems = useMemo(() => [...index.heldById.values()].filter((h) => h.hand === 'hand_l'), [index])
   const [avatarCopied, setAvatarCopied] = useState(false)
+  const [avatarExportStatus, setAvatarExportStatus] = useState<string | null>(null)
+  const [avatarJsonFallback, setAvatarJsonFallback] = useState<string | null>(null)
+  const fallbackAreaRef = useRef<HTMLTextAreaElement | null>(null)
 
   const exportAvatarJsonText = () =>
     serializeAvatarConfigJson(effectiveSelection, index, {
@@ -389,15 +392,30 @@ export function AnimationReviewerTab({ catalogs, index }: { catalogs: PackCatalo
     })
 
   const copyAvatarJson = async () => {
-    const ok = await copyTextToClipboard(exportAvatarJsonText())
+    const jsonText = exportAvatarJsonText()
+    const ok = await copyTextToClipboard(jsonText)
     if (ok) {
+      setAvatarJsonFallback(null)
       setAvatarCopied(true)
-      window.setTimeout(() => setAvatarCopied(false), 1800)
+      setAvatarExportStatus('Copied avatar JSON to clipboard.')
+      window.setTimeout(() => {
+        setAvatarCopied(false)
+        setAvatarExportStatus(null)
+      }, 1800)
+    } else {
+      setAvatarJsonFallback(jsonText)
+      setAvatarExportStatus('Clipboard blocked — press Cmd/Ctrl+C below to copy.')
+      window.setTimeout(() => {
+        fallbackAreaRef.current?.focus()
+        fallbackAreaRef.current?.select()
+      }, 40)
     }
   }
 
   const downloadAvatarJson = () => {
     downloadAvatarConfigJson(exportAvatarJsonText(), `${activePreset?.id ?? rigId}-${activeClipSpec.name}`)
+    setAvatarExportStatus('Downloaded avatar JSON.')
+    window.setTimeout(() => setAvatarExportStatus(null), 1800)
   }
 
   const selectRig = useCallback(
@@ -821,55 +839,9 @@ export function AnimationReviewerTab({ catalogs, index }: { catalogs: PackCatalo
       </aside>
 
       <div className="review-main">
-        <div className="viewport-wrap">
-          <Canvas shadows dpr={[1, BUDGETS.mobilePolicy.maxDpr]} gl={STUDIO_GL} camera={{ fov: LAB_FOV_DEG, near: 0.1, far: 75 }}>
-            <StudioLights reach={viewMode === 'wall' ? 2.4 : 1} heroShadows={viewMode === 'focus'} />
-            <Suspense fallback={null}>
-              {viewMode === 'focus' ? (
-                <FramedReviewStage
-                  rigId={rigId}
-                  proportions={effectiveSelection.proportions}
-                  angle={cameraAngle}
-                  viewEpoch={viewEpoch}
-                  turntable={turntable}
-                >
-                  <PolyAvatar
-                    selection={effectiveSelection}
-                    index={index}
-                    castShadow
-                    playbackRate={playbackRate}
-                    paused={paused}
-                    loopMode={loopMode}
-                    replayKey={replayKey}
-                    seek={seek}
-                    showSkeleton={showSkeleton}
-                    onStats={setLiveStats}
-                    onProgress={setProgress}
-                  />
-                </FramedReviewStage>
-              ) : (
-                <WallGridStage
-                  rigId={rigId}
-                  pageKey={`${rigId}-${safePage}-${categoryFilter}-${statusFilter}-${search}`}
-                  specs={wallSlice}
-                  baseSelection={baseSelection}
-                  index={index}
-                  autoProp={autoProp}
-                  yaw={wallYaw}
-                  playbackRate={playbackRate}
-                  paused={paused}
-                  showSkeleton={showSkeleton}
-                  selectedClip={activeClipSpec.name}
-                  reviews={reviews}
-                  onSelectClip={(name) => selectClip(name, true)}
-                  onQuickVerdict={(name, st) => setReviewStatus(rigId, name, st)}
-                />
-              )}
-            </Suspense>
-          </Canvas>
-
-          <div className="hud-overlay">
-            <div className="hud-card">
+        <div className="review-toolbar">
+          <div className="review-toolbar-row">
+            <div className="review-toolbar-meta">
               {viewMode === 'focus' ? (
                 <>
                   <div className="metric">
@@ -929,7 +901,7 @@ export function AnimationReviewerTab({ catalogs, index }: { catalogs: PackCatalo
               )}
             </div>
 
-            <div className="hud-card" style={{ alignItems: 'center', gap: 8 }}>
+            <div className="review-toolbar-actions">
               {viewMode === 'focus' ? (
                 <>
                   {CAMERA_ANGLE_OPTIONS.map((cam) => (
@@ -992,6 +964,77 @@ export function AnimationReviewerTab({ catalogs, index }: { catalogs: PackCatalo
               )}
             </div>
           </div>
+
+          {avatarExportStatus && (
+            <div role="status" className="review-export-status">
+              <span>{avatarExportStatus}</span>
+              {avatarJsonFallback && (
+                <button className="pill-btn" onClick={() => { setAvatarJsonFallback(null); setAvatarExportStatus(null) }}>
+                  Dismiss
+                </button>
+              )}
+            </div>
+          )}
+
+          {avatarJsonFallback && (
+            <textarea
+              ref={fallbackAreaRef}
+              readOnly
+              aria-label="Exported Avatar JSON"
+              rows={5}
+              value={avatarJsonFallback}
+              onFocus={(e) => e.currentTarget.select()}
+              className="review-json-fallback"
+            />
+          )}
+        </div>
+
+        <div className="viewport-wrap">
+          <Canvas shadows dpr={[1, BUDGETS.mobilePolicy.maxDpr]} gl={STUDIO_GL} camera={{ fov: LAB_FOV_DEG, near: 0.1, far: 75 }}>
+            <StudioLights reach={viewMode === 'wall' ? 2.4 : 1} heroShadows={viewMode === 'focus'} />
+            <Suspense fallback={null}>
+              {viewMode === 'focus' ? (
+                <FramedReviewStage
+                  rigId={rigId}
+                  proportions={effectiveSelection.proportions}
+                  angle={cameraAngle}
+                  viewEpoch={viewEpoch}
+                  turntable={turntable}
+                >
+                  <PolyAvatar
+                    selection={effectiveSelection}
+                    index={index}
+                    castShadow
+                    playbackRate={playbackRate}
+                    paused={paused}
+                    loopMode={loopMode}
+                    replayKey={replayKey}
+                    seek={seek}
+                    showSkeleton={showSkeleton}
+                    onStats={setLiveStats}
+                    onProgress={setProgress}
+                  />
+                </FramedReviewStage>
+              ) : (
+                <WallGridStage
+                  rigId={rigId}
+                  pageKey={`${rigId}-${safePage}-${categoryFilter}-${statusFilter}-${search}`}
+                  specs={wallSlice}
+                  baseSelection={baseSelection}
+                  index={index}
+                  autoProp={autoProp}
+                  yaw={wallYaw}
+                  playbackRate={playbackRate}
+                  paused={paused}
+                  showSkeleton={showSkeleton}
+                  selectedClip={activeClipSpec.name}
+                  reviews={reviews}
+                  onSelectClip={(name) => selectClip(name, true)}
+                  onQuickVerdict={(name, st) => setReviewStatus(rigId, name, st)}
+                />
+              )}
+            </Suspense>
+          </Canvas>
         </div>
 
         <div className="review-dock">
