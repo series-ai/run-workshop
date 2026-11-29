@@ -1,67 +1,35 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { LEAF_2D, type HotfCatalog, type PlanetThemeId, type RosterUnitEntry } from '../catalog'
+import type { HotfCatalog, PlanetThemeId } from '../catalog'
+import { listAffordableUnlocks, type BridgeMode, type BridgeTab, type DropPlan } from '../meta'
 import type { CareerStats, MissionPayoutBreakdown, SavedCheckpoint, SquadInviteParams } from '../persist'
 import { FOG_EXPLORED, FOG_VISIBLE } from '../sim/fogOfWar'
 import { resolveMissionQuests } from '../sim/quests'
 import { MAP_TILES_H, MAP_TILES_W, WORLD_H, WORLD_W, type GeneratedSector } from '../sim/sectorGen'
 import {
   COLOSSAL_BOSS_META,
-  ENEMY_FRONT_BY_THEME,
   getHeroProximityInfo,
   getSpecialStratagems,
   isColossalBossKind,
-  isPassiveSlotOccupied,
   type HeroesFallState,
   type RedeemActionId,
   type SpecialStratagemSlot,
 } from '../sim/step'
 import {
   CHASSIS_BY_ID,
-  CRUISER_MODULES,
   FIELD_UPGRADES,
-  HERO_FACTIONS,
-  HEROES_BY_FACTION,
-  PASSIVE_BY_ID,
-  PASSIVE_MODS,
-  resolveEffectiveDeck,
   SIM_TICK_RATE,
-  SKYCALL_UNLOCK_COST,
   STRATAGEM_BY_ID,
   STRATAGEM_DOCTRINE_BY_ID,
-  STRATAGEM_DOCTRINES,
   type CruiserModuleId,
-  type HeroChassisId,
-  type HeroFactionId,
-  type PassiveModId,
   type StratagemArrow,
   type StratagemId,
 } from '../sim/stratagems'
 import type { DragTargetPreview } from '../render/BattleCanvas'
-import { useSpriteBatch } from '../spriteCache'
-import { ArrowGlyph, BiomeIcon, BrandMark, FactionIcon, HudIcon, PassiveIcon, StratagemIcon } from './Icons'
+import { ArrowGlyph, FactionIcon, HudIcon, StratagemIcon } from './Icons'
+import { MissionDebrief } from './MissionDebrief'
+import { OrbitalBridge, type ShareResult } from './OrbitalBridge'
 import { TerminalOverlay, type ActiveTerminalSession } from './TerminalOverlay'
 import { TutorialOverlay } from './TutorialOverlay'
-
-/** Crisp nearest-neighbor 2x pixel-art preview of a Hero Commander's SE idle frame. */
-function HeroSpriteThumb({ entry, img }: { readonly entry: RosterUnitEntry | undefined; readonly img: HTMLImageElement | undefined }) {
-  const ref = useRef<HTMLCanvasElement | null>(null)
-  useEffect(() => {
-    const c = ref.current
-    if (!c) return
-    const ctx = c.getContext('2d')
-    if (!ctx) return
-    ctx.clearRect(0, 0, c.width, c.height)
-    if (!entry || !img) return
-    ctx.imageSmoothingEnabled = false
-    const sx = 0
-    const sy = 3 * entry.cellH // Row 3 = SE iconic 3/4 hero angle
-    const scale = Math.max(1, Math.min(2, Math.floor(Math.min(c.width / entry.cellW, c.height / entry.cellH))))
-    const dw = entry.cellW * scale
-    const dh = entry.cellH * scale
-    ctx.drawImage(img, sx, sy, entry.cellW, entry.cellH, Math.floor((c.width - dw) / 2), Math.floor((c.height - dh) / 2), dw, dh)
-  }, [entry, img])
-  return <canvas ref={ref} width={32} height={32} className="md-hero-sprite" aria-hidden="true" />
-}
 
 interface HudOverlayProps {
   readonly catalog: HotfCatalog
@@ -69,10 +37,6 @@ interface HudOverlayProps {
   readonly sector: GeneratedSector
   readonly cameraRef: React.MutableRefObject<{ x: number; y: number; zoom: number; shake: number; manualUntil: number }>
   readonly canvasRef: React.MutableRefObject<HTMLCanvasElement | null>
-  readonly theme: PlanetThemeId
-  readonly chassis: HeroChassisId
-  readonly passive: PassiveModId
-  readonly customDeck: readonly StratagemId[] | null
   readonly paused: boolean
   readonly zoom: number
   readonly armedSlot: number | null
@@ -83,24 +47,35 @@ interface HudOverlayProps {
   readonly career: CareerStats
   readonly lastPayout: MissionPayoutBreakdown | null
   readonly resumePrompt: SavedCheckpoint | null
-  readonly squadModalOpen: boolean
   readonly activeSquadCode: string
+  readonly friendlyFire: boolean
   readonly inviteBanner: string | null
   readonly onClearInviteBanner: () => void
-  readonly onApplyLoadout: (
-    t: PlanetThemeId,
-    c: HeroChassisId,
-    p: PassiveModId,
-    deck?: readonly StratagemId[] | null,
-  ) => void
+
+  /* ---- Orbital Bridge (persistent squad hub) ---- */
+  readonly bridgeOpen: boolean
+  readonly bridgeTab: BridgeTab
+  readonly bridgeMode: BridgeMode
+  readonly bridgeSpotlight: StratagemId | null
+  readonly liveDrop: DropPlan
+  readonly draftDrop: DropPlan | null
+  readonly onDraftDropChange: (plan: DropPlan | null) => void
+  readonly onOpenBridge: (tab: BridgeTab) => void
+  readonly onCloseBridge: () => void
+  readonly onBridgeTabChange: (tab: BridgeTab) => void
+  readonly onDeployDrop: (plan: DropPlan) => void
   readonly onUnlockSkycall: (id: StratagemId) => Promise<boolean>
   readonly onUpgradeCruiserModule: (id: CruiserModuleId) => Promise<boolean>
+  readonly onJoinSquadCode: (rawCode: string) => SquadInviteParams | null
+  readonly onShareSquad: (override?: { readonly seed: number; readonly theme: PlanetThemeId }) => Promise<ShareResult>
+  readonly onOpenTutorial: () => void
+  readonly onResetAccount: () => void
+
   readonly onTogglePause: () => void
-  readonly onMenuOpenChange: (open: boolean) => void
   readonly onToggleFriendlyFire: () => void
   readonly onCycleZoom: () => void
   readonly onRetrySector: () => void
-  readonly onRestart: () => void
+  readonly onNextSector: () => void
   readonly onArmSlot: (slot: number | null) => void
   readonly onArmSpecial: (stratagemId: StratagemId | null) => void
   readonly onStartCardDrag: (slot: number, stratagemId: StratagemId, e: React.PointerEvent) => void
@@ -113,30 +88,18 @@ interface HudOverlayProps {
   readonly onRearmWing: () => void
   readonly onRedeemAction: (action: RedeemActionId) => void
   readonly onPeekMinimap: (wx: number, wy: number) => void
-  readonly onOpenTutorial: () => void
-  readonly onResetAccount: () => void
   readonly onTutorialNext: () => void
   readonly onTutorialBack: () => void
   readonly onTutorialSkip: () => void
+  readonly onTutorialOpenArmory: () => void
   readonly onContinueSavedRun: () => void
   readonly onDiscardSavedRun: () => void
-  readonly onOpenSquadModal: () => void
-  readonly onCloseSquadModal: () => void
-  readonly onJoinSquadCode: (rawCode: string) => SquadInviteParams | null
-  readonly onShareSquad: () => Promise<{ readonly method: 'sdk' | 'clipboard' | 'code'; readonly url: string; readonly code: string }>
   readonly activeTerminal: ActiveTerminalSession | null
   readonly dialBuffer: readonly StratagemArrow[]
   readonly onOpenTerminal: (sp: Extract<SpecialStratagemSlot, { readonly kind: 'instant' }>) => void
   readonly onCloseTerminal: () => void
   readonly onCompleteTerminal: (action: RedeemActionId) => void
 }
-
-const BIOME_BUTTONS: ReadonlyArray<{ readonly id: PlanetThemeId; readonly label: string }> = [
-  { id: 'temperate', label: 'Frontier' },
-  { id: 'tundra', label: 'Tundra' },
-  { id: 'volcanic', label: 'Ashlands' },
-  { id: 'desert', label: 'Sun-Dunes' },
-]
 
 const BIOME_LABEL: Record<PlanetThemeId, string> = {
   temperate: 'Frontier',
@@ -168,22 +131,12 @@ function formatClock(frames: number): string {
   return `${m}:${s < 10 ? '0' : ''}${s}`
 }
 
-function formatSecClock(totalSec: number): string {
-  const m = Math.floor(totalSec / 60)
-  const s = totalSec % 60
-  return `${m}:${s < 10 ? '0' : ''}${s}`
-}
-
 export function HudOverlay({
   catalog,
   state,
   sector,
   cameraRef,
   canvasRef,
-  theme,
-  chassis,
-  passive,
-  customDeck,
   paused,
   zoom,
   armedSlot,
@@ -193,19 +146,32 @@ export function HudOverlay({
   career,
   lastPayout,
   resumePrompt,
-  squadModalOpen,
   activeSquadCode,
+  friendlyFire,
   inviteBanner,
   onClearInviteBanner,
-  onApplyLoadout,
+  bridgeOpen,
+  bridgeTab,
+  bridgeMode,
+  bridgeSpotlight,
+  liveDrop,
+  draftDrop,
+  onDraftDropChange,
+  onOpenBridge,
+  onCloseBridge,
+  onBridgeTabChange,
+  onDeployDrop,
   onUnlockSkycall,
   onUpgradeCruiserModule,
+  onJoinSquadCode,
+  onShareSquad,
+  onOpenTutorial,
+  onResetAccount,
   onTogglePause,
-  onMenuOpenChange,
   onToggleFriendlyFire,
   onCycleZoom,
   onRetrySector,
-  onRestart,
+  onNextSector,
   onArmSlot,
   onArmSpecial,
   onStartCardDrag,
@@ -213,17 +179,12 @@ export function HudOverlay({
   onRearmWing,
   onRedeemAction,
   onPeekMinimap,
-  onOpenTutorial,
-  onResetAccount,
   onTutorialNext,
   onTutorialBack,
   onTutorialSkip,
+  onTutorialOpenArmory,
   onContinueSavedRun,
   onDiscardSavedRun,
-  onOpenSquadModal,
-  onCloseSquadModal,
-  onJoinSquadCode,
-  onShareSquad,
   activeTerminal,
   dialBuffer,
   onOpenTerminal,
@@ -231,54 +192,13 @@ export function HudOverlay({
   onCompleteTerminal,
 }: HudOverlayProps) {
   const minimapRef = useRef<HTMLCanvasElement | null>(null)
-  const menuRef = useRef<HTMLDivElement | null>(null)
-  const menuBtnRef = useRef<HTMLButtonElement | null>(null)
   const refineryRef = useRef<HTMLDivElement | null>(null)
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [confirmResetOpen, setConfirmResetOpen] = useState(false)
   const [refineryOpen, setRefineryOpen] = useState(false)
   const [questsExpanded, setQuestsExpanded] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 768 : true,
   )
   const [hoverSlot, setHoverSlot] = useState<number | null>(null)
   const [hoverSpecialId, setHoverSpecialId] = useState<StratagemId | null>(null)
-  const [heroFactionTab, setHeroFactionTab] = useState<HeroFactionId>(() => CHASSIS_BY_ID[chassis].faction)
-
-  // Staged loadout choices in Mission Menu so switching Hero/Biome/Deck mid-run never destroys progress unasked
-  const [pendingTheme, setPendingTheme] = useState<PlanetThemeId>(theme)
-  const [pendingChassis, setPendingChassis] = useState<HeroChassisId>(chassis)
-  const [pendingPassive, setPendingPassive] = useState<PassiveModId>(passive)
-  const [pendingDeck, setPendingDeck] = useState<readonly StratagemId[] | null>(customDeck)
-  const [activeDeckSlot, setActiveDeckSlot] = useState<number>(0)
-  const [armoryNotice, setArmoryNotice] = useState<string | null>(null)
-
-  // Squad Briefing invite & join-by-code feedback state
-  const [joinInput, setJoinInput] = useState('')
-  const [joinError, setJoinError] = useState<string | null>(null)
-  const [shareFeedback, setShareFeedback] = useState<string | null>(null)
-  const [debriefShareFeedback, setDebriefShareFeedback] = useState<string | null>(null)
-
-  useEffect(() => {
-    setPendingTheme(theme)
-    setPendingChassis(chassis)
-    setPendingPassive(passive)
-    setPendingDeck(customDeck)
-    setHeroFactionTab(CHASSIS_BY_ID[chassis].faction)
-  }, [theme, chassis, passive, customDeck])
-
-  // Notify parent when Mission Menu opens/closes so solo simulation pauses & checkpoints cleanly
-  useEffect(() => {
-    onMenuOpenChange(menuOpen)
-    if (menuOpen) {
-      setConfirmResetOpen(false)
-      setArmoryNotice(null)
-      setPendingTheme(theme)
-      setPendingChassis(chassis)
-      setPendingPassive(passive)
-      setPendingDeck(customDeck)
-      setHeroFactionTab(CHASSIS_BY_ID[chassis].faction)
-    }
-  }, [menuOpen, onMenuOpenChange, theme, chassis, passive, customDeck])
 
   // Auto-dismiss invite toast after 4.5s
   useEffect(() => {
@@ -287,57 +207,13 @@ export function HudOverlay({
     return () => window.clearTimeout(t)
   }, [inviteBanner, onClearInviteBanner])
 
-  // Load crisp pixel-art sprite sheets for the 5 Heroes in the active faction tab (only while drawer is open)
-  const tabHeroes = HEROES_BY_FACTION[heroFactionTab]
-  const thumbRefs = useMemo(() => {
-    if (!menuOpen) return []
-    const refs: Array<{ leafId: string; path: string }> = []
-    for (const h of tabHeroes) {
-      const entry = catalog.unitsById.get(h.spriteId)
-      if (entry) refs.push({ leafId: LEAF_2D, path: entry.sheet })
-    }
-    return refs
-  }, [menuOpen, tabHeroes, catalog])
-  const thumbImgs = useSpriteBatch(thumbRefs)
-
-  // Close the Mission Menu on an outside press or Escape.
-  useEffect(() => {
-    if (!menuOpen) return
-    const onDown = (e: PointerEvent) => {
-      const t = e.target as Node
-      if (menuRef.current?.contains(t) || menuBtnRef.current?.contains(t)) return
-      setMenuOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenuOpen(false)
-    }
-    window.addEventListener('pointerdown', onDown, true)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('pointerdown', onDown, true)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [menuOpen])
-
   const seat0 = state.seats[0]!
   const prox = getHeroProximityInfo(state, sector)
   const specials = getSpecialStratagems(state, sector)
   const quests = useMemo(() => resolveMissionQuests(state, sector), [state, sector])
-  const rigOccupied = isPassiveSlotOccupied(state, 0)
   const affordableUpgrades = FIELD_UPGRADES.filter((u) => !state.upgrades[u.id] && state.salvage >= u.cost).length
-  const purged = 3 - state.monolithsRemaining
   const ended = state.phase === 'victory' || state.phase === 'defeat'
-  const isMidRun = state.frame > 90 && !ended && !state.tutorialMode
-  const deckChanged = JSON.stringify(pendingDeck) !== JSON.stringify(customDeck)
-  const hasPendingLoadout = pendingTheme !== theme || pendingChassis !== chassis || pendingPassive !== passive || deckChanged
-  const affordableArmoryCount =
-    Object.entries(SKYCALL_UNLOCK_COST).filter(
-      ([sid, cost]) => cost > 0 && !career.unlockedSkycalls.includes(sid as StratagemId) && career.marks >= cost,
-    ).length +
-    CRUISER_MODULES.filter((m) => {
-      const t = career.cruiserModules[m.id] ?? 0
-      return t < m.maxTier && career.shards >= (m.costs[t] ?? 999)
-    }).length
+  const affordableArmoryCount = useMemo(() => listAffordableUnlocks(career).length, [career])
 
   // Active Rift Breach call-in or live breach portal for top-center warning banner
   const activeCaller = state.units.find((u) => u.team === 'eldritch' && (u.breachCastTicks ?? 0) > 0)
@@ -503,133 +379,6 @@ export function HudOverlay({
     onPeekMinimap(wx, wy)
   }
 
-  const handleStageOrApplyTheme = (nextTheme: PlanetThemeId) => {
-    if (!isMidRun) {
-      onApplyLoadout(nextTheme, chassis, passive, customDeck)
-    } else {
-      setPendingTheme(nextTheme)
-    }
-  }
-
-  const handleStageOrApplyChassis = (nextChassis: HeroChassisId) => {
-    if (!isMidRun) {
-      onApplyLoadout(theme, nextChassis, passive, customDeck)
-    } else {
-      setPendingChassis(nextChassis)
-    }
-  }
-
-  const handleStageOrApplyPassive = (nextPassive: PassiveModId) => {
-    if (!isMidRun) {
-      onApplyLoadout(theme, chassis, nextPassive, customDeck)
-    } else {
-      setPendingPassive(nextPassive)
-    }
-  }
-
-  const flashArmoryNotice = (msg: string) => {
-    setArmoryNotice(msg)
-    window.setTimeout(() => setArmoryNotice((cur) => (cur === msg ? null : cur)), 2800)
-  }
-
-  const handleEquipDeckCard = (sid: StratagemId, extraUnlocked?: StratagemId) => {
-    const unlockedPool = extraUnlocked ? [...career.unlockedSkycalls, extraUnlocked] : career.unlockedSkycalls
-    const cur = [...resolveEffectiveDeck(pendingChassis, unlockedPool, pendingDeck, false)]
-    const existingIdx = cur.indexOf(sid)
-    if (existingIdx >= 0) {
-      if (existingIdx !== activeDeckSlot) {
-        const tmp = cur[activeDeckSlot]!
-        cur[activeDeckSlot] = sid
-        cur[existingIdx] = tmp
-      }
-    } else {
-      cur[activeDeckSlot] = sid
-    }
-    setActiveDeckSlot((s) => (s + 1) % 4)
-    if (!isMidRun) {
-      setPendingDeck(cur)
-      onApplyLoadout(pendingTheme, pendingChassis, pendingPassive, cur)
-    } else {
-      setPendingDeck(cur)
-    }
-  }
-
-  const handleResetDeckToHeroDefault = () => {
-    if (!isMidRun) {
-      setPendingDeck(null)
-      onApplyLoadout(pendingTheme, pendingChassis, pendingPassive, null)
-    } else {
-      setPendingDeck(null)
-    }
-  }
-
-  const handleClickArmorySkycall = async (sid: StratagemId) => {
-    const def = STRATAGEM_BY_ID[sid]
-    if (def.mapBonusOnly) {
-      flashArmoryNotice(`${def.name} is unlocked inside sectors via its field terminal!`)
-      return
-    }
-    const unlocked = career.unlockedSkycalls.includes(sid)
-    if (unlocked) {
-      handleEquipDeckCard(sid)
-      return
-    }
-    const cost = SKYCALL_UNLOCK_COST[sid] ?? 0
-    if (career.marks < cost) {
-      flashArmoryNotice(`Need ${cost - career.marks} more Marks — complete missions & Secondaries!`)
-      return
-    }
-    const ok = await onUnlockSkycall(sid)
-    if (ok) {
-      flashArmoryNotice(`Unlocked ${def.shortName} & slotted into ${['Q', 'E', 'R', 'F'][activeDeckSlot]}!`)
-      handleEquipDeckCard(sid, sid)
-    }
-  }
-
-  const handleClickCruiserModule = async (id: CruiserModuleId) => {
-    const mod = CRUISER_MODULES.find((m) => m.id === id)
-    if (!mod) return
-    const curTier = career.cruiserModules[id] ?? 0
-    if (curTier >= mod.maxTier) return
-    const cost = mod.costs[curTier] ?? 999
-    if (career.shards < cost) {
-      flashArmoryNotice(`Need ${cost - career.shards} more Rift Shards — slay Colossal Bosses & extract!`)
-      return
-    }
-    const ok = await onUpgradeCruiserModule(id)
-    if (ok) {
-      flashArmoryNotice(`${mod.shortName} upgraded to Tier ${curTier + 1}!`)
-    }
-  }
-
-  const handleTriggerShare = async (target: 'squad' | 'debrief') => {
-    const res = await onShareSquad()
-    const msg =
-      res.method === 'sdk'
-        ? `Invite sent (${res.code})`
-        : res.method === 'clipboard'
-          ? `Link copied! Code: ${res.code}`
-          : `Share Code: ${res.code}`
-    if (target === 'squad') {
-      setShareFeedback(msg)
-      window.setTimeout(() => setShareFeedback(null), 3200)
-    } else {
-      setDebriefShareFeedback(msg)
-      window.setTimeout(() => setDebriefShareFeedback(null), 3200)
-    }
-  }
-
-  const handleSubmitJoinCode = (e: React.FormEvent) => {
-    e.preventDefault()
-    const parsed = onJoinSquadCode(joinInput)
-    if (!parsed) {
-      setJoinError('Enter a valid code (e.g. FALL-42-TN)')
-      return
-    }
-    setJoinError(null)
-    setJoinInput('')
-  }
-
   const objective = (() => {
     if (state.phase === 'extracting') {
       return (
@@ -764,13 +513,13 @@ export function HudOverlay({
           <div className="icon-row">
             <button
               type="button"
-              className={`icon-btn squad-btn ${squadModalOpen ? 'active' : ''}`}
-              onClick={onOpenSquadModal}
-              title="Play With Friends — Invite link or join Squad Code"
-              aria-label="Play With Friends"
+              className={`icon-btn squad-btn ${bridgeOpen && bridgeTab === 'comms' ? 'active' : ''}`}
+              onClick={() => onOpenBridge('comms')}
+              title="Squad Comms: invite friends or join a Squad Code"
+              aria-label="Squad Comms"
             >
               <HudIcon name="squad" size={15} />
-              <span className="icon-btn-badge">COOP</span>
+              <span className="icon-btn-badge">SQUAD</span>
             </button>
             <button
               type="button"
@@ -801,19 +550,19 @@ export function HudOverlay({
               <HudIcon name={paused ? 'play' : 'pause'} size={14} />
             </button>
             <button
-              ref={menuBtnRef}
               type="button"
-              className={`icon-btn ${menuOpen ? 'active' : ''} ${affordableArmoryCount > 0 ? 'has-unlock' : ''}`}
-              onClick={() => setMenuOpen((o) => !o)}
+              className={`icon-btn bridge-btn ${bridgeOpen ? 'active' : ''} ${affordableArmoryCount > 0 ? 'has-unlock' : ''}`}
+              onClick={() => (bridgeOpen ? onCloseBridge() : onOpenBridge(affordableArmoryCount > 0 ? 'armory' : 'mission'))}
               title={
                 affordableArmoryCount > 0
-                  ? `Skycall Armory & Loadout (${affordableArmoryCount} upgrade${affordableArmoryCount > 1 ? 's' : ''} affordable!)`
-                  : 'Mission menu & Skycall Armory'
+                  ? `Orbital Bridge (${affordableArmoryCount} unlock${affordableArmoryCount > 1 ? 's' : ''} ready in the Armory)`
+                  : 'Orbital Bridge: drop table, Hero, Skycall Armory, Cruiser, Comms'
               }
-              aria-label="Mission menu and Skycall Armory"
-              aria-expanded={menuOpen}
+              aria-label="Open Orbital Bridge"
+              aria-expanded={bridgeOpen}
             >
-              <HudIcon name="menu" size={15} />
+              <HudIcon name="bridge" size={15} />
+              <span className="icon-btn-badge">BRIDGE</span>
               {affordableArmoryCount > 0 && <span className="icon-btn-badge unlock-dot">{affordableArmoryCount}</span>}
             </button>
           </div>
@@ -829,395 +578,6 @@ export function HudOverlay({
             <span className="radar-clock tnum">{formatClock(state.frame)}</span>
           </div>
 
-          {menuOpen && (
-            <div ref={menuRef} className="mission-drawer" role="dialog" aria-label="Mission menu">
-              <div className="md-head">
-                <span className="md-mark">
-                  <BrandMark size={14} />
-                </span>
-                <span className="md-title">HEROES OF THE FALL</span>
-                <span className="md-seed tnum">#{state.seed}</span>
-              </div>
-
-              <div className="md-stats">
-                <div className="md-stat currency-marks" title="Bounty Marks — earned from victories & objectives, spent to unlock Skycalls">
-                  <HudIcon name="star" size={12} />
-                  <span className="tnum">{career.marks}</span>
-                  <span className="md-stat-label">Marks</span>
-                </div>
-                <div className="md-stat currency-shards" title="Rift Shards — earned from Colossal Bosses & Secondaries, spent on Orbital Cruiser Modules">
-                  <HudIcon name="crystal" size={12} />
-                  <span className="tnum">{career.shards}</span>
-                  <span className="md-stat-label">Shards</span>
-                </div>
-                <div className="md-stat" title="Total career victories">
-                  <HudIcon name="extract" size={12} />
-                  <span className="tnum">{career.missionsCompleted}</span>
-                  <span className="md-stat-label">Wins</span>
-                </div>
-              </div>
-
-              <span className="md-label">Biome &amp; Enemy Front</span>
-              <div className="md-grid">
-                {BIOME_BUTTONS.map((b) => {
-                  const front = ENEMY_FRONT_BY_THEME[b.id]
-                  return (
-                    <button
-                      key={b.id}
-                      type="button"
-                      className={`md-opt md-biome-opt ${pendingTheme === b.id ? 'active' : ''}`}
-                      onClick={() => handleStageOrApplyTheme(b.id)}
-                      aria-pressed={pendingTheme === b.id}
-                      title={`${b.label} — Enemy Front: ${front.label} (Bosses: ${COLOSSAL_BOSS_META[front.bosses[0]].name} & ${COLOSSAL_BOSS_META[front.bosses[1]].name})`}
-                    >
-                      <BiomeIcon theme={b.id} size={13} />
-                      <span className="md-biome-text">
-                        <span>{b.label}</span>
-                        <span className="md-biome-front" style={{ color: front.accent }}>{front.shortLabel}</span>
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-
-              <span className="md-label">Faction heroes (5 per faction)</span>
-              <div className="md-faction-tabs" role="tablist" aria-label="Hero faction">
-                {HERO_FACTIONS.map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={heroFactionTab === f.id}
-                    className={`md-ftab ${heroFactionTab === f.id ? 'active' : ''}`}
-                    style={{ '--faction-accent': f.accent } as React.CSSProperties}
-                    onClick={() => setHeroFactionTab(f.id)}
-                    title={`${f.label} — 5 unique Heroes`}
-                  >
-                    <FactionIcon id={f.id} size={12} />
-                    <span>{f.shortLabel}</span>
-                  </button>
-                ))}
-              </div>
-
-              <div className="md-hero-list">
-                {tabHeroes.map((ch) => {
-                  const unitEntry = catalog.unitsById.get(ch.spriteId)
-                  const img = unitEntry ? thumbImgs.get(unitEntry.sheet) : undefined
-                  return (
-                    <button
-                      key={ch.id}
-                      type="button"
-                      className={`md-opt md-hero-row ${pendingChassis === ch.id ? 'active' : ''}`}
-                      style={{ '--chassis-accent': ch.accent } as React.CSSProperties}
-                      onClick={() => handleStageOrApplyChassis(ch.id)}
-                      title={`${ch.name} · ${ch.weaponName} (${ch.damage} dmg) · ${ch.maxHp} HP · ${ch.armor.toUpperCase()} armor`}
-                      aria-pressed={pendingChassis === ch.id}
-                    >
-                      <HeroSpriteThumb entry={unitEntry} img={img} />
-                      <span className="md-hero-meta">
-                        <span className="md-hero-name">{ch.shortName}</span>
-                        <span className="md-hero-faction">{ch.weaponName}</span>
-                      </span>
-                      <span className="md-hero-range tnum">{ch.maxHp}hp</span>
-                    </button>
-                  )
-                })}
-              </div>
-
-              {(() => {
-                const activeHero = CHASSIS_BY_ID[pendingChassis]
-                const activePassive = PASSIVE_BY_ID[pendingPassive]
-                const effDmg = Math.trunc((activeHero.damage * activePassive.damagePct) / 100)
-                const effHp = activeHero.maxHp + activePassive.bonusHp
-                return (
-                  <>
-                    <div className="md-hero-kit">
-                      <div className="md-kit-cell">
-                        <span className="md-kit-k">Attack</span>
-                        <span className="md-kit-v tnum">{effDmg} dmg</span>
-                      </div>
-                      <div className="md-kit-cell">
-                        <span className="md-kit-k">HP</span>
-                        <span className="md-kit-v tnum">{effHp}</span>
-                      </div>
-                      <div className="md-kit-cell">
-                        <span className="md-kit-k">Armor</span>
-                        <span className="md-kit-v">{activeHero.armor.toUpperCase()}</span>
-                      </div>
-                    </div>
-
-                    <span className="md-label">
-                      Passive slot (universal){rigOccupied ? ' · RIG LINKED' : ''}
-                    </span>
-                    <div className="md-grid passive-grid">
-                      {PASSIVE_MODS.map((pm) => (
-                        <button
-                          key={pm.id}
-                          type="button"
-                          className={`md-opt md-passive ${pendingPassive === pm.id ? 'active' : ''}`}
-                          style={{ '--chassis-accent': pm.accent } as React.CSSProperties}
-                          onClick={() => handleStageOrApplyPassive(pm.id)}
-                          title={`${pm.name}: ${pm.summary}`}
-                          aria-pressed={pendingPassive === pm.id}
-                        >
-                          <PassiveIcon id={pm.id} size={12} />
-                          <span>{pm.shortName}</span>
-                        </button>
-                      ))}
-                    </div>
-                    <p className="md-hero-perk">
-                      <b>{activePassive.name}</b> · {activePassive.summary}
-                    </p>
-
-                    {(() => {
-                      const effectiveDeck = resolveEffectiveDeck(
-                        pendingChassis,
-                        career.unlockedSkycalls,
-                        pendingDeck,
-                        false,
-                      )
-                      const slotKeys = ['Q', 'E', 'R', 'F'] as const
-                      return (
-                        <>
-                          <div className="md-label-row">
-                            <span className="md-label">Skycall deck &amp; armory</span>
-                            {pendingDeck !== null && (
-                              <button
-                                type="button"
-                                className="md-mini-link"
-                                onClick={handleResetDeckToHeroDefault}
-                                title="Reset to this Hero's default unlocked Skycalls"
-                              >
-                                Hero Default
-                              </button>
-                            )}
-                          </div>
-
-                          <div className="md-deck-slots" role="group" aria-label="Equipped 4-slot Skycall deck">
-                            {effectiveDeck.map((sid, idx) => {
-                              const sdef = STRATAGEM_BY_ID[sid]
-                              return (
-                                <button
-                                  key={`${idx}-${sid}`}
-                                  type="button"
-                                  className={`md-deck-slot ${activeDeckSlot === idx ? 'selected' : ''}`}
-                                  style={{ '--card-accent': sdef.accentColor } as React.CSSProperties}
-                                  onClick={() => setActiveDeckSlot(idx)}
-                                  title={`Slot ${slotKeys[idx]}: ${sdef.name} — click then pick any unlocked Skycall below to swap`}
-                                >
-                                  <span className="md-slot-key">{slotKeys[idx]}</span>
-                                  <StratagemIcon id={sid} size={13} />
-                                  <span className="md-slot-name">{sdef.shortName}</span>
-                                </button>
-                              )
-                            })}
-                          </div>
-
-                          {armoryNotice && <div className="md-armory-notice">{armoryNotice}</div>}
-
-                          <div className="md-doctrine-list">
-                            {STRATAGEM_DOCTRINES.map((doc) => (
-                              <div
-                                key={doc.id}
-                                className="md-doctrine-group"
-                                style={{ '--doc-accent': doc.accent } as React.CSSProperties}
-                              >
-                                <div className="md-doctrine-head">
-                                  <FactionIcon id={doc.id} size={11} />
-                                  <span className="md-doctrine-name">{doc.label}</span>
-                                  <span className="md-doctrine-tech">{doc.techTag}</span>
-                                </div>
-                                <div className="md-doctrine-chips">
-                                  {doc.stratagemIds.map((sid) => {
-                                    const sdef = STRATAGEM_BY_ID[sid]
-                                    const deckIdx = effectiveDeck.indexOf(sid)
-                                    const inDeck = deckIdx >= 0
-                                    const isSpecial = Boolean(sdef.mapBonusOnly)
-                                    const unlocked = isSpecial || career.unlockedSkycalls.includes(sid)
-                                    const cost = SKYCALL_UNLOCK_COST[sid] ?? 0
-                                    const canBuy = !unlocked && career.marks >= cost
-                                    return (
-                                      <button
-                                        key={sid}
-                                        type="button"
-                                        className={[
-                                          'md-doctrine-chip',
-                                          inDeck ? 'equipped' : '',
-                                          isSpecial ? 'special' : '',
-                                          !unlocked ? 'locked' : '',
-                                          canBuy ? 'can-buy' : '',
-                                        ].join(' ')}
-                                        onClick={() => void handleClickArmorySkycall(sid)}
-                                        title={
-                                          isSpecial
-                                            ? `${doc.label} · ${sdef.name} (Sector Special): ${sdef.summary}`
-                                            : unlocked
-                                              ? `${doc.label} · ${sdef.name} — Click to equip into slot ${slotKeys[activeDeckSlot]}: ${sdef.summary}`
-                                              : `Unlock ${sdef.name} for ${cost} Bounty Marks: ${sdef.summary}`
-                                        }
-                                      >
-                                        <StratagemIcon id={sid} size={11} />
-                                        <span>{sdef.shortName}</span>
-                                        {inDeck && <span className="md-chip-key">{slotKeys[deckIdx]}</span>}
-                                        {isSpecial && <span className="md-chip-tag">POI</span>}
-                                        {!unlocked && (
-                                          <span className="md-chip-price tnum">{cost} MK</span>
-                                        )}
-                                      </button>
-                                    )
-                                  })}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-
-                          <span className="md-label">Orbital cruiser modules (Rift Shards)</span>
-                          <div className="md-cruiser-grid">
-                            {CRUISER_MODULES.map((mod) => {
-                              const tier = career.cruiserModules[mod.id] ?? 0
-                              const maxed = tier >= mod.maxTier
-                              const nextCost = maxed ? 0 : (mod.costs[tier] ?? 999)
-                              const canBuy = !maxed && career.shards >= nextCost
-                              return (
-                                <button
-                                  key={mod.id}
-                                  type="button"
-                                  className={`md-cruiser-card ${maxed ? 'maxed' : ''} ${canBuy ? 'can-buy' : ''}`}
-                                  style={{ '--mod-accent': mod.accent } as React.CSSProperties}
-                                  onClick={() => void handleClickCruiserModule(mod.id)}
-                                  title={`${mod.name}: ${mod.summary}`}
-                                >
-                                  <div className="md-cruiser-top">
-                                    <span className="md-cruiser-name">{mod.shortName}</span>
-                                    <span className="md-cruiser-pips" aria-label={`Tier ${tier} of ${mod.maxTier}`}>
-                                      {Array.from({ length: mod.maxTier }, (_, i) => (
-                                        <span key={i} className={`md-pip ${i < tier ? 'lit' : ''}`} />
-                                      ))}
-                                    </span>
-                                  </div>
-                                  <span className="md-cruiser-stat">
-                                    {tier > 0 ? mod.tierLabels[tier - 1] : mod.tierLabels[0]}
-                                  </span>
-                                  <span className="md-cruiser-cost tnum">
-                                    {maxed ? 'MAXED' : `${nextCost} SHARDS`}
-                                  </span>
-                                </button>
-                              )
-                            })}
-                          </div>
-                        </>
-                      )
-                    })()}
-                  </>
-                )
-              })()}
-
-              {hasPendingLoadout && isMidRun && (
-                <div className="md-apply-bar">
-                  <button
-                    type="button"
-                    className="md-btn apply-primary"
-                    onClick={() => {
-                      setMenuOpen(false)
-                      onApplyLoadout(pendingTheme, pendingChassis, pendingPassive, pendingDeck)
-                    }}
-                  >
-                    <HudIcon name="redeploy" size={13} />
-                    Apply &amp; Redeploy
-                  </button>
-                  <button
-                    type="button"
-                    className="md-btn"
-                    onClick={() => {
-                      setPendingTheme(theme)
-                      setPendingChassis(chassis)
-                      setPendingPassive(passive)
-                      setPendingDeck(customDeck)
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              )}
-
-              <div className="md-actions">
-                <button
-                  type="button"
-                  className="md-btn squad-action"
-                  onClick={() => {
-                    setMenuOpen(false)
-                    onOpenSquadModal()
-                  }}
-                >
-                  <HudIcon name="squad" size={13} />
-                  Play With Friends ({activeSquadCode})
-                </button>
-                <button
-                  type="button"
-                  className="md-btn redeploy"
-                  onClick={() => {
-                    setMenuOpen(false)
-                    onRestart()
-                  }}
-                >
-                  <HudIcon name="redeploy" size={13} />
-                  Deploy New Sector
-                </button>
-              </div>
-
-              <span className="md-label">Settings &amp; Account</span>
-              <div className="md-actions">
-                <button
-                  type="button"
-                  className="md-btn"
-                  onClick={() => {
-                    setMenuOpen(false)
-                    onOpenTutorial()
-                  }}
-                >
-                  <HudIcon name="guide" size={13} />
-                  Replay Boot Camp Tutorial
-                </button>
-
-                {!confirmResetOpen ? (
-                  <button
-                    type="button"
-                    className="md-btn danger-reset"
-                    onClick={() => setConfirmResetOpen(true)}
-                  >
-                    <HudIcon name="hazard" size={13} />
-                    Reset Account &amp; Progress
-                  </button>
-                ) : (
-                  <div className="md-reset-confirm" role="alertdialog" aria-label="Confirm account reset">
-                    <p className="md-reset-copy">
-                      Wipe career stats, saved loadout, checkpoint &amp; start fresh as a new recruit?
-                    </p>
-                    <div className="md-apply-bar">
-                      <button
-                        type="button"
-                        className="md-btn danger-confirm"
-                        onClick={() => {
-                          setConfirmResetOpen(false)
-                          setMenuOpen(false)
-                          onResetAccount()
-                        }}
-                      >
-                        Confirm Reset
-                      </button>
-                      <button
-                        type="button"
-                        className="md-btn"
-                        onClick={() => setConfirmResetOpen(false)}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
         </div>
       </header>
 
@@ -1281,7 +641,7 @@ export function HudOverlay({
         })()}
 
         {/* Compact Helldivers Mission Orders Tracker: tucked during Boot Camp drills 0-3, revealed & spotlighted at graduation */}
-        {!ended && !activeTerminal && !resumePrompt && !squadModalOpen && (tutorialStep === null || tutorialStep >= 4) && (
+        {!ended && !activeTerminal && !resumePrompt && !bridgeOpen && (tutorialStep === null || tutorialStep >= 4) && (
           <aside
             className={`quest-panel ${questsExpanded ? 'open' : 'compact'} ${tutorialStep === 4 ? 'tut-spotlight' : ''}`}
             aria-label="Mission Orders"
@@ -1368,7 +728,7 @@ export function HudOverlay({
           </button>
         )}
 
-        {!ended && !paused && !resumePrompt && !squadModalOpen && !menuOpen && activeCaller && (
+        {!ended && !paused && !resumePrompt && !bridgeOpen && activeCaller && (
           <div className="breach-banner calling" role="alert">
             <HudIcon name="hazard" size={12} />
             <span className="tnum">
@@ -1377,7 +737,7 @@ export function HudOverlay({
           </div>
         )}
 
-        {!ended && !paused && !resumePrompt && !squadModalOpen && !menuOpen && !activeCaller && activeBreach && (
+        {!ended && !paused && !resumePrompt && !bridgeOpen && !activeCaller && activeBreach && (
           <div className="breach-banner active" role="status">
             <HudIcon name="threat" size={12} />
             <span className="tnum">
@@ -1386,14 +746,14 @@ export function HudOverlay({
           </div>
         )}
 
-        {paused && !ended && !resumePrompt && !squadModalOpen && !menuOpen && (
+        {paused && !ended && !resumePrompt && !bridgeOpen && (
           <button type="button" className="paused-flag" onClick={onTogglePause}>
             <HudIcon name="play" size={12} />
             PAUSED — TAP TO RESUME
           </button>
         )}
 
-        {tutorialStep !== null && !ended && !resumePrompt && !squadModalOpen && !activeTerminal && (
+        {tutorialStep !== null && !ended && !resumePrompt && !bridgeOpen && !activeTerminal && (
           <TutorialOverlay
             step={tutorialStep}
             heroNearRefinery={prox.nearRefinery}
@@ -1401,11 +761,13 @@ export function HudOverlay({
             onBack={onTutorialBack}
             onSkip={onTutorialSkip}
             onDeployLive={onTutorialSkip}
+            onOpenArmory={onTutorialOpenArmory}
+            marks={career.marks}
           />
         )}
 
         {/* Returning Player: Continue Saved Run Modal */}
-        {resumePrompt && !squadModalOpen && !ended && (
+        {resumePrompt && !bridgeOpen && !ended && (
           <div className="debrief-backdrop">
             <div className="debrief resume-modal" role="dialog" aria-label="Continue saved mission">
               <span className="bracket tl" />
@@ -1451,9 +813,7 @@ export function HudOverlay({
                   <button
                     type="button"
                     className="secondary-btn"
-                    onClick={() => {
-                      onOpenSquadModal()
-                    }}
+                    onClick={() => onOpenBridge('comms')}
                   >
                     <HudIcon name="squad" size={13} />
                     Play With Friends
@@ -1464,197 +824,26 @@ export function HudOverlay({
           </div>
         )}
 
-        {/* Play With Friends: Squad Briefing Modal */}
-        {squadModalOpen && !ended && (
-          <div className="debrief-backdrop">
-            <div className="debrief squad-modal" role="dialog" aria-label="Squad Briefing">
-              <span className="bracket tl" />
-              <span className="bracket tr" />
-              <span className="bracket bl" />
-              <span className="bracket br" />
-              <span className="debrief-kicker">
-                4-PLAYER CO-OP BRIEFING · {BIOME_LABEL[theme].toUpperCase()} SECTOR #{state.seed}
-              </span>
-              <h2>SQUAD DROP PODS</h2>
-              <p className="debrief-sub">
-                Share your invite link or Squad Code so friends drop into this exact seed &amp; biome with you.
-              </p>
-
-              <div className="squad-seats">
-                <div className="squad-seat you">
-                  <span className="seat-tag">P1 · YOU</span>
-                  <span className="seat-hero">{CHASSIS_BY_ID[chassis].shortName}</span>
-                  <span className="seat-sub">{PASSIVE_BY_ID[passive].shortName}</span>
-                </div>
-                {[2, 3, 4].map((slot) => (
-                  <div key={slot} className="squad-seat bot">
-                    <span className="seat-tag">P{slot} · OPEN</span>
-                    <span className="seat-hero">Squad Bot</span>
-                    <span className="seat-sub">Invite friend</span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="squad-code-box">
-                <div className="squad-code-meta">
-                  <span className="squad-code-label">ACTIVE SQUAD CODE</span>
-                  <span className="squad-code-value tnum">{activeSquadCode}</span>
-                </div>
-                <button
-                  type="button"
-                  className="deploy-btn compact"
-                  onClick={() => void handleTriggerShare('squad')}
-                >
-                  <HudIcon name="share" size={13} />
-                  Invite Friends
-                </button>
-              </div>
-              {shareFeedback && <div className="squad-feedback">{shareFeedback}</div>}
-
-              <form className="squad-join-form" onSubmit={handleSubmitJoinCode}>
-                <input
-                  type="text"
-                  className="squad-input tnum"
-                  placeholder="Enter Squad Code (e.g. FALL-42-TN)"
-                  value={joinInput}
-                  onChange={(e) => {
-                    setJoinInput(e.target.value.toUpperCase())
-                    if (joinError) setJoinError(null)
-                  }}
-                  aria-label="Join Squad Code"
-                />
-                <button type="submit" className="secondary-btn join-btn">
-                  Join
-                </button>
-              </form>
-              {joinError && <div className="squad-error">{joinError}</div>}
-
-              <div className="modal-sub-row">
-                <button type="button" className="deploy-btn" onClick={onCloseSquadModal}>
-                  <HudIcon name="play" size={13} />
-                  Drop In
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Mission Debrief Modal */}
-        {ended && (
-          <div className="debrief-backdrop">
-            <div className={`debrief ${state.phase}`} role="dialog" aria-label="Mission debrief">
-              <span className="bracket tl" />
-              <span className="bracket tr" />
-              <span className="bracket bl" />
-              <span className="bracket br" />
-              <div className="debrief-emblem">
-                <HudIcon name={state.phase === 'victory' ? 'extract' : 'skull'} size={30} />
-              </div>
-              <span className="debrief-kicker">
-                {quests.operationName} / SECTOR #{state.seed}
-                {career.bestSecBySeed[String(state.seed)] !== undefined
-                  ? ` · BEST ${formatSecClock(career.bestSecBySeed[String(state.seed)]!)}`
-                  : ''}
-              </span>
-              <h2>{state.phase === 'victory' ? 'EXTRACTION SUCCESSFUL' : 'SQUAD LOST IN THE FALL'}</h2>
-              <p className="debrief-sub">
-                {state.phase === 'victory'
-                  ? 'The Hollow Choir falls silent. Your squad lifts off the golden pad.'
-                  : 'The Rift claims the sector. Adjust your kit, retry the seed, or rally friends.'}
-              </p>
-              <div className="debrief-stats">
-                <div className="dstat">
-                  <HudIcon name="monolith-eye" size={14} />
-                  <span className="dstat-value tnum">{purged}/3</span>
-                  <span className="dstat-label">Monoliths</span>
-                </div>
-                <div className="dstat">
-                  <HudIcon name="kills" size={14} />
-                  <span className="dstat-value tnum">{state.totalEldritchSlain}</span>
-                  <span className="dstat-label">Purged</span>
-                </div>
-                <div className="dstat">
-                  <HudIcon name="drop" size={14} />
-                  <span className="dstat-value tnum">{seat0.stratagemsDropped}</span>
-                  <span className="dstat-label">Skycalls</span>
-                </div>
-                <div className={`dstat ${seat0.friendlyFireHits > 0 ? 'warn' : ''}`}>
-                  <HudIcon name="hazard" size={14} />
-                  <span className="dstat-value tnum">{seat0.friendlyFireHits}</span>
-                  <span className="dstat-label">Friendly Fire</span>
-                </div>
-                <div className="dstat">
-                  <HudIcon name="timer" size={14} />
-                  <span className="dstat-value tnum">{formatClock(state.frame)}</span>
-                  <span className="dstat-label">Mission Time</span>
-                </div>
-                <div className="dstat">
-                  <HudIcon name="threat" size={14} />
-                  <span className="dstat-value tnum">
-                    {quests.secondariesCompleted}/{quests.secondaries.length}
-                  </span>
-                  <span className="dstat-label">Secondaries</span>
-                </div>
-              </div>
-              {lastPayout && (lastPayout.marksEarned > 0 || lastPayout.shardsEarned > 0) && (
-                <div className="debrief-payout" aria-label="Contract payout">
-                  <div className="payout-head">
-                    <span className="payout-title">CONTRACT PAYOUT</span>
-                    <span className="payout-totals tnum">
-                      <span className="payout-marks">+{lastPayout.marksEarned} MK</span>
-                      {lastPayout.shardsEarned > 0 && (
-                        <span className="payout-shards">+{lastPayout.shardsEarned} SHARDS</span>
-                      )}
-                    </span>
-                  </div>
-                  <div className="payout-lines">
-                    {lastPayout.lines.map((line) => (
-                      <div key={line.label} className="payout-line">
-                        <span>{line.label}</span>
-                        <span className="payout-line-vals tnum">
-                          {line.marks !== 0 && <span className="payout-marks">+{line.marks} MK</span>}
-                          {line.shards !== 0 && (
-                            <span className="payout-shards">
-                              {line.shards > 0 ? `+${line.shards}` : line.shards} SH
-                            </span>
-                          )}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {debriefShareFeedback && <div className="squad-feedback">{debriefShareFeedback}</div>}
-              <div className="debrief-actions">
-                <button type="button" className="deploy-btn" onClick={onRestart}>
-                  <HudIcon name="redeploy" size={14} />
-                  Next Sector #{state.seed + 1}
-                </button>
-                <div className="debrief-sub-actions">
-                  <button type="button" className="secondary-btn" onClick={onRetrySector}>
-                    <HudIcon name="play" size={12} />
-                    Retry #{state.seed}
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary-btn"
-                    onClick={() => setMenuOpen(true)}
-                  >
-                    <HudIcon name="menu" size={12} />
-                    Armory{affordableArmoryCount > 0 ? ` (${affordableArmoryCount})` : ''}
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary-btn"
-                    onClick={() => void handleTriggerShare('debrief')}
-                  >
-                    <HudIcon name="share" size={12} />
-                    Challenge
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
+        {/* Extraction Debrief (never splits the squad) */}
+        {ended && !bridgeOpen && (
+          <MissionDebrief
+            state={state}
+            quests={quests}
+            career={career}
+            lastPayout={lastPayout}
+            onNextSector={onNextSector}
+            onRetrySector={onRetrySector}
+            onOpenBridge={() => onOpenBridge('mission')}
+            onOpenArmory={() => onOpenBridge('armory')}
+            onShareChallenge={async () => {
+              const res = await onShareSquad()
+              return res.method === 'sdk'
+                ? `Challenge sent (${res.code})`
+                : res.method === 'clipboard'
+                  ? `Challenge link copied! Code: ${res.code}`
+                  : `Challenge Code: ${res.code}`
+            }}
+          />
         )}
       </div>
 
@@ -1962,6 +1151,35 @@ export function HudOverlay({
           state={state}
           onComplete={onCompleteTerminal}
           onExit={onCloseTerminal}
+        />
+      )}
+
+      {/* ---------------- Orbital Bridge: persistent squad hub (pre / mid / between drops) ---------------- */}
+      {bridgeOpen && (
+        <OrbitalBridge
+          catalog={catalog}
+          mode={bridgeMode}
+          inTutorial={state.tutorialMode}
+          tab={bridgeTab}
+          onTabChange={onBridgeTabChange}
+          live={liveDrop}
+          draft={draftDrop}
+          onDraftChange={onDraftDropChange}
+          lastOutcome={state.phase === 'victory' ? 'victory' : state.phase === 'defeat' ? 'defeat' : null}
+          state={state}
+          career={career}
+          friendlyFire={friendlyFire}
+          activeSquadCode={activeSquadCode}
+          spotlightSkycall={bridgeSpotlight}
+          onToggleFriendlyFire={onToggleFriendlyFire}
+          onDeploy={onDeployDrop}
+          onClose={onCloseBridge}
+          onUnlockSkycall={onUnlockSkycall}
+          onUpgradeCruiserModule={onUpgradeCruiserModule}
+          onShareSquad={onShareSquad}
+          onJoinSquadCode={onJoinSquadCode}
+          onReplayTutorial={onOpenTutorial}
+          onResetAccount={onResetAccount}
         />
       )}
     </div>

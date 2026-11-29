@@ -21,6 +21,10 @@ interface TutorialOverlayProps {
   readonly onBack: () => void
   readonly onSkip: () => void
   readonly onDeployLive: () => void
+  /** Graduation handoff: open the Orbital Bridge on the Skycall Armory tab. */
+  readonly onOpenArmory?: () => void
+  /** Current Bounty Marks balance (shown on the graduation card). */
+  readonly marks?: number
 }
 
 const COMPLETED_CHECKLIST = [
@@ -43,6 +47,8 @@ export function TutorialOverlay({
   onBack,
   onSkip,
   onDeployLive,
+  onOpenArmory,
+  marks,
 }: TutorialOverlayProps) {
   const idx = Math.max(0, Math.min(TUTORIAL_STEP_COUNT - 1, step))
   const last = idx === TUTORIAL_STEP_COUNT - 1
@@ -180,6 +186,18 @@ export function TutorialOverlay({
         </div>
       </div>
 
+      {last && (
+        <div className="tut-grad-reward" aria-label="Graduation reward">
+          <span className="tut-grad-coin">
+            <HudIcon name="star" size={12} />
+            <span className="tnum">+100 MK</span>
+          </span>
+          <span className="tut-grad-copy">
+            Balance <b className="tnum">{marks ?? 0} MK</b> · enough for <b>Recon Flare</b> (100 MK)
+          </span>
+        </div>
+      )}
+
       {last ? (
         <div className="tut-checklist" aria-label="Completed drills">
           {COMPLETED_CHECKLIST.map((label) => (
@@ -196,7 +214,7 @@ export function TutorialOverlay({
         </div>
       )}
 
-      <div className="tut-foot">
+      <div className={`tut-foot ${last ? 'last' : ''}`}>
         <div className="tut-progress" aria-hidden="true">
           {steps.map((s, i) => (
             <span key={s.key} className={`tut-dot ${i < idx ? 'done' : i === idx ? 'current' : ''}`} />
@@ -209,10 +227,18 @@ export function TutorialOverlay({
             </button>
           )}
           {last ? (
-            <button type="button" className="tut-btn primary" onClick={onDeployLive}>
-              Deploy Live
-              <HudIcon name="arrow-right" size={10} />
-            </button>
+            <>
+              {onOpenArmory && (
+                <button type="button" className="tut-btn armory" onClick={onOpenArmory}>
+                  <HudIcon name="armory" size={10} />
+                  Open Skycall Armory
+                </button>
+              )}
+              <button type="button" className="tut-btn primary" onClick={onDeployLive}>
+                Deploy Live
+                <HudIcon name="arrow-right" size={10} />
+              </button>
+            </>
           ) : (
             <button type="button" className="tut-btn ghost" onClick={onNext}>
               Skip Step

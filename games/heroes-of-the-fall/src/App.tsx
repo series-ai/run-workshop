@@ -25,6 +25,7 @@ import {
   type SavedCheckpoint,
   type SquadInviteParams,
 } from './persist'
+import { diffDropPlan, resolveBridgeMode, type BridgeTab, type DropPlan } from './meta'
 import { BattleCanvas, collectBattleAssetRefs, type DragTargetPreview } from './render/BattleCanvas'
 import { preloadSpriteBatch } from './spriteCache'
 import { resolveMissionQuests } from './sim/quests'
@@ -88,7 +89,6 @@ export function App() {
   const [lastPayout, setLastPayout] = useState<MissionPayoutBreakdown | null>(null)
 
   const [paused, setPaused] = useState(false)
-  const [overlayPaused, setOverlayPaused] = useState(false)
   const [zoom, setZoom] = useState<number>(() => (typeof window !== 'undefined' && window.innerWidth < 640 ? 1.5 : 2))
   const [armedSlot, setArmedSlot] = useState<number | null>(null)
   const [armedSpecialId, setArmedSpecialId] = useState<StratagemId | null>(null)
@@ -97,7 +97,12 @@ export function App() {
   const [tutorialStep, setTutorialStep] = useState<number | null>(null)
   const [career, setCareer] = useState<CareerStats>(DEFAULT_CAREER)
   const [resumePrompt, setResumePrompt] = useState<{ readonly meta: SavedCheckpoint; readonly state: HeroesFallState } | null>(null)
-  const [squadModalOpen, setSquadModalOpen] = useState(false)
+  // Orbital Bridge: persistent squad hub. The draft holds staged loadout edits until Launch / Apply & Redeploy.
+  const [bridgeOpen, setBridgeOpen] = useState(false)
+  const [bridgeTab, setBridgeTab] = useState<BridgeTab>('mission')
+  const [bridgeSpotlight, setBridgeSpotlight] = useState<StratagemId | null>(null)
+  const [draftDrop, setDraftDrop] = useState<DropPlan | null>(null)
+  const [friendlyFirePref, setFriendlyFirePref] = useState<boolean>(DEFAULT_PREFS.friendlyFire)
   const [inviteBanner, setInviteBanner] = useState<string | null>(null)
   const [activeTerminal, setActiveTerminal] = useState<ActiveTerminalSession | null>(null)
   const [dialBuffer, setDialBuffer] = useState<readonly StratagemArrow[]>([])
@@ -116,7 +121,9 @@ export function App() {
   const stateRef = useRef<HeroesFallState | null>(null)
   const pendingInputRef = useRef<HeroesFallInput>(EMPTY_INPUT)
   const pausedRef = useRef(false)
-  pausedRef.current = paused || overlayPaused || Boolean(resumePrompt) || squadModalOpen || !preloadState.ready
+  pausedRef.current = paused || Boolean(resumePrompt) || bridgeOpen || !preloadState.ready
+  const bridgeOpenRef = useRef(bridgeOpen)
+  bridgeOpenRef.current = bridgeOpen
 
   const cameraRef = useRef({ x: 84, y: 256, zoom, shake: 0, manualUntil: 0 })
   cameraRef.current.zoom = zoom
@@ -170,16 +177,21 @@ export function App() {
         setSeed(invite.seed)
         setSquadCode(invite.squadCode)
         friendlyFirePrefRef.current = invite.friendlyFire
+        setFriendlyFirePref(invite.friendlyFire)
         startInTutorialRef.current = false
         setTutorialStep(null)
         saveTutorialProgress({ seen: true, step: TUTORIAL_STEP_COUNT - 1 })
-        setSquadModalOpen(true)
+        // Invite arrivals land on the Bridge with the squad roster and the host's sector staged.
+        setBridgeTab('mission')
+        setBridgeOpen(true)
         setInviteBanner(`Joined Squad ${invite.squadCode} — Sector #${invite.seed}`)
       } else {
         setTheme(prefs.theme)
         setSeed(prefs.lastSeed)
         friendlyFirePrefRef.current = prefs.friendlyFire
+        setFriendlyFirePref(prefs.friendlyFire)
         if (!tut.seen) {
+          // Fresh recruits still auto-start Boot Camp. The Bridge stays closed.
           startInTutorialRef.current = true
           setTutorialStep(Math.min(TUTORIAL_STEP_COUNT - 1, tut.step))
         } else {
@@ -187,6 +199,10 @@ export function App() {
           setTutorialStep(null)
           if (saved) {
             setResumePrompt(saved)
+          } else {
+            // Returning commanders start on the Orbital Bridge, with the squad ready to launch.
+            setBridgeTab('mission')
+            setBridgeOpen(true)
           }
         }
       }
@@ -227,6 +243,8 @@ export function App() {
     startInTutorialRef.current = false
     setPaused(false)
     setActiveTerminal(null)
+    setBridgeOpen(false)
+    setDraftDrop(null)
     clearRunCheckpoint()
     setInviteBanner('Boot Camp complete — deployed to live sector!')
     setSessionNonce((n) => n + 1)
@@ -522,6 +540,9 @@ export function App() {
         if ((next.phase === 'victory' || next.phase === 'defeat') && recordedOutcomeFrameRef.current !== next.frame) {
           recordedOutcomeFrameRef.current = next.frame
           clearRunCheckpoint()
+          // Staged Bridge edits carry into the between-drop hub, retargeted at the next (or retry) sector.
+          const nextSeedForDraft = next.phase === 'victory' ? Math.min(999999, next.seed + 1) : next.seed
+          setDraftDrop((d) => (d ? { ...d, seed: nextSeedForDraft } : d))
           const elapsedSec = Math.floor(next.frame / SIM_TICK_RATE)
           const s0 = next.seats[0]
           if (next.phase === 'victory') {
@@ -789,6 +810,14 @@ export function App() {
       if (activeTerminalRef.current) return
       const lower = e.key.toLowerCase()
 
+      // B: toggle the Orbital Bridge. While the Bridge is open, it owns every other key (Esc closes it).
+      if (lower === 'b' && !e.repeat) {
+        e.preventDefault()
+        openBridgeRef.current(bridgeOpenRef.current ? null : 'mission')
+        return
+      }
+      if (bridgeOpenRef.current) return
+
       // 1. Direct WASD Casual-MOBA Movement!
       if (lower === 'w' || lower === 'a' || lower === 's' || lower === 'd') {
         if (!pausedRef.current) {
@@ -901,7 +930,6 @@ export function App() {
         setArmedSpecialId(null)
         setDragPreview(null)
         setDialBuffer([])
-        setSquadModalOpen(false)
       }
     }
 
@@ -952,6 +980,7 @@ export function App() {
 
   const handleToggleFriendlyFire = useCallback(() => {
     friendlyFirePrefRef.current = !friendlyFirePrefRef.current
+    setFriendlyFirePref(friendlyFirePrefRef.current)
     pendingInputRef.current = {
       ...pendingInputRef.current,
       toggleFriendlyFire: !pendingInputRef.current.toggleFriendlyFire,
@@ -1191,7 +1220,10 @@ export function App() {
     setPassive(meta.passive)
     setSquadCode(meta.squadCode)
     friendlyFirePrefRef.current = state.friendlyFireEnabled
+    setFriendlyFirePref(state.friendlyFireEnabled)
     setResumePrompt(null)
+    setDraftDrop(null)
+    setBridgeOpen(false)
     setPaused(false)
     setSessionNonce((n) => n + 1)
   }, [resumePrompt])
@@ -1201,26 +1233,81 @@ export function App() {
     setResumePrompt(null)
     setPaused(false)
     setSeed((s) => s + 1)
+    setDraftDrop(null)
+    setBridgeTab('mission')
+    setBridgeOpen(true)
   }, [])
 
-  const handleApplyLoadoutAndDeploy = useCallback(
-    (
-      nextTheme: PlanetThemeId,
-      nextChassis: HeroChassisId,
-      nextPassive: PassiveModId,
-      nextDeck?: readonly StratagemId[] | null,
-    ) => {
+  /**
+   * Launch / Apply & Redeploy from the Orbital Bridge.
+   * Applies the staged plan and starts a fresh session. The squad roster (seats) is rebuilt for the new sector.
+   * During Boot Camp this is the graduation (or skip) path into a live sector.
+   */
+  const handleDeployDrop = useCallback(
+    (plan: DropPlan) => {
+      const live: DropPlan = { theme, chassis, passive, deck: customDeck, seed }
+      const changes = diffDropPlan(plan, live)
+      recordGameEvent('bridge_deploy', {
+        changes: changes.join(',') || 'none',
+        mode: hudState ? resolveBridgeMode(hudState.phase, hudState.frame, hudState.tutorialMode) : 'pre',
+        seed: plan.seed,
+        theme: plan.theme,
+        chassis: plan.chassis,
+      })
       clearRunCheckpoint()
       setResumePrompt(null)
-      setTheme(nextTheme)
-      setChassis(nextChassis)
-      setPassive(nextPassive)
-      if (nextDeck !== undefined) setCustomDeck(nextDeck)
+      setTheme(plan.theme)
+      setChassis(plan.chassis)
+      setPassive(plan.passive)
+      setCustomDeck(plan.deck)
+      setSeed(plan.seed)
+      // A Squad Code encodes seed + biome. When either changes, the code follows the new sector.
+      if (plan.seed !== seed || plan.theme !== theme) setSquadCode(null)
+      setDraftDrop(null)
+      setBridgeOpen(false)
+      const tut = tutorialStepRef.current
+      if (tut !== null) {
+        finishDrillDrop(tut < TUTORIAL_STEP_COUNT - 1)
+        return
+      }
+      startInTutorialRef.current = false
       setPaused(false)
       setSessionNonce((n) => n + 1)
     },
-    [],
+    [theme, chassis, passive, customDeck, seed, hudState, finishDrillDrop],
   )
+
+  const openBridge = useCallback(
+    (tab: BridgeTab | null, spotlight: StratagemId | null = null) => {
+      if (tab === null) {
+        setBridgeOpen(false)
+        return
+      }
+      if (stateRef.current) saveRunCheckpoint(stateRef.current, chassis, passive, squadCode)
+      heldCastRef.current = null
+      wasdHeldRef.current = { w: false, a: false, s: false, d: false }
+      joyVecRef.current = { x: 0, y: 0 }
+      setArmedSlot(null)
+      setArmedSpecialId(null)
+      setDragPreview(null)
+      setDialBuffer([])
+      setBridgeTab(tab)
+      setBridgeSpotlight(spotlight)
+      setBridgeOpen((wasOpen) => {
+        if (!wasOpen) {
+          const st = stateRef.current
+          recordGameEvent('bridge_opened', {
+            tab,
+            mode: st ? resolveBridgeMode(st.phase, st.frame, st.tutorialMode) : 'pre',
+          })
+        }
+        return true
+      })
+    },
+    [chassis, passive, squadCode],
+  )
+  const openBridgeRef = useRef(openBridge)
+  openBridgeRef.current = openBridge
 
   const handleUnlockSkycall = useCallback(async (id: StratagemId): Promise<boolean> => {
     const res = await purchaseSkycallUnlock(id)
@@ -1251,20 +1338,40 @@ export function App() {
     return res.ok
   }, [])
 
+  const draftDropRef = useRef<DropPlan | null>(draftDrop)
+  draftDropRef.current = draftDrop
+
   const handleRetrySameSector = useCallback(() => {
+    // Staged Bridge edits (Hero / Passive / Deck / Biome) ride along on the retry.
+    const draft = draftDropRef.current
+    if (draft) {
+      handleDeployDrop({ ...draft, seed })
+      return
+    }
     clearRunCheckpoint()
     startInTutorialRef.current = false
     setPaused(false)
+    setDraftDrop(null)
+    setBridgeOpen(false)
     setSessionNonce((n) => n + 1)
-  }, [])
+  }, [seed, handleDeployDrop])
 
   const handleNextSector = useCallback(() => {
+    const draft = draftDropRef.current
+    if (draft) {
+      setInviteBanner(`Squad redeploying to Sector #${seed + 1}`)
+      handleDeployDrop({ ...draft, seed: seed + 1 })
+      return
+    }
     clearRunCheckpoint()
     startInTutorialRef.current = false
     setSquadCode(null)
     setPaused(false)
-    setSeed((s) => s + 1)
-  }, [])
+    setDraftDrop(null)
+    setBridgeOpen(false)
+    setInviteBanner(`Squad redeploying to Sector #${seed + 1}`)
+    setSeed(seed + 1)
+  }, [seed, handleDeployDrop])
 
   const handleReplayTutorial = useCallback(() => {
     resetFunnelTracking(FTUE_FUNNEL_NAME)
@@ -1274,6 +1381,8 @@ export function App() {
     setTutorialStep(0)
     saveTutorialProgress({ seen: false, step: 0 })
     setPaused(false)
+    setBridgeOpen(false)
+    setDraftDrop(null)
     setSessionNonce((n) => n + 1)
   }, [])
 
@@ -1283,12 +1392,14 @@ export function App() {
       recordGameEvent('account_reset')
       clearTerminalProgressCache()
       setResumePrompt(null)
-      setSquadModalOpen(false)
+      setBridgeOpen(false)
+      setDraftDrop(null)
       setActiveTerminal(null)
       setSquadCode(null)
       setCareer(DEFAULT_CAREER)
       setLastPayout(null)
       friendlyFirePrefRef.current = DEFAULT_PREFS.friendlyFire
+      setFriendlyFirePref(DEFAULT_PREFS.friendlyFire)
       setTheme(DEFAULT_PREFS.theme)
       setChassis(DEFAULT_PREFS.chassis)
       setPassive(DEFAULT_PREFS.passive)
@@ -1311,10 +1422,12 @@ export function App() {
     setTutorialStep(null)
     saveTutorialProgress({ seen: true, step: TUTORIAL_STEP_COUNT - 1 })
     friendlyFirePrefRef.current = parsed.friendlyFire
+    setFriendlyFirePref(parsed.friendlyFire)
     setTheme(parsed.theme)
     setSeed(parsed.seed)
     setSquadCode(parsed.squadCode)
-    setSquadModalOpen(false)
+    // Stay on the Bridge: the roster now shows the joined squad's sector, ready to launch.
+    setDraftDrop(null)
     setPaused(false)
     setInviteBanner(`Dropped into Squad ${parsed.squadCode}`)
     setSessionNonce((n) => n + 1)
@@ -1322,20 +1435,33 @@ export function App() {
   }, [])
 
   const activeSquadCode = useMemo(
-    () => squadCode ?? formatSquadCode(seed, theme, hudState?.friendlyFireEnabled ?? friendlyFirePrefRef.current),
-    [squadCode, seed, theme, hudState?.friendlyFireEnabled],
+    () => squadCode ?? formatSquadCode(seed, theme, friendlyFirePref),
+    [squadCode, seed, theme, friendlyFirePref],
   )
 
-  const handleShareSquad = useCallback(async () => {
-    const params: SquadInviteParams = {
-      squadCode: activeSquadCode,
-      seed,
-      theme,
-      friendlyFire: hudState?.friendlyFireEnabled ?? friendlyFirePrefRef.current,
-    }
-    setSquadCode(params.squadCode)
-    return shareSquadInvite(params)
-  }, [activeSquadCode, seed, theme, hudState?.friendlyFireEnabled])
+  const handleShareSquad = useCallback(
+    async (override?: { readonly seed: number; readonly theme: PlanetThemeId }) => {
+      const staged = Boolean(override && (override.seed !== seed || override.theme !== theme))
+      const shareSeed = override?.seed ?? seed
+      const shareTheme = override?.theme ?? theme
+      const params: SquadInviteParams = {
+        squadCode: staged ? formatSquadCode(shareSeed, shareTheme, friendlyFirePref) : activeSquadCode,
+        seed: shareSeed,
+        theme: shareTheme,
+        friendlyFire: friendlyFirePref,
+      }
+      // Only pin the live code. A staged (next-drop) code becomes live on Launch.
+      if (!staged) setSquadCode(params.squadCode)
+      recordGameEvent('squad_invite_shared', { staged, seed: shareSeed, theme: shareTheme })
+      return shareSquadInvite(params)
+    },
+    [activeSquadCode, seed, theme, friendlyFirePref],
+  )
+
+  const handleTutorialOpenArmory = useCallback(() => {
+    recordGameEvent('tutorial_graduation_armory', { marks: careerRef.current.marks })
+    openBridge('armory', 'recon-flare')
+  }, [openBridge])
 
   if (error) {
     return (
@@ -1391,7 +1517,7 @@ export function App() {
         dragPreview={dragPreview}
         armedStratagemId={armedStratagemId}
         armedZoneAnchor={armedZoneAnchor}
-        paused={paused || overlayPaused || Boolean(resumePrompt) || squadModalOpen}
+        paused={paused || Boolean(resumePrompt) || bridgeOpen}
         tutorialStep={tutorialStep}
         onTapWorld={handleTapWorld}
         onRightClickWorld={handleRightClickWorld}
@@ -1406,10 +1532,6 @@ export function App() {
         sector={sector}
         cameraRef={cameraRef}
         canvasRef={canvasRef}
-        theme={theme}
-        chassis={chassis}
-        passive={passive}
-        customDeck={customDeck}
         paused={paused}
         zoom={zoom}
         armedSlot={armedSlot}
@@ -1419,22 +1541,35 @@ export function App() {
         career={career}
         lastPayout={lastPayout}
         resumePrompt={resumePrompt?.meta ?? null}
-        squadModalOpen={squadModalOpen}
         activeSquadCode={activeSquadCode}
+        friendlyFire={friendlyFirePref}
         inviteBanner={inviteBanner}
         onClearInviteBanner={() => setInviteBanner(null)}
-        onApplyLoadout={handleApplyLoadoutAndDeploy}
+        bridgeOpen={bridgeOpen}
+        bridgeTab={bridgeTab}
+        bridgeMode={resolveBridgeMode(hudState.phase, hudState.frame, hudState.tutorialMode)}
+        bridgeSpotlight={bridgeSpotlight}
+        liveDrop={{ theme, chassis, passive, deck: customDeck, seed }}
+        draftDrop={draftDrop}
+        onDraftDropChange={setDraftDrop}
+        onOpenBridge={(tab) => openBridge(tab)}
+        onCloseBridge={() => setBridgeOpen(false)}
+        onBridgeTabChange={(tab) => {
+          setBridgeTab(tab)
+          recordGameEvent('bridge_tab_viewed', { tab })
+        }}
+        onDeployDrop={handleDeployDrop}
         onUnlockSkycall={handleUnlockSkycall}
         onUpgradeCruiserModule={handleUpgradeCruiserModule}
+        onJoinSquadCode={handleJoinSquadCode}
+        onShareSquad={handleShareSquad}
+        onOpenTutorial={handleReplayTutorial}
+        onResetAccount={handleResetAccount}
         onTogglePause={() => setPaused((p) => !p)}
-        onMenuOpenChange={(open) => {
-          setOverlayPaused(open)
-          if (open && stateRef.current) saveRunCheckpoint(stateRef.current, chassis, passive, squadCode)
-        }}
         onToggleFriendlyFire={handleToggleFriendlyFire}
         onCycleZoom={() => setZoom((z) => (z === 1.5 ? 2 : z === 2 ? 3 : 1.5))}
         onRetrySector={handleRetrySameSector}
-        onRestart={handleNextSector}
+        onNextSector={handleNextSector}
         onArmSlot={(slot) => {
           if (performance.now() - lastSmartTapMsRef.current < 350) return
           setArmedSpecialId(null)
@@ -1450,8 +1585,7 @@ export function App() {
         onRearmWing={handleRearmWing}
         onRedeemAction={handleRedeemAction}
         onPeekMinimap={handlePeekMinimap}
-        onOpenTutorial={handleReplayTutorial}
-        onResetAccount={handleResetAccount}
+        onTutorialOpenArmory={handleTutorialOpenArmory}
         onTutorialNext={() => advanceTutorial({ manual_next: true })}
         onTutorialBack={() =>
           setTutorialStep((s) => {
@@ -1464,13 +1598,6 @@ export function App() {
         onTutorialSkip={() => finishDrillDrop(true)}
         onContinueSavedRun={handleContinueSavedRun}
         onDiscardSavedRun={handleDiscardSavedRun}
-        onOpenSquadModal={() => {
-          if (stateRef.current) saveRunCheckpoint(stateRef.current, chassis, passive, squadCode)
-          setSquadModalOpen(true)
-        }}
-        onCloseSquadModal={() => setSquadModalOpen(false)}
-        onJoinSquadCode={handleJoinSquadCode}
-        onShareSquad={handleShareSquad}
         activeTerminal={activeTerminal}
         dialBuffer={dialBuffer}
         onOpenTerminal={openTerminalForSpecial}

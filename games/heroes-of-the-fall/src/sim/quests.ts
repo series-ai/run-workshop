@@ -46,6 +46,22 @@ const TERMINAL_TAG: Record<TerminalMiniGameKind, string> = {
   'freq-lock': 'SYNC',
 }
 
+/** Static name + brief for each Primary Operation (shared by the live tracker and the Orbital Bridge preview). */
+export const PRIMARY_OPERATION_INFO: Readonly<Record<PrimaryOperationId, { readonly name: string; readonly brief: string }>> = {
+  'harvest-convoy': {
+    name: 'OP: CRYSTAL EXTRACTION',
+    brief: 'Patch Refinery rotor bus, refine 300 crystals, and calibrate the Extraction Shuttle.',
+  },
+  'monolith-purge': {
+    name: 'OP: SILENCE THE CHOIR',
+    brief: 'Breach each Monolith kill-box, purge ROM parity to arm Rift Breachers, and extract.',
+  },
+  'orbital-uplink': {
+    name: 'OP: ORBITAL TRIANGULATION',
+    brief: 'Align a Radar Scope, unlock the Bastion Cipher, shatter 2 Monoliths, and extract.',
+  },
+}
+
 export function getPrimaryOperationId(seed: number): PrimaryOperationId {
   const m = Math.abs(seed) % 3
   if (m === 0) return 'harvest-convoy'
@@ -114,8 +130,8 @@ export function resolveMissionQuests(state: QuestStateSlice, sector: GeneratedSe
   let operationBrief = ''
 
   if (op === 'harvest-convoy') {
-    operationName = 'OP: CRYSTAL EXTRACTION'
-    operationBrief = 'Patch Refinery rotor bus, refine 300 crystals, and calibrate the Extraction Shuttle.'
+    operationName = PRIMARY_OPERATION_INFO['harvest-convoy'].name
+    operationBrief = PRIMARY_OPERATION_INFO['harvest-convoy'].brief
     rawSteps.push({
       id: 'patch-refinery',
       label: 'Patch Refinery Rotary Bus',
@@ -136,8 +152,8 @@ export function resolveMissionQuests(state: QuestStateSlice, sector: GeneratedSe
       targetY: sector.resourceNodes[0]?.y ?? sector.refineryPad.y,
     })
   } else if (op === 'monolith-purge') {
-    operationName = 'OP: SILENCE THE CHOIR'
-    operationBrief = 'Breach each Monolith kill-box, purge ROM parity to arm Rift Breachers, and extract.'
+    operationName = PRIMARY_OPERATION_INFO['monolith-purge'].name
+    operationBrief = PRIMARY_OPERATION_INFO['monolith-purge'].brief
     rawSteps.push({
       id: 'purge-all-monoliths',
       label: `Destroy All ${totalMonoliths} Rift Monoliths`,
@@ -149,8 +165,8 @@ export function resolveMissionQuests(state: QuestStateSlice, sector: GeneratedSe
       targetY: nextLiveMonolith?.y ?? sector.monolithSpawns[0]?.y,
     })
   } else {
-    operationName = 'OP: ORBITAL TRIANGULATION'
-    operationBrief = 'Align a Radar Scope, unlock the Bastion Cipher, shatter 2 Monoliths, and extract.'
+    operationName = PRIMARY_OPERATION_INFO['orbital-uplink'].name
+    operationBrief = PRIMARY_OPERATION_INFO['orbital-uplink'].brief
     rawSteps.push({
       id: 'align-radar',
       label: 'Align Radar Watchtower Scope',

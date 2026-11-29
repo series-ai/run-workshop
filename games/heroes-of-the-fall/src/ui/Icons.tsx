@@ -167,8 +167,68 @@ export type HudIconName =
   | 'arrow-down'
   | 'arrow-left'
   | 'star'
+  | 'bridge'
+  | 'cruiser'
+  | 'comms'
+  | 'armory'
+  | 'lock'
+  | 'medal'
+  | 'link'
 
 const HUD_PATHS: Record<HudIconName, ReactNode> = {
+  // Orbital Bridge: cruiser hull silhouette over a planet arc
+  bridge: (
+    <>
+      <path d="M1.5 14.5a9 4 0 0 1 13 0" {...S} strokeWidth={1.2} />
+      <path d="M2 7.5 8 4l6 3.5-6 2.2z" fill="currentColor" stroke="none" />
+      <path d="M8 1.5V4M5 9.8 3.5 12M11 9.8l1.5 2.2" {...S} strokeWidth={1.2} />
+    </>
+  ),
+  // Orbital Cruiser module bay: hex engine core
+  cruiser: (
+    <>
+      <path d="M8 1.5 13.6 4.7v6.6L8 14.5 2.4 11.3V4.7z" {...S} strokeWidth={1.3} />
+      <path d="M8 5 10.6 6.5v3L8 11 5.4 9.5v-3z" fill="currentColor" stroke="none" />
+    </>
+  ),
+  // Comms: antenna mast + signal arcs
+  comms: (
+    <>
+      <path d="M8 7v7.5M5.5 14.5h5" {...S} strokeWidth={1.4} />
+      <circle cx="8" cy="6" r="1.4" fill="currentColor" stroke="none" />
+      <path d="M4.6 2.8a4.8 4.8 0 0 0 0 6.4M11.4 2.8a4.8 4.8 0 0 1 0 6.4" {...S} strokeWidth={1.2} />
+    </>
+  ),
+  // Skycall Armory: 4-slot rack
+  armory: (
+    <>
+      <rect x="1.5" y="3" width="5.5" height="4.5" rx="0.8" fill="currentColor" stroke="none" />
+      <rect x="9" y="3" width="5.5" height="4.5" rx="0.8" {...S} strokeWidth={1.2} />
+      <rect x="1.5" y="9" width="5.5" height="4.5" rx="0.8" {...S} strokeWidth={1.2} />
+      <rect x="9" y="9" width="5.5" height="4.5" rx="0.8" fill="currentColor" stroke="none" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x="3" y="7" width="10" height="7.5" rx="1.2" fill="currentColor" stroke="none" />
+      <path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2" {...S} strokeWidth={1.5} />
+      <rect x="7.2" y="9.6" width="1.6" height="2.6" fill="#05060c" stroke="none" />
+    </>
+  ),
+  // Rank medal: ribbon + star disc
+  medal: (
+    <>
+      <path d="M4.5 1.5h2.5L8 5 9 1.5h2.5L9.5 6.5h-3z" fill="currentColor" stroke="none" opacity="0.7" />
+      <circle cx="8" cy="10.5" r="4" fill="currentColor" stroke="none" />
+      <path d="M8 8.2 8.7 9.7 10.3 9.9 9.1 11 9.4 12.6 8 11.8 6.6 12.6 6.9 11 5.7 9.9 7.3 9.7z" fill="#05060c" stroke="none" />
+    </>
+  ),
+  link: (
+    <>
+      <path d="M6.8 9.2 9.2 6.8" {...S} strokeWidth={1.5} />
+      <path d="M7.4 4.6 8.8 3.2a2.6 2.6 0 0 1 3.7 3.7L11 8.4M8.6 11.4 7.2 12.8a2.6 2.6 0 0 1-3.7-3.7L5 7.6" {...S} strokeWidth={1.5} />
+    </>
+  ),
   star: (
     <path
       d="M8 1.6 9.9 5.6 14.3 6.2 11.1 9.3 11.9 13.7 8 11.6 4.1 13.7 4.9 9.3 1.7 6.2 6.1 5.6z"
