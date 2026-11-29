@@ -9,7 +9,9 @@ import {
   canManualRearmWing,
   createInitialGameState,
   EMPTY_INPUT,
+  ENEMY_FRONT_BY_THEME,
   getSpecialStratagems,
+  isColossalBossKind,
   isPassiveSlotOccupied,
   resolveHeroThrowInfo,
   stepHeroesFall,
@@ -602,9 +604,53 @@ describe('Heroes of the Fall — Zero-Mana Helldivers Stratagems, Harvesters, SE
       }
     }
 
-    // 2. Purging a Monolith provokes a Colossal Boss Walker (E09 or E10)
+    // 2. Every Biome spawns its dedicated Enemy Front & Roaming Colossal Boss Walker (all 4 fronts / 8 bosses)
+    for (const [biomeTheme, expectedBosses] of [
+      ['temperate', ['E09', 'E10']],
+      ['volcanic', ['K25', 'K26']],
+      ['desert', ['S25', 'S26']],
+      ['tundra', ['V25', 'V26']],
+    ] as const) {
+      const bSec = generateSectorMap(biomeTheme, 17, MOCK_OBJECTS)
+      const bState = createInitialGameState(bSec, 'marshal', 0)
+      const front = ENEMY_FRONT_BY_THEME[biomeTheme]
+      expect(front.bosses).toEqual(expectedBosses)
+      const roamingBoss = bState.units.find((u) => u.isColossal && isColossalBossKind(u.kind))
+      expect(roamingBoss).toBeDefined()
+      expect(expectedBosses).toContain(roamingBoss!.kind)
+    }
+
+    // 3. Solaris S25 Zenith Tripod starts with a 280 HP Aegis Shield that EMP Static Dome shatters instantly!
+    const desertSec = generateSectorMap('desert', 18, MOCK_OBJECTS)
+    let dst = createInitialGameState(desertSec, 'marshal', 0)
+    const s25 = dst.units.find((u) => u.kind === 'S25')!
+    expect(s25).toBeDefined()
+    expect(s25.bossShieldHp).toBe(280)
+    dst = {
+      ...dst,
+      beacons: [
+        {
+          id: 99888,
+          seatIndex: 0,
+          stratagemId: 'emp-dome',
+          x: s25.xFx >> 8,
+          y: s25.yFx >> 8,
+          ticksLeft: 1,
+          totalTicks: 42,
+          radiusPx: 44,
+        },
+      ],
+    }
+    dst = stepHeroesFall(dst, [EMPTY_INPUT], desertSec)
+    const s25After = dst.units.find((u) => u.id === s25.id)!
+    expect(s25After.bossShieldHp).toBe(0)
+    expect(dst.events.some((e) => e.text?.includes('SHIELD SHATTERED'))).toBe(true)
+
+    // 4. Purging a Monolith provokes a Colossal Boss Walker (when under cap), Railcannon cracks carapace, death awards +50 salvage & increments bossesSlain
     const sector = generateSectorMap('temperate', 17, MOCK_OBJECTS)
     let st = createInitialGameState(sector, 'marshal', 0)
+    // Remove initial roaming boss so Monolith purge spawns a fresh retaliation boss cleanly
+    st = { ...st, units: st.units.filter((u) => !u.isColossal) }
     const mono = st.structures.find((s) => s.kind === 'monolith' && !s.destroyed)!
     st = {
       ...st,
@@ -616,7 +662,7 @@ describe('Heroes of the Fall — Zero-Mana Helldivers Stratagems, Harvesters, SE
     expect(boss!.armor).toBe('siege')
     expect(boss!.bossArmorBroken).toBe(false)
 
-    // 3. Orbital Railcannon locks onto the Colossal Boss, cracks its Siege carapace to medium, and deals bonus damage
+    // 5. Orbital Railcannon locks onto the Colossal Boss, cracks its Siege carapace to medium, and deals bonus damage
     const bx = boss!.xFx >> 8
     const by = boss!.yFx >> 8
     const heroIdx = st.units.findIndex((u) => u.id === st.seats[0]!.heroUnitId)
@@ -645,7 +691,7 @@ describe('Heroes of the Fall — Zero-Mana Helldivers Stratagems, Harvesters, SE
     expect(crackedBoss.bossArmorBroken).toBe(true)
     expect(crackedBoss.armor).toBe('medium')
 
-    // 4. Killing the Colossal Boss triggers lethal collapse & awards +50 salvage
+    // 6. Killing the Colossal Boss triggers lethal collapse, increments bossesSlain & awards +50 salvage
     const salvageBefore = st.salvage
     st = {
       ...st,
@@ -653,6 +699,7 @@ describe('Heroes of the Fall — Zero-Mana Helldivers Stratagems, Harvesters, SE
     }
     st = stepHeroesFall(st, [EMPTY_INPUT], sector)
     expect(st.salvage).toBeGreaterThanOrEqual(salvageBefore + 50)
+    expect(st.bossesSlain).toBe(1)
     expect(st.events.some((e) => e.text?.includes('COLOSSAL DOWN'))).toBe(true)
   })
 })

@@ -9,7 +9,7 @@ import {
 } from '../catalog'
 import { FOG_EXPLORED, FOG_UNEXPLORED, FOG_VISIBLE } from '../sim/fogOfWar'
 import { isSectorWalkable, MAP_TILES_H, MAP_TILES_W, TILE_PX, WORLD_H, WORLD_W, type GeneratedSector } from '../sim/sectorGen'
-import { isWorldPxExplored, resolveHeroThrowInfo, type HeroesFallState, type SimUnit } from '../sim/step'
+import { ENEMY_FRONT_BY_THEME, isWorldPxExplored, resolveHeroThrowInfo, type HeroesFallState, type SimUnit } from '../sim/step'
 import { CHASSIS_BY_ID, clampStratagemTarget, HERO_CHASSIS, STRATAGEM_BY_ID, type StratagemId } from '../sim/stratagems'
 import {
   buildPixelCursorCss,
@@ -92,10 +92,13 @@ export function collectBattleAssetRefs(
     const b = catalog.buildingsById.get(bid)
     if (b?.stateSheet) paths.add(b.stateSheet)
   }
+  const front = ENEMY_FRONT_BY_THEME[biome.theme]
   const neededUnits = [
     ...HERO_CHASSIS.map((h) => h.spriteId),
     'V02', 'V04', 'V12', 'V16', 'V17', 'S12', 'S16',
     'E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08', 'E09', 'E10',
+    ...Object.values(front.troopSpriteMap),
+    ...front.bosses,
     'K01', 'K04', 'K05', 'K10', 'K14', 'K17', 'K19', 'K20',
   ]
   for (const uid of neededUnits) {
@@ -915,12 +918,32 @@ export function BattleCanvas({
           drawPixelTag(ctx, ux, dy - 7, `BREACH ${(castTicks / 30).toFixed(1)}s!`, '#ff9ab8', '#ff4d88', 'rgba(48, 6, 20, 0.94)')
         }
 
-        // Colossal Boss Walker special ability telegraphs & cracked-weakpoint sparks!
+        // Colossal Boss Walker special visual states: Shields, Tethers, Anchored/Overheat/Bay windows & Windups!
         if (u.isColossal) {
+          // S25 Zenith Tripod: Gleaming Cyan Aegis Prism Shield dome!
+          if ((u.bossShieldHp ?? 0) > 0) {
+            drawPixelDitherDisc(ctx, ux, uy - 8, 22, 'rgba(77, 248, 255, 0.22)', 2, 2)
+            drawPixelCircle(ctx, ux, uy - 8, 22, '#4df8ff', {
+              pixelSize: 2,
+              dashOn: 6,
+              dashOff: 2,
+              phase: Math.floor(now / 80),
+            })
+          }
+          // S26 Astrolabe Monolith-Walker: Golden Sanctuary Tether beams to nearby Solaris troops!
+          if (u.kind === 'S26' && !u.bossArmorBroken && u.empStunTicks <= 0) {
+            for (const allyE of st.units) {
+              if (allyE.team !== 'eldritch' || allyE.isColossal || allyE.hp <= 0) continue
+              const ax = allyE.xFx / 256
+              const ay = allyE.yFx / 256
+              if ((ax - ux) * (ax - ux) + (ay - uy) * (ay - uy) <= 68 * 68) {
+                drawPixelLine(ctx, ux, uy - 8, ax, ay - 4, 'rgba(255, 210, 76, 0.72)', 1)
+              }
+            }
+          }
           if ((u.bossWindupTicks ?? 0) > 0) {
             const wt = u.bossWindupTicks ?? 0
             if (u.kind === 'E09') {
-              // Expanding purple cathedral bell-toll ring!
               const bellR = Math.max(12, Math.round((1 - wt / 36) * 96))
               drawPixelCircle(ctx, ux, uy, bellR, '#d07cff', {
                 pixelSize: 2,
@@ -930,22 +953,39 @@ export function BattleCanvas({
               })
               drawPixelTag(ctx, ux, dy - 10, `BELL TOLL ${(wt / 30).toFixed(1)}s!`, '#f2b8ff', '#c85cff', 'rgba(34, 8, 48, 0.94)')
             } else if (u.kind === 'E10') {
-              // Pulsing dorsal Rift Portal spawn charge!
               const pr = 8 + Math.round((1 - wt / 30) * 14)
               drawPixelDitherDisc(ctx, ux, dy + 10, pr, 'rgba(200, 92, 255, 0.55)', 2, 1)
               drawPixelCircle(ctx, ux, dy + 10, pr, '#5cf2ff', { pixelSize: 2 })
-              drawPixelTag(ctx, ux, dy - 10, `RIFT SPAWN ${(wt / 30).toFixed(1)}s!`, '#a8f8ff', '#c85cff', 'rgba(24, 8, 44, 0.94)')
+              drawPixelTag(ctx, ux, dy - 10, `RIFT BARRAGE ${(wt / 30).toFixed(1)}s!`, '#a8f8ff', '#c85cff', 'rgba(24, 8, 44, 0.94)')
+            } else {
+              const warnLabel =
+                u.kind === 'K25'
+                  ? 'ACID SPEW!'
+                  : u.kind === 'K26'
+                    ? 'SPIKE BURROW!'
+                    : u.kind === 'S25'
+                      ? 'THERMAL BEAM!'
+                      : u.kind === 'S26'
+                        ? 'SUN LANCE!'
+                        : u.kind === 'V25'
+                          ? 'DROP-BAY!'
+                          : 'ROCKET SALVO!'
+              drawPixelTag(ctx, ux, dy - 10, warnLabel, '#fff2b2', '#ff6b6b', 'rgba(42, 10, 14, 0.94)')
             }
           }
+          // Exposed vulnerability windows: K26 anchored throat, V26 overheat vents, V25 open belly bay, or cracked carapace!
+          if ((u.bossAnchoredTicks ?? 0) > 0 || (u.bossOverheatTicks ?? 0) > 0 || (u.bossBayOpenTicks ?? 0) > 0) {
+            const flashCol = (u.bossOverheatTicks ?? 0) > 0 ? '#ff9642' : (u.bossBayOpenTicks ?? 0) > 0 ? '#4db8ff' : '#ff66c4'
+            drawPixelCircle(ctx, ux, uy - 4, 18, flashCol, { dashOn: 3, dashOff: 2, phase: Math.floor(now / 60) })
+          }
           if (u.bossArmorBroken) {
-            // Crackling exposed weakpoint sparks so players know light/medium weapons shred it now!
             const sp = Math.floor(now / 90 + u.id) % 4
             ctx.fillStyle = sp % 2 === 0 ? '#ffd24c' : '#4df8ff'
             ctx.fillRect(Math.round(ux - 3 + sp), Math.round(dy + drawH * 0.45), 3, 3)
           }
         }
 
-        // HP bar for Heroes, Harvesters, damaged units, and bosses
+        // HP bar (plus cyan Shield bar for S25 Zenith Tripod!)
         if (u.kind === 'hero' || u.kind === 'harvester' || u.hp < u.maxHp || u.twoLayer || u.isColossal) {
           const bw = u.isColossal ? 34 : u.kind === 'hero' ? 16 : u.kind === 'harvester' ? 16 : u.twoLayer ? 18 : 10
           const bh = u.isColossal ? 3 : 2
@@ -966,6 +1006,12 @@ export function BattleCanvas({
                   : '#ff3b6b'
                 : '#ff5588'
           ctx.fillRect(bx, by, Math.max(1, Math.round((bw * u.hp) / u.maxHp)), bh)
+          if (u.isColossal && (u.bossMaxShieldHp ?? 0) > 0 && (u.bossShieldHp ?? 0) > 0) {
+            ctx.fillStyle = '#090c14'
+            ctx.fillRect(bx - 1, by - 4, bw + 2, 3)
+            ctx.fillStyle = '#4df8ff'
+            ctx.fillRect(bx, by - 3, Math.max(1, Math.round((bw * (u.bossShieldHp ?? 0)) / (u.bossMaxShieldHp ?? 1))), 2)
+          }
         }
       }
 
@@ -1030,6 +1076,42 @@ export function BattleCanvas({
           drawPixelLine(ctx, tailX, tailY, px, py, p.color, p.kind === 'shell' ? 2 : 1)
           ctx.fillStyle = '#ffffff'
           ctx.fillRect(Math.round(px - 1), Math.round(py - 1), 2, 2)
+        }
+      }
+
+      // 5b. Telegraphed Colossal Boss Spatial Hazards (Dodgeable Beams, Mortars, Acid Pools, Tentacle Spikes, Sun-Pillars, Rocket Strips!)
+      for (const hz of st.bossHazards ?? []) {
+        if (hz.ticksLeft > 0) {
+          const pct = 1 - hz.ticksLeft / Math.max(1, hz.totalTicks)
+          if (hz.kind === 'beam-sweep') {
+            drawPixelLine(ctx, hz.x, hz.y, hz.tx, hz.ty, hz.color, pct > 0.72 ? 2 : 1)
+            drawPixelCircle(ctx, hz.tx, hz.ty, Math.max(4, Math.round(hz.radius * (1 - pct * 0.5))), hz.color, {
+              dashOn: 3,
+              dashOff: 2,
+            })
+          } else {
+            drawPixelDitherDisc(ctx, hz.x, hz.y, hz.radius, 'rgba(255, 56, 86, 0.24)', 2, 2)
+            drawPixelCircle(ctx, hz.x, hz.y, hz.radius, hz.color, {
+              pixelSize: 2,
+              dashOn: 4,
+              dashOff: 3,
+              phase: Math.floor(now / 70),
+            })
+            const shrinkR = Math.max(3, Math.round(hz.radius * (1 - pct)))
+            drawPixelCircle(ctx, hz.x, hz.y, shrinkR, '#ffffff', { dashOn: 2, dashOff: 2 })
+            if (hz.kind === 'sun-pillar' && pct > 0.55) {
+              ctx.fillStyle = 'rgba(255, 210, 76, 0.35)'
+              ctx.fillRect(hz.x - 3, hz.y - 180, 6, 180)
+            }
+          }
+        } else if (hz.activeTicks > 0 && hz.kind === 'acid-pool') {
+          // Active bubbling Kraxen Acid-Spire corrosive pool!
+          drawPixelDitherDisc(ctx, hz.x, hz.y, hz.radius, 'rgba(130, 255, 64, 0.42)', 2, 1)
+          drawPixelCircle(ctx, hz.x, hz.y, hz.radius, '#9eff4a', {
+            dashOn: 5,
+            dashOff: 2,
+            phase: Math.floor(now / 110),
+          })
         }
       }
 

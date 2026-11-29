@@ -66,7 +66,10 @@ export type QuestStateSlice = Pick<
   | 'medpadCalibrated'
   | 'breachesCountered'
   | 'structures'
->
+> & {
+  readonly bossesSlain?: number
+  readonly units?: HeroesFallState['units']
+}
 
 /** Pure deterministic check: have all pre-extraction Primary Objective steps been completed? */
 export function isPrimaryReadyForExtraction(state: QuestStateSlice, sector: GeneratedSector): boolean {
@@ -251,6 +254,19 @@ export function resolveMissionQuests(state: QuestStateSlice, sector: GeneratedSe
       progressText: `${watchtowersOnline}/${watchtowers.length}`,
       targetX: nextNeutralWatchtower?.x ?? watchtowers[0]?.x,
       targetY: nextNeutralWatchtower?.y ?? watchtowers[0]?.y,
+    })
+  }
+
+  const liveBoss = state.units?.find((u) => u.hp > 0 && u.isColossal)
+  if (op === 'monolith-purge' && (liveBoss || (state.bossesSlain ?? 0) > 0)) {
+    secondaries.splice(2, 0, {
+      id: 'sec-apex',
+      title: 'Eliminate Colossal Apex Walker',
+      done: (state.bossesSlain ?? 0) >= 1,
+      rewardTag: '+50 SALV',
+      progressText: `${Math.min(1, state.bossesSlain ?? 0)}/1`,
+      targetX: liveBoss ? liveBoss.xFx >> 8 : nextLiveMonolith?.x ?? sector.monolithSpawns[0]?.x,
+      targetY: liveBoss ? liveBoss.yFx >> 8 : nextLiveMonolith?.y ?? sector.monolithSpawns[0]?.y,
     })
   }
 

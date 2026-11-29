@@ -6,8 +6,10 @@ import { resolveMissionQuests } from '../sim/quests'
 import { MAP_TILES_H, MAP_TILES_W, WORLD_H, WORLD_W, type GeneratedSector } from '../sim/sectorGen'
 import {
   COLOSSAL_BOSS_META,
+  ENEMY_FRONT_BY_THEME,
   getHeroProximityInfo,
   getSpecialStratagems,
+  isColossalBossKind,
   isPassiveSlotOccupied,
   type HeroesFallState,
   type RedeemActionId,
@@ -434,6 +436,13 @@ export function HudOverlay({
     for (const u of state.units) {
       const tx = (u.xFx >> 8) >> 3
       const ty = (u.yFx >> 8) >> 3
+      if (u.team === 'eldritch' && u.isColossal) {
+        // Colossal Boss Walkers pulse as seismic crimson/gold radar signatures even on explored ground!
+        ctx.fillStyle = pulseOn ? '#ff2e63' : '#ffd24c'
+        ctx.fillRect(tx - 1, ty - 2, 3, 5)
+        ctx.fillRect(tx - 2, ty - 1, 5, 3)
+        continue
+      }
       if (u.team === 'eldritch' && (u.breachCastTicks ?? 0) > 0) {
         ctx.fillStyle = pulseOn ? '#ffe066' : '#ff4d88'
         ctx.fillRect(tx - 1, ty - 1, 3, 3)
@@ -736,20 +745,27 @@ export function HudOverlay({
                 </div>
               </div>
 
-              <span className="md-label">Biome</span>
+              <span className="md-label">Biome &amp; Enemy Front</span>
               <div className="md-grid">
-                {BIOME_BUTTONS.map((b) => (
-                  <button
-                    key={b.id}
-                    type="button"
-                    className={`md-opt ${pendingTheme === b.id ? 'active' : ''}`}
-                    onClick={() => handleStageOrApplyTheme(b.id)}
-                    aria-pressed={pendingTheme === b.id}
-                  >
-                    <BiomeIcon theme={b.id} size={13} />
-                    {b.label}
-                  </button>
-                ))}
+                {BIOME_BUTTONS.map((b) => {
+                  const front = ENEMY_FRONT_BY_THEME[b.id]
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      className={`md-opt md-biome-opt ${pendingTheme === b.id ? 'active' : ''}`}
+                      onClick={() => handleStageOrApplyTheme(b.id)}
+                      aria-pressed={pendingTheme === b.id}
+                      title={`${b.label} — Enemy Front: ${front.label} (Bosses: ${COLOSSAL_BOSS_META[front.bosses[0]].name} & ${COLOSSAL_BOSS_META[front.bosses[1]].name})`}
+                    >
+                      <BiomeIcon theme={b.id} size={13} />
+                      <span className="md-biome-text">
+                        <span>{b.label}</span>
+                        <span className="md-biome-front" style={{ color: front.accent }}>{front.shortLabel}</span>
+                      </span>
+                    </button>
+                  )
+                })}
               </div>
 
               <span className="md-label">Faction heroes (5 per faction)</span>
@@ -987,29 +1003,53 @@ export function HudOverlay({
 
       {/* ---------------- Middle Layer: Mission Orders, Apex Boss Bar, Alerts, Tutorial, Return & Squad Modals ---------------- */}
       <div className="hud-mid">
-        {/* Colossal Apex Boss Walker Threat Bar (shows live HP + Siege Armor / Weakpoint state!) */}
+        {/* Colossal Apex Boss Walker Threat Bar (all 8 bosses across all 4 Enemy Fronts + Shield & Weakpoint states!) */}
         {!ended && !activeTerminal && (() => {
-          const bosses = state.units.filter(
-            (u) => u.hp > 0 && u.isColossal && (u.kind === 'E09' || u.kind === 'E10'),
-          )
+          const bosses = state.units.filter((u) => u.hp > 0 && u.isColossal && isColossalBossKind(u.kind))
           if (bosses.length === 0) return null
           return (
             <div className="apex-boss-stack" role="status" aria-label="Colossal Boss Threat">
               {bosses.map((boss) => {
-                const meta = COLOSSAL_BOSS_META[boss.kind as 'E09' | 'E10']
+                if (!isColossalBossKind(boss.kind)) return null
+                const meta = COLOSSAL_BOSS_META[boss.kind]
                 const hpPct = Math.max(0, Math.min(100, (boss.hp / Math.max(1, boss.maxHp)) * 100))
+                const shMax = boss.bossMaxShieldHp ?? 0
+                const shHp = boss.bossShieldHp ?? 0
+                const shPct = shMax > 0 ? Math.max(0, Math.min(100, (shHp / shMax) * 100)) : 0
+                const isExposed =
+                  boss.bossArmorBroken ||
+                  (boss.bossAnchoredTicks ?? 0) > 0 ||
+                  (boss.bossOverheatTicks ?? 0) > 0 ||
+                  (boss.bossBayOpenTicks ?? 0) > 0
+                const statusText =
+                  shHp > 0
+                    ? `SHIELD ${shHp} · USE EMP`
+                    : (boss.bossAnchoredTicks ?? 0) > 0
+                      ? 'ANCHORED · THROAT EXPOSED!'
+                      : (boss.bossOverheatTicks ?? 0) > 0
+                        ? 'OVERHEAT VENTS OPEN!'
+                        : (boss.bossBayOpenTicks ?? 0) > 0
+                          ? 'DROP-BAY OPEN · HIT BELLY!'
+                          : boss.bossArmorBroken
+                            ? `${meta.weakpoint} CRACKED`
+                            : boss.kind === 'S26'
+                              ? 'SANCTUARY AURA · FLANK UNDER'
+                              : 'SIEGE ARMOR · FLANK UNDER'
                 return (
-                  <div key={boss.id} className={`apex-boss-bar ${boss.bossArmorBroken ? 'cracked' : ''}`}>
+                  <div key={boss.id} className={`apex-boss-bar ${isExposed ? 'cracked' : ''}`}>
                     <div className="apex-boss-top">
                       <span className="apex-boss-badge">APEX</span>
                       <span className="apex-boss-name">{meta.name}</span>
-                      <span className="apex-boss-state">
-                        {boss.bossArmorBroken ? `${meta.weakpoint} CRACKED` : `SIEGE ARMOR · FLANK UNDER`}
-                      </span>
+                      <span className="apex-boss-state">{statusText}</span>
                       <span className="apex-boss-hp tnum">
                         {boss.hp}/{boss.maxHp}
                       </span>
                     </div>
+                    {shMax > 0 && shHp > 0 && (
+                      <div className="apex-boss-shield-track">
+                        <div className="apex-boss-shield-fill" style={{ width: `${shPct}%` }} />
+                      </div>
+                    )}
                     <div className="apex-boss-track">
                       <div className="apex-boss-fill" style={{ width: `${hpPct}%` }} />
                     </div>

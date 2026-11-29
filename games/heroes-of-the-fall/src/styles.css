@@ -279,11 +279,45 @@ svg {
   color: rgba(255, 255, 255, 0.82);
 }
 
+.apex-boss-shield-track {
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(77, 248, 255, 0.16);
+  margin-bottom: 3px;
+  overflow: hidden;
+}
+
+.apex-boss-shield-fill {
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #2cb8ff, #66f8ff);
+  transition: width 120ms linear;
+}
+
 .apex-boss-track {
   height: 5px;
   border-radius: 3px;
   background: rgba(255, 255, 255, 0.12);
   overflow: hidden;
+}
+
+.md-biome-opt {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.md-biome-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.md-biome-front {
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.9;
 }
 
 .apex-boss-fill {

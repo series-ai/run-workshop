@@ -124,7 +124,73 @@ export interface SeatState {
   readonly rallyY: number
 }
 
-export type EldritchUnitKind = 'E01' | 'E02' | 'E03' | 'E04' | 'E05' | 'E06' | 'E07' | 'E08' | 'E09' | 'E10'
+export type ColossalBossId = 'E09' | 'E10' | 'K25' | 'K26' | 'S25' | 'S26' | 'V25' | 'V26'
+export type BaseEnemyKind = 'E01' | 'E02' | 'E03' | 'E04' | 'E05' | 'E06' | 'E07' | 'E08'
+export type EldritchUnitKind = BaseEnemyKind | ColossalBossId
+
+export type EnemyFrontId = 'eldritch' | 'kraxen' | 'solaris' | 'vanguard'
+
+export interface EnemyFrontDef {
+  readonly id: EnemyFrontId
+  readonly label: string
+  readonly shortLabel: string
+  readonly accent: string
+  readonly reanimates: boolean
+  readonly troopSpriteMap: Readonly<Record<BaseEnemyKind, string>>
+  readonly bosses: readonly [ColossalBossId, ColossalBossId]
+}
+
+export const ENEMY_FRONT_BY_THEME: Readonly<Record<PlanetThemeId, EnemyFrontDef>> = {
+  temperate: {
+    id: 'eldritch',
+    label: 'Hollow Choir',
+    shortLabel: 'Hollow',
+    accent: '#c87dff',
+    reanimates: true,
+    troopSpriteMap: { E01: 'E01', E02: 'E02', E03: 'E03', E04: 'E04', E05: 'E05', E06: 'E06', E07: 'E07', E08: 'E08' },
+    bosses: ['E09', 'E10'],
+  },
+  volcanic: {
+    id: 'kraxen',
+    label: 'Kraxen Brood',
+    shortLabel: 'Kraxen',
+    accent: '#ff66c4',
+    reanimates: false,
+    troopSpriteMap: { E01: 'K04', E02: 'K05', E03: 'K07', E04: 'K08', E05: 'K19', E06: 'K11', E07: 'K17', E08: 'K16' },
+    bosses: ['K25', 'K26'],
+  },
+  desert: {
+    id: 'solaris',
+    label: 'Solaris Conclave',
+    shortLabel: 'Solaris',
+    accent: '#ffd24c',
+    reanimates: false,
+    troopSpriteMap: { E01: 'S04', E02: 'S05', E03: 'S07', E04: 'S08', E05: 'S19', E06: 'S10', E07: 'S17', E08: 'S16' },
+    bosses: ['S25', 'S26'],
+  },
+  tundra: {
+    id: 'vanguard',
+    label: 'Rogue Vanguard',
+    shortLabel: 'Rogue Vang.',
+    accent: '#4db8ff',
+    reanimates: false,
+    troopSpriteMap: { E01: 'V04', E02: 'V05', E03: 'V07', E04: 'V08', E05: 'V19', E06: 'V11', E07: 'V17', E08: 'V16' },
+    bosses: ['V25', 'V26'],
+  },
+}
+
+export function isColossalBossKind(kind: UnitKind): kind is ColossalBossId {
+  return (
+    kind === 'E09' ||
+    kind === 'E10' ||
+    kind === 'K25' ||
+    kind === 'K26' ||
+    kind === 'S25' ||
+    kind === 'S26' ||
+    kind === 'V25' ||
+    kind === 'V26'
+  )
+}
 
 export type UnitKind =
   | 'hero'
@@ -171,10 +237,20 @@ export interface SimUnit {
   readonly patrolAlerted?: boolean
   /** >0 while an Eldritch unit is channeling a 3.0s sky-flare Rift Breach call-in (kill or EMP to interrupt!) */
   readonly breachCastTicks?: number
-  /** Colossal Boss Walker special ability cooldown, telegraphed windup ticks & cracked carapace flag */
+  /** Colossal Boss Walker special ability cooldown, telegraphed windup ticks & subsystem states */
   readonly bossAbilityCd?: number
   readonly bossWindupTicks?: number
   readonly bossArmorBroken?: boolean
+  /** S25 Zenith Tripod regenerating Aegis Prism Shield (shattered instantly by EMP!) */
+  readonly bossShieldHp?: number
+  readonly bossMaxShieldHp?: number
+  readonly bossShieldRegenDelay?: number
+  /** K26 Brood-Mother Impaler rooted subterranean spike stance (exposes soft throat!) */
+  readonly bossAnchoredTicks?: number
+  /** V26 Colossus Siege-Mech post-salvo overheat vent window (takes bonus critical damage!) */
+  readonly bossOverheatTicks?: number
+  /** V25 Aegis AT-Strider open belly drop-bay window (exposes light underbelly reactor!) */
+  readonly bossBayOpenTicks?: number
 }
 
 export interface ActiveBreach {
@@ -250,6 +326,30 @@ export interface SimProjectile {
   readonly sourceSeat?: number
 }
 
+export type BossHazardKind =
+  | 'beam-sweep'
+  | 'mortar-ring'
+  | 'acid-pool'
+  | 'tentacle-spike'
+  | 'sun-pillar'
+  | 'rocket-strip'
+
+export interface BossHazard {
+  readonly id: number
+  readonly kind: BossHazardKind
+  readonly sourceUnitId: number
+  readonly x: number
+  readonly y: number
+  readonly tx: number
+  readonly ty: number
+  readonly radius: number
+  readonly ticksLeft: number
+  readonly totalTicks: number
+  readonly activeTicks: number
+  readonly damage: number
+  readonly color: string
+}
+
 export interface BattlefieldDecal {
   readonly id: number
   readonly kind: 'crater-sm' | 'crater-lg' | 'ichor' | 'scorch'
@@ -312,6 +412,8 @@ export interface HeroesFallState {
   readonly upgrades: Readonly<Record<FieldUpgradeId, boolean>>
   readonly monolithsRemaining: number
   readonly totalEldritchSlain: number
+  /** Count of Colossal Apex Boss Walkers eliminated in this sector */
+  readonly bossesSlain: number
   readonly seats: readonly SeatState[]
   readonly units: readonly SimUnit[]
   readonly structures: readonly SimStructure[]
@@ -320,6 +422,8 @@ export interface HeroesFallState {
   readonly flares: readonly ReconFlare[]
   /** Active escalated-combat Rift Breaches pouring reinforcement waves */
   readonly breaches: readonly ActiveBreach[]
+  /** Telegraphed Colossal Boss ground hazards, beams, acid pools, spikes & sun-pillars */
+  readonly bossHazards: readonly BossHazard[]
   readonly breachCooldownTicks: number
   readonly nextPatrolFrame: number
   readonly projectiles: readonly SimProjectile[]
@@ -822,7 +926,13 @@ function computeStateChecksum(state: Omit<HeroesFallState, 'runningChecksum'>): 
     h = Math.imul(h ^ s.wingRearmTicks ^ (s.kills << 10) ^ s.heroUnitId ^ ((pIdx + 1) << 20), 0x01000193) >>> 0
   }
   for (const u of state.units) {
-    h = Math.imul(h ^ u.id ^ (u.xFx >> 4) ^ (u.yFx >> 4) ^ (u.hp << 1) ^ (u.bossArmorBroken ? 0x33 : 0), 0x01000193) >>> 0
+    h = Math.imul(
+      h ^ u.id ^ (u.xFx >> 4) ^ (u.yFx >> 4) ^ (u.hp << 1) ^ (u.bossArmorBroken ? 0x33 : 0) ^ ((u.bossShieldHp ?? 0) << 6),
+      0x01000193,
+    ) >>> 0
+  }
+  for (const hz of state.bossHazards) {
+    h = Math.imul(h ^ hz.id ^ (hz.x << 3) ^ (hz.y << 11) ^ (hz.ticksLeft << 19), 0x01000193) >>> 0
   }
   for (const st of state.structures) {
     h = Math.imul(h ^ st.id ^ st.hp ^ st.captureProgress, 0x01000193) >>> 0
@@ -831,17 +941,81 @@ function computeStateChecksum(state: Omit<HeroesFallState, 'runningChecksum'>): 
 }
 
 export const COLOSSAL_BOSS_META: Readonly<
-  Record<'E09' | 'E10', { readonly name: string; readonly subtitle: string; readonly weakpoint: string }>
+  Record<
+    ColossalBossId,
+    {
+      readonly name: string
+      readonly subtitle: string
+      readonly weakpoint: string
+      readonly faction: EnemyFrontId
+      readonly accent: string
+      readonly shieldHp: number
+    }
+  >
 > = {
   E09: {
     name: 'OSSUARY STILTER',
     subtitle: 'Bone Cathedral Walker',
     weakpoint: 'LANTERN BELLY',
+    faction: 'eldritch',
+    accent: '#c87dff',
+    shieldHp: 0,
   },
   E10: {
     name: 'DREDGE-MOTHER',
     subtitle: 'Walking Rift Breach',
     weakpoint: 'DORSAL PORTAL',
+    faction: 'eldritch',
+    accent: '#c87dff',
+    shieldHp: 0,
+  },
+  K25: {
+    name: 'ACID-SPIRE STRIDER',
+    subtitle: 'Bile Titan Stalker',
+    weakpoint: 'ACID BELLY SAC',
+    faction: 'kraxen',
+    accent: '#a8ff60',
+    shieldHp: 0,
+  },
+  K26: {
+    name: 'BROOD IMPALER',
+    subtitle: 'Burrowing Siege Crab',
+    weakpoint: 'EXPOSED THROAT',
+    faction: 'kraxen',
+    accent: '#ff66c4',
+    shieldHp: 0,
+  },
+  S25: {
+    name: 'ZENITH TRIPOD',
+    subtitle: 'Shielded Prism Harvester',
+    weakpoint: 'HIP PYLON CORE',
+    faction: 'solaris',
+    accent: '#4df8ff',
+    shieldHp: 280,
+  },
+  S26: {
+    name: 'ASTROLABE TITAN',
+    subtitle: 'Sanctuary Arch Walker',
+    weakpoint: 'FLOATING SUN-CORE',
+    faction: 'solaris',
+    accent: '#ffd24c',
+    shieldHp: 0,
+  },
+  V25: {
+    name: 'AEGIS AT-STRIDER',
+    subtitle: 'Armored Command Walker',
+    weakpoint: 'BELLY DROP-BAY',
+    faction: 'vanguard',
+    accent: '#4db8ff',
+    shieldHp: 0,
+  },
+  V26: {
+    name: 'COLOSSUS MECH',
+    subtitle: 'Siege Dreadnought',
+    weakpoint: 'OVERHEAT VENTS',
+    faction: 'vanguard',
+    accent: '#ff9642',
+    shieldHp: 0,
   },
 }
 
@@ -868,9 +1042,15 @@ const ELDRITCH_SPECS: Record<
   E06: { hp: 135, speedFx: 280, rangePx: 74, damage: 19, atkPeriod: 30, armor: 'medium', twoLayer: false, isAir: true, reanimates: false },
   E07: { hp: 280, speedFx: 220, rangePx: 70, damage: 26, atkPeriod: 34, armor: 'heavy', twoLayer: true, isAir: false, reanimates: false },
   E08: { hp: 560, speedFx: 175, rangePx: 92, damage: 42, atkPeriod: 42, armor: 'siege', twoLayer: true, isAir: false, reanimates: false },
-  // Colossal Boss Walkers — towering pass-under silhouettes, cliff-striding, slow deliberate gait, telegraphed specials!
-  E09: { hp: 1550, speedFx: 112, rangePx: 112, damage: 38, atkPeriod: 52, armor: 'siege', twoLayer: true, isAir: false, isColossal: true, reanimates: false },
-  E10: { hp: 1850, speedFx: 96, rangePx: 120, damage: 44, atkPeriod: 60, armor: 'siege', twoLayer: true, isAir: false, isColossal: true, reanimates: false },
+  // All 8 Colossal Boss Walkers (2 per faction) — pass-under legs, cliff-striding, telegraphed spatial specials!
+  E09: { hp: 1550, speedFx: 112, rangePx: 112, damage: 34, atkPeriod: 52, armor: 'siege', twoLayer: true, isAir: false, isColossal: true, reanimates: false },
+  E10: { hp: 1850, speedFx: 96, rangePx: 120, damage: 38, atkPeriod: 60, armor: 'siege', twoLayer: true, isAir: false, isColossal: true, reanimates: false },
+  K25: { hp: 1600, speedFx: 122, rangePx: 108, damage: 36, atkPeriod: 50, armor: 'siege', twoLayer: true, isAir: false, isColossal: true, reanimates: false },
+  K26: { hp: 1900, speedFx: 92, rangePx: 132, damage: 32, atkPeriod: 58, armor: 'siege', twoLayer: true, isAir: false, isColossal: true, reanimates: false },
+  S25: { hp: 1450, speedFx: 116, rangePx: 118, damage: 36, atkPeriod: 50, armor: 'siege', twoLayer: true, isAir: false, isColossal: true, reanimates: false },
+  S26: { hp: 1750, speedFx: 98, rangePx: 122, damage: 32, atkPeriod: 56, armor: 'siege', twoLayer: true, isAir: false, isColossal: true, reanimates: false },
+  V25: { hp: 1950, speedFx: 90, rangePx: 124, damage: 36, atkPeriod: 54, armor: 'siege', twoLayer: true, isAir: false, isColossal: true, reanimates: false },
+  V26: { hp: 1680, speedFx: 108, rangePx: 116, damage: 40, atkPeriod: 48, armor: 'siege', twoLayer: true, isAir: false, isColossal: true, reanimates: false },
 }
 
 export function createInitialGameState(
@@ -997,7 +1177,11 @@ export function createInitialGameState(
     }
   }
 
-  // Spawn 3 Awakening Eldritch Rift Monoliths + Gaze Obelisk guards + Capturable Watchtowers & Medpads
+  const front = ENEMY_FRONT_BY_THEME[sector.theme]
+  const enemySpriteFor = (k: EldritchUnitKind): string =>
+    isColossalBossKind(k) ? k : front.troopSpriteMap[k]
+
+  // Spawn 3 Awakening Rift Monoliths + Gaze Obelisk guards + Capturable Watchtowers & Medpads
   const structures: SimStructure[] = []
   for (let m = 0; m < sector.monolithSpawns.length; m++) {
     const mp = sector.monolithSpawns[m]!
@@ -1033,7 +1217,7 @@ export function createInitialGameState(
       destroyed: false,
     })
 
-    // Initial Eldritch garrison around each Monolith
+    // Initial enemy garrison around each Monolith (themed to the sector's Enemy Front!)
     const initialGarrison: ReadonlyArray<'E01' | 'E02' | 'E03' | 'E04' | 'E07'> =
       m === 0 ? ['E01', 'E01', 'E03', 'E04'] : m === 1 ? ['E01', 'E02', 'E03', 'E07'] : ['E01', 'E01', 'E02', 'E04']
     for (let g = 0; g < initialGarrison.length; g++) {
@@ -1044,7 +1228,7 @@ export function createInitialGameState(
         team: 'eldritch',
         seatIndex: -1,
         kind: k,
-        spriteId: k,
+        spriteId: enemySpriteFor(k),
         twoLayer: spec.twoLayer,
         isAir: spec.isAir,
         armor: spec.armor,
@@ -1083,7 +1267,7 @@ export function createInitialGameState(
       team: 'eldritch',
       seatIndex: -1,
       kind: k,
-      spriteId: k,
+      spriteId: enemySpriteFor(k),
       twoLayer: spec.twoLayer,
       isAir: spec.isAir,
       armor: spec.armor,
@@ -1117,7 +1301,7 @@ export function createInitialGameState(
       team: 'eldritch',
       seatIndex: -1,
       kind: k,
-      spriteId: k,
+      spriteId: enemySpriteFor(k),
       twoLayer: spec.twoLayer,
       isAir: spec.isAir,
       armor: spec.armor,
@@ -1139,7 +1323,7 @@ export function createInitialGameState(
     })
   }
 
-  // Initial Wandering Midfield Patrol (E04 Herald Caller + 2 escorts sweeping Route 1)
+  // Initial Wandering Midfield Patrol (Herald Caller + 2 escorts sweeping Route 1)
   const initRoute = sector.patrolRoutes[1] ?? sector.patrolRoutes[0]
   if (initRoute && initRoute.length > 0) {
     const wp0 = initRoute[0]!
@@ -1155,7 +1339,7 @@ export function createInitialGameState(
         team: 'eldritch',
         seatIndex: -1,
         kind: k,
-        spriteId: k,
+        spriteId: enemySpriteFor(k),
         twoLayer: spec.twoLayer,
         isAir: spec.isAir,
         armor: spec.armor,
@@ -1179,6 +1363,49 @@ export function createInitialGameState(
         patrolAlerted: false,
       })
     }
+  }
+
+  // Place 1 Roaming Sector Apex Boss Walker guarding the far Monolith approach on live missions!
+  if (!tutorialMode && sector.monolithSpawns.length > 0) {
+    const anchorMono = sector.monolithSpawns[sector.monolithSpawns.length - 1]!
+    const bossKind = front.bosses[Math.abs(sector.seed) & 1]
+    const bSpec = ELDRITCH_SPECS[bossKind]
+    const bMeta = COLOSSAL_BOSS_META[bossKind]
+    units.push({
+      id: nextId++,
+      team: 'eldritch',
+      seatIndex: -1,
+      kind: bossKind,
+      spriteId: bossKind,
+      twoLayer: true,
+      isAir: false,
+      isColossal: true,
+      armor: bSpec.armor,
+      xFx: Math.max(40, anchorMono.x - 36) * FX,
+      yFx: Math.max(36, Math.min(WORLD_H - 36, anchorMono.y)) * FX,
+      hp: bSpec.hp,
+      maxHp: bSpec.hp,
+      hullDir: 6,
+      turretDir: 6,
+      atkCd: 20,
+      atkAnim: 0,
+      hitFlash: 0,
+      lastDamagedFrame: -999,
+      empStunTicks: 0,
+      markedTicks: 0,
+      lifespanTicks: -1,
+      orderXFx: -1,
+      orderYFx: -1,
+      patrolRouteIdx: sector.patrolRoutes.length > 0 ? 0 : undefined,
+      patrolWpIdx: 0,
+      patrolAlerted: false,
+      bossAbilityCd: 165,
+      bossWindupTicks: 0,
+      bossArmorBroken: false,
+      ...(bMeta.shieldHp > 0
+        ? { bossShieldHp: bMeta.shieldHp, bossMaxShieldHp: bMeta.shieldHp, bossShieldRegenDelay: 0 }
+        : {}),
+    })
   }
 
   // In Boot Camp tutorialMode, place a crisp Eldritch target pack outside rifle auto-fire range (70px)
@@ -1383,6 +1610,7 @@ export function createInitialGameState(
     },
     monolithsRemaining: sector.monolithSpawns.length,
     totalEldritchSlain: 0,
+    bossesSlain: 0,
     seats,
     units,
     structures,
@@ -1390,6 +1618,7 @@ export function createInitialGameState(
     beacons: [],
     flares: [],
     breaches: [],
+    bossHazards: [],
     breachCooldownTicks: 15 * SIM_TICK_RATE,
     nextPatrolFrame: 22 * SIM_TICK_RATE,
     projectiles: [],
@@ -1561,12 +1790,17 @@ export function stepHeroesFall(
   const husks = prev.husks.map((h) => ({ ...h }))
   const beacons = prev.beacons.map((b) => ({ ...b }))
   const flares = prev.flares.map((f) => ({ ...f }))
+  const front = ENEMY_FRONT_BY_THEME[prev.theme]
+  const enemySpriteFor = (k: EldritchUnitKind): string =>
+    isColossalBossKind(k) ? k : front.troopSpriteMap[k]
   const breaches = prev.breaches.map((br) => ({ ...br }))
+  const bossHazards = (prev.bossHazards ?? []).map((hz) => ({ ...hz }))
   const projectiles = prev.projectiles.map((p) => ({ ...p }))
   const decals = prev.decals.map((d) => ({ ...d }))
   const upgrades: Record<FieldUpgradeId, boolean> = { ...prev.upgrades }
   let reinforceCharges = prev.reinforceCharges
   let totalEldritchSlain = prev.totalEldritchSlain
+  let bossesSlain = prev.bossesSlain ?? 0
   let totalHarvested = prev.totalHarvested
   let salvage = prev.salvage
   let seafUnlocked = prev.seafUnlocked
@@ -1629,12 +1863,14 @@ export function stepHeroesFall(
     const spec = ELDRITCH_SPECS[kind]
     const cx = Math.max(20, Math.min(WORLD_W - 20, x))
     const cy = Math.max(20, Math.min(WORLD_H - 20, y))
+    const isBoss = isColossalBossKind(kind)
+    const bMeta = isBoss ? COLOSSAL_BOSS_META[kind] : null
     units.push({
       id: nextId++,
       team: 'eldritch',
       seatIndex: -1,
       kind,
-      spriteId: kind,
+      spriteId: enemySpriteFor(kind),
       twoLayer: spec.twoLayer,
       isAir: spec.isAir,
       isColossal: Boolean(spec.isColossal),
@@ -1654,32 +1890,77 @@ export function stepHeroesFall(
       lifespanTicks: -1,
       orderXFx: -1,
       orderYFx: -1,
-      ...(spec.isColossal
+      ...(isBoss && bMeta
         ? {
-            bossAbilityCd: kind === 'E09' ? 180 : 150,
+            bossAbilityCd: 150,
             bossWindupTicks: 0,
             bossArmorBroken: false,
+            ...(bMeta.shieldHp > 0
+              ? { bossShieldHp: bMeta.shieldHp, bossMaxShieldHp: bMeta.shieldHp, bossShieldRegenDelay: 0 }
+              : {}),
           }
         : {}),
     })
-    if (kind === 'E09' || kind === 'E10') {
+    if (isBoss && bMeta) {
       events.push({
         kind: 'explosion-lg',
         x: cx,
         y: cy,
-        text: `APEX: ${COLOSSAL_BOSS_META[kind].name}!`,
+        text: `APEX: ${bMeta.name}!`,
       })
     }
   }
 
   const countColossalBosses = () => units.reduce((acc, u) => acc + (u.hp > 0 && u.isColossal ? 1 : 0), 0)
 
-  const trySpawnColossalBoss = (x: number, y: number, preferred?: 'E09' | 'E10') => {
+  const trySpawnColossalBoss = (x: number, y: number, preferred?: ColossalBossId) => {
     const cap = prev.threatLevel >= 3 ? 2 : 1
     if (countColossalBosses() >= cap) return false
-    const kind: 'E09' | 'E10' = preferred ?? ((rand() & 1) === 0 ? 'E09' : 'E10')
+    const [bA, bB] = front.bosses
+    const hasA = units.some((u) => u.hp > 0 && u.kind === bA)
+    const hasB = units.some((u) => u.hp > 0 && u.kind === bB)
+    const kind: ColossalBossId =
+      preferred ?? (hasA && !hasB ? bB : hasB && !hasA ? bA : ((rand() & 1) === 0 ? bA : bB))
     spawnEldritch(kind, x, y)
     return true
+  }
+
+  /** Apply damage to a unit, routing through S25 Aegis Prism Shield & S26 Sanctuary Tether first! */
+  const applyUnitDamage = (target: (typeof units)[number], rawDmg: number, isEmp = false): number => {
+    let dmg = Math.max(1, rawDmg)
+    // S26 Astrolabe Monolith-Walker Sanctuary Tether: -35% damage taken to nearby non-colossal allies!
+    if (target.team === 'eldritch' && !target.isColossal) {
+      const tx = target.xFx >> 8
+      const ty = target.yFx >> 8
+      const tethered = units.some(
+        (b) =>
+          b.kind === 'S26' &&
+          b.hp > 0 &&
+          !b.bossArmorBroken &&
+          b.empStunTicks <= 0 &&
+          ((b.xFx >> 8) - tx) * ((b.xFx >> 8) - tx) + ((b.yFx >> 8) - ty) * ((b.yFx >> 8) - ty) <= 68 * 68,
+      )
+      if (tethered) dmg = Math.max(1, Math.floor((dmg * 65) / 100))
+    }
+    // S25 Zenith Tripod Aegis Prism Shield absorbs hits (EMP instantly shatters 100% of the shield!)
+    if ((target.bossShieldHp ?? 0) > 0) {
+      target.bossShieldRegenDelay = 95
+      if (isEmp) {
+        target.bossShieldHp = 0
+        events.push({ kind: 'emp-ring', x: target.xFx >> 8, y: (target.yFx >> 8) - 14, text: 'SHIELD SHATTERED!' })
+      } else {
+        const sh = target.bossShieldHp ?? 0
+        if (sh >= dmg) {
+          target.bossShieldHp = sh - dmg
+          return 0
+        }
+        target.bossShieldHp = 0
+        dmg -= sh
+        events.push({ kind: 'emp-ring', x: target.xFx >> 8, y: (target.yFx >> 8) - 14, text: 'SHIELD DOWN!' })
+      }
+    }
+    target.hp -= dmg
+    return dmg
   }
 
   // 1. Process Seat Cooldowns, Eagle Strike Wing Rearms, Respawns, Proximity Redemptions & Stratagem Inputs!
@@ -2111,10 +2392,10 @@ export function stepHeroesFall(
           }
         } else {
           const markBoost = u.markedTicks > 0 ? 125 : 100
-          u.hp -= Math.floor((dmg * markBoost) / 100)
+          const dealt = applyUnitDamage(u, Math.floor((dmg * markBoost) / 100))
           u.hitFlash = 8
-          // Heavy siege ordnance cracks Colossal Boss carapace, exposing soft weakpoint & disabling specials!
-          if (u.isColossal && !u.bossArmorBroken && def.armorPen === 'siege') {
+          // Heavy siege ordnance cracks Colossal Boss carapace (once any energy shield is down!)
+          if (u.isColossal && !u.bossArmorBroken && def.armorPen === 'siege' && (u.bossShieldHp ?? 0) <= 0 && dealt > 0) {
             u.bossArmorBroken = true
             u.armor = 'medium'
             u.bossWindupTicks = 0
@@ -2138,7 +2419,7 @@ export function stepHeroesFall(
         if (dx * dx + dy * dy <= r2) h.hp = 0
       }
     } else if (b.stratagemId === 'railcannon') {
-      // Pinpoint auto-lock prioritizing Colossal Boss Walkers & heaviest armored targets within 68px!
+      // Pinpoint auto-lock prioritizing Colossal Boss Walkers & heaviest armored targets within 72px!
       let bestU: (typeof units)[number] | null = null
       let bestSt: (typeof structures)[number] | null = null
       let bestScore = 0
@@ -2167,9 +2448,9 @@ export function stepHeroesFall(
       const ly = bestU ? bestU.yFx >> 8 : bestSt ? bestSt.y : b.y
       if (bestU) {
         const bonus = bestU.isColossal ? Math.floor((def.damage * 135) / 100) : def.damage
-        bestU.hp -= bonus
+        const dealt = applyUnitDamage(bestU, bonus)
         bestU.hitFlash = 10
-        if (bestU.isColossal && !bestU.bossArmorBroken) {
+        if (bestU.isColossal && !bestU.bossArmorBroken && (bestU.bossShieldHp ?? 0) <= 0 && dealt > 0) {
           bestU.bossArmorBroken = true
           bestU.armor = 'medium'
           bestU.bossWindupTicks = 0
@@ -2189,7 +2470,7 @@ export function stepHeroesFall(
         const dy = (u.yFx >> 8) - b.y
         if (dx * dx + dy * dy <= r2 && u.team === 'eldritch') {
           u.empStunTicks = Math.max(u.empStunTicks, 6 * SIM_TICK_RATE)
-          u.hp -= def.damage
+          applyUnitDamage(u, def.damage, true)
           u.hitFlash = 6
         }
       }
@@ -2626,60 +2907,242 @@ export function stepHeroesFall(
     const ux = u.xFx >> 8
     const uy = u.yFx >> 8
 
-    // Colossal Boss Walker signature specials (disabled once carapace is cracked!)
-    if (u.isColossal && !u.bossArmorBroken && !tutorialMode) {
+    // Colossal Boss Walker timers & signature telegraphed spatial specials across ALL 8 Bosses!
+    if (u.isColossal) {
+      if ((u.bossAnchoredTicks ?? 0) > 0) u.bossAnchoredTicks = (u.bossAnchoredTicks ?? 1) - 1
+      if ((u.bossOverheatTicks ?? 0) > 0) u.bossOverheatTicks = (u.bossOverheatTicks ?? 1) - 1
+      if ((u.bossBayOpenTicks ?? 0) > 0) u.bossBayOpenTicks = (u.bossBayOpenTicks ?? 1) - 1
+      // S25 Zenith Tripod Aegis Prism Shield regeneration after calm window
+      if ((u.bossMaxShieldHp ?? 0) > 0 && !u.bossArmorBroken) {
+        if ((u.bossShieldRegenDelay ?? 0) > 0) {
+          u.bossShieldRegenDelay = (u.bossShieldRegenDelay ?? 1) - 1
+        } else if ((u.bossShieldHp ?? 0) < (u.bossMaxShieldHp ?? 0)) {
+          u.bossShieldHp = Math.min(u.bossMaxShieldHp ?? 0, (u.bossShieldHp ?? 0) + 2)
+        }
+      }
+    }
+
+    if (u.isColossal && !tutorialMode) {
+      const findNearestAllyIn = (maxR: number) => {
+        let best: (typeof units)[number] | null = null
+        let bestD2 = maxR * maxR
+        for (const a of units) {
+          if (a.team !== 'ally' || a.hp <= 0) continue
+          const adx = (a.xFx >> 8) - ux
+          const ady = (a.yFx >> 8) - uy
+          const d2 = adx * adx + ady * ady
+          if (d2 <= bestD2) {
+            bestD2 = d2
+            best = a
+          }
+        }
+        return best
+      }
+
       if ((u.bossWindupTicks ?? 0) > 0) {
         u.bossWindupTicks = (u.bossWindupTicks ?? 1) - 1
         if (u.bossWindupTicks === 0) {
+          const tgt = findNearestAllyIn(185)
+          const tx0 = tgt ? tgt.xFx >> 8 : ux - 48
+          const ty0 = tgt ? tgt.yFx >> 8 : uy
           if (u.kind === 'E09') {
-            // Ossuary Stilter — Toll of the Risen: reanimates up to 4 nearby husks immediately!
-            let risen = 0
-            for (const h of husks) {
-              if (h.hp <= 0 || risen >= 4) continue
-              const hdx = h.x - ux
-              const hdy = h.y - uy
-              if (hdx * hdx + hdy * hdy <= 115 * 115) {
-                h.ticksLeft = 1
-                risen++
+            // Ossuary Stilter: Bell Toll reanimates nearby husks + Rift-Gaze beam telegraph!
+            if (!u.bossArmorBroken) {
+              let risen = 0
+              for (const h of husks) {
+                if (h.hp <= 0 || risen >= 4) continue
+                const hdx = h.x - ux
+                const hdy = h.y - uy
+                if (hdx * hdx + hdy * hdy <= 115 * 115) {
+                  h.ticksLeft = 1
+                  risen++
+                }
               }
+              if (risen > 0) events.push({ kind: 'reanimate', x: ux, y: uy, radius: 110, text: `BELL TOLL (+${risen} RISEN)!` })
             }
-            events.push({
-              kind: 'reanimate',
+            bossHazards.push({
+              id: nextId++,
+              kind: 'beam-sweep',
+              sourceUnitId: u.id,
               x: ux,
-              y: uy,
-              radius: 110,
-              text: risen > 0 ? `BELL TOLL (+${risen} RISEN)!` : 'BELL TOLL!',
+              y: uy - 10,
+              tx: tx0,
+              ty: ty0,
+              radius: 12,
+              ticksLeft: 28,
+              totalTicks: 28,
+              activeTicks: 0,
+              damage: 52,
+              color: '#5cf2ff',
             })
-            u.bossAbilityCd = 270
-          } else if (u.kind === 'E10') {
-            // Abyssal Dredge-Mother — Walking Rift Breach: spawns 2 swarm units out of its dorsal portal!
-            spawnEldritch('E01', ux - 14, uy + 10)
-            spawnEldritch('E02', ux + 14, uy + 10)
-            events.push({ kind: 'explosion-sm', x: ux, y: uy - 10, text: 'RIFT SPAWN!' })
             u.bossAbilityCd = 210
+          } else if (u.kind === 'E10') {
+            // Abyssal Dredge-Mother: Walking Rift Breach + 3-ring Ash-Mortar Barrage!
+            if (!u.bossArmorBroken) {
+              spawnEldritch('E01', ux - 14, uy + 10)
+              spawnEldritch('E02', ux + 14, uy + 10)
+              events.push({ kind: 'explosion-sm', x: ux, y: uy - 10, text: 'RIFT SPAWN!' })
+            }
+            for (const [ox, oy, dt] of [[0, 0, 34], [-22, 12, 42], [20, -14, 50]] as const) {
+              bossHazards.push({
+                id: nextId++,
+                kind: 'mortar-ring',
+                sourceUnitId: u.id,
+                x: Math.max(18, Math.min(WORLD_W - 18, tx0 + ox)),
+                y: Math.max(18, Math.min(WORLD_H - 18, ty0 + oy)),
+                tx: tx0 + ox,
+                ty: ty0 + oy,
+                radius: 22,
+                ticksLeft: dt,
+                totalTicks: dt,
+                activeTicks: 0,
+                damage: 46,
+                color: '#d07cff',
+              })
+            }
+            u.bossAbilityCd = 210
+          } else if (u.kind === 'K25') {
+            // Acid-Spire Strider (Bile Titan): Corrosive Acid Torrent puddles!
+            if (!u.bossArmorBroken) {
+              for (const [ox, oy] of [[0, 0], [-16, 10], [16, -8]] as const) {
+                bossHazards.push({
+                  id: nextId++,
+                  kind: 'acid-pool',
+                  sourceUnitId: u.id,
+                  x: Math.max(18, Math.min(WORLD_W - 18, tx0 + ox)),
+                  y: Math.max(18, Math.min(WORLD_H - 18, ty0 + oy)),
+                  tx: tx0 + ox,
+                  ty: ty0 + oy,
+                  radius: 20,
+                  ticksLeft: 26,
+                  totalTicks: 26,
+                  activeTicks: 105,
+                  damage: 14,
+                  color: '#9eff4a',
+                })
+              }
+              events.push({ kind: 'explosion-sm', x: tx0, y: ty0, text: 'BILE TORRENT!' })
+            }
+            u.bossAbilityCd = 195
+          } else if (u.kind === 'K26') {
+            // Brood-Mother Impaler: Roots tusks into the earth (exposing light throat!) + erupts 3 Tentacle Spikes!
+            u.bossAnchoredTicks = 120
+            events.push({ kind: 'explosion-sm', x: ux, y: uy - 12, text: 'IMPALER ANCHORED — THROAT EXPOSED!' })
+            for (const [ox, oy, dt] of [[0, 0, 30], [-20, -14, 42], [18, 16, 54]] as const) {
+              bossHazards.push({
+                id: nextId++,
+                kind: 'tentacle-spike',
+                sourceUnitId: u.id,
+                x: Math.max(18, Math.min(WORLD_W - 18, tx0 + ox)),
+                y: Math.max(18, Math.min(WORLD_H - 18, ty0 + oy)),
+                tx: tx0 + ox,
+                ty: ty0 + oy,
+                radius: 19,
+                ticksLeft: dt,
+                totalTicks: dt,
+                activeTicks: 0,
+                damage: 54,
+                color: '#ff66c4',
+              })
+            }
+            u.bossAbilityCd = 225
+          } else if (u.kind === 'S25') {
+            // Zenith Tripod: Telegraphed Solaris Thermal Sweep Beam!
+            bossHazards.push({
+              id: nextId++,
+              kind: 'beam-sweep',
+              sourceUnitId: u.id,
+              x: ux,
+              y: uy - 12,
+              tx: tx0,
+              ty: ty0,
+              radius: 13,
+              ticksLeft: 32,
+              totalTicks: 32,
+              activeTicks: 0,
+              damage: 58,
+              color: '#4df8ff',
+            })
+            u.bossAbilityCd = 185
+          } else if (u.kind === 'S26') {
+            // Astrolabe Monolith-Walker: Drops 3 golden Sun-Lance Sky Pillars!
+            for (const [ox, oy, dt] of [[0, 0, 42], [-24, 14, 50], [24, -12, 58]] as const) {
+              bossHazards.push({
+                id: nextId++,
+                kind: 'sun-pillar',
+                sourceUnitId: u.id,
+                x: Math.max(18, Math.min(WORLD_W - 18, tx0 + ox)),
+                y: Math.max(18, Math.min(WORLD_H - 18, ty0 + oy)),
+                tx: tx0 + ox,
+                ty: ty0 + oy,
+                radius: 20,
+                ticksLeft: dt,
+                totalTicks: dt,
+                activeTicks: 0,
+                damage: 52,
+                color: '#ffd24c',
+              })
+            }
+            u.bossAbilityCd = 205
+          } else if (u.kind === 'V25') {
+            // Aegis AT-Strider (Factory Strider): Opens glowing Belly Drop-Bay + rappels Troopers + Dorsal Siege Shell!
+            if (!u.bossArmorBroken) {
+              u.bossBayOpenTicks = 75
+              spawnEldritch('E01', ux - 10, uy + 8)
+              spawnEldritch('E03', ux + 10, uy + 8)
+              events.push({ kind: 'pod-land', x: ux, y: uy, text: 'DROP-BAY OPEN — STRIKE BELLY!' })
+            }
+            bossHazards.push({
+              id: nextId++,
+              kind: 'mortar-ring',
+              sourceUnitId: u.id,
+              x: tx0,
+              y: ty0,
+              tx: tx0,
+              ty: ty0,
+              radius: 26,
+              ticksLeft: 36,
+              totalTicks: 36,
+              activeTicks: 0,
+              damage: 56,
+              color: '#4db8ff',
+            })
+            u.bossAbilityCd = 215
+          } else if (u.kind === 'V26') {
+            // Colossus Siege-Mech: Fires 3-ring Shoulder Rocket Strip, then vents Overheat Core (3.0s critical window)!
+            for (let i = -1; i <= 1; i++) {
+              const rx = Math.max(18, Math.min(WORLD_W - 18, tx0 + i * 22))
+              const ry = Math.max(18, Math.min(WORLD_H - 18, ty0 + i * 6))
+              const dt = 30 + (i + 1) * 9
+              bossHazards.push({
+                id: nextId++,
+                kind: 'rocket-strip',
+                sourceUnitId: u.id,
+                x: rx,
+                y: ry,
+                tx: rx,
+                ty: ry,
+                radius: 20,
+                ticksLeft: dt,
+                totalTicks: dt,
+                activeTicks: 0,
+                damage: 48,
+                color: '#ff9642',
+              })
+            }
+            u.bossOverheatTicks = 90
+            events.push({ kind: 'explosion-sm', x: ux, y: uy - 12, text: 'OVERHEAT VENTS OPEN!' })
+            u.bossAbilityCd = 200
           }
         }
       } else {
-        const nextCd = (u.bossAbilityCd ?? 180) - 1
+        const nextCd = (u.bossAbilityCd ?? 160) - 1
         if (nextCd <= 0) {
-          if (u.kind === 'E09') {
-            const hasNearbyHusk = husks.some(
-              (h) => h.hp > 0 && (h.x - ux) * (h.x - ux) + (h.y - uy) * (h.y - uy) <= 115 * 115,
-            )
-            if (hasNearbyHusk) {
-              u.bossWindupTicks = 36
-            } else {
-              u.bossAbilityCd = 60
-            }
-          } else if (u.kind === 'E10') {
-            const allyNear = units.some(
-              (a) => a.team === 'ally' && a.hp > 0 && ((a.xFx >> 8) - ux) * ((a.xFx >> 8) - ux) + ((a.yFx >> 8) - uy) * ((a.yFx >> 8) - uy) <= 175 * 175,
-            )
-            if (allyNear) {
-              u.bossWindupTicks = 30
-            } else {
-              u.bossAbilityCd = 60
-            }
+          const tgt = findNearestAllyIn(185)
+          if (tgt) {
+            u.bossWindupTicks = 30
+          } else {
+            u.bossAbilityCd = 45
           }
         } else {
           u.bossAbilityCd = nextCd
@@ -2899,10 +3362,10 @@ export function stepHeroesFall(
     } else {
       const es = ELDRITCH_SPECS[u.kind]
       rangePx = es.rangePx
-      speedFx = es.speedFx
+      speedFx = (u.bossAnchoredTicks ?? 0) > 0 ? 0 : es.speedFx
       damage = es.damage
       atkPeriod = es.atkPeriod
-      armorPen = u.kind === 'E08' || u.kind === 'E09' || u.kind === 'E10' ? 'siege' : u.kind === 'E07' ? 'heavy' : 'light'
+      armorPen = u.kind === 'E08' || u.isColossal ? 'siege' : u.kind === 'E07' ? 'heavy' : 'light'
     }
 
     // Movement destination (with calm formation offsets & stopping hysteresis to prevent unit jitter)
@@ -3110,9 +3573,9 @@ export function stepHeroesFall(
             const heroDef = u.kind === 'hero' && u.seatIndex >= 0 ? CHASSIS_BY_ID[seats[u.seatIndex]!.chassis] : null
             const projKind: SimProjectile['kind'] =
               u.team === 'eldritch'
-                ? u.kind === 'E08' || u.kind === 'E09'
+                ? u.kind === 'E08' || u.kind === 'E09' || u.kind === 'S25' || u.kind === 'S26'
                   ? 'void-lance'
-                  : u.kind === 'E10'
+                  : u.kind === 'E10' || u.kind === 'V25' || u.kind === 'V26'
                     ? 'shell'
                     : 'eldritch-bolt'
                 : heroDef
@@ -3208,7 +3671,7 @@ export function stepHeroesFall(
       const dy = (u.yFx >> 8) - py
       const hitR = (p.kind === 'shell' ? 18 : 13) + (u.isColossal ? 7 : 0)
       if (dx * dx + dy * dy <= hitR * hitR) {
-        // Walking underneath a Colossal Walker's legs (<= 28px) hits its soft underbelly weakpoint!
+        // Walking underneath a Colossal Walker's legs (<= 28px) OR hitting an exposed window (Impaler anchored, Mech overheat, AT-Strider bay open!)
         let underBellyHit = false
         if (u.isColossal && p.team === 'ally' && p.sourceUnitId !== undefined) {
           const src = units.find((s) => s.id === p.sourceUnitId)
@@ -3218,12 +3681,14 @@ export function stepHeroesFall(
             if (sdx * sdx + sdy * sdy <= 28 * 28) underBellyHit = true
           }
         }
-        const effArmor: ArmorTier = underBellyHit ? 'medium' : u.armor
+        const exposedWindow =
+          (u.bossAnchoredTicks ?? 0) > 0 || (u.bossOverheatTicks ?? 0) > 0 || (u.bossBayOpenTicks ?? 0) > 0
+        const effArmor: ArmorTier = exposedWindow ? 'light' : underBellyHit ? 'medium' : u.armor
         const mult = armorDamagePercent(p.armorPen, effArmor)
         const markBoost = u.markedTicks > 0 ? 125 : 100
-        const weakBoost = underBellyHit || u.bossArmorBroken ? 140 : 100
+        const weakBoost = exposedWindow ? 150 : underBellyHit || u.bossArmorBroken ? 140 : 100
         const rawDmg = Math.max(2, Math.floor((p.damage * mult * markBoost * weakBoost) / 1000000))
-        u.hp -= isFriendlyShellSplash ? Math.max(4, Math.floor((rawDmg * 55) / 100)) : rawDmg
+        applyUnitDamage(u, isFriendlyShellSplash ? Math.max(4, Math.floor((rawDmg * 55) / 100)) : rawDmg)
         if (!isFriendlyShellSplash && p.overkillsHusk && u.hp <= 0) {
           u.hp = Math.min(u.hp, -60) // Vaporizes Risen Protocol husk!
         }
@@ -3255,6 +3720,90 @@ export function stepHeroesFall(
     }
   }
 
+  // 5b. Step Telegraphed Colossal Boss Spatial Hazards (Beams, Mortars, Acid Pools, Tentacle Spikes, Sun-Pillars, Rocket Strips!)
+  const liveHazards: BossHazard[] = []
+  for (const hz of bossHazards) {
+    if (hz.ticksLeft > 0) {
+      const left = hz.ticksLeft - 1
+      if (left > 0) {
+        liveHazards.push({ ...hz, ticksLeft: left })
+        continue
+      }
+      // Telegraph expired -> resolve impact!
+      if (hz.kind === 'beam-sweep') {
+        const vx = hz.tx - hz.x
+        const vy = hz.ty - hz.y
+        const len2 = vx * vx + vy * vy || 1
+        for (const u of units) {
+          if (u.team !== 'ally' || u.hp <= 0) continue
+          const px = (u.xFx >> 8) - hz.x
+          const py = (u.yFx >> 8) - hz.y
+          const proj = Math.max(0, Math.min(len2, px * vx + py * vy))
+          const cx = hz.x + Math.trunc((vx * proj) / len2)
+          const cy = hz.y + Math.trunc((vy * proj) / len2)
+          const ddx = (u.xFx >> 8) - cx
+          const ddy = (u.yFx >> 8) - cy
+          if (ddx * ddx + ddy * ddy <= hz.radius * hz.radius) {
+            u.hp -= hz.damage
+            u.hitFlash = 7
+            u.lastDamagedFrame = prev.frame
+          }
+        }
+        projectiles.push({
+          id: nextId++,
+          team: 'eldritch',
+          kind: 'void-lance',
+          xFx: hz.x * FX,
+          yFx: hz.y * FX,
+          txFx: hz.tx * FX,
+          tyFx: hz.ty * FX,
+          vxFx: 0,
+          vyFx: 0,
+          ticksLeft: 8,
+          damage: 0,
+          armorPen: 'siege',
+          color: hz.color,
+          overkillsHusk: false,
+        })
+        events.push({ kind: 'explosion-sm', x: hz.tx, y: hz.ty })
+      } else if (hz.kind === 'acid-pool') {
+        // Transitions into a lingering burning acid puddle!
+        liveHazards.push({ ...hz, ticksLeft: 0 })
+        pushDecal('ichor', hz.x, hz.y)
+      } else {
+        const r2 = hz.radius * hz.radius
+        for (const u of units) {
+          if (u.team !== 'ally' || u.hp <= 0) continue
+          const ddx = (u.xFx >> 8) - hz.x
+          const ddy = (u.yFx >> 8) - hz.y
+          if (ddx * ddx + ddy * ddy <= r2) {
+            u.hp -= hz.damage
+            u.hitFlash = 7
+            u.lastDamagedFrame = prev.frame
+          }
+        }
+        pushDecal('scorch', hz.x, hz.y)
+        events.push({ kind: hz.kind === 'sun-pillar' ? 'rail-beam' : 'explosion-sm', x: hz.x, y: hz.y, radius: hz.radius })
+      }
+    } else if (hz.activeTicks > 0) {
+      const rem = hz.activeTicks - 1
+      if (rem % 15 === 0) {
+        const r2 = hz.radius * hz.radius
+        for (const u of units) {
+          if (u.team !== 'ally' || u.hp <= 0) continue
+          const ddx = (u.xFx >> 8) - hz.x
+          const ddy = (u.yFx >> 8) - hz.y
+          if (ddx * ddx + ddy * ddy <= r2) {
+            u.hp -= hz.damage
+            u.hitFlash = 4
+            u.lastDamagedFrame = prev.frame
+          }
+        }
+      }
+      if (rem > 0) liveHazards.push({ ...hz, activeTicks: rem })
+    }
+  }
+
   // 6. Unit Deaths -> Risen Protocol Husks + Ichor Decals + Hero Respawn Timer
   const aliveUnits: SimUnit[] = []
   for (const u of units) {
@@ -3272,6 +3821,7 @@ export function stepHeroesFall(
       pushDecal(u.isColossal ? 'crater-lg' : 'ichor', ux, uy)
       if (u.isColossal) {
         // Helldivers-2 classic: Lethal Boss Collapse crushes nearby units & pays +50 salvage!
+        bossesSlain++
         salvage += 50
         events.push({ kind: 'nova-blast', x: ux, y: uy, radius: 40, text: 'COLOSSAL DOWN +50!' })
         for (const other of units) {
@@ -3300,8 +3850,8 @@ export function stepHeroesFall(
       } else {
         events.push({ kind: u.twoLayer ? 'explosion-lg' : 'explosion-sm', x: ux, y: uy })
       }
-      // Risen Protocol for undead infantry unless overkilled below -45 HP!
-      if ((u.kind === 'E01' || u.kind === 'E03' || u.kind === 'E04') && u.hp > -45 && husks.length < 28) {
+      // Risen Protocol for Hollow Choir undead infantry unless overkilled below -45 HP!
+      if (front.reanimates && (u.kind === 'E01' || u.kind === 'E03' || u.kind === 'E04') && u.hp > -45 && husks.length < 28) {
         husks.push({
           id: nextId++,
           kind: u.kind,
@@ -3433,6 +3983,7 @@ export function stepHeroesFall(
     upgrades,
     monolithsRemaining: monolithsAlive,
     totalEldritchSlain,
+    bossesSlain,
     seats,
     units: aliveUnits,
     structures,
@@ -3440,6 +3991,7 @@ export function stepHeroesFall(
     beacons: remainingBeacons,
     flares: liveFlares,
     breaches: remainingBreaches,
+    bossHazards: liveHazards,
     breachCooldownTicks,
     nextPatrolFrame,
     projectiles: liveProj,
