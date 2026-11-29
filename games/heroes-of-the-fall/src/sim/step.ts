@@ -607,7 +607,7 @@ export function getSpecialStratagems(
       activeTotal: 1,
       costLabel: 'DISH',
       terminalGame: 'radar-align',
-      terminalSubtitle: 'ROTATE RADAR DISH UNTIL SIGNAL HITS >=95% LOCK',
+      terminalSubtitle: 'TUNE AZIMUTH & ELEVATION UNTIL BOTH AXES LOCK GREEN',
       terminalTargetId: prox.nearWatchtower.id,
       action: { type: 'redeem', redeemAction: 'activate-watchtower' },
     })

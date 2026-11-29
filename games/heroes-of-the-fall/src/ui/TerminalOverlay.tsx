@@ -517,7 +517,7 @@ function JunctionBoxHardware({
     const saved = progressCache.get(cacheKey)
     return Array.isArray(saved) ? (saved as number[]) : []
   })
-  const [selectedLeft, setSelectedLeft] = useState<number | null>(null)
+  const [selected, setSelected] = useState<{ readonly side: 'left' | 'right'; readonly id: number } | null>(null)
   const [sparkAt, setSparkAt] = useState<number | null>(null)
 
   useEffect(() => {
@@ -546,17 +546,25 @@ function JunctionBoxHardware({
     return () => window.clearInterval(iv)
   }, [seed])
 
-  const handleRightPlug = (wireId: number) => {
-    if (selectedLeft === null || matched.includes(wireId)) return
-    if (selectedLeft === wireId) {
+  const handlePlugClick = (side: 'left' | 'right', wireId: number) => {
+    if (matched.includes(wireId)) return
+    if (selected === null) {
+      setSelected({ side, id: wireId })
+      return
+    }
+    if (selected.side === side) {
+      setSelected(selected.id === wireId ? null : { side, id: wireId })
+      return
+    }
+    if (selected.id === wireId) {
       const next = [...matched, wireId]
       setMatched(next)
-      setSelectedLeft(null)
+      setSelected(null)
       if (next.length >= CABLE_SPECS.length) onWin()
     } else {
       // Short circuit! Full reset & reshuffle of the entire junction box!
       setSparkAt(wireId)
-      setSelectedLeft(null)
+      setSelected(null)
       setMatched([])
       onFault()
     }
@@ -583,15 +591,16 @@ function JunctionBoxHardware({
           {leftOrder.map((wireId, idx) => {
             const c = CABLE_SPECS[wireId]!
             const isDone = matched.includes(c.id)
-            const isSel = selectedLeft === c.id
+            const isSel = selected?.side === 'left' && selected.id === c.id
+            const isTargetable = selected?.side === 'right' && !isDone
             return (
               <button
                 key={c.id}
                 type="button"
                 data-wire-left={c.id}
-                className={`hw-plug ${isDone ? 'patched' : ''} ${isSel ? 'armed' : ''}`}
+                className={`hw-plug ${isDone ? 'patched' : ''} ${isSel ? 'armed' : ''} ${isTargetable ? 'targetable' : ''}`}
                 disabled={isDone}
-                onClick={() => setSelectedLeft(isSel ? null : c.id)}
+                onClick={() => handlePlugClick('left', c.id)}
                 aria-label={`Source cable ${idx + 1} (${c.shape})`}
               >
                 <span className="hw-cable-sheath" aria-hidden="true" />
@@ -629,12 +638,16 @@ function JunctionBoxHardware({
               )
             })}
 
-            {selectedLeft !== null && (
+            {selected !== null && (
               <line
-                x1="4"
-                y1={rowY(leftOrder.indexOf(selectedLeft))}
+                x1={selected.side === 'left' ? 4 : 236}
+                y1={rowY(
+                  selected.side === 'left' ? leftOrder.indexOf(selected.id) : rightOrder.indexOf(selected.id),
+                )}
                 x2="120"
-                y2={rowY(leftOrder.indexOf(selectedLeft))}
+                y2={rowY(
+                  selected.side === 'left' ? leftOrder.indexOf(selected.id) : rightOrder.indexOf(selected.id),
+                )}
                 stroke="#e8cf94"
                 strokeWidth="3.5"
                 strokeDasharray="4 4"
@@ -647,6 +660,8 @@ function JunctionBoxHardware({
           {rightOrder.map((wireId, idx) => {
             const c = CABLE_SPECS[wireId]!
             const isDone = matched.includes(c.id)
+            const isSel = selected?.side === 'right' && selected.id === c.id
+            const isTargetable = selected?.side === 'left' && !isDone
             const sparking = sparkAt === c.id
             return (
               <button
@@ -654,9 +669,9 @@ function JunctionBoxHardware({
                 type="button"
                 data-wire-right={c.id}
                 data-wire-pos={idx}
-                className={`hw-plug right ${isDone ? 'patched' : ''} ${selectedLeft !== null && !isDone ? 'targetable' : ''} ${sparking ? 'spark' : ''}`}
+                className={`hw-plug right ${isDone ? 'patched' : ''} ${isSel ? 'armed' : ''} ${isTargetable ? 'targetable' : ''} ${sparking ? 'spark' : ''}`}
                 disabled={isDone}
-                onClick={() => handleRightPlug(c.id)}
+                onClick={() => handlePlugClick('right', c.id)}
                 aria-label={`Target socket ${idx + 1} (${c.shape})`}
               >
                 <span className="hw-brass-jack">
@@ -758,6 +773,11 @@ function DualAxisScopeHardware({
   const rad = ((stateVal.az - 90) * Math.PI) / 180
   const beamX = 72 + Math.cos(rad) * 56
   const beamY = 72 + Math.sin(rad) * 56
+  const targetRad = ((target.az - 90) * Math.PI) / 180
+  const echoX = 72 + Math.cos(targetRad) * 44
+  const echoY = 72 + Math.sin(targetRad) * 44
+  // Faint phosphor signal blip appears on the scope when sweeping near the target bearing (stronger as you close in!)
+  const echoOpacity = azDiff <= 50 ? Math.max(0.22, 1 - azDiff / 58) : 0.12
 
   // Live phosphor waveform points: jitter shrinks to zero as signal approaches 100%
   const wavePath = useMemo(() => {
@@ -781,6 +801,8 @@ function DualAxisScopeHardware({
             <circle cx="72" cy="72" r="20" fill="none" stroke="#184730" strokeWidth="1" />
             <line x1="72" y1="8" x2="72" y2="136" stroke="#184730" strokeWidth="1" />
             <line x1="8" y1="72" x2="136" y2="72" stroke="#184730" strokeWidth="1" />
+            <circle cx={echoX} cy={echoY} r={azOk ? 7 : 5} fill="none" stroke="#63f08a" strokeWidth="1.5" opacity={echoOpacity} />
+            <circle cx={echoX} cy={echoY} r="2.2" fill="#63f08a" opacity={echoOpacity} />
             <line x1="72" y1="72" x2={beamX} y2={beamY} stroke={azOk ? '#63f08a' : '#ffb838'} strokeWidth="3" />
             <circle cx={beamX} cy={beamY} r="4.5" fill={azOk ? '#63f08a' : '#ffb838'} />
           </svg>
@@ -794,8 +816,9 @@ function DualAxisScopeHardware({
               <path d={wavePath} fill="none" stroke={locked ? '#63f08a' : '#4de8ff'} strokeWidth="2" />
             </svg>
             <div className="hw-osc-readout tnum">
+              <span className={azOk ? 'ok' : ''}>AZ {Math.round(azScore)}%</span>
               <span>GAIN {signalPct}%</span>
-              <span className={elOk ? 'ok' : ''}>EL {stateVal.el}°</span>
+              <span className={elOk ? 'ok' : ''}>EL {Math.round(elScore)}% ({stateVal.el}°)</span>
             </div>
           </div>
 
@@ -995,6 +1018,9 @@ function TurbineSyncHardware({
     return () => window.removeEventListener('keydown', onKey, true)
   }, [attemptLock])
 
+  const curChannel = lockedCount < channels.length ? channels[lockedCount]! : null
+  const curHot = curChannel !== null && cursorPct >= curChannel.start - 1.5 && cursorPct <= curChannel.end + 1.5
+
   return (
     <div className="hw-sync-wrap">
       <div className="hw-sync-rack">
@@ -1016,8 +1042,8 @@ function TurbineSyncHardware({
         })}
       </div>
 
-      <button type="button" className="hw-engage-btn armed" onClick={attemptLock}>
-        SLAM IGNITION LOCK [SPACE]
+      <button type="button" className={`hw-engage-btn ${curHot ? 'armed' : ''}`} onClick={attemptLock}>
+        {curHot ? 'SLAM IGNITION LOCK [SPACE]' : `WAIT FOR GREEN BAND (CH ${Math.min(4, lockedCount + 1)}/4)`}
       </button>
     </div>
   )
