@@ -1,3 +1,4 @@
+import { createRollbackSafeCueDeduplicator } from '@series-inc/rundot-syncplay/browser';
 import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
@@ -64,7 +65,12 @@ function seeded(seed: number): () => number {
 export function ImpactEffects({ renderRef }: { renderRef: MutableRefObject<YardRender | null> }) {
   const reducedMotion = useReducedMotionRef();
   const mesh = useRef<THREE.InstancedMesh>(null);
-  const seen = useRef(new Set<string>());
+  const dedupe = useMemo(() => createRollbackSafeCueDeduplicator({
+    retentionFrames: 60,
+    maxRetroactiveFrames: 3,
+    lateJoinJumpFrames: 8,
+    suppressInitialFrame: true,
+  }), []);
   const chips = useMemo<Chip[]>(() => Array.from({ length: CHIPS }, () => ({
     position: new THREE.Vector3(), velocity: new THREE.Vector3(), life: 0, maxLife: 1, kind: 'spark' as const,
   })), []);
@@ -124,33 +130,29 @@ export function ImpactEffects({ renderRef }: { renderRef: MutableRefObject<YardR
   useFrame((_, delta) => {
     const render = renderRef.current;
     const impacts = render?.impacts ?? [];
-    const frame = render?.frame ?? 0;
-    impacts.forEach((impact, index) => {
-      // The key names the hit itself, as the hit sound does (audio/cues.ts impactKey). It leaves out the list
-      // place, which shifts as old hits leave, and the point, which a rollback can move.
-      const key = `${impact.frame}:${impact.bodyId}:${impact.materials.join('-')}`;
-      // A hit more than a moment old (a late join, a tab coming back) is not replayed.
-      if (seen.current.has(key) || frame - impact.frame > 3) return;
-      seen.current.add(key);
-      if (reducedMotion.current) return;
-      const effect = hitEffect(impact);
-      const random = seeded(impact.frame * 7919 + index * 104729 + Math.round(impact.at[0] * 100));
-      if (effect.chips) launch(effect.chips, effect.chipCount, impact.at, impact.speed, random);
-      if (effect.dust) puff(impact.at, impact.speed);
-    });
-    // A FRAGILE crate break throws a large burst of splinters and a dust puff.
-    for (const entry of render?.contraptions.crateBreaks ?? []) {
-      const key = `${entry.frame}:crate:${entry.crateId}`;
-      if (seen.current.has(key) || frame - entry.frame > 3) continue;
-      seen.current.add(key);
-      if (reducedMotion.current) continue;
-      launch('splinter', 18, entry.at, 9, seeded(entry.frame * 6151 + entry.crateId.length));
-      puff(entry.at, 9);
-    }
-    // Old keys go, and so do keys from a later frame than now: those come from a session that has ended.
-    for (const key of seen.current) {
-      const age = frame - Number(key.split(':')[0]);
-      if (age > 30 || age < 0) seen.current.delete(key);
+    const frame = Math.max(0, render?.frame ?? 0);
+    if (render) {
+      if (frame + 30 < dedupe.highFrame) dedupe.reset();
+      impacts.forEach((impact, index) => {
+        // The key names the hit itself, as the hit sound does (audio/cues.ts impactKey). It leaves out the list
+        // place, which shifts as old hits leave, and the point, which a rollback can move.
+        const key = `${impact.frame}:${impact.bodyId}:${impact.materials.join('-')}`;
+        if (!dedupe.accept(frame, { key, frame: Math.max(0, impact.frame) })) return;
+        if (reducedMotion.current) return;
+        const effect = hitEffect(impact);
+        const random = seeded(impact.frame * 7919 + index * 104729 + Math.round(impact.at[0] * 100));
+        if (effect.chips) launch(effect.chips, effect.chipCount, impact.at, impact.speed, random);
+        if (effect.dust) puff(impact.at, impact.speed);
+      });
+      // A FRAGILE crate break throws a large burst of splinters and a dust puff.
+      for (const entry of render.contraptions.crateBreaks) {
+        const key = `${entry.frame}:crate:${entry.crateId}`;
+        if (!dedupe.accept(frame, { key, frame: Math.max(0, entry.frame) })) continue;
+        if (reducedMotion.current) continue;
+        launch('splinter', 18, entry.at, 9, seeded(entry.frame * 6151 + entry.crateId.length));
+        puff(entry.at, 9);
+      }
+      dedupe.filter(frame, []);
     }
 
     for (const puff of puffs) {

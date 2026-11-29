@@ -89,9 +89,8 @@ import {
   poseOf,
   removePhysicsBodies,
   removePhysicsBody,
-  swapPhysicsBodies,
+  fragmentizePhysicsBodies,
   replacePhysicsBody,
-  setPhysicsBodyMotion,
   shellBody,
   setPhysicsBodyLinearDamping,
   STORAGE_COLLIDER_SIDE_INSET,
@@ -99,8 +98,8 @@ import {
   setPhysicsBodyVelocity,
   readDynamicBodyCenters,
   type OpenYardPhysicsWorld,
+  type YardFragmentizeRequest,
   type YardPhysicsBody3D,
-  type YardPhysicsBodyInput3D,
 } from './physics';
 import {
   createInitialPlayer,
@@ -1086,11 +1085,11 @@ function smashCrates(
   w: Working,
   targets: readonly { readonly body: YardBody; readonly at: Vec3; readonly impact?: CrateBreakImpact }[],
   frame: number,
+  awakeOverride?: number,
 ): void {
-  const removed: string[] = [];
-  const added: YardPhysicsBodyInput3D[] = [];
+  const requests: YardFragmentizeRequest[] = [];
   let bodies = w.physics.bodyIds.size;
-  let awake = w.physics.world.readCounters().awakeBodyCount;
+  let awake = awakeOverride ?? w.physics.world.readCounters().awakeBodyCount;
   for (const { body, at, impact } of targets) {
     if (bodies >= CRATE_BREAK.bodyBudget) break;
     const view = physicsBodyById(w.physics, body.id);
@@ -1101,8 +1100,10 @@ function smashCrates(
     w.nextSerial = result.nextSerial;
     const index = w.bodies.findIndex((entry) => entry.id === body.id);
     w.bodies = [...w.bodies.slice(0, index), ...result.fragments.map((fragment) => fragment.body), ...w.bodies.slice(index + 1)];
-    removed.push(body.id);
-    added.push(...result.fragments.map((fragment) => fragment.physics));
+    requests.push({
+      parentId: body.id,
+      fragments: result.fragments.map((fragment) => ({ physics: fragment.physics, inheritMotion: fragment.inheritMotion })),
+    });
     const delta = result.fragments.length - 1;
     bodies += delta;
     awake += delta;
@@ -1113,7 +1114,7 @@ function smashCrates(
       torch: player.torch?.bodyId === body.id ? null : player.torch,
     }));
   }
-  swapPhysicsBodies(w.physics, removed, added);
+  fragmentizePhysicsBodies(w.physics, requests);
 }
 
 /**
@@ -1196,10 +1197,14 @@ function applyFractures(w: Working, frame: number): void {
     const index = w.bodies.findIndex((entry) => entry.id === pending.bodyId);
     w.bodies = [...w.bodies.slice(0, index), ...result.fragments.map((fragment) => fragment.body), ...w.bodies.slice(index + 1)];
     const replacing = result.fragments.find((fragment) => fragment.body.id === pending.bodyId);
-    const added = result.fragments.filter((fragment) => fragment.body.id !== pending.bodyId);
-    if (replacing) replacePhysicsBody(w.physics, replacing.physics);
-    else removePhysicsBody(w.physics, pending.bodyId);
-    addPhysicsBodies(w.physics, added.map((fragment) => fragment.physics));
+    const added = result.fragments.filter((fragment) => fragment.body.id !== pending.bodyId).map((fragment) => fragment.physics);
+    if (replacing) replacePhysicsBody(w.physics, replacing.physics, added);
+    else if (added.length > 0 && added.every((entry) => entry.body.kind === 'dynamic')) {
+      fragmentizePhysicsBodies(w.physics, [{ parentId: pending.bodyId, fragments: added.map((physics) => ({ physics })) }]);
+    } else {
+      removePhysicsBody(w.physics, pending.bodyId);
+      addPhysicsBodies(w.physics, added);
+    }
     endPhase('fracture.edit', editStart);
     w.stats = pending.countsAsCut
       ? { ...w.stats, torchCuts: w.stats.torchCuts + 1 }
@@ -1238,7 +1243,9 @@ function applyLava(w: Working): void {
   const replacing = result.fragments.find((fragment) => fragment.body.id === body.id);
   const additions = result.fragments.filter((fragment) => fragment.body.id !== body.id).map((fragment) => fragment.physics);
   if (replacing) replacePhysicsBody(w.physics, replacing.physics, additions);
-  else {
+  else if (additions.length > 0 && additions.every((entry) => entry.body.kind === 'dynamic')) {
+    fragmentizePhysicsBodies(w.physics, [{ parentId: body.id, fragments: additions.map((physics) => ({ physics })) }]);
+  } else {
     removePhysicsBody(w.physics, body.id);
     addPhysicsBodies(w.physics, additions);
   }
@@ -1372,37 +1379,41 @@ function explodeDrum(w: Working, id: string): void {
         }
       }
     }
-    if (blastCells.length > 0) detachFusedCells(w, blastCells, { wake: true });
+    if (blastCells.length > 0) detachFusedCells(w, blastCells, { wake: false });
   }
   unfreezeStorageInRadius(w.physics, w.bodies, at, BLAST.radius + 0.5);
 
+  const awakeBeforeBlast = w.physics.world.readCounters().awakeBodyCount;
+  const report = w.physics.world.explodeWithReport({
+    mode: 'velocity',
+    position: vec3(meters, at[0], at[1], at[2]),
+    radius: meters(BLAST.coreRadius),
+    falloff: meters(BLAST.radius - BLAST.coreRadius),
+    deltaSpeed: metersPerSecond(BLAST.deltaSpeed),
+    maxSpeed: metersPerSecond(BLAST.maxSpeed),
+    upwardBias: BLAST.upwardBias,
+    maskBits: WORLD_CATEGORY,
+  });
+
   const crates: { readonly body: YardBody; readonly reach: number }[] = [];
-  for (const body of w.bodies) {
-    if (body.motion !== 'dynamic') continue;
-    const view = physicsBodyById(w.physics, body.id);
-    if (!view) continue;
-    const to: Vec3 = [view.x, view.y, view.z];
-    // Big bodies feel the blast from their near side, not their center.
-    const reach = Math.max(0, Math.hypot(to[0] - at[0], to[1] - at[1], to[2] - at[2]) - Math.hypot(...halfExtents(body.dims)) * 0.5);
-    const falloff = blastFalloff(reach);
-    if (falloff <= 0) continue;
-    if (drumOf(w, body.id)) hurtDrum(w, body.id, BLAST.drumDamage * falloff, null, FUEL_DRUM.chainFuseTicks);
-    const mass = w.physics.world.readMotion(physicsBodyHandle(w.physics, body.id)).mass;
-    const speed = Math.min(BLAST.maxSpeed, (BLAST.impulse * falloff) / mass);
-    const direction = blastDirection(at, to);
-    const push = scale(direction, speed * DT);
-    // Tumble about the horizontal axis across the push.
-    const spin = scale([direction[2], 0, -direction[0]], speed * BLAST.spinPerSpeed * DT);
-    setPhysicsBodyMotion(w.physics, body.id, add([view.vx, view.vy, view.vz], push), add([view.angularVel.x, view.angularVel.y, view.angularVel.z], spin));
-    const shatters = reach < BLAST.radius * BLAST.shatterShare && !drumOf(w, body.id) && body.id !== 'vehicle-chassis';
+  for (const hit of report.affected) {
+    if (hit.bodyKey === undefined) continue;
+    const body = findBody(w.bodies, bodyNameOf(hit.bodyKey));
+    if (!body || body.motion !== 'dynamic') continue;
+    if (hit.deltaSpeed >= 8) w.physics.world.setBodyCcd(hit.bodyId, true);
+    if (drumOf(w, body.id)) {
+      hurtDrum(w, body.id, BLAST.drumDamage * hit.falloffFactor * hit.falloffFactor, null, FUEL_DRUM.chainFuseTicks);
+    }
+    const shatters = hit.distance < BLAST.radius * BLAST.shatterShare && !drumOf(w, body.id) && body.id !== 'vehicle-chassis';
     // A crate smashes like a crate (below). A crate piece only flies. Any other body gets a voxel crater.
-    if (shatters && body.storageBay) { if (isBreakableCrate(body, w.frame)) crates.push({ body, reach }); }
+    if (shatters && body.storageBay) { if (isBreakableCrate(body, w.frame)) crates.push({ body, reach: hit.distance }); }
     else if (shatters) queueBlastBreak(w, body, at);
   }
 
   // The nearest crates smash, up to BLAST.crateSmashes, so one blast adds a bounded number of
   // bodies. They smash after the push, so their pieces fly with it. The rest only fly.
-  smashCrates(w, [...crates].sort((a, b) => a.reach - b.reach).slice(0, BLAST.crateSmashes).map(({ body }) => ({ body, at })), w.frame);
+  const smashed = [...crates].sort((a, b) => a.reach - b.reach).slice(0, BLAST.crateSmashes);
+  smashCrates(w, smashed.map(({ body }) => ({ body, at })), w.frame, awakeBeforeBlast);
 
   w.players = w.players.map((player) => {
     if (!player.active || player.ridingVehicle) return player;

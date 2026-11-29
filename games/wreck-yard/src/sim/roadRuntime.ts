@@ -4,7 +4,7 @@ import { DT, VOXEL_SIZE } from './constants';
 import { fragmentVoxelBody } from './fracture';
 import { grabServo } from './grab';
 import { add, clamp, length, rotate, sub, type Vec3 } from './math';
-import { addPhysicsBodies, makePhysicsBody, physicsBodyById, physicsBodyHandle, poseOf, removePhysicsBodies, type OpenYardPhysicsWorld } from './physics';
+import { addPhysicsBodies, fragmentizePhysicsBodies, makePhysicsBody, physicsBodyById, physicsBodyHandle, poseOf, removePhysicsBodies, type OpenYardPhysicsWorld } from './physics';
 import { buggySpawn } from './presets';
 import { ROAD, ROAD_WORKER_FSM, roadBarrelSpawn, roadCarCarryPoint, roadMagnetPosition, roadResetActive } from './roadCourse';
 import { ROAD_WORKER_DIMS } from './roadWorker';
@@ -71,8 +71,11 @@ export function wreckRoadCar(w: RoadContext, at: Vec3): void {
   const source = { ...body, id: `buggy-wreck-${w.nextSerial++}` };
   const result = fragmentVoxelBody(source, poseOf(view), voxels, { start: center, end: center, worldPoint: at, impulseBoost: 4 }, w.nextSerial, w.frame);
   w.nextSerial = result.nextSerial;
-  removePhysicsBodies(w.physics, [body.id]);
-  addPhysicsBodies(w.physics, result.fragments.map((fragment) => fragment.physics));
+  if (result.fragments.length > 0) {
+    fragmentizePhysicsBodies(w.physics, [{ parentId: body.id, fragments: result.fragments.map((fragment) => ({ physics: fragment.physics })) }]);
+  } else {
+    removePhysicsBodies(w.physics, [body.id]);
+  }
   w.bodies = [...w.bodies.filter((entry) => entry.id !== body.id), ...result.fragments.map((fragment) => fragment.body)];
   w.players = w.players.map((player) => ({
     ...player, ridingVehicle: false,

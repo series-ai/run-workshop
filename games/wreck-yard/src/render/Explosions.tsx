@@ -1,3 +1,4 @@
+import { createRollbackSafeCueDeduplicator } from '@series-inc/rundot-syncplay/browser';
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
@@ -90,6 +91,12 @@ export function Explosions({ renderRef }: { renderRef: MutableRefObject<YardRend
   const light = useRef<THREE.PointLight>(null);
   const sparkMesh = useRef<THREE.InstancedMesh>(null);
   const clock = useRef(0);
+  const dedupe = useMemo(() => createRollbackSafeCueDeduplicator({
+    retentionFrames: 120,
+    maxRetroactiveFrames: 6,
+    lateJoinJumpFrames: 8,
+    suppressInitialFrame: true,
+  }), []);
 
   const slots = useMemo<Slot[]>(() => {
     const shellGeometry = new THREE.SphereGeometry(1, 40, 20);
@@ -209,13 +216,17 @@ export function Explosions({ renderRef }: { renderRef: MutableRefObject<YardRend
     const render = renderRef.current;
     const explosions = render?.contraptions.explosions ?? [];
 
-    for (const explosion of explosions) {
-      const key = `${explosion.frame}:${explosion.at.map((v) => v.toFixed(2)).join(',')}`;
-      if (slots.some((slot) => slot.key === key)) continue;
-      // A blast more than a moment old (a late join, a tab coming back) is not replayed.
-      if (render && render.frame - explosion.frame > 6) continue;
-      const free = slots.find((slot) => slot.key === null) ?? [...slots].sort((a, b) => a.startedAt - b.startedAt)[0]!;
-      start(free, explosion, key, now);
+    if (render) {
+      const frame = Math.max(0, render.frame);
+      if (frame + 30 < dedupe.highFrame) dedupe.reset();
+      for (const explosion of explosions) {
+        const key = `${explosion.frame}:${explosion.at.map((v) => v.toFixed(2)).join(',')}`;
+        if (slots.some((slot) => slot.key === key)) continue;
+        if (!dedupe.accept(frame, { key, frame: Math.max(0, explosion.frame) })) continue;
+        const free = slots.find((slot) => slot.key === null) ?? [...slots].sort((a, b) => a.startedAt - b.startedAt)[0]!;
+        start(free, explosion, key, now);
+      }
+      dedupe.filter(frame, []);
     }
 
     let flash = 0;

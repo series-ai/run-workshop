@@ -1,3 +1,4 @@
+import { createRollbackSafeCueDeduplicator, type StateCueDescriptor } from '@series-inc/rundot-syncplay/browser';
 import { FLOODLIGHT_LENSES, LAMP_SHOW_TICKS } from '../sim/floodlights';
 import { CRATE_BREAK_SHOW_TICKS } from '../sim/crateBreak';
 import { IMPACT_SHOW_TICKS } from '../sim/impacts';
@@ -47,37 +48,46 @@ const CONVEYOR_SOUND: Vec3 = [CONVEYOR.x, CONVEYOR.topY, CONVEYOR.zEnd];
 export class YardCueTracker {
   private session = -1;
   private previous: YardRender | null = null;
-  private highFrame = -1;
-  private readonly seen = new Map<string, number>();
-  private readonly cooldown = new Map<string, number>();
+  private seeded = false;
+  private readonly dedupe = createRollbackSafeCueDeduplicator({
+    retentionFrames: 300,
+    maxRetroactiveFrames: Math.max(LAMP_SHOW_TICKS, CRATE_BREAK_SHOW_TICKS, IMPACT_SHOW_TICKS),
+    lateJoinJumpFrames: 0,
+    suppressInitialFrame: true,
+  });
   private readonly walked = new Map<number, number>();
 
   seed(render: YardRender, session: number): void {
-    if (this.session !== session) {
-      this.session = session;
-      this.highFrame = -1;
-      this.seen.clear();
-      this.cooldown.clear();
-    }
+    const newSession = this.session !== session;
+    this.session = session;
     this.previous = render;
-    this.highFrame = Math.max(this.highFrame, render.frame);
+    this.seeded = true;
     this.walked.clear();
+    const frame = Math.max(0, render.frame);
+    const seedCues: StateCueDescriptor<null>[] = [];
+    const remember = (key: string) => seedCues.push({ key, frame, cue: null });
     for (const player of render.players) {
-      if (player.feedback) this.seen.set(`player:${player.slot}:${player.feedback.result}@${player.feedback.frame}`, render.frame);
+      if (player.feedback) remember(`player:${player.slot}:${player.feedback.result}@${player.feedback.frame}`);
     }
     const occurrences = new Map<string, number>();
     for (const explosion of render.contraptions.explosions) {
       const signature = `${explosion.frame}:${explosion.at.join(',')}`;
       const ordinal = occurrences.get(signature) ?? 0;
       occurrences.set(signature, ordinal + 1);
-      this.seen.set(`explosion:${signature}:${ordinal}`, render.frame);
+      remember(`explosion:${signature}:${ordinal}`);
     }
-    for (const smash of render.contraptions.lampSmashes) this.seen.set(`lamp:${smash.lampId}@${smash.frame}`, render.frame);
-    for (const lamp of render.contraptions.lamps) this.seen.set(`fizz:${lamp.lampId}@${lamp.flickerFrame}`, render.frame);
-    for (const impact of render.impacts) this.seen.set(impactKey(impact), render.frame);
-    for (const entry of render.contraptions.crateBreaks) this.seen.set(`crate:${entry.crateId}@${entry.frame}`, render.frame);
-    if (render.contraptions.lightsOutUntil !== null) this.seen.set(`lightsOut@${render.contraptions.lightsOutUntil}`, render.frame);
-    this.seen.set(`relamp@${render.contraptions.relitFrame}`, render.frame);
+    for (const smash of render.contraptions.lampSmashes) remember(`lamp:${smash.lampId}@${smash.frame}`);
+    for (const lamp of render.contraptions.lamps) remember(`fizz:${lamp.lampId}@${lamp.flickerFrame}`);
+    for (const impact of render.impacts) remember(impactKey(impact));
+    for (const entry of render.contraptions.crateBreaks) remember(`crate:${entry.crateId}@${entry.frame}`);
+    if (render.contraptions.lightsOutUntil !== null) remember(`lightsOut@${render.contraptions.lightsOutUntil}`);
+    remember(`relamp@${render.contraptions.relitFrame}`);
+    if (newSession || frame >= this.dedupe.highFrame) {
+      this.dedupe.reset();
+      this.dedupe.filter(frame, seedCues, { sessionGeneration: session });
+    } else {
+      for (const cue of seedCues) this.dedupe.accept(this.dedupe.highFrame, cue, { sessionGeneration: session });
+    }
   }
 
   update(render: YardRender, session: number): CueFrame {
@@ -104,20 +114,25 @@ export class YardCueTracker {
     if (distance(listener, CONVEYOR_SOUND) < 14) loops.push({ id: 'conveyor', sound: 'buggy', at: CONVEYOR_SOUND, gain: 0.23, rate: 0.55 });
     loops.sort((a, b) => distance(a.at, listener) - distance(b.at, listener));
     const previous = this.previous;
-    if (this.session !== session || !previous || render.frame - previous.frame > 8) {
+    if (this.session !== session || !previous || !this.seeded || render.frame - previous.frame > 8) {
       this.seed(render, session);
       return { shots, loops: loops.slice(0, 8) };
     }
-    if (render.frame <= this.highFrame) {
-      if (render.frame < this.highFrame) this.previous = render;
+    const prevHigh = this.dedupe.highFrame;
+    if (render.frame <= prevHigh) {
+      if (render.frame < prevHigh) this.previous = render;
       return { shots, loops: loops.slice(0, 8) };
     }
-    const emit = (id: string, sound: SoundId, at: Vec3, gain = 1, rate = 1, cooldown = 0, reach = 32) => {
-      if (distance(listener, at) > reach || this.seen.has(id)) return;
-      // A cue that its cooldown blocks counts as heard, so it cannot play late when the cooldown ends.
-      this.seen.set(id, render.frame);
-      if ((this.cooldown.get(id.split('@')[0]!) ?? -1) > render.frame) return;
-      if (cooldown) this.cooldown.set(id.split('@')[0]!, render.frame + cooldown);
+    const frame = Math.max(0, render.frame);
+    const emit = (id: string, sound: SoundId, at: Vec3, gain = 1, rate = 1, cooldownFrames = 0, reach = 32, cueFrame = frame) => {
+      if (distance(listener, at) > reach) return;
+      const accepted = this.dedupe.accept(frame, {
+        key: id,
+        frame: Math.max(0, cueFrame),
+        cooldownKey: id.split('@')[0]!,
+        cooldownFrames,
+      }, { sessionGeneration: session });
+      if (!accepted) return;
       shots.push({ id, sound, at, gain, rate });
     };
     const held = new Set([...previous.players, ...render.players].flatMap(p => p.grabbing ? [p.grabbing] : []));
@@ -126,19 +141,19 @@ export class YardCueTracker {
       if (!before) continue;
       const prefix = `player:${player.slot}`;
       const feedback = player.feedback;
-      if (feedback && feedback.frame >= this.highFrame && render.frame - feedback.frame <= 5) {
+      if (feedback && feedback.frame >= prevHigh && render.frame - feedback.frame <= 5) {
         const id = `${prefix}:${feedback.result}@${feedback.frame}`;
         switch (feedback.result) {
-          case 'grab': emit(id, 'pulse', feedback.point, 0.65, 1.25); break;
-          case 'punt': emit(id, 'pulse', player.position, 1, 0.85); break;
-          case 'throw': emit(id, 'pulse', player.position, 0.5, 1.35); break;
-          case 'bash': emit(id, 'metal', feedback.point, 0.85, 0.74); break;
-          case 'press': emit(id, 'mechanism', feedback.point); break;
-          case 'quench': emit(id, 'quench', feedback.point, 1, 1, 15); break;
+          case 'grab': emit(id, 'pulse', feedback.point, 0.65, 1.25, 0, 32, feedback.frame); break;
+          case 'punt': emit(id, 'pulse', player.position, 1, 0.85, 0, 32, feedback.frame); break;
+          case 'throw': emit(id, 'pulse', player.position, 0.5, 1.35, 0, 32, feedback.frame); break;
+          case 'bash': emit(id, 'metal', feedback.point, 0.85, 0.74, 0, 32, feedback.frame); break;
+          case 'press': emit(id, 'mechanism', feedback.point, 1, 1, 0, 32, feedback.frame); break;
+          case 'quench': emit(id, 'quench', feedback.point, 1, 1, 15, 32, feedback.frame); break;
           case 'blocked': case 'miss':
-            if (player.activeTool === 'gravity') emit(id, 'switch', player.position, 0.35, 0.7, 9);
+            if (player.activeTool === 'gravity') emit(id, 'switch', player.position, 0.35, 0.7, 9, 32, feedback.frame);
             break;
-          case 'paint': emit(id, 'quench', feedback.point, 0.22, 1.55, 5); break;
+          case 'paint': emit(id, 'quench', feedback.point, 0.22, 1.55, 5, 32, feedback.frame); break;
           case 'cut': case 'scorch': break;
         }
       }
@@ -174,20 +189,20 @@ export class YardCueTracker {
       if (fragment && at && !crateBroke) emit(`break:${fragment.id}@${render.frame}`, IMPACT_SOUND[fragment.material], at, 0.65, 1.3, 12);
     }
     for (const entry of render.contraptions.crateBreaks) {
-      if (entry.frame >= this.highFrame - CRATE_BREAK_SHOW_TICKS && render.frame - entry.frame < 6) {
-        emit(`crate:${entry.crateId}@${entry.frame}`, 'crateBreak', entry.at, 1, 0.95 + (entry.crateId.length % 3) * 0.05);
+      if (entry.frame >= prevHigh - CRATE_BREAK_SHOW_TICKS && render.frame - entry.frame < 6) {
+        emit(`crate:${entry.crateId}@${entry.frame}`, 'crateBreak', entry.at, 1, 0.95 + (entry.crateId.length % 3) * 0.05, 0, 32, entry.frame);
       }
     }
     // Hits from the sim's contacts. The pair of materials picks the sounds. A held body makes no hit sound.
     for (const impact of render.impacts) {
-      if (impact.frame < this.highFrame - IMPACT_SHOW_TICKS || held.has(impact.bodyId) || render.soundMotions?.get(impact.bodyId)?.submerged) continue;
+      if (impact.frame < prevHigh - IMPACT_SHOW_TICKS || held.has(impact.bodyId) || render.soundMotions?.get(impact.bodyId)?.submerged) continue;
       const sounds = impactSounds(impact.materials);
       const gain = Math.min(1.3, impact.speed * 0.1);
       const rate = 0.86 + (impact.bodyId.length % 5) * 0.05;
       const id = impactKey(impact);
-      emit(id, sounds.first, impact.at, gain, rate, 8);
+      emit(id, sounds.first, impact.at, gain, rate, 8, 32, impact.frame);
       // The second sound has its own cooldown key (the part before '@'), so the first sound's cooldown does not block it.
-      if (sounds.second && shots.some(shot => shot.id === id)) emit(id.replace(/^impact:/, 'impact-second:'), sounds.second, impact.at, gain * SECOND_SOUND_GAIN, rate);
+      if (sounds.second && shots.some(shot => shot.id === id)) emit(id.replace(/^impact:/, 'impact-second:'), sounds.second, impact.at, gain * SECOND_SOUND_GAIN, rate, 0, 32, impact.frame);
     }
     if (render.stats.dunks > previous.stats.dunks) emit(`dunk@${render.frame}`, 'metal', local.position, 0.7, 1.4);
     for (const [key, button] of [['lastDropFrame', BUTTONS[0]!], ['lastLaunchFrame', BUTTONS[1]!]] as const) {
@@ -198,27 +213,25 @@ export class YardCueTracker {
       const signature = `${explosion.frame}:${explosion.at.join(',')}`;
       const ordinal = occurrences.get(signature) ?? 0;
       occurrences.set(signature, ordinal + 1);
-      if (explosion.frame >= this.highFrame && render.frame - explosion.frame < 6) emit(`explosion:${signature}:${ordinal}`, 'explosion', explosion.at, 1);
+      if (explosion.frame >= prevHigh && render.frame - explosion.frame < 6) emit(`explosion:${signature}:${ordinal}`, 'explosion', explosion.at, 1, 1, 0, 32, explosion.frame);
     }
     // A lamp's id and frame name each smash and each flicker. The whole yard can hear them.
     for (const smash of render.contraptions.lampSmashes) {
       // A rollback can show a smash some frames late. The seen key stops a second play.
-      if (smash.frame >= this.highFrame - LAMP_SHOW_TICKS && render.frame - smash.frame < LAMP_SHOW_TICKS) emit(`lamp:${smash.lampId}@${smash.frame}`, 'glassBreak', smash.at, 1, 1, 0, YARD_REACH);
+      if (smash.frame >= prevHigh - LAMP_SHOW_TICKS && render.frame - smash.frame < LAMP_SHOW_TICKS) emit(`lamp:${smash.lampId}@${smash.frame}`, 'glassBreak', smash.at, 1, 1, 0, YARD_REACH, smash.frame);
     }
     for (const lamp of render.contraptions.lamps) {
       const lens = FLOODLIGHT_LENSES.find(entry => entry.lampId === lamp.lampId);
       // A relit lamp also flickers, but with no damage: the relamp sound covers it, so it does not fizz.
-      if (lens && lamp.brokenAt === null && lamp.damage > 0 && lamp.flickerFrame >= this.highFrame - 6 && render.frame - lamp.flickerFrame < 6) {
-        emit(`fizz:${lamp.lampId}@${lamp.flickerFrame}`, 'lampFizz', lens.at, 1, 1, 0, YARD_REACH);
+      if (lens && lamp.brokenAt === null && lamp.damage > 0 && lamp.flickerFrame >= prevHigh - 6 && render.frame - lamp.flickerFrame < 6) {
+        emit(`fizz:${lamp.lampId}@${lamp.flickerFrame}`, 'lampFizz', lens.at, 1, 1, 0, YARD_REACH, lamp.flickerFrame);
       }
     }
     const lightsOutUntil = render.contraptions.lightsOutUntil;
     if (lightsOutUntil !== null && previous.contraptions.lightsOutUntil === null) emit(`lightsOut@${lightsOutUntil}`, 'lightsOut', listener);
     if (render.contraptions.relitFrame > previous.contraptions.relitFrame) emit(`relamp@${render.contraptions.relitFrame}`, 'relamp', listener);
-    this.highFrame = render.frame;
+    this.dedupe.filter(frame, [], { sessionGeneration: session });
     this.previous = render;
-    for (const [key, frame] of this.seen) if (render.frame - frame > 300) this.seen.delete(key);
-    for (const [key, frame] of this.cooldown) if (render.frame > frame + 300) this.cooldown.delete(key);
     // Yard events come first, so a pile of near hits cannot hide a far explosion or lamp.
     shots.sort((a, b) => Number(!EVENT_SOUNDS.has(a.sound)) - Number(!EVENT_SOUNDS.has(b.sound)) || distance(a.at, listener) - distance(b.at, listener));
     return { shots: shots.slice(0, 10), loops: loops.slice(0, 8) };

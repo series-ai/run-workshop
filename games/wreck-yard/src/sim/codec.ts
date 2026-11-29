@@ -1,5 +1,10 @@
 import { canonicalParse, canonicalStringify } from '@series-inc/rundot-syncplay/browser';
-import { createGameByteSection, type PhysicsInstalledRuntimeAdapter3DOptions } from '@series-inc/rundot-syncplay/physics/3d';
+import {
+  createMemoizedGameByteSectionEncoder,
+  decodeRleBytes,
+  encodeRleBytes,
+  type PhysicsInstalledRuntimeAdapter3DOptions,
+} from '@series-inc/rundot-syncplay/physics/3d';
 import type { YardInput } from './input';
 import { PHYSICS_CAPACITY } from './physics';
 import { FLOODLIGHT_LENSES } from './floodlights';
@@ -13,32 +18,28 @@ import { assertStorageHeights } from './storageStack';
 
 const utf8 = new TextEncoder();
 const text = new TextDecoder('utf-8', { fatal: true });
-const bodySections = new WeakMap<YardBody, ReturnType<typeof createGameByteSection>>();
-const topologySections = new WeakMap<YardGameState['bodyIds'], ReturnType<typeof createGameByteSection>>();
+
+const bodySectionEncoder = createMemoizedGameByteSectionEncoder<YardBody>((body) => {
+  const { voxels, ...fields } = body;
+  const header = utf8.encode(canonicalStringify(fields));
+  const runs = encodeVoxelRuns(voxels);
+  const bytes = new Uint8Array(4 + header.length + runs.length);
+  new DataView(bytes.buffer).setUint32(0, header.length);
+  bytes.set(header, 4);
+  bytes.set(runs, 4 + header.length);
+  return bytes;
+});
+
+const topologySectionEncoder = createMemoizedGameByteSectionEncoder<YardGameState['bodyIds']>((ids) =>
+  utf8.encode(canonicalStringify(ids)),
+);
 
 function bodySection(body: YardBody) {
-  let section = bodySections.get(body);
-  if (section === undefined) {
-    const { voxels, ...fields } = body;
-    const header = utf8.encode(canonicalStringify(fields));
-    const runs = encodeVoxelRuns(voxels);
-    const bytes = new Uint8Array(4 + header.length + runs.length);
-    new DataView(bytes.buffer).setUint32(0, header.length);
-    bytes.set(header, 4);
-    bytes.set(runs, 4 + header.length);
-    section = createGameByteSection(bytes);
-    bodySections.set(body, section);
-  }
-  return section;
+  return bodySectionEncoder.encode(body);
 }
 
 function topologySection(ids: YardGameState['bodyIds']) {
-  let section = topologySections.get(ids);
-  if (section === undefined) {
-    section = createGameByteSection(utf8.encode(canonicalStringify(ids)));
-    topologySections.set(ids, section);
-  }
-  return section;
+  return topologySectionEncoder.encode(ids);
 }
 
 type WithoutVoxels<Body> = Body extends YardBody ? Omit<Body, 'voxels'> : never;
@@ -46,45 +47,19 @@ type BodyFields = WithoutVoxels<YardBody>;
 type GameHeader = Omit<YardGameState, 'bodies' | 'bodyIds'>;
 
 /**
- * Run-length voxels: repeated (material u8, run length as unsigned LEB128).
+ * Run-length voxels via Syncplay's canonical LEB128 RLE (`encodeRleBytes` / `decodeRleBytes`).
  * Yard grids are mostly long runs, so this is 10 to 50 times smaller than raw.
  */
 export function encodeVoxelRuns(voxels: Uint8Array): Uint8Array {
-  const out: number[] = [];
-  let index = 0;
-  while (index < voxels.length) {
-    const value = voxels[index]!;
-    let run = 1;
-    while (index + run < voxels.length && voxels[index + run] === value) run += 1;
-    out.push(value);
-    for (let rest = run; ; rest >>>= 7) {
-      if (rest < 0x80) { out.push(rest); break; }
-      out.push((rest & 0x7f) | 0x80);
-    }
-    index += run;
-  }
-  return Uint8Array.from(out);
+  return encodeRleBytes(voxels);
 }
 
 export function decodeVoxelRuns(runs: Uint8Array, length: number): Uint8Array {
-  const voxels = new Uint8Array(length);
-  let offset = 0;
-  let index = 0;
-  while (index < runs.length) {
-    const value = runs[index++]!;
-    let run = 0;
-    for (let shift = 0; ; shift += 7) {
-      if (index >= runs.length) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: truncated voxel run');
-      const byte = runs[index++]!;
-      run += (byte & 0x7f) * 2 ** shift;
-      if (byte < 0x80) break;
-    }
-    if (offset + run > length) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: voxel runs overflow');
-    voxels.fill(value, offset, offset + run);
-    offset += run;
+  try {
+    return decodeRleBytes(runs, { expectedLength: length });
+  } catch (error) {
+    throw new Error(`WRECK_YARD_STATE_BYTES_INVALID: ${error instanceof Error ? error.message : String(error)}`);
   }
-  if (offset !== length) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: voxel runs short');
-  return voxels;
 }
 
 /** A decoded crate face must have one of the shapes the renderer draws. */

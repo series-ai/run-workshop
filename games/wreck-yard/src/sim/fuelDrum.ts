@@ -1,5 +1,6 @@
+import { carveVoxelChunk, createVoxelChunk, meters, paintVoxelChunk, VoxelStatus } from '@series-inc/rundot-syncplay/physics/3d';
 import type { VoxelDims } from 'voxel-kit';
-import { SCORCH_MATERIAL } from './constants';
+import { SCORCH_MATERIAL, VOXEL_SIZE } from './constants';
 import type { Vec3 } from './math';
 import { fuelDrumPreset, PROP_COLOR } from './props';
 import type { FuelDrumState } from './state';
@@ -37,17 +38,19 @@ export const BLAST = {
   /** Meters. The explosion effect (render/Explosions.tsx) is drawn to this radius. */
   radius: 6,
   /**
-   * Impulse (N·s) on a body at the center; the push is impulse × falloff / mass.
-   * Yard masses: scrap 0.1, drums 0.5, cars 5, containers 7. A drum next to the
-   * blast flies at ~12 m/s; a car moves ~1 m/s.
+   * Peak velocity kick (m/s) passed to Box3D's native `world.explodeWithReport` in `velocity` mode.
+   * Using `velocity` mode keeps multi-box `voxel_compound` bodies (buggy, worker, pallets) consistent
+   * with primitive boxes instead of multiplying impulse by internal compound sub-box count.
    */
-  impulse: 9,
+  deltaSpeed: 9,
   /** Most speed (m/s) the blast gives a body. */
   maxSpeed: 22,
+  /** Core full-strength blast radius (m); linear falloff extends from here out to `radius`. */
+  coreRadius: 0.4,
+  /** Upward directional bias passed to `explodeWithReport` so floor-level bodies lift up and out. */
+  upwardBias: 0.45,
   /** Speed (m/s) the blast gives a player at the center: ~10 m/s at 2 m, a throw of ~3 m. */
   playerSpeed: 22,
-  /** Spin (rad/s) per m/s of push, so pushed bodies tumble. */
-  spinPerSpeed: 0.5,
   /** Bodies closer than this part of the radius also break. */
   shatterShare: 0.4,
   /**
@@ -107,18 +110,16 @@ function countVoxels(voxels: Uint8Array): number {
   return count;
 }
 
-/** Calls `visit` with the index and squared distance of each voxel within `reach` of `center` (voxel space). */
-function forVoxelsNear(dims: VoxelDims, center: Vec3, reach: number, visit: (index: number, distanceSq: number) => void): void {
-  const lo = (axis: number) => Math.max(0, Math.floor(center[axis]! - reach));
-  const hi = (axis: number, size: number) => Math.min(size - 1, Math.ceil(center[axis]! + reach));
-  for (let z = lo(2); z <= hi(2, dims.z); z += 1) {
-    for (let y = lo(1); y <= hi(1, dims.y); y += 1) {
-      for (let x = lo(0); x <= hi(0, dims.x); x += 1) {
-        const distanceSq = (x - center[0]) ** 2 + (y - center[1]) ** 2 + (z - center[2]) ** 2;
-        if (distanceSq <= reach * reach) visit(x + y * dims.x + z * dims.x * dims.y, distanceSq);
-      }
-    }
-  }
+function toChunk(voxels: Uint8Array, dims: VoxelDims) {
+  const chunk = createVoxelChunk(dims.x, dims.y, dims.z, meters(VOXEL_SIZE));
+  chunk.occupancy.set(voxels);
+  return chunk;
+}
+
+function toUint8(materials: Uint32Array): Uint8Array {
+  const out = new Uint8Array(materials.length);
+  for (let i = 0; i < materials.length; i += 1) out[i] = materials[i]!;
+  return out;
 }
 
 /**
@@ -127,21 +128,35 @@ function forVoxelsNear(dims: VoxelDims, center: Vec3, reach: number, visit: (ind
  * lost too much only gets the dark ring, so it never breaks apart.
  */
 export function dentVoxels(dims: VoxelDims, voxels: Uint8Array, center: Vec3): Uint8Array {
-  const out = new Uint8Array(voxels);
   const radius = FUEL_DRUM.dentRadius;
+  const sphereCenter = { x: center[0], y: center[1], z: center[2] };
+  const painted = paintVoxelChunk(
+    toChunk(voxels, dims),
+    voxels,
+    { op: 'fill', shapeType: 'sphere', sphereCenter, sphereRadius: radius + 1.2 },
+    PROP_COLOR.ink,
+  );
+  if (painted.status !== VoxelStatus.Success) throw new Error(`WRECK_YARD_VOXEL_PAINT_FAILED: ${painted.status}`);
+  const tinted = painted.changed ? toUint8(painted.materials) : new Uint8Array(voxels);
   const carve = countVoxels(voxels) > newDrumVoxelCount() * FUEL_DRUM.minVoxelShare;
-  forVoxelsNear(dims, center, radius + 1.2, (index, distanceSq) => {
-    if (out[index] === 0) return;
-    out[index] = carve && distanceSq <= radius * radius ? 0 : PROP_COLOR.ink;
-  });
-  return out;
+  if (!carve) return tinted;
+  const carved = carveVoxelChunk(
+    toChunk(tinted, dims),
+    { op: 'carve', shapeType: 'sphere', sphereCenter, sphereRadius: radius },
+    { mutateInPlace: false },
+  );
+  if (carved.status !== VoxelStatus.Success) throw new Error(`WRECK_YARD_VOXEL_CARVE_FAILED: ${carved.status}`);
+  return carved.occupancy;
 }
 
 /** Torch heat: the voxels within `radius` of `center` glow (SCORCH_MATERIAL). */
 export function scorchVoxels(dims: VoxelDims, voxels: Uint8Array, center: Vec3, radius = 1.4): Uint8Array {
-  const out = new Uint8Array(voxels);
-  forVoxelsNear(dims, center, radius, (index) => {
-    if (out[index] !== 0) out[index] = SCORCH_MATERIAL;
-  });
-  return out;
+  const painted = paintVoxelChunk(
+    toChunk(voxels, dims),
+    voxels,
+    { op: 'fill', shapeType: 'sphere', sphereCenter: { x: center[0], y: center[1], z: center[2] }, sphereRadius: radius },
+    SCORCH_MATERIAL,
+  );
+  if (painted.status !== VoxelStatus.Success) throw new Error(`WRECK_YARD_VOXEL_PAINT_FAILED: ${painted.status}`);
+  return painted.changed ? toUint8(painted.materials) : new Uint8Array(voxels);
 }

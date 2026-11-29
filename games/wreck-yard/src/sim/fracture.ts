@@ -1,16 +1,15 @@
 import { beginPhase, endPhase } from '../perf/recorder';
 import {
   carveVoxelChunk,
+  meters,
+  paintVoxelChunk,
   splitVoxelComponents,
+  vec3,
   VoxelAnchorFaceMask,
   VoxelStatus,
+  type VoxelCarveRegion,
   type VoxelSubChunk,
 } from '@series-inc/rundot-syncplay/physics/3d';
-import {
-  carveParallelogram,
-  scorchCapsuleShell,
-  scorchParallelogramShell,
-} from 'voxel-kit';
 import {
   CUT_SEPARATION_BIAS,
   DT,
@@ -66,17 +65,71 @@ function point(v: Vec3) {
   return { x: v[0], y: v[1], z: v[2] };
 }
 
-function carveContactCapsule(voxels: Uint8Array, dims: YardBody['dims'], contact: FractureContact): Uint8Array {
+function metersPoint(v: Vec3) {
+  return vec3(meters, v[0] * VOXEL_SIZE, v[1] * VOXEL_SIZE, v[2] * VOXEL_SIZE);
+}
+
+function toUint8(materials: Uint32Array): Uint8Array {
+  const out = new Uint8Array(materials.length);
+  for (let i = 0; i < materials.length; i += 1) out[i] = materials[i]!;
+  return out;
+}
+
+/**
+ * Builds a canonical Syncplay `VoxelCarveRegion` (`sphere`, `capsule`, or `swept_quad`) for a
+ * fracture contact. Non-degenerate through-cuts use `swept_quad` (in meters); degenerate
+ * stationary through-drills fall back to a `capsule` from `start` to `through`.
+ */
+function contactRegion(contact: FractureContact, cutsThrough: boolean, radius: number, op: 'carve' | 'fill'): VoxelCarveRegion {
+  if (cutsThrough) {
+    const a = sub(contact.end, contact.start);
+    const b = sub(contact.through, contact.start);
+    const cx = a[1] * b[2] - a[2] * b[1];
+    const cy = a[2] * b[0] - a[0] * b[2];
+    const cz = a[0] * b[1] - a[1] * b[0];
+    if (cx * cx + cy * cy + cz * cz > 1e-6) {
+      return {
+        op,
+        shapeType: 'swept_quad',
+        corners: [
+          metersPoint(contact.start),
+          metersPoint(contact.end),
+          metersPoint(contact.throughEnd),
+          metersPoint(contact.through),
+        ],
+        thickness: meters(radius * 2 * VOXEL_SIZE),
+      };
+    }
+    return {
+      op,
+      shapeType: 'capsule',
+      capsuleP0: point(contact.start),
+      capsuleP1: point(contact.through),
+      capsuleRadius: radius,
+    };
+  }
   const segment = sub(contact.end, contact.start);
   const lengthSquared = segment[0] * segment[0] + segment[1] * segment[1] + segment[2] * segment[2];
-  // Keep the original short-segment cutoff. All carve coordinates are in cells.
-  const result = carveVoxelChunk(toChunk(voxels, dims), lengthSquared <= 1e-6 ? {
-    op: 'carve', shapeType: 'sphere', sphereCenter: point(contact.start), sphereRadius: contact.radius,
-  } : {
-    op: 'carve', shapeType: 'capsule', capsuleP0: point(contact.start), capsuleP1: point(contact.end), capsuleRadius: contact.radius,
-  }, { mutateInPlace: false });
+  return lengthSquared <= 1e-6
+    ? { op, shapeType: 'sphere', sphereCenter: point(contact.start), sphereRadius: radius }
+    : { op, shapeType: 'capsule', capsuleP0: point(contact.start), capsuleP1: point(contact.end), capsuleRadius: radius };
+}
+
+function carveContact(voxels: Uint8Array, dims: YardBody['dims'], contact: FractureContact, cutsThrough: boolean): Uint8Array {
+  const result = carveVoxelChunk(toChunk(voxels, dims), contactRegion(contact, cutsThrough, contact.radius, 'carve'), { mutateInPlace: false });
   if (result.status !== VoxelStatus.Success) throw new Error(`WRECK_YARD_VOXEL_CARVE_FAILED: ${result.status}`);
   return result.occupancy;
+}
+
+function scorchContact(voxels: Uint8Array, dims: YardBody['dims'], contact: FractureContact, cutsThrough: boolean): Uint8Array {
+  const result = paintVoxelChunk(
+    toChunk(voxels, dims),
+    voxels,
+    contactRegion(contact, cutsThrough, contact.radius + 1.15, 'fill'),
+    SCORCH_MATERIAL,
+  );
+  if (result.status !== VoxelStatus.Success) throw new Error(`WRECK_YARD_VOXEL_PAINT_FAILED: ${result.status}`);
+  return result.changed ? toUint8(result.materials) : voxels;
 }
 
 function orderSubChunks(a: VoxelSubChunk, b: VoxelSubChunk): number {
@@ -148,41 +201,8 @@ export function fractureBody(source: YardBody, pose: BodyPose, contact: Fracture
   const sourceVoxels = hollowed ? hollowCrateVoxels(source.voxels, source.dims) : source.voxels;
 
   const carveStart = beginPhase('fracture.carve');
-  const prepared = !scorch
-    ? sourceVoxels
-    : cutsThrough
-      ? scorchParallelogramShell(
-        sourceVoxels,
-        source.dims,
-        point(contact.start),
-        point(contact.end),
-        point(contact.through),
-        point(contact.throughEnd),
-        Math.max(0.5, contact.radius * 0.7),
-        contact.radius + 1.15,
-        SCORCH_MATERIAL,
-      )
-      : scorchCapsuleShell(
-        sourceVoxels,
-        source.dims,
-        point(contact.start),
-        point(contact.end),
-        Math.max(0.5, contact.radius * 0.7),
-        contact.radius + 1.15,
-        SCORCH_MATERIAL,
-      );
-
-  const carved = cutsThrough
-    ? carveParallelogram(
-      prepared,
-      source.dims,
-      point(contact.start),
-      point(contact.end),
-      point(contact.through),
-      point(contact.throughEnd),
-      contact.radius,
-    )
-    : carveContactCapsule(prepared, source.dims, contact);
+  const prepared = scorch ? scorchContact(sourceVoxels, source.dims, contact, cutsThrough) : sourceVoxels;
+  const carved = carveContact(prepared, source.dims, contact, cutsThrough);
   endPhase('fracture.carve', carveStart);
   const result = fragmentVoxelBody(source, pose, carved, contact, serial, frame, hollowed);
   if (!contact.ejectChunk || result.fragments.length === 0 || result.fragments.length >= MAX_TORCH_FRAGMENTS) {

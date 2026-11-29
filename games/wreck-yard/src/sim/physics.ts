@@ -19,6 +19,8 @@ import {
   type PhysicsBodyHandle3D,
   type PhysicsBodyId3D,
   type PhysicsNamedBodyInput3D,
+  type PhysicsFragmentInput3D,
+  type PhysicsFragmentizeOptions3D,
   type PhysicsFluidId3D,
   type PhysicsFluidInput3D,
   type PhysicsFluidInteraction3D,
@@ -781,6 +783,67 @@ export function swapPhysicsBodies(open: OpenYardPhysicsWorld, removeIds: readonl
   for (const entry of created) open.bodyIds.set(entry.id, entry.body.id);
 }
 
+export interface YardFragmentSpec {
+  readonly physics: YardPhysicsBodyInput3D;
+  /** When true, omit velocities so Syncplay inherits `v_parent + ω_parent × r` and `ω_parent`. */
+  readonly inheritMotion?: boolean;
+}
+
+export interface YardFragmentizeRequest {
+  readonly parentId: string;
+  readonly fragments: readonly YardFragmentSpec[];
+  readonly options?: PhysicsFragmentizeOptions3D;
+}
+
+function toPhysicsFragmentInput({ physics: { id, body }, inheritMotion }: YardFragmentSpec): PhysicsFragmentInput3D {
+  return {
+    key: id,
+    shape: body.shape,
+    position: body.position ?? vec3(meters, 0, 0, 0),
+    ...(body.orientation !== undefined ? { orientation: body.orientation } : {}),
+    ...(!inheritMotion && body.linearVelocity !== undefined ? { linearVelocity: body.linearVelocity } : {}),
+    ...(!inheritMotion && body.angularVelocity !== undefined ? { angularVelocity: body.angularVelocity } : {}),
+    ...(body.mass !== undefined ? { mass: body.mass } : {}),
+    ...(body.inertia !== undefined ? { inertia: body.inertia } : {}),
+    ...(body.centerOfMass !== undefined ? { centerOfMass: body.centerOfMass } : {}),
+    ...(body.linearDamping !== undefined ? { linearDamping: body.linearDamping } : {}),
+    ...(body.angularDamping !== undefined ? { angularDamping: body.angularDamping } : {}),
+    ...(body.filter !== undefined ? { filter: body.filter } : {}),
+    ...(body.ccd !== undefined ? { ccd: body.ccd } : {}),
+    ...(body.enableContactEvents !== undefined ? { enableContactEvents: body.enableContactEvents } : {}),
+    ...(body.enableHitEvents !== undefined ? { enableHitEvents: body.enableHitEvents } : {}),
+    material: body.material,
+  };
+}
+
+/**
+ * Atomically replaces each parent body with its dynamic fragments in one Box3D edit using
+ * Syncplay's native `world.fragmentizeBodies(...)`, preserving parent-velocity cross-product
+ * inheritance for fragments with `inheritMotion: true`.
+ */
+export function fragmentizePhysicsBodies(
+  open: OpenYardPhysicsWorld,
+  requests: readonly YardFragmentizeRequest[],
+): void {
+  if (requests.length === 0) return;
+  const created = open.world.fragmentizeBodies(
+    requests.map((request) => ({
+      body: physicsBodyHandle(open, request.parentId),
+      fragments: request.fragments.map(toPhysicsFragmentInput),
+      ...(request.options ? { options: request.options } : {}),
+    })),
+  );
+  bodyTopologies.delete(open);
+  for (let i = 0; i < requests.length; i += 1) {
+    const request = requests[i]!;
+    open.bodyIds.delete(request.parentId);
+    const handles = created[i]!;
+    for (let j = 0; j < request.fragments.length; j += 1) {
+      open.bodyIds.set(request.fragments[j]!.physics.id, handles[j]!.id);
+    }
+  }
+}
+
 export function removePhysicsBody(open: OpenYardPhysicsWorld, id: string): void {
   removePhysicsBodies(open, [id]);
 }
@@ -811,19 +874,6 @@ export function setPhysicsBodyVelocity(open: OpenYardPhysicsWorld, id: string, v
     open.world.setBodyCcd(handle, true);
   }
   open.world.setLinearVelocity(handle, vec3(metersPerSecond, velocity, TICK_RATE));
-}
-
-/** Sets linear (m/tick) and angular (rad/tick) velocity and wakes the body. */
-export function setPhysicsBodyMotion(open: OpenYardPhysicsWorld, id: string, linear: Vec3, angular: Vec3): void {
-  const handle = physicsBodyHandle(open, id);
-  if (id.startsWith('shipping-storage-') && open.world.readMotion(handle).kind === 'static') {
-    open.world.setBodyType(handle, 'dynamic');
-  }
-  if (Math.hypot(linear[0], linear[1], linear[2]) * TICK_RATE >= CCD_SPEED_THRESHOLD) {
-    open.world.setBodyCcd(handle, true);
-  }
-  open.world.setLinearVelocity(handle, vec3(metersPerSecond, linear, TICK_RATE));
-  open.world.setAngularVelocity(handle, vec3(radiansPerSecond, angular, TICK_RATE));
 }
 
 /**

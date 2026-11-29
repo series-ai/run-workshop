@@ -22,13 +22,13 @@ describe('voxel runs', () => {
       new Uint8Array(70_000).fill(3),
     ];
     for (const voxels of cases) expect(decodeVoxelRuns(encodeVoxelRuns(voxels), voxels.length)).toEqual(voxels);
-    expect(encodeVoxelRuns(new Uint8Array(200).fill(9))).toEqual(Uint8Array.from([9, 0xc8, 0x01]));
+    expect(encodeVoxelRuns(new Uint8Array(200).fill(9))).toEqual(Uint8Array.from([0xc8, 0x01, 9]));
   });
 
   it('rejects runs that do not fill the grid exactly', () => {
-    expect(() => decodeVoxelRuns(Uint8Array.from([1, 4]), 5)).toThrow('WRECK_YARD_STATE_BYTES_INVALID');
-    expect(() => decodeVoxelRuns(Uint8Array.from([1, 6]), 5)).toThrow('WRECK_YARD_STATE_BYTES_INVALID');
-    expect(() => decodeVoxelRuns(Uint8Array.from([1, 0x80]), 5)).toThrow('WRECK_YARD_STATE_BYTES_INVALID');
+    expect(() => decodeVoxelRuns(Uint8Array.from([4, 1]), 5)).toThrow('WRECK_YARD_STATE_BYTES_INVALID');
+    expect(() => decodeVoxelRuns(Uint8Array.from([6, 1]), 5)).toThrow('WRECK_YARD_STATE_BYTES_INVALID');
+    expect(() => decodeVoxelRuns(Uint8Array.from([0x80, 1]), 5)).toThrow('WRECK_YARD_STATE_BYTES_INVALID');
   });
 });
 

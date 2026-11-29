@@ -63,12 +63,18 @@ const WALL_ORDER: readonly Face[] = [
 
 /** True for a body that this rule breaks: a whole storage crate, or a shell past its impact cooldown. */
 export function isBreakableCrate(body: YardBody, frame: number): boolean {
-  if (body.crateShell) return frame >= body.impactCooldownUntil;
+  if (frame < body.impactCooldownUntil) return false;
+  if (body.crateShell) return true;
   return body.renderModel === 'shipping-crate' && voxelStats(body.voxels).occupiedCount === body.voxels.length;
 }
 
 export interface CrateBreakResult {
-  readonly fragments: readonly { readonly body: YardBody; readonly physics: YardPhysicsBodyInput3D }[];
+  readonly fragments: readonly {
+    readonly body: YardBody;
+    readonly physics: YardPhysicsBodyInput3D;
+    /** True when this fragment inherits its parent's linear and angular motion via `world.fragmentizeBodies`. */
+    readonly inheritMotion?: boolean;
+  }[];
   readonly nextSerial: number;
 }
 
@@ -304,13 +310,14 @@ export function breakCrate(
       crateOrigin: [origin[0] + piece.min[0], origin[1] + piece.min[1], origin[2] + piece.min[2]],
       ...(piece.shell ? { crateShell: true as const } : {}),
     };
+    const inheritMotion = Boolean(piece.shell && !away);
     const physics = makePhysicsBody(body, {
       position: add(add(pose.position, rotate(localCenter, pose.rotation)), clearance),
       rotation: pose.rotation,
       linearVelocity,
       angularVelocity: add(pose.angularVelocity, spin),
     });
-    return { body, physics };
+    return { body, physics, ...(inheritMotion ? { inheritMotion: true } : {}) };
   });
   return { fragments, nextSerial };
 }
