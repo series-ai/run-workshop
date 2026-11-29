@@ -237,12 +237,13 @@ def check_pack(archive, layouts, key):
 
 
 def verify_archive(path):
+    board_themes = vk.load_json('board-themes.json')
     with ZipFile(path) as archive:
         corrupt = archive.testzip()
         require(corrupt is None, f'Invalid archive entry: {corrupt}')
         layouts = json.loads(archive.read('level-scenes.json'))
         for key, spec in vk.PACKS.items():
-            if spec['hasWorldLeaf']:
+            if spec['hasWorldLeaf'] and key not in board_themes:
                 check_pack(archive, layouts, key)
 
 

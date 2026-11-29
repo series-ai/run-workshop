@@ -69,6 +69,14 @@ const FANTASY_PROP_SLOTS: readonly (readonly [number, number, number])[] = [
   [0.0, -0.15, 0.15],
 ]
 
+/** Place all 4 apocalypse props well inside the viewport along unobstructed central and foreground corridors clear of every character's feet. */
+const APOCALYPSE_PROP_SLOTS: readonly (readonly [number, number, number])[] = [
+  [0.0, -5.65, 0.0],
+  [0.0, 2.35, 0.12],
+  [2.75, 4.25, -0.40],
+  [-2.75, 4.25, 0.35],
+]
+
 /** Explicit 4-tier non-overlapping placement for all 15 creature presets (winged/giant back -> mid -> low front). */
 const CREATURE_AVATAR_SLOT_BY_ID: Readonly<Record<string, readonly [number, number, number]>> = {
   creature_ember_dragon: [-2.35, -2.55, 0.55],
@@ -103,7 +111,7 @@ function reach(prop: WorldPropEntry): number {
 
 function padRadiusFor(context: ContextPackKey): number {
   if (context === 'creatures') return CREATURES_PAD_RADIUS
-  if (context === 'fantasy') return FANTASY_PAD_RADIUS
+  if (context === 'fantasy' || context === 'apocalypse') return FANTASY_PAD_RADIUS
   return PAD_RADIUS
 }
 
@@ -120,11 +128,11 @@ function Diorama({
 }) {
   const context = catalog.pack as ContextPackKey
   const isCreatures = context === 'creatures'
-  const isFantasy = context === 'fantasy'
+  const isLargeCast = context === 'fantasy' || context === 'apocalypse'
   const padRadius = padRadiusFor(context)
 
   const avatarPlacements = useMemo(() => {
-    const slots = isFantasy ? FANTASY_AVATAR_SLOTS : AVATAR_SLOTS
+    const slots = isLargeCast ? FANTASY_AVATAR_SLOTS : AVATAR_SLOTS
     const list = isCreatures ? catalog.presets : catalog.presets.slice(0, slots.length)
     return list.map((preset: CharacterPreset, i: number) => {
       const selection = selectionFromPreset(preset)
@@ -137,19 +145,19 @@ function Diorama({
       ]
       return { preset, selection, sx, sz, turn }
     })
-  }, [catalog, isCreatures, isFantasy])
+  }, [catalog, isCreatures, isLargeCast])
 
   const propPlacements = useMemo(() => {
     const sorted = catalog.props
       .slice()
       .sort((a, b) => reach(b) - reach(a))
-    const slots = isFantasy ? FANTASY_PROP_SLOTS : PROP_SLOTS
+    const slots = context === 'apocalypse' ? APOCALYPSE_PROP_SLOTS : isLargeCast ? FANTASY_PROP_SLOTS : PROP_SLOTS
     const list = isCreatures ? sorted : sorted.slice(0, slots.length)
     return list.map((prop, i) => {
       const [px, pz, turn] = (isCreatures ? CREATURE_PROP_SLOT_BY_ID[prop.id] : undefined) ?? slots[i % slots.length]!
       return { prop, px, pz, turn }
     })
-  }, [catalog, isCreatures, isFantasy])
+  }, [catalog, context, isCreatures, isLargeCast])
 
   // One material for all props of the context: one program, one palette.
   const propMaterial = useMemo(() => createPolyMaterial(PROP_PALETTES[context]), [context])

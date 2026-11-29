@@ -1,8 +1,10 @@
 import { z } from 'zod'
+import { constructionKitSchema } from './constructionKit'
 import { LICENSES, POLY_PACK_KEYS } from './packs'
 import { paletteColorsSchema } from './palette'
 import { characterRagdollSchema, ragdollColliderMapSchema } from './ragdoll'
 import { RIG_IDS } from './rig'
+import { HUMAN_SCALE } from './worldScale'
 
 export const AVATAR_SLOTS = ['body', 'head', 'hair', 'torso', 'legs', 'headwear', 'back'] as const
 export type AvatarSlot = (typeof AVATAR_SLOTS)[number]
@@ -33,10 +35,13 @@ export const PROPORTION_DEFAULTS = {
 
 export const UAL1_STANDARD_PROPORTIONS = {
   ...PROPORTION_DEFAULTS,
+  height: HUMAN_SCALE.heightMultiplier,
   legRatio: 0.94,
   armLength: 0.96,
-  shoulderWidth: 1.04,
-  limbThickness: 1.02,
+  shoulderWidth: 1.10,
+  torsoBulk: 1.05,
+  headScale: 0.95,
+  limbThickness: 1.05,
 } as const
 
 export const proportionSchema = z.object({
@@ -104,6 +109,7 @@ export const worldPropEntrySchema = z.object({
   label: z.string().min(1),
   triangles: z.number().int().positive(),
   bounds: z.object({ min: vec3, max: vec3, size: vec3 }),
+  clips: z.array(z.string().min(1)).optional(),
 })
 export type WorldPropEntry = z.infer<typeof worldPropEntrySchema>
 
@@ -147,5 +153,29 @@ export const packCatalogSchema = z.object({
   heldItems: z.array(heldItemEntrySchema),
   props: z.array(worldPropEntrySchema),
   presets: z.array(characterPresetSchema),
+  constructionKit: constructionKitSchema.optional(),
+}).superRefine((catalog, ctx) => {
+  const kit = catalog.constructionKit
+  if (!kit) return
+  if (kit.pack !== catalog.pack) {
+    ctx.addIssue({ code: 'custom', path: ['constructionKit', 'pack'], message: `Kit for "${kit.pack}" is in the "${catalog.pack}" catalog` })
+  }
+  const IDs = new Set(catalog.props.map(({ id }) => id))
+  kit.layouts.forEach((layout, layoutIndex) => {
+    layout.props.forEach(({ id }, placementIndex) => {
+      if (!IDs.has(id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['constructionKit', 'layouts', layoutIndex, 'props', placementIndex, 'id'],
+          message: `Layout "${layout.id}" refers to missing prop "${id}"`,
+        })
+      }
+    })
+  })
 })
 export type PackCatalog = z.infer<typeof packCatalogSchema>
+
+export const buildManifestSchema = z.object({
+  version: z.literal(1),
+  packs: z.array(packCatalogSchema),
+})

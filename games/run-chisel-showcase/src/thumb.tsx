@@ -2,7 +2,7 @@ import { Canvas } from '@react-three/fiber'
 import { Component, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { PolyPartIndex } from './avatar/composePolyAvatar'
-import { GalleryStageContent, LineupStageContent, type GalleryItem } from './avatar/SinglePartPreview'
+import { GalleryStageContent, LineupStageContent, type CameraFocus, type GalleryItem } from './avatar/SinglePartPreview'
 import { loadAllCatalogs, type PolyCatalogBundle } from './catalog'
 import { STUDIO_GL, StudioLights } from './scenes/studio'
 
@@ -51,6 +51,41 @@ function resolveAnyItem(bundle: PolyCatalogBundle, token: string): GalleryItem {
   throw new Error(`Unknown thumbnail/lineup target "${token}"`)
 }
 
+const PROP_THUMB_CLIP_ORDER = [
+  'Opening',
+  'Hatch',
+  'Raise',
+  'SlideOpen',
+  'Activate',
+  'Erupt',
+  'Snap',
+  'Dispense',
+  'Alert',
+  'Drop',
+  'Fire',
+  'Swing',
+  'Hit',
+  'Hack',
+  'Shatter',
+  'Pop',
+  'Open',
+  'Loop',
+  'Spin',
+  'Hover',
+  'Sweep',
+  'Pulse',
+  'Active',
+  'Idle',
+]
+
+function pickPreviewPropClip(clips?: readonly string[]): string | null {
+  if (!clips || clips.length === 0) return null
+  for (const name of PROP_THUMB_CLIP_ORDER) {
+    if (clips.includes(name)) return name
+  }
+  return clips[0] ?? null
+}
+
 function ThumbApp() {
   const [bundle, setBundle] = useState<PolyCatalogBundle | null>(null)
   const params = useMemo(() => new URLSearchParams(window.location.search), [])
@@ -59,11 +94,19 @@ function ThumbApp() {
   const lineupRaw = params.get('lineup')
   const clip = params.get('clip')
   const phaseRaw = params.get('phase')
-  const phase = phaseRaw !== null && Number.isFinite(Number(phaseRaw)) ? Number(phaseRaw) : 0.18
+  const hasExplicitPhase = phaseRaw !== null && Number.isFinite(Number(phaseRaw))
+  const explicitPhase = hasExplicitPhase ? Number(phaseRaw) : 0.18
   const yawRaw = params.get('yaw')
   const yawDeg = yawRaw !== null && Number.isFinite(Number(yawRaw)) ? Number(yawRaw) : 36
   const pitchRaw = params.get('pitch')
   const pitchDeg = pitchRaw !== null && Number.isFinite(Number(pitchRaw)) ? Number(pitchRaw) : 18
+  const marginRaw = params.get('margin')
+  const margin = marginRaw !== null && Number.isFinite(Number(marginRaw)) ? Number(marginRaw) : 1.38
+  const hideHeld = params.get('hideHeld') === '1'
+  const disableGlow = params.get('noGlow') === '1'
+  const focusRaw = params.get('focus')
+  const focus: CameraFocus =
+    focusRaw === 'head' || focusRaw === 'upper' || focusRaw === 'lower' ? focusRaw : 'full'
 
   useEffect(() => {
     window.__thumbReady = false
@@ -102,9 +145,23 @@ function ThumbApp() {
 
   if (!resolved) return null
 
+  const singlePropDefaultClip =
+    resolved.mode === 'single' && resolved.item.kind === 'prop' ? pickPreviewPropClip(resolved.item.entry.clips) : null
+  const effectiveClip = clip ?? singlePropDefaultClip
+  const effectivePhase =
+    !hasExplicitPhase && resolved.mode === 'single' && resolved.item.kind === 'prop' && resolved.item.entry.clips?.length
+      ? 0.55
+      : explicitPhase
+
   return (
     <ThumbErrorBoundary>
-      <Canvas style={{ width: '100%', height: '100%' }} dpr={1} gl={STUDIO_GL} camera={{ fov: 38, near: 0.02, far: 100 }}>
+      <Canvas
+        style={{ width: '100%', height: '100%' }}
+        dpr={1}
+        gl={STUDIO_GL}
+        orthographic={resolved.mode === 'lineup'}
+        camera={resolved.mode === 'lineup' ? { near: 0.02, far: 100 } : { fov: 38, near: 0.02, far: 100 }}
+      >
         <StudioLights reach={resolved.mode === 'lineup' ? 2.8 : 1.6} />
         <Suspense fallback={null}>
           {resolved.mode === 'lineup' ? (
@@ -113,7 +170,7 @@ function ThumbApp() {
               index={resolved.index}
               presets={resolved.presets}
               clipOverride={clip}
-              holdPhase={phase}
+              holdPhase={explicitPhase}
               onReady={markReady}
             />
           ) : (
@@ -121,10 +178,14 @@ function ThumbApp() {
               item={resolved.item}
               index={resolved.index}
               presets={resolved.presets}
-              clipOverride={clip}
-              holdPhase={phase}
+              clipOverride={effectiveClip}
+              holdPhase={effectivePhase}
               yawDeg={yawDeg}
               pitchDeg={pitchDeg}
+              margin={margin}
+              focus={focus}
+              hideHeld={hideHeld}
+              disableGlow={disableGlow}
               onReady={markReady}
             />
           )}
@@ -134,4 +195,6 @@ function ThumbApp() {
   )
 }
 
-createRoot(document.getElementById('thumb-root')!).render(<ThumbApp />)
+const container = document.getElementById('thumb-root')!
+if (new URLSearchParams(window.location.search).has('lineup')) container.dataset.mode = 'lineup'
+createRoot(container).render(<ThumbApp />)

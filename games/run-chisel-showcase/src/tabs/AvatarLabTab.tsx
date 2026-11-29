@@ -1,5 +1,5 @@
 import { Canvas, useThree } from '@react-three/fiber'
-import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { BUDGETS } from '@chisel/contracts/budgets'
 import {
   PROPORTION_DEFAULTS,
@@ -9,10 +9,12 @@ import {
   type CharacterPreset,
   type PackCatalog,
 } from '@chisel/contracts/catalog'
-import { CONTEXT_DEFAULT_PALETTES, EYE_PRESETS, HAIR_PRESETS, SKIN_PRESETS, type PaletteRegion } from '@chisel/contracts/palette'
+import { COLOR_DIRECTION } from '@chisel/contracts/colorDirection'
+import { EYE_PRESETS, HAIR_PRESETS, SKIN_PRESETS, type PaletteRegion } from '@chisel/contracts/palette'
 import { CONTEXT_PACK_KEYS } from '@chisel/contracts/packs'
 import { RIG_SPECS, type RigId } from '@chisel/contracts/rig'
 import { PolyAvatar } from '../avatar/PolyAvatar'
+import { parseAvatarConfigJson, serializeAvatarConfigJson } from '../avatar/avatarConfigJson'
 import {
   PolyPartIndex,
   createDefaultSelection,
@@ -24,7 +26,7 @@ import { LabStage } from '../scenes/LabStage'
 import { LAB_FOV_DEG, labFramingFor } from '../scenes/labFraming'
 import { STUDIO_GL, StudioLights } from '../scenes/studio'
 
-type InspectorTabId = 'quick' | 'slots' | 'body' | 'face' | 'palette' | 'all'
+type InspectorTabId = 'quick' | 'slots' | 'body' | 'face' | 'palette' | 'json' | 'all'
 
 const COMPACT_QUERY = '(max-width: 920px)'
 
@@ -284,6 +286,7 @@ export function AvatarLabTab({
   const showBody = showAll || inspectorTab === 'body'
   const showFace = showAll || inspectorTab === 'face'
   const showPalette = showAll || inspectorTab === 'palette'
+  const showJson = showAll || inspectorTab === 'json'
 
   const inspectorTabs: { id: InspectorTabId; label: string }[] = [
     { id: 'quick', label: 'Quick' },
@@ -291,8 +294,96 @@ export function AvatarLabTab({
     { id: 'body', label: 'Body' },
     ...(selection.rigId === 'ual1' ? [{ id: 'face' as const, label: 'Face' }] : []),
     { id: 'palette', label: 'Palette' },
+    { id: 'json', label: 'JSON' },
     { id: 'all', label: 'All' },
   ]
+
+  const liveConfigJson = useMemo(
+    () => serializeAvatarConfigJson(selection, index, { presetId: activePresetId, holdPhase }),
+    [selection, index, activePresetId, holdPhase],
+  )
+  const [jsonDraft, setJsonDraft] = useState(liveConfigJson)
+  const [jsonDirty, setJsonDirty] = useState(false)
+  const [jsonFeedback, setJsonFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
+  const [copiedFlash, setCopiedFlash] = useState(false)
+  const [presetPackFilter, setPresetPackFilter] = useState<string>('all')
+  const jsonCardRef = useRef<HTMLDivElement | null>(null)
+  const jsonTextareaRef = useRef<HTMLTextAreaElement | null>(null)
+
+  const filteredPresets = useMemo(
+    () => (presetPackFilter === 'all' ? allPresets : allPresets.filter((p) => p.pack === presetPackFilter)),
+    [allPresets, presetPackFilter],
+  )
+
+  useEffect(() => {
+    if (!jsonDirty) setJsonDraft(liveConfigJson)
+  }, [liveConfigJson, jsonDirty])
+
+  const revealJsonEditor = () => {
+    if (isCompact && inspectorTab !== 'json' && inspectorTab !== 'all') {
+      setInspectorTab('json')
+    }
+    window.setTimeout(() => {
+      jsonCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      jsonTextareaRef.current?.focus()
+      jsonTextareaRef.current?.select()
+    }, 30)
+  }
+
+  const copyConfigJson = async () => {
+    const payload = jsonDirty ? jsonDraft : liveConfigJson
+    let copied = false
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(payload)
+        copied = true
+      } catch {
+        // Cross-origin iframes (such as RUN.world) often block navigator.clipboard.writeText
+        // via Permissions-Policy; fall through to execCommand('copy').
+      }
+    }
+    if (!copied && typeof document !== 'undefined') {
+      try {
+        const el = document.createElement('textarea')
+        el.value = payload
+        el.setAttribute('readonly', '')
+        el.style.position = 'fixed'
+        el.style.top = '0'
+        el.style.left = '-9999px'
+        el.style.opacity = '0'
+        document.body.appendChild(el)
+        el.focus()
+        el.select()
+        copied = document.execCommand('copy')
+        document.body.removeChild(el)
+      } catch {
+        copied = false
+      }
+    }
+    if (copied) {
+      setCopiedFlash(true)
+      setJsonFeedback({ kind: 'ok', text: 'Copied JSON configuration to clipboard.' })
+      window.setTimeout(() => setCopiedFlash(false), 1800)
+    } else {
+      revealJsonEditor()
+      setJsonFeedback({ kind: 'ok', text: 'JSON selected below — press Ctrl/Cmd+C to copy.' })
+    }
+  }
+
+  const applyConfigJson = () => {
+    const parsed = parseAvatarConfigJson(jsonDraft, index)
+    if (!parsed.ok) {
+      setJsonFeedback({ kind: 'err', text: parsed.error })
+      return
+    }
+    const rigChanged = parsed.selection.rigId !== selection.rigId
+    setSelection(parsed.selection)
+    setHoldPhase(parsed.holdPhase)
+    setActivePresetId(parsed.presetId)
+    setJsonDirty(false)
+    setJsonFeedback({ kind: 'ok', text: 'Applied JSON configuration to 3D avatar.' })
+    if (rigChanged) reframe()
+  }
 
   const resolved = useMemo(() => resolveVisibleParts(selection, index), [selection, index])
   const heldTris =
@@ -307,6 +398,7 @@ export function AvatarLabTab({
   const rigClips = RIG_SPECS[selection.rigId].clips
 
   const setSlot = (slot: AvatarSlot, value: string | null) => {
+    setActivePresetId(null)
     if (slot === 'body' && value) {
       const part = index.getPart(value)
       const nextRig = part.rigId ?? 'ual1'
@@ -347,10 +439,12 @@ export function AvatarLabTab({
   }
 
   const setPaletteColor = (region: PaletteRegion, hex: string) => {
+    setActivePresetId(null)
     setSelection((prev) => ({ ...prev, palette: { ...prev.palette, [region]: hex } }))
   }
 
   const setProportion = (key: keyof AvatarProportions, val: number) => {
+    setActivePresetId(null)
     setSelection((prev) => {
       if (key === 'build' && prev.body in MORPH_BASE_COORD) {
         return { ...prev, body: 'body_athletic', proportions: { ...prev.proportions, build: val } }
@@ -360,6 +454,7 @@ export function AvatarLabTab({
   }
 
   const applyBodyPreset = (patch: Partial<AvatarProportions>) => {
+    setActivePresetId(null)
     setSelection((prev) => ({
       ...prev,
       ...(prev.rigId === 'ual1' && prev.body in MORPH_BASE_COORD && patch.build !== undefined ? { body: 'body_athletic' } : {}),
@@ -399,9 +494,27 @@ export function AvatarLabTab({
 
         {showQuick && (
           <div className="section-card">
-            <h3 className="section-title">Context Presets</h3>
-            <div className="preset-pills">
-              {allPresets.map((p) => (
+            <h3 className="section-title">Context Presets ({filteredPresets.length})</h3>
+            <div className="preset-filter-row" role="group" aria-label="Filter presets by pack">
+              <button
+                className={`pill-btn ${presetPackFilter === 'all' ? 'active' : ''}`}
+                onClick={() => setPresetPackFilter('all')}
+              >
+                All
+              </button>
+              {catalogs.map((cat) => (
+                <button
+                  key={cat.pack}
+                  className={`pill-btn ${presetPackFilter === cat.pack ? 'active' : ''}`}
+                  onClick={() => setPresetPackFilter(cat.pack)}
+                  style={{ textTransform: 'capitalize' }}
+                >
+                  {cat.pack}
+                </button>
+              ))}
+            </div>
+            <div className="preset-pills preset-pills-scroll">
+              {filteredPresets.map((p) => (
                 <button
                   key={p.id}
                   className={`pill-btn ${activePresetId === p.id ? 'active' : ''}`}
@@ -595,7 +708,7 @@ export function AvatarLabTab({
               ))}
             </div>
             {FACE_SLIDERS.map((sl) => {
-              const isHumanHead = selection.head === 'head_hero' || selection.head === 'head_stern' || selection.head === 'head_cheerful'
+              const isHumanHead = Boolean(selection.head && selection.head !== 'head_orc' && selection.head !== 'head_troll')
               const val = selection.proportions[sl.key] ?? (PROPORTION_DEFAULTS[sl.key] as number)
               return (
                 <div key={sl.key} className="field-row prop-row">
@@ -627,7 +740,7 @@ export function AvatarLabTab({
                   <button
                     key={ctx}
                     className="pill-btn"
-                    onClick={() => setSelection((s) => ({ ...s, palette: { ...CONTEXT_DEFAULT_PALETTES[ctx] } }))}
+                    onClick={() => setSelection((s) => ({ ...s, palette: { ...COLOR_DIRECTION.packs[ctx].avatar } }))}
                   >
                     {ctx}
                   </button>
@@ -676,6 +789,52 @@ export function AvatarLabTab({
             </div>
           </div>
         )}
+
+        {showJson && (
+          <div className="section-card" ref={jsonCardRef}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <h3 className="section-title">Config JSON (Copy / Paste)</h3>
+              <div className="json-actions">
+                <button className={`pill-btn ${copiedFlash ? 'active' : ''}`} onClick={() => void copyConfigJson()}>
+                  {copiedFlash ? 'Copied!' : 'Copy JSON'}
+                </button>
+                <button className="pill-btn" onClick={applyConfigJson}>
+                  Apply JSON
+                </button>
+                {jsonDirty && (
+                  <button
+                    className="pill-btn"
+                    onClick={() => {
+                      setJsonDraft(liveConfigJson)
+                      setJsonDirty(false)
+                      setJsonFeedback(null)
+                    }}
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+            </div>
+            <textarea
+              ref={jsonTextareaRef}
+              className="json-textarea"
+              aria-label="Avatar configuration JSON"
+              spellCheck={false}
+              rows={12}
+              value={jsonDirty ? jsonDraft : liveConfigJson}
+              onChange={(e) => {
+                setJsonDraft(e.target.value)
+                setJsonDirty(true)
+                setJsonFeedback(null)
+              }}
+            />
+            {jsonFeedback && (
+              <div className={`json-status ${jsonFeedback.kind}`} role="status">
+                {jsonFeedback.text}
+              </div>
+            )}
+          </div>
+        )}
       </aside>
 
       <div className="viewport-wrap">
@@ -718,6 +877,9 @@ export function AvatarLabTab({
                 <button className="pill-btn" onClick={reframe}>
                   Reset View
                 </button>
+                <button className={`pill-btn ${copiedFlash ? 'active' : ''}`} onClick={() => void copyConfigJson()}>
+                  {copiedFlash ? 'Copied!' : 'Copy JSON'}
+                </button>
                 <button className={`pill-btn ${expanded3D ? 'active' : ''}`} onClick={toggleExpand3D}>
                   {expanded3D ? 'Split' : 'Expand'}
                 </button>
@@ -753,6 +915,12 @@ export function AvatarLabTab({
                 </button>
                 <button className="pill-btn" onClick={reframe}>
                   Reset View
+                </button>
+                <button className="pill-btn" onClick={revealJsonEditor}>
+                  Edit JSON
+                </button>
+                <button className={`pill-btn ${copiedFlash ? 'active' : ''}`} onClick={() => void copyConfigJson()}>
+                  {copiedFlash ? 'Copied!' : 'Copy JSON'}
                 </button>
               </div>
             </>

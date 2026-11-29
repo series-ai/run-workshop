@@ -2,13 +2,15 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { AnimationMixer, Euler, Matrix4, Mesh, Quaternion, SkinnedMesh, Vector3, type Object3D } from 'three'
 import { z } from 'zod'
-import { BUDGETS } from '../contracts/budgets'
-import { packCatalogSchema, type AvatarPartEntry, type AvatarProportions, type CharacterPreset, type HeldItemEntry, type PackCatalog } from '../contracts/catalog'
+import { BUDGETS, propTierForBounds } from '../contracts/budgets'
+import { buildManifestSchema, type AvatarPartEntry, type AvatarProportions, type CharacterPreset, type HeldItemEntry, type PackCatalog } from '../contracts/catalog'
+import { propPaletteFor } from '../contracts/colorDirection'
 import { leavesFor, POLY_PACK_KEYS } from '../contracts/packs'
 import { PALETTE_REGION_U } from '../contracts/palette'
 import { armThicknessFactorFor, heldSocketOffsetFor, isArmShieldHeldItem } from '../contracts/proportions'
 import { RAGDOLL_RIG_TEMPLATES } from '../contracts/ragdoll'
 import { RIG_SPECS, UAL1_RIG, type RigId } from '../contracts/rig'
+import { HUMAN_SCALE } from '../contracts/worldScale'
 import {
   auditRigClips,
   createAuditProportionController,
@@ -18,13 +20,12 @@ import {
   serializeReportSummary,
   triTriIntersect,
 } from '../src/animationAudit'
+import { withConstructionKit } from '../src/constructionKitCatalog'
 import { isIdentityTransform, nodeTriangleCount, parseGlb, readAccessor, type ParsedGlb } from '../src/glbInspect'
-import { META_DIR, STAGE_DIR } from '../src/paths'
-
-const buildManifestSchema = z.object({
-  version: z.literal(1),
-  packs: z.array(packCatalogSchema),
-})
+import { META_DIR, STAGE_DIR, TOOL_ROOT } from '../src/paths'
+import { assertPackColorAssignments, assertPropColors } from '../src/propColors'
+import { assertPropScale } from '../src/propScale'
+import { verifyBuiltEnvironmentLevels } from './export-environment-levels'
 
 function assertFiniteWeightsAndPositions(glb: ParsedGlb, nodeName: string, isSkinned: boolean, jointCount: number): void {
   const node = glb.doc.nodes?.find((n) => n.name === nodeName)
@@ -112,8 +113,8 @@ function collectGlbFiles(dir: string, out: string[] = []): string[] {
   return out
 }
 
-function assertNoOrphanGlbs(manifest: z.infer<typeof buildManifestSchema>): void {
-  const expected = new Set<string>()
+function assertNoOrphanGlbs(manifest: z.infer<typeof buildManifestSchema>, levelPaths: string[]): void {
+  const expected = new Set(levelPaths)
   for (const cat of manifest.packs) {
     const charLeafDir = join(STAGE_DIR, leavesFor(cat.pack).find((l) => l.kind === 'characters')!.id)
     const worldLeaf = leavesFor(cat.pack).find((l) => l.kind === 'world')
@@ -500,7 +501,7 @@ function assertCreatureLegSides(glb: ParsedGlb, nodeName: string, rigId: RigId):
 }
 
 function assertHeldPalmClearance(glb: ParsedGlb, held: HeldItemEntry): void {
-  if (held.id === 'held_heater_shield' || held.id === 'held_spiked_buckler') return
+  if (isArmShieldHeldItem(held.id)) return
   const node = glb.doc.nodes?.find((n) => n.name === held.nodeName)
   if (!node || node.mesh === undefined) return
   const posIdx = glb.doc.meshes![node.mesh]!.primitives[0]!.attributes.POSITION!
@@ -570,7 +571,7 @@ async function assertHeldPresetClips(
             throw new Error(`Preset "${preset.id}" holds ${preset.heldRight} in open-hand clip "${preset.clip}" (mid3.z=${tip.z.toFixed(3)})`)
           }
         }
-        if (preset.heldLeft && preset.heldLeft !== 'held_heater_shield' && preset.heldLeft !== 'held_spiked_buckler') {
+        if (preset.heldLeft && !isArmShieldHeldItem(preset.heldLeft)) {
           mid3L.getWorldPosition(tip).applyMatrix4(dummyL.matrixWorld.clone().invert())
           if (tip.z > 0.05) {
             throw new Error(`Preset "${preset.id}" holds ${preset.heldLeft} in open-hand clip "${preset.clip}" (mid3.z=${tip.z.toFixed(3)})`)
@@ -1314,6 +1315,44 @@ function skinMeshPositions(mesh: SkinnedMesh): Vec3Tuple[] {
   return out
 }
 
+async function assertAdultReferenceScale(
+  preset: CharacterPreset,
+  packs: PackCatalog[],
+  cache: Map<string, Awaited<ReturnType<typeof loadGlbHeadless>>>,
+): Promise<void> {
+  const [body, head] = HUMAN_SCALE.referenceParts
+  const reference = { ...preset, body, head, hair: null, torso: null, legs: null, headwear: null, back: null }
+  const { root, meshes, clips, rigId } = await loadPresetForAudit(reference, packs, STAGE_DIR, cache)
+  const bones = new Map<string, Object3D>()
+  root.traverse((object) => {
+    if (object.type === 'Bone') bones.set(object.name, object)
+  })
+  const idle = clips.find(({ name }) => name === HUMAN_SCALE.referenceClip)
+  if (!idle) throw new Error(`Missing adult reference clip ${HUMAN_SCALE.referenceClip}`)
+  const clip = optimizeClipForAudit(idle, bones)
+  const controller = createAuditProportionController(root, meshes, rigId, preset.proportions)
+  const mixer = new AnimationMixer(root)
+  mixer.clipAction(clip).play()
+  mixer.setTime(HUMAN_SCALE.referencePhase * clip.duration)
+  controller.scalePelvis()
+  root.updateMatrixWorld(true)
+
+  let sole = Infinity
+  let crown = -Infinity
+  for (const mesh of meshes) {
+    const positions = skinMeshPositions(mesh)
+    const indices = mesh.geometry.getIndex()?.array ?? positions.keys()
+    for (const index of indices) {
+      const y = positions[index]![1]
+      sole = Math.min(sole, y)
+      crown = Math.max(crown, y)
+    }
+  }
+  if (Math.abs(sole) > 0.015 || Math.abs(crown - sole - HUMAN_SCALE.referenceHeightM) > 0.015) {
+    throw new Error(`Adult reference measures ${(crown - sole).toFixed(3)} m with soles at ${sole.toFixed(3)} m`)
+  }
+}
+
 function buildMeshVertClassification(mesh: SkinnedMesh, side?: 'r' | 'l') {
   const posAttr = mesh.geometry.getAttribute('position')
   const jiAttr = mesh.geometry.getAttribute('skinIndex')
@@ -1597,12 +1636,12 @@ async function assertHeldBodyCollisionFree(
 
     const clipsForHeld = (heldId: string): Set<string> => {
       const set = new Set<string>([preset.clip])
-      if (isArmShieldHeldItem(heldId) || /sword|katana|cleaver|club/.test(heldId)) {
+      if (isArmShieldHeldItem(heldId) || /sword|katana|cleaver|club|halberd|staff|hammer|wrench|axe|pan|blade|baton/.test(heldId)) {
         set.add('Sword_Idle')
         set.add('Sword_Attack')
       } else if (heldId === 'held_torch') {
         set.add('Idle_Torch_Loop')
-      } else if (heldId === 'held_rifle') {
+      } else if (heldId === 'held_rifle' || heldId === 'held_sniper_rifle' || heldId === 'held_bazooka' || heldId === 'held_cyber_plasma_rifle') {
         set.add('Idle_Loop')
         set.add('Walk_Loop')
         set.add('Ranged_2H_Aiming')
@@ -1611,7 +1650,14 @@ async function assertHeldBodyCollisionFree(
         set.add('Ranged_2H_Reload')
         set.add('Pistol_Idle_Loop')
         set.add('Pistol_Shoot')
-      } else if (heldId === 'held_smg' || heldId === 'held_smart_smg' || heldId === 'held_pistol') {
+      } else if (
+        heldId === 'held_smg'
+        || heldId === 'held_smart_smg'
+        || heldId === 'held_pistol'
+        || heldId === 'held_sim_flashlight'
+        || heldId === 'held_cyber_energy_pistol'
+        || heldId === 'held_cyber_med_injector'
+      ) {
         set.add('Idle_Loop')
         set.add('Walk_Loop')
         set.add('Pistol_Idle_Loop')
@@ -2070,7 +2116,7 @@ async function assertNeckHeadAlignment(
     bodyLength: 1,
   }
   const bodies = ['body_athletic', 'body_heavy', 'body_slim', 'body_orc', 'body_troll']
-  const heads = ['head_hero', 'head_stern', 'head_cheerful', 'head_orc', 'head_troll']
+  const heads = ['head_hero', 'head_stern', 'head_cheerful', 'head_mustache', 'head_trimmed_beard', 'head_angular', 'head_orc', 'head_troll']
 
   const outerHeadBaseTris = (headMesh: SkinnedMesh) => {
     const pos = headMesh.geometry.getAttribute('position')
@@ -2231,7 +2277,9 @@ async function main(): Promise<void> {
   const manifestPath = join(META_DIR, 'manifest.json')
   if (!existsSync(manifestPath)) throw new Error(`Missing build manifest: ${manifestPath}. Run npm run build first.`)
   const manifest = buildManifestSchema.parse(JSON.parse(readFileSync(manifestPath, 'utf8')))
-  assertNoOrphanGlbs(manifest)
+  const levelPaths = await verifyBuiltEnvironmentLevels(TOOL_ROOT)
+  assertNoOrphanGlbs(manifest, levelPaths)
+  for (const catalog of manifest.packs) assertPackColorAssignments(withConstructionKit(catalog))
 
   let totalModels = 0
   let totalParts = 0
@@ -2355,11 +2403,31 @@ async function main(): Promise<void> {
     for (const prop of cat.props) {
       totalModels++
       const glb = loadCached(prop.leaf, prop.relativePath)
-      assertFiniteWeightsAndPositions(glb, prop.nodeName, false, 0)
+      const isAnimated = Boolean(prop.clips && prop.clips.length > 0)
+      const jointCount = isAnimated ? (glb.doc.skins?.[0]?.joints.length ?? 0) : 0
+      if (isAnimated && jointCount === 0) {
+        throw new Error(`Animated prop "${prop.id}" has no glTF skin`)
+      }
+      assertFiniteWeightsAndPositions(glb, prop.nodeName, isAnimated, jointCount)
       const node = glb.doc.nodes!.find((n) => n.name === prop.nodeName)!
+      assertPropColors(glb, prop.nodeName, propPaletteFor(prop.pack, prop.id))
+      assertPropScale(glb, prop)
       const tris = nodeTriangleCount(glb, node)
-      if (tris > BUDGETS.classes.prop.maxTriangles) {
-        throw new Error(`Prop "${prop.id}" has ${tris} tris > budget ${BUDGETS.classes.prop.maxTriangles}`)
+      const propBudget = propTierForBounds(prop.bounds.size)
+      if (tris > propBudget.maxTriangles) {
+        throw new Error(`Prop "${prop.id}" (${propBudget.tier} tier) has ${tris} tris > budget ${propBudget.maxTriangles}`)
+      }
+      const bytes = statSync(join(STAGE_DIR, leavesFor(cat.pack).find((l) => l.kind === prop.leaf)!.id, prop.relativePath)).size
+      if (bytes > propBudget.maxBytes) {
+        throw new Error(`Prop "${prop.id}" (${propBudget.tier} tier) is ${bytes} bytes > budget ${propBudget.maxBytes}`)
+      }
+      if (isAnimated) {
+        const animNames = new Set((glb.doc.animations ?? []).map((a) => a.name).filter((n): n is string => Boolean(n)))
+        for (const clip of prop.clips!) {
+          if (!animNames.has(clip)) {
+            throw new Error(`Animated prop "${prop.id}" is missing clip "${clip}" in GLB`)
+          }
+        }
       }
       if (Math.abs(prop.bounds.min[1]) > 0.015) {
         throw new Error(`Prop "${prop.id}" not grounded on y=0 (min.y=${prop.bounds.min[1]})`)
@@ -2421,6 +2489,9 @@ async function main(): Promise<void> {
   // Geometry-accurate animation audits on creature clips and UAL1 presets
   const auditCache = new Map<string, Awaited<ReturnType<typeof import('../src/animationAudit').loadGlbHeadless>>>()
   const allPresets = manifest.packs.flatMap((p) => p.presets)
+  const coreAthletic = allPresets.find(({ id }) => id === HUMAN_SCALE.referencePreset)
+  if (!coreAthletic) throw new Error(`Missing adult reference preset ${HUMAN_SCALE.referencePreset}`)
+  await assertAdultReferenceScale(coreAthletic, manifest.packs, auditCache)
   await assertHeldPresetClips(allPresets, auditCache)
   await assertHeldBodyCollisionFree(allPresets, manifest.packs, auditCache)
   await assertAnimatedShoulderSleeveIntegrity(allPresets, manifest.packs, auditCache)
@@ -2631,7 +2702,6 @@ async function main(): Promise<void> {
     armLength: 1.3,
     bodyLength: 1,
   }
-  const coreAthletic = allPresets.find((p) => p.id === 'core_athletic')!
   const coreLoaded = await loadPresetForAudit(coreAthletic, manifest.packs, STAGE_DIR, auditCache)
   const extremeUal1Reports = auditRigClips(
     coreLoaded.root,

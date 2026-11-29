@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { packCatalogSchema, characterLevelPropEntrySchema } from '../contracts/catalog'
 import { resolveLevelKits, levelKitsSchema, withLevelProps } from '../contracts/levelKits'
+import { isOriginalLevelPack, ORIGINAL_LEVEL_PACK_KEYS, type OriginalLevelPackKey } from '../contracts/levelPacks'
 import { humanoidSculptPose } from '../contracts/humanoidPose'
 import { leafFor, leavesFor, VOXCHAR_PACK_KEYS } from '../contracts/packs'
 import { licenseTextFor } from '../src/licenses'
@@ -78,6 +79,12 @@ function main(): void {
     '--meta', META_DIR,
   ])
 
+  runBlender(join(TOOL_ROOT, 'blender/build_apocalypse.py'), [
+    '--core', coreRigPath,
+    '--stage', STAGE_DIR,
+    '--meta', META_DIR,
+  ])
+
   runBlender(join(TOOL_ROOT, 'blender/build_level_props.py'), [
     '--stage', STAGE_DIR,
     '--meta', META_DIR,
@@ -88,13 +95,16 @@ function main(): void {
     '--catalog', join(META_DIR, 'board-scenes.json'),
   ])
 
-  const levelProps = z.record(z.enum(VOXCHAR_PACK_KEYS), z.array(characterLevelPropEntrySchema))
+  const levelProps = z.record(
+    z.enum(ORIGINAL_LEVEL_PACK_KEYS as [OriginalLevelPackKey, ...OriginalLevelPackKey[]]),
+    z.array(characterLevelPropEntrySchema),
+  )
     .parse(JSON.parse(readFileSync(join(META_DIR, 'level-props.json'), 'utf8')))
   const packMetas = VOXCHAR_PACK_KEYS.map((pack) => {
     const p = join(META_DIR, `${pack}.json`)
     if (!existsSync(p)) throw new Error(`Missing pack metadata file: ${p}`)
     const catalog = packCatalogSchema.parse(JSON.parse(readFileSync(p, 'utf8')))
-    return withLevelProps(catalog, levelProps[pack])
+    return withLevelProps(catalog, isOriginalLevelPack(pack) ? levelProps[pack] : [])
   })
   const levels = levelKitsSchema.parse(JSON.parse(readFileSync(join(META_DIR, 'level-scenes.json'), 'utf8')))
   resolveLevelKits(levels, packMetas)

@@ -291,6 +291,123 @@ def pickup(*, ranger=False):
     return rig
 
 
+def armored_pickup():
+    """Fortified wasteland survival war-rig: welded bull-bar ram, slatted window armor, roll cage, tailgate."""
+    body, trim = road_body(20, 38, cabin=(4, 13), roof=16)
+    # Welded steel front bull-bar ram & hood blower scoop (kept on chassis so parked board copies retain silhouette)
+    box(20, 5, 3, FRAME, y=5, z=20, sculpt=body)
+    for x in (-7, -3, 3, 7):
+        box(2, 6, 2, METAL, x=x, y=5, z=21, sculpt=body)
+    box(8, 2, 7, METAL, y=11, z=12, sculpt=body)
+    box(6, 1, 2, FRAME, y=13, z=15, sculpt=body)
+    # Slatted steel window armor plates fitted cleanly inside the cab frame
+    for y in (11, 13):
+        box(18, 1, 10, METAL, y=y, z=3, sculpt=body)
+    # Armored flatbed sides + rear roll-cage + open-slat overhead cargo rack (2 wide gaps reveal bed below)
+    box(17, 1, 16, PAINT_DARK, y=10, z=-10, sculpt=body)
+    for x in (-9, 9):
+        box(2, 5, 16, METAL, x=x, y=10, z=-10, sculpt=body)
+        box(1, 2, 14, FRAME, x=x, y=15, z=-10, sculpt=body)
+    for z in (-15, -3):
+        for x in (-8, 8):
+            box(1, 7, 1, FRAME, x=x, y=12, z=z, sculpt=body)
+        box(17, 1, 1, FRAME, y=18, z=z, sculpt=body)
+    for x in (-8, 8):
+        box(1, 1, 13, METAL, x=x, y=18, z=-9, sculpt=body)
+    for z in (-15, -9, -3):
+        box(15, 1, 2, METAL, y=18, z=z, sculpt=body)
+    # Roof floodlight housings bolted solidly onto cab roof (y=16, z=6); glowing lamps stay in trim for vehicle lighting
+    for x in (-4, 4):
+        box(3, 3, 2, FRAME, x=x, y=16, z=6, sculpt=body)
+        box(2, 1, 1, LAMP, x=x, y=17, z=7, sculpt=trim)
+    # Tailgate with welded brace
+    tailgate = box(16, 4, 1, METAL, y=11, z=-18)
+    tailgate.paint((-6, 6), 13, -18, FRAME)
+    rig = wheeled(body, 9, -11, 11, 4, trim=trim, parked_bevel=False)
+    rig.parts.append(Part('tailgate', (0, 11, -18), tailgate))
+    rig.clips['Lower Tailgate'] = [
+        angle_track('tailgate', 0, (0, 0.8, 1.6, 2.4), (0, -90, -90, 0)),
+    ]
+    return rig
+
+
+def wasteland_buggy():
+    """Open-frame scrap scout buggy with tubular roll cage, exposed rear engine, and bull bar."""
+    body = box(12, 3, 28, FRAME, y=4)
+    trim = Sculpt()
+    # Low armored nose wedge & front bull bar
+    box(14, 3, 10, PAINT, y=6, z=9, sculpt=body)
+    box(12, 2, 6, PAINT_DARK, y=8, z=11, sculpt=body)
+    box(16, 3, 2, METAL, y=5, z=15, sculpt=body)
+    for x in (-5, 5):
+        box(3, 2, 1, LAMP, x=x, y=8, z=14, sculpt=trim)
+        box(2, 2, 1, TAIL, x=x, y=8, z=-14, sculpt=trim)
+    # Open cockpit bucket seats & side rock rails
+    box(14, 2, 12, FRAME, y=6, z=-1, sculpt=body)
+    for x in (-4, 4):
+        box(4, 5, 3, WOOD, x=x, y=8, z=-4, sculpt=body)
+    # Exposed rear engine block & twin exhaust stacks
+    box(10, 5, 7, METAL, y=7, z=-10, sculpt=body)
+    box(8, 2, 5, PAINT, y=12, z=-10, sculpt=body)
+    for x in (-4, 4):
+        box(2, 6, 2, FRAME, x=x, y=10, z=-12, sculpt=body)
+    # Raked tubular roll cage (stepped back toward roof for an agile dune-buggy silhouette) & roof lightbar frame
+    for x in (-6, 6):
+        box(1, 4, 1, METAL, x=x, y=7, z=5, sculpt=body)
+        box(1, 3, 2, METAL, x=x, y=10, z=4, sculpt=body)
+        box(1, 3, 2, METAL, x=x, y=13, z=3, sculpt=body)
+        box(1, 9, 1, METAL, x=x, y=7, z=-6, sculpt=body)
+        box(1, 1, 9, METAL, x=x, y=15, z=-2, sculpt=body)
+    box(13, 1, 2, FRAME, y=15, z=2, sculpt=body)
+    box(13, 1, 2, FRAME, y=15, z=-6, sculpt=body)
+    for x in (-3, 0, 3):
+        box(2, 2, 1, LAMP, x=x, y=16, z=2, sculpt=trim)
+    return wheeled(body, 8, -9, 10, 4, trim=trim, parked_bevel=False)
+
+
+def evacuation_bus():
+    """Fortified municipal evacuation transit bus with boarding door, barred windows, ram bumper, and roof rack."""
+    body = box(20, 4, 54, FRAME, y=3)
+    trim = Sculpt()
+    box(22, 8, 56, PAINT, y=7, sculpt=body)
+    box(22, 2, 56, PAINT_DARK, y=13, sculpt=body)
+    # Window deck with mullions & steel security bars (boarding-side rails break cleanly at passenger door)
+    body.box((-10, 10), (15, 20), (-26, 26), GLASS)
+    for z in range(-26, 27, 6):
+        box(22, 7, 2, PAINT, y=15, z=z, sculpt=body)
+    for y in (16, 19):
+        # Full-length driver-side (-X) bars; boarding-side (+X) bars break cleanly around mid-chassis boarding door (z=3..9)
+        body.box(-11, y, (-26, 25), METAL)
+        body.box(11, y, (-26, 0), METAL)
+        body.box(11, y, (12, 25), METAL)
+    # Recessed double-leaf passenger boarding doorway + intact yellow hazard stepwell on +X side between axles (z=3..9)
+    body.cut((9, 11), (5, 19), (3, 9))
+    body.box((9, 10), (4, 6), (3, 9), vk.vox('detail', 0.12, mottle=False))   # Warm yellow hazard stepwell clear of wheel wells
+    body.box(9, (7, 19), (3, 9), FRAME)                        # Recessed door backing
+    body.box(9, (11, 18), (4, 5), GLASS)                       # Rear folding door glass
+    body.box(9, (11, 18), (7, 8), GLASS)                       # Front folding door glass
+    body.box(10, (7, 19), 6, FRAME)                            # Center door seam post
+    body.box(11, 20, (2, 10), FRAME)                           # Doorway awning lintel
+    # Roof shell + loaded cargo rack + recessed front destination sign housing
+    box(21, 2, 55, VAN_PANEL, y=21, sculpt=body)
+    for x in (-9, 9):
+        box(1, 2, 42, FRAME, x=x, y=23, z=-3, sculpt=body)
+    for z in (-23, -8, 7, 17):
+        box(19, 1, 1, FRAME, y=24, z=z, sculpt=body)
+    box(10, 3, 10, WOOD, y=23, z=-12, sculpt=body)
+    box(8, 3, 8, METAL, y=23, z=2, sculpt=body)
+    # Welded front ram bumper & lamps
+    box(23, 4, 3, METAL, y=6, z=28, sculpt=body)
+    for x in (-7, 7):
+        box(4, 2, 1, LAMP, x=x, y=10, z=28, sculpt=trim)
+        box(4, 2, 1, TAIL, x=x, y=10, z=-28, sculpt=trim)
+    # Dark destination marquee bezel with lit amber destination characters
+    box(14, 2, 1, FRAME, y=21, z=27, sculpt=body)
+    for x in (-5, -2, 1, 4):
+        box(2, 1, 1, STRIPE, x=x, y=21, z=28, sculpt=body)
+    return wheeled(body, 10, -17, 17, 4, trim=trim, parked_bevel=False)
+
+
 def hatchback():
     # A low wedge and a long rear window give the car its fastback profile.
     body = box(14, 3, 30, FRAME, y=3)

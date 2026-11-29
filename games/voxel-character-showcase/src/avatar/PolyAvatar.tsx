@@ -254,8 +254,11 @@ function LoadedAvatar({
     torsoBulk,
     waistScale,
     headScale,
+    neckScale = 1,
     limbThickness,
     armLength = 1,
+    handScale = 1,
+    footScale = 1,
     bodyLength = 1,
   } = selection.proportions
   const buildQuant = Math.round(build * 20) / 20
@@ -286,8 +289,11 @@ function LoadedAvatar({
     torsoBulk,
     waistScale,
     headScale,
+    neckScale,
     limbThickness,
     armLength,
+    handScale,
+    footScale,
     bodyLength,
   }
   const pelvisScaleRef = useRef(new Vector3(1, 1, 1))
@@ -303,7 +309,7 @@ function LoadedAvatar({
     skin_.boundingSphere ??= new Sphere()
     skin_.boundingSphere.center.set(0, 1.2 * Math.max(1, height), 0)
     skin_.boundingSphere.radius = 3.2 * reach
-  }, [rig, skin_, plan.rigId, height, legRatio, buildQuant, shoulderWidth, torsoBulk, waistScale, headScale, limbThickness, armLength, bodyLength])
+  }, [rig, skin_, plan.rigId, height, legRatio, buildQuant, shoulderWidth, torsoBulk, waistScale, headScale, neckScale, limbThickness, armLength, handScale, footScale, bodyLength])
 
   // Held items: rigid meshes on the hand sockets of the rig contract (rule M3).
   useLayoutEffect(() => {
@@ -323,7 +329,7 @@ function LoadedAvatar({
       const socket = UAL1_RIG.heldSockets[hand]
       const mesh = new Mesh(findStaticMesh(gltfFor(loaded, entry), entry.nodeName).geometry, material)
       mesh.name = entry.id
-      computeHeldSocketPosition(socket.palmOffset, armFactor, limbThickness, mesh.position)
+      computeHeldSocketPosition(socket.palmOffset, armFactor, limbThickness, mesh.position, handScale)
       mesh.rotation.set(socket.rotationEuler[0], socket.rotationEuler[1], socket.rotationEuler[2], 'XYZ')
       if (entry.gripStyle === 'forearm_shield') {
         mesh.translateX(Math.max(0, lowerMass - 1) * 0.085)
@@ -333,7 +339,7 @@ function LoadedAvatar({
       added.push(mesh)
     }
     return () => added.forEach((mesh) => mesh.removeFromParent())
-  }, [rig, material, castShadow, plan.heldKey, selection.body, buildQuant, limbThickness]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rig, material, castShadow, plan.heldKey, selection.body, buildQuant, limbThickness, handScale]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Animation: shared clips, one mixer for each avatar.
   const mixer = useMemo(() => new AnimationMixer(rig.root), [rig])

@@ -7,7 +7,7 @@
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { leavesFor } from '../contracts/packs'
-import { isBoardPack, LEVEL_PACK_KEYS, levelLeafId, type LevelPackKey } from '../contracts/levelPacks'
+import { isBoardPack, isCharacterPack, LEVEL_PACK_KEYS, levelLeafId, type LevelPackKey } from '../contracts/levelPacks'
 import { licenseTextFor } from '../src/licenses'
 import { STAGE_DIR } from '../src/paths'
 
@@ -22,7 +22,7 @@ function main(): void {
 
   for (const pack of packs) {
     if (!LEVEL_PACK_KEYS.includes(pack)) throw new Error(`Unknown pack "${pack}"`)
-    const ids = isBoardPack(pack) ? [levelLeafId(pack, 'world')] : leavesFor(pack).map((leaf) => leaf.id)
+    const ids = isCharacterPack(pack) ? leavesFor(pack).map((leaf) => leaf.id) : [levelLeafId(pack, 'world')]
     for (const id of ids) {
       const srcDir = join(STAGE_DIR, id)
       if (!existsSync(srcDir)) throw new Error(`Pack "${pack}" not built at ${srcDir}. Run npm run build first.`)
@@ -30,7 +30,7 @@ function main(): void {
   }
 
   for (const pack of packs) {
-    if (isBoardPack(pack)) {
+    if (!isCharacterPack(pack)) {
       const id = levelLeafId(pack, 'world')
       const dest = join(target, id)
       rmSync(dest, { recursive: true, force: true })
@@ -47,7 +47,9 @@ function main(): void {
       rmSync(dest, { recursive: true, force: true })
       mkdirSync(dest, { recursive: true })
       cpSync(from, dest, { recursive: true })
-      writeFileSync(join(dest, 'License.txt'), licenseTextFor(pack, leaf.kind))
+      if (!(isBoardPack(pack) && leaf.kind === 'world' && existsSync(join(dest, 'License.txt')))) {
+        writeFileSync(join(dest, 'License.txt'), licenseTextFor(pack, leaf.kind))
+      }
       console.log(`Staged ${leaf.id} -> ${dest}`)
     }
   }

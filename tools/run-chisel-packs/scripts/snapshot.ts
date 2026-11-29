@@ -9,29 +9,12 @@
  */
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
+import { chromium } from 'playwright'
 import { packCatalogSchema } from '../contracts/catalog'
 import { POLY_PACK_KEYS } from '../contracts/packs'
 import { REPO_ROOT } from '../src/paths'
-
-const require = createRequire(import.meta.url)
-
-function findPlaywright() {
-  for (const candidate of [
-    'playwright',
-    resolve(dirname(process.execPath), '../lib/node_modules/@playwright/cli/node_modules/playwright'),
-    '/Users/pany/.local/share/mise/installs/node/24.19.0/lib/node_modules/@playwright/cli/node_modules/playwright',
-  ]) {
-    try {
-      return require(candidate)
-    } catch {
-      // try next
-    }
-  }
-  throw new Error('Playwright not found. Install playwright or @playwright/cli.')
-}
 
 function checkMagick(): string {
   for (const bin of ['/opt/homebrew/bin/magick', 'magick']) {
@@ -73,7 +56,15 @@ async function main(): Promise<void> {
   let clip: string | null = null
   let phases: number[] = [0.18]
   let views = false
+  let turnaround = false
+  let hero = false
+  let hideHeld = false
+  let noGlow = false
+  let yawOverride: number | null = null
+  let pitchOverride: number | null = null
+  let marginOverride: number | null = null
   let size = 512
+  let focus: 'full' | 'head' | 'upper' | 'lower' = 'full'
   const tokens: string[] = []
 
   for (let i = 0; i < argv.length; i++) {
@@ -82,12 +73,27 @@ async function main(): Promise<void> {
     else if (a === '--clip') clip = argv[++i] ?? null
     else if (a === '--phases') phases = (argv[++i] ?? '0.18').split(',').map((s) => Number(s.trim()))
     else if (a === '--views') views = true
+    else if (a === '--turnaround') turnaround = true
+    else if (a === '--hero') hero = true
+    else if (a === '--no-held') hideHeld = true
+    else if (a === '--no-glow') noGlow = true
+    else if (a === '--yaw') yawOverride = Number(argv[++i] ?? 36)
+    else if (a === '--pitch') pitchOverride = Number(argv[++i] ?? 18)
+    else if (a === '--margin') marginOverride = Number(argv[++i] ?? 1.38)
     else if (a === '--size') size = Number(argv[++i] ?? 512)
-    else tokens.push(a)
+    else if (a === '--focus') {
+      const f = argv[++i] ?? 'full'
+      if (f !== 'full' && f !== 'head' && f !== 'upper' && f !== 'lower') {
+        throw new Error(`--focus must be one of full|head|upper|lower (got "${f}")`)
+      }
+      focus = f
+    } else tokens.push(a)
   }
 
   if (!out || tokens.length === 0) {
-    throw new Error('Usage: npm run snapshot -- --out <sheet.png> [--clip ClipName] [--phases 0,0.25,0.5,0.75] [--views] <id> [...]')
+    throw new Error(
+      'Usage: npm run snapshot -- --out <sheet.png> [--clip ClipName] [--phases 0,0.25,0.5,0.75] [--views|--turnaround|--hero] [--no-held] [--no-glow] [--yaw 36] [--pitch 18] [--margin 1.38] [--focus full|head|upper|lower] [--size 512] <id> [...]',
+    )
   }
 
   const magickBin = checkMagick()
@@ -97,14 +103,21 @@ async function main(): Promise<void> {
   )
   const resolved = tokens.map((t) => resolveToken(t, catalogs))
 
-  const angles = views
+  const defaultMargin = marginOverride ?? (hero || turnaround ? 1.06 : 1.38)
+  const angles = turnaround
     ? [
-        { label: 'front34', yaw: 36, pitch: 18 },
-        { label: 'side', yaw: 90, pitch: 12 },
-        { label: 'rear', yaw: 180, pitch: 16 },
-        { label: 'high', yaw: -32, pitch: 38 },
+        { label: 'front', yaw: 0, pitch: pitchOverride ?? 5 },
+        { label: 'front34', yaw: 26, pitch: pitchOverride ?? 5 },
+        { label: 'side', yaw: 90, pitch: pitchOverride ?? 5 },
       ]
-    : [{ label: 'front34', yaw: 36, pitch: 18 }]
+    : views
+      ? [
+          { label: 'front34', yaw: 36, pitch: 18 },
+          { label: 'side', yaw: 90, pitch: 12 },
+          { label: 'rear', yaw: 180, pitch: 16 },
+          { label: 'high', yaw: -32, pitch: 38 },
+        ]
+      : [{ label: 'front34', yaw: yawOverride ?? (hero ? 16 : 36), pitch: pitchOverride ?? (hero ? 5 : 18) }]
 
   const port = Number(process.env.CHISEL_SNAP_PORT ?? 5196)
   const server = spawn('npx', ['vite', '--port', String(port), '--strictPort'], {
@@ -116,7 +129,6 @@ async function main(): Promise<void> {
 
   try {
     await waitForServer(`http://localhost:${port}/thumb.html`)
-    const { chromium } = findPlaywright()
     const chromeBin = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
     const launched = await chromium.launch({
       headless: true,
@@ -137,8 +149,12 @@ async function main(): Promise<void> {
             phase: String(phase),
             yaw: String(ang.yaw),
             pitch: String(ang.pitch),
+            margin: String(defaultMargin),
+            focus,
           })
           if (clip) qs.set('clip', clip)
+          if (hideHeld) qs.set('hideHeld', '1')
+          if (noGlow) qs.set('noGlow', '1')
           await page.goto(`http://localhost:${port}/thumb.html?${qs.toString()}`)
           await page.waitForFunction(
             () => {
@@ -163,7 +179,7 @@ async function main(): Promise<void> {
       const res = spawnSync('cp', [shots[0]!, out], { encoding: 'utf8' })
       if (res.status !== 0) throw new Error(res.stderr)
     } else {
-      const cols = views ? angles.length : phases.length > 1 ? phases.length : Math.min(4, shots.length)
+      const cols = views || turnaround ? angles.length : phases.length > 1 ? phases.length : Math.min(4, shots.length)
       const rows: string[][] = []
       for (let i = 0; i < shots.length; i += cols) rows.push(shots.slice(i, i + cols))
       const args = ['-background', '#0b0f17']

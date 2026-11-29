@@ -25,6 +25,11 @@ import numpy as np  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 import polykit as pk  # noqa: E402
+from build_core import HUMAN_HEIGHT_MULTIPLIER  # noqa: E402
+import medieval_characters as mc  # noqa: E402
+import ww2_characters as wc  # noqa: E402
+import sim_characters as sc  # noqa: E402
+import cyberpunk_characters as cc  # noqa: E402
 from polykit import X, Y, Z, V  # noqa: E402
 
 SOURCE_RIG = pk.TOOL_ROOT / 'assets/source/ual1-base.glb'
@@ -98,6 +103,10 @@ def arm_stack(part, body, spec, region, *, armhole=None, **options):
 def _default_leg_skin(index):
     if index <= 0.01:
         return pk.SKIN_HIP_SOCKET_L
+    if 1.85 <= index <= 2.25:
+        return pk.SKIN_KNEE_HI_L
+    if 2.85 <= index <= 3.30:
+        return pk.SKIN_KNEE_LO_L
     if 4.8 <= index < 5.5:
         return pk.SKIN_ANKLE_HI_L
     if 5.5 <= index < 6.5:
@@ -241,23 +250,55 @@ def head_facet(height, index, grow, shape=ENVELOPE):
 def torso_medieval_knight(part, body):
     part.covers = ['chest', 'upperarm', 'forearm', 'hand', 'legs_waist']
     neck = body.torso['neck_base'].y
-    armhole = torso_stack(part, body, [('hips', 0.015, {'y': 1.072, 'hem': 0.010}), ('waist', 0.016), ('ribs', 0.018),
-                             ('chest', 0.024), ('shoulder', 0.016), ('neck_base', 0.012),
-                             ('neck_base', 0.016, {'y': neck + 0.040, 'skin': SKIN_NECK})], 'metal', sleeves=True,
-                band_ao=[-0.06, 0, 0.03, 0.03, 0, 0.05])
-    # Tabard strip and brass emblem on the breastplate.
-    front_strip(part, body, [(1.10, 0.052, 0.022), (1.235, 0.046, 0.024), (1.355, 0.052, 0.028),
-                             (body.torso['chest'].y, 0.058, 0.034)], 'primary')
-    torso_plate(part, body, 1.405, 2, 0.040, 0.058, 0.070, 0.010, 'accent', shrink=0.7)
-    belt(part, body, 1.135, 0.015, 0.050, 'secondary', bulge=0.006, flat=False)
-    torso_plate(part, body, 1.135, 2, 0.028, 0.050, 0.046, 0.012, 'accent')
+    # Cuirass ends cleanly at the armored belt (y=1.136) above the hip hinge so split front tassets clear every leg pose!
+    armhole = torso_stack(part, body, [('belt', 0.022, {'y': 1.136, 'front': 0.008, 'back': 0.006}),
+                             ('waist', 0.017, {'front': 0.004}), ('ribs', 0.023, {'front': 0.014}),
+                             ('chest', 0.031, {'front': 0.022}), ('shoulder', 0.021, {'front': 0.008}),
+                             ('neck_base', 0.014),
+                             ('neck_base', 0.032, {'y': neck + 0.084, 'widen': 0.026, 'front': 0.016, 'back': 0.020, 'skin': SKIN_NECK})],
+                'metal', sleeves=True,
+                band_regions=['secondary', 'metal', 'metal', 'metal', 'metal', 'accent'],
+                band_ao=[-0.08, 0.02, 0.08, 0.06, 0.0, 0.09])
+    # Bold heraldic tabard strip + raised beveled brass crest on the projecting Gothic breastplate.
+    front_strip(part, body, [(1.142, 0.056, 0.034), (1.235, 0.050, 0.032), (1.355, 0.056, 0.043),
+                             (body.torso['chest'].y, 0.062, 0.057)], 'primary', ao=0.04)
+    torso_plate(part, body, 1.415, 2, 0.062, 0.064, 0.082, 0.015, 'accent', shrink=0.66, ao=0.09)
+    torso_plate(part, body, 1.158, 2, 0.036, 0.058, 0.050, 0.015, 'accent', ao=0.09)
+    # Split armored crimson-and-gold front knightly tassets (kinematically clear across Sitting/Jog/Walk/Sword!).
+    t_skins = [pk.skirt_skin(1.0), pk.skirt_skin(0.18), pk.skirt_skin(0.0)]
+    belt_z = pk.torso_point(body, 1.148, 0.04, 0.040).z
+    hips_z = pk.torso_point(body, 1.045, 0.04, 0.058).z
+    z_bot = max(hips_z + 0.004, pk.leg_section_at_y(body, 0.905)[4] + pk.leg_section_at_y(body, 0.905)[2] + 0.050)
+    t_rings = [
+        [V(0.086, 1.148, belt_z - 0.004), V(0.014, 1.148, belt_z + 0.006)],
+        [V(0.100, 1.035, hips_z - 0.002), V(0.016, 1.035, hips_z + 0.010)],
+        [V(0.110, 0.905, z_bot - 0.002), V(0.018, 0.905, z_bot + 0.012)],
+    ]
     with part.mirrored():
-        arm_stack(part, body, [(0, 0.003), (2, 0.009), (3, 0.008), (4, 0.010), (5.45, 0.011), (6, 0.011)],
-                  'metal', armhole=armhole, cap_end=True, band_regions=['metal', 'secondary', 'secondary', 'metal', 'metal'])
+        part.loft(t_rings, 'primary', closed=False, toward=Z, ring_skins=t_skins,
+                  band_regions=['primary', 'accent'], band_ao=[0.04, 0.09],
+                  two_sided=True, thickness=0.004, inner_region='secondary', inner_ao=-0.20)
+    with part.mirrored():
+        arm_stack(part, body, [(0, 0.004), (2, 0.011), (3, 0.010), (4, 0.012), (5.50, 0.022), (6.0, 0.014)],
+                  'metal', armhole=armhole, cap_end=True,
+                  band_regions=['metal', 'secondary', 'secondary', 'accent', 'metal'],
+                  band_ao=[0.02, -0.06, -0.02, 0.09, 0.0])
+        # TRUE Synty cantilevered winged Gothic pauldrons: flares top/outer edge boldly up & outward!
         with part.skinned(SKIN_PAULDRON_L):
-            part.loft([pk.arm_ring(body, 0.85, 0.025), pk.arm_ring(body, 1.15, 0.026), pk.arm_ring(body, 1.45, 0.018)],
-                      'metal', cap_start=False, band_regions=['metal', 'accent'], ao=0.04)
-        pk.build_hand(part, body, 'metal', grow=0.002)
+            def winged(idx, grow, top_lift, top_flare, z_flare):
+                ring = pk.arm_ring(body, idx, grow)
+                out = []
+                for p in ring:
+                    upper = max(0.0, min(1.0, (p.y - pk.SHOULDER.y + 0.02) / 0.07))
+                    dz = (p.z - pk.SHOULDER.z) * z_flare * upper
+                    out.append(V(p.x + top_flare * upper, p.y + top_lift * upper, p.z + dz))
+                return out
+            r0 = winged(0.72, 0.024, 0.018, 0.004, 0.14)
+            r1 = winged(1.16, 0.042, 0.042, 0.022, 0.24)
+            r2 = winged(1.58, 0.023, 0.018, 0.028, 0.15)
+            part.loft([r0, r1, r2], 'metal', cap_start=False,
+                      band_regions=['metal', 'accent'], band_ao=[0.11, 0.11])
+        pk.build_hand(part, body, 'metal', grow=0.004)
 
 
 def torso_medieval_tunic(part, body):
@@ -267,8 +308,9 @@ def torso_medieval_tunic(part, body):
     ]
     neck = body.torso['neck_base'].y
     armhole = torso_stack(part, body, [('belt', 0.014, {'y': 1.158}), ('waist', 0.014),
-                             ('ribs', 0.014), ('chest', 0.016), ('shoulder', 0.014), ('neck_base', 0.008)], 'primary', sleeves=True)
-    # Split left/right tunic tasset panels enclosing pelvis + dressed thighs across strides and sitting/jogging.
+                             ('ribs', 0.014), ('chest', 0.016), ('shoulder', 0.014), ('neck_base', 0.008)],
+                'primary', sleeves=True, band_ao=[-0.04, 0.0, 0.02, 0.04, 0.02])
+    # Split left/right flared tunic tasset skirts enclosing pelvis + dressed thighs cleanly.
     skirt_rings = pk.skirt_tail_rings(body, [
         {'y': 1.158, 'clearance': 0.001, 'back_x': 0.004, 'front_x': 0.004},
         {'y': 1.060, 'clearance': 0.008, 'back_x': 0.004, 'front_x': 0.004,
@@ -279,48 +321,62 @@ def torso_medieval_tunic(part, body):
     skirt_cells = pk.skirt_cell_skins([1.0, 0.22, 0.04, 0.0], [1.0, 0.92, 0.95, 0.0], [1.0, 0.18, 0.04, 0.0])
     with part.mirrored():
         part.loft(skirt_rings, 'primary', cell_skins=skirt_cells, closed=False,
-                  band_regions=['primary', 'primary', 'accent'], band_ao=[0.0, 0.0, -0.04],
+                  band_regions=['primary', 'primary', 'accent'], band_ao=[0.0, 0.02, 0.06],
                   two_sided=True, thickness=0.004, inner_ao=-0.20)
-    # Hooded mantle over the shoulders (tucked laterally inside sleeve tops, tapering smoothly onto chest).
-    torso_stack(part, body, [(1.515, 0.018, {'front': 0.006, 'back': 0.008}),
-                             ('shoulder', 0.018, {'widen': -0.002, 'front': 0.006, 'back': 0.010}),
-                             ('neck_base', 0.014),
-                             ('neck_base', 0.016, {'y': neck + 0.032, 'back': 0.012, 'skin': SKIN_NECK})], 'secondary', ao=0.02)
-    belt(part, body, 1.160, 0.015, 0.042, 'secondary', bulge=0.006, flat=False)
-    torso_plate(part, body, 1.160, 2, 0.027, 0.046, 0.042, 0.012, 'metal')
+    # Clean dark leather/cloth shoulder mantle yoke & jaw-high cowl collar (eliminates exposed giraffe neck!).
+    torso_stack(part, body, [(1.515, 0.022, {'front': 0.008, 'back': 0.010}),
+                             ('shoulder', 0.024, {'widen': 0.010, 'front': 0.010, 'back': 0.014}),
+                             ('neck_base', 0.018),
+                             ('neck_base', 0.030, {'y': neck + 0.082, 'widen': 0.024, 'back': 0.030, 'front': 0.016, 'skin': SKIN_NECK})],
+                'secondary', band_regions=['secondary', 'secondary', 'secondary'], band_ao=[-0.08, 0.04, 0.07])
+    # Bold diagonal leather baldric cross-strap + gleaming brass chest buckle clasp!
+    baldric_rows = [(1.205, -0.022, -0.056, 0.026), (1.345, 0.016, -0.022, 0.027), (1.475, 0.050, 0.014, 0.028)]
+    b_rings = [[pk.torso_point(body, h, xl, g), pk.torso_point(body, h, xr, g)] for h, xl, xr, g in baldric_rows]
+    b_refs = [[pk.torso_point(body, h, xl), pk.torso_point(body, h, xr)] for h, xl, xr, _ in baldric_rows]
+    with part.skinned(pk.SKIN_TORSO):
+        part.loft(b_rings, 'secondary', refs=b_refs, closed=False, toward=Z, ao=-0.06)
+    torso_plate(part, body, 1.385, 2, 0.030, 0.032, 0.028, 0.009, 'accent', shrink=0.76, ao=0.08)
+    # Thick leather belt + brass buckle + sculpted hip belt pouch.
+    belt(part, body, 1.160, 0.015, 0.044, 'secondary', bulge=0.007, flat=False, ao=-0.06)
+    torso_plate(part, body, 1.160, 2, 0.029, 0.048, 0.044, 0.013, 'accent', ao=0.06)
     center, normal, _ = pk.facet(pk.torso_ring(body, 1.160, 0.026), 3)
     with part.skinned(pk.SKIN_TORSO), part.anchored(pk.facet(pk.torso_ring(body, 1.160), 3)[0]):
-        part.box(center + normal * 0.026, (0.048, 0.036, 0.026), 'secondary', right=Y.cross(normal), taper=0.86,
-                 ao=-0.08)
+        part.box(center + normal * 0.026, (0.050, 0.040, 0.028), 'secondary', right=Y.cross(normal), taper=0.84,
+                 ao=-0.06)
     with part.mirrored():
-        arm_stack(part, body, [(0, 0.011), (1, 0.012), (2, 0.012), (2.9, 0.016), (3.0, 0.008), (4, 0.008), (5, 0.008),
+        arm_stack(part, body, [(0, 0.011), (1, 0.022), (2, 0.018), (2.9, 0.016), (3.0, 0.008), (4, 0.008), (5, 0.008),
                                (6, 0.010), (6.0, 0.000, 0.654)], 'primary', armhole=armhole,
-                  band_regions=['primary'] * 3 + ['primary', 'secondary', 'secondary', 'secondary', 'secondary'],
-                  band_ao=[0, 0, 0, -0.2, -0.04, -0.04, -0.04, -0.22])
+                  band_regions=['secondary', 'primary', 'primary', 'primary', 'secondary', 'secondary', 'accent',
+                                'secondary'],
+                  band_ao=[0.08, 0.02, 0.0, -0.18, -0.04, -0.04, 0.06, -0.22])
 
 
 def legs_medieval_greaves(part, body):
     part.covers = ['pelvis', 'thigh', 'shin', 'foot']
-    pelvis_shell(part, body, 'secondary', ao=-0.06)
+    # Armored dark-steel pelvic fauld / waist skirt base (eliminates exposed brown shorts on Knight & Guard!).
+    pelvis_shell(part, body, 'metal', ao=-0.12)
     with part.mirrored():
-        leg_stack(part, body, [(0, 0.009), (1, 0.011), (2, 0.010), (3, 0.012), (4, 0.016), (5, 0.017), (6, 0.016),
-                               (7, 0.011)], 'metal',
-                  band_regions=['secondary', 'metal', 'secondary', 'metal', 'metal', 'metal', 'metal'],
-                  band_ao=[-0.06, 0, -0.1, 0, 0, 0, -0.08])
-        center, normal, _ = pk.facet(pk.leg_ring(body, 2.5, 0.014), 1)
-        with part.skinned(pk.SKIN_LEG_L), part.anchored(pk.facet(pk.leg_ring(body, 2.5), 1)[0]):
-            part.plate(center, normal, Y, 0.094, 0.120, 0.032, 'metal', shrink=0.55, ao=0.05)
-        pk.build_foot(part, body, 'metal', grow=0.012)
+        # Armored steel thigh cuisses + smooth knee-to-greave transition & flush ankle seating (0 extra tris!).
+        leg_stack(part, body, [(0, 0.009), (1, 0.011), (2, 0.011), (3.15, 0.022), (4.0, 0.020), (5, 0.017),
+                               (6, 0.014), (7, 0.011)], 'metal',
+                  band_regions=['metal', 'metal', 'accent', 'metal', 'metal', 'metal', 'metal'],
+                  band_ao=[-0.04, 0.04, 0.08, 0.07, 0.02, 0.01, 0.0])
+        # Seated faceted winged knee poleyn tracked tightly to the knee bend.
+        center, normal, _ = pk.facet(pk.leg_ring(body, 2.55, 0.014), 1)
+        with part.skinned(pk.SKIN_KNEE_HI_L), part.anchored(pk.facet(pk.leg_ring(body, 2.55), 1)[0]):
+            part.plate(center, normal, Y, 0.106, 0.128, 0.038, 'metal', shrink=0.46, ao=0.10)
+        pk.build_foot(part, body, 'metal', grow=0.013, top=1.06, ao=0.01)
 
 
 def legs_medieval_breeches(part, body):
     part.covers = ['pelvis', 'thigh', 'shin', 'foot']
     pelvis_shell(part, body, 'secondary')
     with part.mirrored():
-        leg_stack(part, body, [(0, CLOTH), (1, 0.010), (2, 0.010), (3.45, 0.012), (3.45, 0.024),
-                               (5, 0.017), (6, 0.015), (7, 0.011)], 'secondary',
-                  band_ao=[0, 0, 0, -0.16, -0.08, -0.1, -0.1])
-        pk.build_foot(part, body, 'secondary', grow=0.013, sole=0.014, ao=-0.08)
+        # Iconic Synty Fantasy Kingdom folded-cuff leather boots below fitted breeches!
+        leg_stack(part, body, [(0, CLOTH), (1, 0.011), (2, 0.012), (3.15, 0.013), (3.25, 0.026),
+                               (3.75, 0.023), (5, 0.017), (6, 0.014), (7, 0.011)], 'secondary',
+                  band_ao=[0.06, 0.04, 0.0, -0.18, 0.09, -0.06, -0.08, -0.08])
+        pk.build_foot(part, body, 'secondary', grow=0.014, sole=0.016, top=1.04, ao=-0.08)
 
 
 def headwear_great_helm(part, shape=ENVELOPE):
@@ -328,47 +384,90 @@ def headwear_great_helm(part, shape=ENVELOPE):
     grow = 0.026
     wide = pk.head_ring(shape, BROW, grow)
 
-    def lifted(height, scale):
-        return [V(point.x * scale, height, pk.HEAD_Z + (point.z - pk.HEAD_Z) * scale) for point in wide]
+    def keel(ring, fwd, chin_drop=0.0):
+        # Push front-center vertices forward into an angular Gothic knight face keel & pointed chin bevor!
+        return [V(p.x, p.y - (chin_drop if i in (1, 2) else 0.0), p.z + (fwd if i in (1, 2) else 0.0))
+                for i, p in enumerate(ring)]
 
-    part.loft([pk.head_ring(shape, pk.HEAD_Y['plug'], grow + 0.008), pk.head_ring(shape, pk.HEAD_Y['chin'], grow + 0.006),
-               wide, lifted(1.992, 0.98), lifted(2.012, 0.86)], 'metal',
-              cap_end=True, band_regions=['accent', 'metal', 'metal', 'metal'])
-    eye = pk.HEAD_Y['cheek'] + 0.026
-    for index, width in ((1, 0.100), (0, 0.060), (2, 0.060)):
-        center, normal, _ = head_facet(eye, index, grow, shape)
-        part.plate(center, normal, Y, width, 0.016, 0.003, 'secondary', shrink=0.9, ao=-0.5)
-    center, normal, _ = head_facet(1.84, 1, grow, shape)
-    part.plate(center, normal, Y, 0.022, 0.230, 0.010, 'accent', shrink=0.7)
-    center, normal, _ = head_facet(eye + 0.030, 1, grow, shape)
-    part.plate(center, normal, Y, 0.102, 0.022, 0.009, 'accent', shrink=0.8)
+    def lifted(height, scale, fwd=0.0):
+        return [V(p.x * scale, height, pk.HEAD_Z + (p.z - pk.HEAD_Z) * scale + (fwd if i in (1, 2) else 0.0))
+                for i, p in enumerate(wide)]
+
+    # Tapered Gothic/Crusader Great Helm with angular front keel & pointed chin bevor (Synty POLYGON Knights!).
+    part.loft([keel(pk.head_ring(shape, pk.HEAD_Y['plug'] - 0.002, grow + 0.002), 0.007, chin_drop=0.005),
+               keel(pk.head_ring(shape, pk.HEAD_Y['chin'] + 0.004, grow + 0.008), 0.013, chin_drop=0.002),
+               keel(wide, 0.013), lifted(1.982, 0.92, 0.008), lifted(2.014, 0.70, 0.004)], 'metal',
+              cap_end=True, band_regions=['accent', 'metal', 'metal', 'metal'],
+              band_ao=[0.05, 0.02, 0.06, 0.10])
+    # Single bold raised steel & gold crown ridge crest running front-to-back over the helm.
+    part.box(V(0, 2.024, pk.HEAD_Z + 0.008), (0.024, 0.032, 0.192), 'accent', taper=(0.42, 0.74), ao=0.10)
+    # Recessed dark visor eye-slits under a sharper overhanging brow visor flange + lower cheek breathing vents.
+    eye = pk.HEAD_Y['cheek'] + 0.024
+    for index, width in ((1, 0.108), (0, 0.064), (2, 0.064)):
+        center, normal, _ = head_facet(eye, index, grow + (0.013 if index == 1 else 0.004), shape)
+        part.plate(center, normal, Y, width, 0.018, 0.004, 'secondary', shrink=0.9, ao=-0.56)
+    for index in (0, 2):
+        center, normal, _ = head_facet(pk.HEAD_Y['jaw'] + 0.016, index, grow + 0.002, shape)
+        part.plate(center, normal, Y, 0.040, 0.012, 0.002, 'secondary', shrink=0.88, ao=-0.46)
+    # Crisp beveled brass Crusader face cross & brow ridge.
+    center, normal, _ = head_facet(1.838, 1, grow + 0.013, shape)
+    part.plate(center, normal, Y, 0.022, 0.232, 0.012, 'accent', shrink=0.68, ao=0.09)
+    center, normal, _ = head_facet(eye + 0.028, 1, grow + 0.015, shape)
+    part.plate(center, normal, Y, 0.126, 0.022, 0.016, 'accent', shrink=0.76, ao=0.09)
 
 
 def headwear_kettle_helm(part, shape=ENVELOPE):
     part.skin = pk.SKIN_HEAD
-    rim = BROW - 0.010
-    pk.head_shell(part, 'metal', 0.024, front=rim, temple=rim, side=rim, back=rim, top_lift=0.016, shape=shape)
-    part.loft([pk.head_ring(shape, rim + 0.004, 0.024), pk.head_ring(shape, rim - 0.030, 0.105),
-               pk.head_ring(shape, rim - 0.036, 0.024)], 'metal', band_ao=[0.04, -0.24])
-    part.box(V(0, pk.HEAD_Y['crown'] + 0.034, pk.HEAD_Z), (0.020, 0.022, 0.168), 'metal', taper=(0.5, 0.8), ao=0.05)
+    rim = BROW - 0.008
+    # Taller faceted Synty guard war-hat bell dome (matches POLYGON Fantasy Kingdom guard!).
+    pk.head_shell(part, 'metal', 0.026, front=rim, temple=rim, side=rim, back=rim, top_lift=0.038, shape=shape)
+    # Crisp steeper-angled war-hat brim (tighter diameter — heroic bell silhouette, never a saucer!).
+    part.loft([pk.head_ring(shape, rim + 0.010, 0.028), pk.head_ring(shape, rim - 0.048, 0.088),
+               pk.head_ring(shape, rim - 0.054, 0.024)], 'metal', band_ao=[0.09, -0.28])
+    # Raised brass central keel crest + tall sleek Synty guard top finial spike!
+    part.box(V(0, pk.HEAD_Y['crown'] + 0.052, pk.HEAD_Z), (0.020, 0.026, 0.180), 'accent', taper=(0.45, 0.78), ao=0.08)
+    part.lathe([(0.024, pk.HEAD_Y['crown'] + 0.056), (0.005, pk.HEAD_Y['crown'] + 0.114)], 5, 'accent', ao=0.10)
     hat_hair(part, shape)
+
+
+def headwear_smith_goggles(part, shape=ENVELOPE):
+    # Iconic Synty Fantasy Kingdom blacksmith cap: close-cropped swept hair + brass forging goggles on brow!
+    part.skin = pk.SKIN_HEAD
+    pk.head_shell(part, 'hair', 0.016, front=BROW + 0.010, temple=BROW - 0.036, side=BROW - 0.086, back=BROW - 0.142,
+                  top_lift=0.018, shape=shape)
+    # Dark leather goggle headband wrapping above the brow.
+    band_lo = BROW + 0.016
+    band_hi = BROW + 0.044
+    part.loft([pk.head_ring(shape, band_lo, 0.021), pk.head_ring(shape, band_hi, 0.021)],
+              'accent', band_ao=[-0.12])
+    # Twin faceted forged-steel goggle bezels + dark smoked forge-glass lenses + forged nose bridge!
+    gy = BROW + 0.032
+    gz = pk.head_front_z(shape, gy, 0.022)
+    part.box(V(0.0, gy + 0.004, gz + 0.012), (0.044, 0.010, 0.012), 'metal', ao=0.06)
+    with part.mirrored():
+        part.prism(V(0.040, gy, gz - 0.004), V(0.042, gy + 0.004, gz + 0.024), 0.029, 0.027, 6, 'metal', up=Y,
+                   cap_start=False, cap_end=True, ao=0.10)
+        part.plate(V(0.042, gy + 0.004, gz + 0.025), Z, Y, 0.034, 0.031, 0.003, 'accent', shrink=0.84, ao=-0.48)
 
 
 def back_medieval_cloak(part, body):
     columns = [6, 7, 8, 9]
     neck = body.torso['neck_base'].y
     skin_cape = pk.Skin(allowed=('pelvis', 'spine_01', 'spine_02', 'spine_03'))
-    # Mantle ring clears breastplate collar while staying tucked inside the pauldron line.
-    torso_stack(part, body, [('shoulder', 0.036, {'y': 1.548, 'widen': -0.010, 'front': 0.010, 'back': 0.012, 'skin': SKIN_BACK}),
-                             ('shoulder', 0.036, {'widen': -0.010, 'front': 0.010, 'back': 0.010, 'skin': SKIN_BACK}),
-                             ('neck_base', 0.022, {'y': neck + 0.026, 'skin': SKIN_NECK})], 'primary', ao=0.03)
+    # Broader knightly shoulder mantle + sculpted gold clasp brooch.
+    torso_stack(part, body, [('shoulder', 0.038, {'y': 1.540, 'widen': 0.004, 'front': 0.012, 'back': 0.016, 'skin': SKIN_BACK}),
+                             ('shoulder', 0.038, {'widen': 0.004, 'front': 0.012, 'back': 0.014, 'skin': SKIN_BACK}),
+                             ('neck_base', 0.024, {'y': neck + 0.028, 'skin': SKIN_NECK})], 'primary', ao=0.04)
     with part.skinned(SKIN_BACK), part.anchored(pk.torso_point(body, 1.548, 0.0)):
-        part.plate(pk.torso_point(body, 1.552, 0.0, 0.046), Z, Y, 0.054, 0.044, 0.012, 'accent')
-    rows = [('shoulder', 0.046, 1.548, -0.010, 0.008, 0.0), ('chest', 0.052, 1.440, -0.014, 0.018, 0.006),
-            ('belt', 0.056, 1.135, -0.022, 0.028, 0.010), ('hips', 0.062, 0.880, -0.024, 0.036, 0.014),
-            ('hips', 0.070, 0.560, -0.026, 0.044, 0.018)]
+        part.plate(pk.torso_point(body, 1.548, 0.0, 0.050), Z, Y, 0.062, 0.048, 0.014, 'accent', shrink=0.72, ao=0.08)
+    # Fuller flared heroic cape widening cleanly toward the hem with sculpted vertical drape folds.
+    rows = [('shoulder', 0.048, 1.545, 0.012, 0.014, 0.0),
+            ('chest', 0.054, 1.430, 0.018, 0.024, 0.010),
+            ('belt', 0.060, 1.135, 0.028, 0.038, 0.016),
+            ('hips', 0.068, 0.850, 0.042, 0.052, 0.022),
+            ('hips', 0.076, 0.520, 0.058, 0.068, 0.026)]
     rings, refs = [], []
-    sway_weights = (0.0, 0.8, 0.8, 0.0)
+    sway_weights = (0.0, 0.85, 0.85, 0.0)
     for key, grow, height, widen, back_extra, fold in rows:
         points = pk.torso_ring(body, key, grow, y=height, widen=widen, back=back_extra)
         base = pk.torso_ring(body, key, 0.0, y=height)
@@ -383,40 +482,54 @@ def back_medieval_cloak(part, body):
         refs.append([base[column] for column in columns])
     with part.skinned(skin_cape):
         part.loft(rings, 'primary', refs=refs, closed=False, toward=-Z,
-                  band_regions=['primary'] * 3 + ['accent'], two_sided=True, thickness=0.005,
-                  inner_region='secondary', inner_ao=-0.20)
+                  band_regions=['primary'] * 3 + ['accent'], band_ao=[0.04, 0.02, 0.0, 0.08],
+                  two_sided=True, thickness=0.005, inner_region='secondary', inner_ao=-0.20)
 
 
 def held_broadsword(part):
-    part.tube([V(0, -0.078, 0), V(0, 0.078, 0)], [0.018, 0.016], 6, 'secondary', up=Z)
-    part.lathe([(0.012, -0.130), (0.033, -0.104), (0.019, -0.078)], 5, 'accent', cap_start=True)
-    part.box(V(0, 0.094, 0), (0.038, 0.030, 0.280), 'metal')
+    # Chunky heroic Synty knight's broadsword (keeps grip clean for palm clearance!).
+    part.tube([V(0, -0.082, 0), V(0, 0.082, 0)], [0.020, 0.018], 5, 'secondary', up=Z)
+    part.lathe([(0.010, -0.142), (0.038, -0.112), (0.022, -0.082)], 4, 'accent', cap_start=True, ao=0.06)
+    # Sculpted flared knight crossguard with angled winged tips + central brass boss.
+    part.loft([
+        pk.ring(V(0, 0.114, -0.156), X, Y, 0.016, 0.014, 4),
+        pk.ring(V(0, 0.095, 0.0), X, Y, 0.024, 0.020, 4),
+        pk.ring(V(0, 0.114, 0.156), X, Y, 0.016, 0.014, 4),
+    ], 'metal', cap_start=True, cap_end=True, ao=0.05)
     for side in (1, -1):
-        part.plate(V(side * 0.019, 0.094, 0), X * side, Y, 0.034, 0.024, 0.007, 'accent')
-    part.loft([pk.ring(V(0, 0.108, 0), Z, X, 0.050, 0.012, 4), pk.ring(V(0, 0.800, 0), Z, X, 0.038, 0.009, 4)], 'metal',
-              tip_end=V(0, 1.030, 0))
+        part.plate(V(side * 0.022, 0.098, 0), X * side, Y, 0.044, 0.032, 0.010, 'accent', shrink=0.70, ao=0.08)
+    # Heroic wide diamond-section beveled steel blade with crisp fuller taper (Synty POLYGON Knights!).
+    part.loft([
+        pk.ring(V(0, 0.110, 0), Z, X, 0.072, 0.018, 4),
+        pk.ring(V(0, 0.840, 0), Z, X, 0.052, 0.013, 4),
+    ], 'metal', tip_end=V(0, 1.090, 0), ao=0.08)
 
 
 def held_heater_shield(part):
-    # Left hand: +X is the back of the hand. Shield clears full wrist flexion in Sword_Attack without oversized stilts.
+    # Bold beveled Synty knight heater shield with layered steel frame, gold cross, and central boss.
     offset, centre = 0.140, 0.045
-    outline = [(-0.22, 0.26), (0.22, 0.26), (0.23, 0.03), (0.14, -0.19), (0.0, -0.33), (-0.14, -0.19), (-0.23, 0.03)]
-    part.slab([V(offset, y, centre + z) for z, y in outline], 0.022, 'metal', normal=X, shrink=0.92, back=True)
-    part.slab([V(offset + 0.022, y * 0.86 - 0.005, centre + z * 0.86) for z, y in outline], 0.012, 'primary', normal=X,
-              shrink=0.93)
-    part.plate(V(offset + 0.034, -0.026, centre), X, Y, 0.066, 0.400, 0.009, 'accent', shrink=0.84)
-    part.plate(V(offset + 0.034, 0.096, centre), X, Y, 0.320, 0.066, 0.009, 'accent', shrink=0.84)
-    part.tube([V(0, -0.068, 0), V(0, 0.068, 0)], [0.014, 0.014], 4, 'secondary', up=Z)
+    outline = [(-0.24, 0.28), (0.24, 0.28), (0.25, 0.03), (0.15, -0.21), (0.0, -0.36), (-0.15, -0.21), (-0.25, 0.03)]
+    part.slab([V(offset, y, centre + z) for z, y in outline], 0.026, 'metal', normal=X, shrink=0.90, back=True, ao=0.04)
+    part.slab([V(offset + 0.026, y * 0.85 - 0.005, centre + z * 0.85) for z, y in outline], 0.014, 'primary', normal=X,
+              shrink=0.92, ao=0.02)
+    part.plate(V(offset + 0.040, -0.028, centre), X, Y, 0.072, 0.430, 0.010, 'accent', shrink=0.82, ao=0.06)
+    part.plate(V(offset + 0.040, 0.104, centre), X, Y, 0.350, 0.072, 0.010, 'accent', shrink=0.82, ao=0.06)
+    # Central projecting faceted steel shield boss!
+    part.plate(V(offset + 0.048, 0.104, centre), X, Y, 0.096, 0.096, 0.022, 'metal', shrink=0.52, ao=0.10)
+    part.tube([V(0, -0.068, 0), V(0, 0.068, 0)], [0.015, 0.015], 4, 'secondary', up=Z)
     for height in (0.068, -0.068):
-        part.tube([V(0.0, height, 0.0), V(offset + 0.004, height * 1.04, 0.010)], [0.011, 0.009], 4, 'secondary',
+        part.tube([V(0.0, height, 0.0), V(offset + 0.004, height * 1.04, 0.010)], [0.012, 0.010], 4, 'secondary',
                   up=Z, ao=-0.1)
 
 
 def held_torch(part):
-    part.tube([V(0, -0.17, 0), V(0, 0.33, 0)], [0.017, 0.021], 6, 'secondary', up=Z, cap_start=True)
-    part.lathe([(0.024, 0.300), (0.050, 0.360), (0.054, 0.440), (0.040, 0.452)], 6, 'metal', band_ao=[0, 0.02, -0.2])
-    part.lathe([(0.040, 0.436), (0.068, 0.505), (0.050, 0.580)], 5, 'accent', tip_end=V(0.014, 0.680, 0.0), ao=0.2)
-    part.prism(V(-0.026, 0.50, 0.022), V(-0.044, 0.630, 0.034), 0.030, 0.003, 4, 'accent', up=Z, cap_start=False, ao=0.26)
+    # Forged iron-caged Synty medieval torch with sculpted oak grip and multi-tongue roaring flame.
+    part.tube([V(0, -0.18, 0), V(0, 0.33, 0)], [0.018, 0.023], 6, 'secondary', up=Z, cap_start=True)
+    part.lathe([(0.024, -0.185), (0.028, -0.155), (0.020, -0.135)], 6, 'metal', cap_start=True)
+    part.lathe([(0.026, 0.295), (0.058, 0.370), (0.064, 0.455), (0.044, 0.468)], 6, 'metal', band_ao=[0, 0.04, -0.2])
+    part.lathe([(0.044, 0.442), (0.076, 0.518), (0.056, 0.598)], 5, 'accent', tip_end=V(0.014, 0.708, 0.0), ao=0.24)
+    part.prism(V(-0.028, 0.51, 0.022), V(-0.048, 0.650, 0.036), 0.032, 0.004, 4, 'accent', up=Z, cap_start=False, ao=0.28)
+    part.prism(V(0.026, 0.50, -0.020), V(0.042, 0.625, -0.028), 0.026, 0.004, 4, 'accent', up=Z, cap_start=False, ao=0.22)
 
 
 def prop_barrel(part):
@@ -513,27 +626,29 @@ def epaulette(part, body, region, grow=0.018):
 def torso_ww2_field_jacket(part, body):
     part.covers = ['chest', 'upperarm', 'forearm', 'legs_waist']
     neck = body.torso['neck_base'].y
-    armhole = torso_stack(part, body, [('hips', 0.017, {'y': 1.068, 'hem': 0.012}), ('belt', 0.018), ('waist', 0.016), ('ribs', 0.015),
-                             ('chest', 0.017), ('shoulder', 0.015), ('neck_base', 0.009)], 'primary', sleeves=True)
-    torso_stack(part, body, [('neck_base', 0.010, {'y': neck - 0.004}), ('neck_base', 0.020, {'y': neck + 0.018}),
-                             ('neck_base', 0.012, {'y': neck + 0.044, 'skin': SKIN_NECK})], 'primary', band_ao=[-0.1, 0.06])
+    armhole = torso_stack(part, body, [('hips', 0.017, {'y': 1.068, 'hem': 0.012}), ('belt', 0.018), ('waist', 0.015),
+                             ('ribs', 0.020, {'front': 0.005}), ('chest', 0.024, {'front': 0.008}),
+                             ('shoulder', 0.022), ('neck_base', 0.013)], 'primary', sleeves=True)
+    torso_stack(part, body, [('neck_base', 0.015, {'y': neck - 0.004}), ('neck_base', 0.026, {'y': neck + 0.028, 'widen': 0.014}),
+                             ('neck_base', 0.024, {'y': neck + 0.080, 'widen': 0.020, 'back': 0.024, 'front': 0.014, 'skin': SKIN_NECK})], 'primary', band_ao=[-0.1, 0.06])
     belt(part, body, 1.130, 0.018, 0.056, 'secondary', bulge=0.006, flat=False)
     torso_plate(part, body, 1.130, 2, 0.030, 0.056, 0.044, 0.010, 'metal')
     with part.mirrored():
-        arm_stack(part, body, [(0, 0.010), (1, 0.011), (2, 0.011), (3, 0.008), (4, 0.009), (5.55, 0.012),
+        arm_stack(part, body, [(0, 0.010), (1, 0.019), (2, 0.016), (3, 0.008), (4, 0.009), (5.55, 0.012),
                                (6.0, 0.010), (6.0, 0.000, 0.654)], 'primary', armhole=armhole,
-                  band_ao=[0, 0, 0, 0, 0, -0.08, -0.22])
-        torso_plate(part, body, 1.425, 1, 0.034, 0.068, 0.086, 0.012, 'primary', shrink=0.84, ao=0.05)
-        torso_plate(part, body, 1.474, 1, 0.035, 0.072, 0.030, 0.018, 'primary', shrink=0.86, ao=-0.07)
+                  band_ao=[0.04, 0.02, 0, -0.04, 0, -0.08, -0.22])
+        torso_plate(part, body, 1.425, 1, 0.043, 0.068, 0.086, 0.012, 'primary', shrink=0.84, ao=0.05)
+        torso_plate(part, body, 1.474, 1, 0.044, 0.072, 0.030, 0.018, 'primary', shrink=0.86, ao=-0.07)
         torso_plate(part, body, 1.118, 1, 0.025, 0.068, 0.078, 0.012, 'secondary', shrink=0.84, ao=-0.02)
-        epaulette(part, body, 'primary')
+        epaulette(part, body, 'primary', grow=0.023)
 
 
 def torso_ww2_trenchcoat(part, body):
     part.covers = ['chest', 'upperarm', 'forearm', 'legs_waist', 'legs_seat_sides', 'legs_seat_back']
     neck = body.torso['neck_base'].y
-    armhole = torso_stack(part, body, [('belt', 0.015, {'y': 1.158}), ('waist', 0.016), ('ribs', 0.016), ('chest', 0.018),
-                             ('shoulder', 0.016), ('neck_base', 0.010)], 'primary', sleeves=True)
+    armhole = torso_stack(part, body, [('belt', 0.015, {'y': 1.158}), ('waist', 0.015),
+                             ('ribs', 0.020, {'front': 0.005}), ('chest', 0.024, {'front': 0.008}),
+                             ('shoulder', 0.023), ('neck_base', 0.014)], 'primary', sleeves=True)
     # Split left/right coat tails with a center-back vent and open front so trousers/front-flap stay visible and thighs move freely.
     skirt_rings = pk.skirt_tail_rings(body, [
         {'y': 1.158, 'clearance': 0.001, 'back_x': 0.012, 'front_x': 0.048},
@@ -552,10 +667,10 @@ def torso_ww2_trenchcoat(part, body):
     with part.mirrored():
         part.loft(skirt_rings, 'primary', cell_skins=skirt_cells, closed=False,
                   band_ao=[0.0, 0.0, 0.0, -0.04], two_sided=True, thickness=0.004, inner_ao=-0.22)
-    torso_stack(part, body, [('neck_base', 0.012, {'y': neck - 0.004}), ('neck_base', 0.018, {'y': neck + 0.038, 'skin': SKIN_NECK})],
-                'primary', ao=0.05)
+    torso_stack(part, body, [('neck_base', 0.016, {'y': neck - 0.004}), ('neck_base', 0.032, {'y': neck + 0.082, 'widen': 0.026, 'back': 0.030, 'front': 0.016, 'skin': SKIN_NECK})],
+                'primary', ao=0.06)
     torso_stack(part, body, [('belt', 0.019, {'y': 1.140}), ('belt', 0.019, {'y': 1.180})], 'secondary', ao=-0.05)
-    torso_plate(part, body, 1.160, 2, 0.028, 0.060, 0.042, 0.010, 'metal')
+    torso_plate(part, body, 1.160, 2, 0.029, 0.060, 0.042, 0.010, 'metal')
     # Multi-station bevelled lapels following ribs/chest/shoulder so the convex chest never pokes through.
     w_ribs = pk.station_at(body, 1.355).w
     w_chest = body.torso['chest'].w
@@ -564,35 +679,35 @@ def torso_ww2_trenchcoat(part, body):
     chest_y = body.torso['chest'].y
     sh_y = body.torso['shoulder'].y
     lapel_rows = [
-        (1.355, min(0.064, w_ribs * 0.44), 0.008, 0.019, 0.029),
-        (chest_y, min(0.084, w_chest * 0.48), 0.018, 0.021, 0.031),
-        (sh_y, min(0.088, w_sh * 0.52), 0.028, 0.019, 0.029),
-        (neck - 0.008, min(0.046, w_top * 0.72), 0.022, 0.014, 0.023),
+        (1.355, min(0.064, w_ribs * 0.44), 0.008, 0.027, 0.037),
+        (chest_y, min(0.084, w_chest * 0.48), 0.018, 0.034, 0.044),
+        (sh_y, min(0.088, w_sh * 0.52), 0.028, 0.026, 0.036),
+        (neck - 0.008, min(0.046, w_top * 0.72), 0.022, 0.018, 0.027),
     ]
     with part.mirrored():
         front_bevel_panel(part, body, lapel_rows, 'primary', inset=0.004, ao=0.07,
-                          tip_start=pk.torso_point(body, 1.295, 0.010, 0.023))
+                          tip_start=pk.torso_point(body, 1.295, 0.010, 0.029))
         with part.skinned(pk.SKIN_TORSO):
-            base_pt = pk.torso_point(body, 1.30, 0.045, 0.023)
+            base_pt = pk.torso_point(body, 1.30, 0.045, 0.031)
             with part.anchored(pk.torso_point(body, 1.30, 0.045)):
                 part.loft([pk.rect_ring(base_pt, X, Y, 0.012, 0.012)], 'metal',
                           tip_end=base_pt + Z * 0.009, toward=Z, ao=0.06)
     with part.mirrored():
-        arm_stack(part, body, [(0, 0.010), (1, 0.012), (2, 0.011), (3, 0.009), (4, 0.010),
-                               (5.5, 0.011), (6.0, 0.011), (6.0, 0.000, 0.654)],
-                  'primary', armhole=armhole, band_ao=[0, 0, 0, 0, 0, 0, -0.22])
-        epaulette(part, body, 'primary', grow=0.018)
+        arm_stack(part, body, [(0, 0.010), (1, 0.019), (2, 0.016), (3, 0.009), (4, 0.010),
+                               (5.5, 0.012), (6.0, 0.011), (6.0, 0.000, 0.654)],
+                  'primary', armhole=armhole, band_ao=[0.04, 0.02, 0, -0.02, 0, 0, -0.22])
+        epaulette(part, body, 'primary', grow=0.024)
 
 
 def legs_ww2_field_trousers(part, body):
     part.covers = ['pelvis', 'thigh', 'shin', 'foot']
-    pelvis_shell(part, body, 'primary', ao=-0.05)
+    pelvis_shell(part, body, 'secondary', ao=-0.05)
     with part.mirrored():
         leg_stack(part, body, [(0, 0.009), (1, 0.011), (2, 0.010), (3.45, 0.012), (3.45, 0.021),
                                (5, 0.017), (6, 0.015), (7, 0.011)],
-                  'primary', band_regions=['primary', 'primary', 'primary', 'secondary', 'secondary', 'secondary', 'secondary'],
-                  band_ao=[-0.05, -0.05, -0.05, -0.2, 0, 0, -0.08])
-        pk.build_foot(part, body, 'secondary', grow=0.012, sole=0.014, sole_region='metal', ao=-0.1)
+                  'secondary', band_regions=['secondary', 'secondary', 'secondary', 'hair', 'hair', 'hair', 'hair'],
+                  band_ao=[-0.05, -0.05, -0.05, -0.16, -0.04, -0.04, -0.08])
+        pk.build_foot(part, body, 'hair', grow=0.012, sole=0.014, sole_region='metal', ao=-0.08)
 
 
 def legs_ww2_officer_breeches(part, body):
@@ -709,6 +824,21 @@ def held_pistol(part):
         part.plate(V(0, 0.070, -0.032), Y, Z, 0.016, 0.026, 0.014, 'metal', shrink=0.6)
 
 
+def held_ww2_dispatch(part):
+    # Turn the printed face toward the camera at the left hand socket.
+    with part.placed(Matrix.Rotation(math.radians(-75), 4, 'Z')):
+        # Keep the folded tab narrow through the grip.
+        sections = [(0, -.022, .028), (0, .027, .028), (0, .042, .09),
+                    (.034, .138, .09), (.034, .218, .09)]
+        rings = [pk.rect_ring(V(x, 0, z), X, Y, .001, half_width) for x, z, half_width in sections]
+        part.loft(rings, 'skin', cap_start=True, cap_end=True, ao=.25)
+
+        # Print on the flat panel above the grip.
+        for y, length in [(.051, .042), (.040, .031)]:
+            part.plate(V(.033, y, .175), -X, Y, length, .003, .0003, 'secondary')
+        part.plate(V(.033, -.046, .178), -X, Y, .025, .021, .0003, 'accent', corner=.005)
+
+
 def held_ammo_can(part):
     # Left hand carry: handle at palm x=+0.006 (<=0.032), straps angle outward (+X) so heavy can clears thigh_l/trousers.
     part.tube([V(0.006, -0.062, 0), V(0.006, 0.062, 0)], [0.013, 0.013], 6, 'metal', up=Z)
@@ -789,13 +919,13 @@ def torso_sim_hoodie(part, body):
     part.covers = ['chest', 'upperarm', 'forearm', 'legs_waist']
     neck = body.torso['neck_base'].y
     armhole = torso_stack(part, body, [('hips', 0.017, {'y': 1.072, 'hem': 0.011}), ('hips', 0.022, {'y': 1.100}), ('belt', 0.021), ('waist', 0.018),
-                             ('ribs', 0.018), ('chest', 0.020), ('shoulder', 0.018), ('neck_base', 0.010)], 'primary', sleeves=True,
-                band_ao=[-0.12, 0, 0, 0, 0, 0, 0])
-    # Hood that lies on the upper back.
-    torso_stack(part, body, [('neck_base', 0.011, {'y': neck - 0.006}),
-                             ('neck_base', 0.022, {'y': neck + 0.024, 'back': 0.042}),
-                             ('neck_base', 0.014, {'y': neck + 0.058, 'back': 0.036, 'skin': SKIN_NECK})], 'primary',
-                band_ao=[-0.08, 0.05])
+                             ('ribs', 0.022, {'front': 0.004}), ('chest', 0.025, {'front': 0.006}), ('shoulder', 0.023), ('neck_base', 0.014)], 'primary', sleeves=True,
+                band_ao=[-0.12, 0, 0, 0.02, 0.04, 0.04, 0])
+    # Massive draped Synty streetwear hood cowl framing the jawline cleanly.
+    torso_stack(part, body, [('neck_base', 0.018, {'y': neck - 0.006}),
+                             ('neck_base', 0.034, {'y': neck + 0.038, 'widen': 0.022, 'back': 0.056, 'front': 0.020}),
+                             ('neck_base', 0.032, {'y': neck + 0.086, 'widen': 0.028, 'back': 0.054, 'front': 0.024, 'skin': SKIN_NECK})], 'primary',
+                band_ao=[-0.08, 0.06])
     # Kangaroo pocket conforms across belt (1.135) so outer corners never tuck into body_heavy/orc.
     w_hip = pk.station_at(body, 1.085).w
     w_belt = body.torso['belt'].w
@@ -806,16 +936,16 @@ def torso_sim_hoodie(part, body):
     front_bevel_panel(part, body, [
         (1.085, p_bot, -p_bot, 0.024, 0.034),
         (1.135, p_mid, -p_mid, 0.023, 0.034),
-        (1.215, p_top, -p_top, 0.020, 0.031),
+        (1.215, p_top, -p_top, 0.021, 0.032),
     ], 'primary', inset=0.005, ao=-0.08, cap_start=True, cap_end=True)
     with part.skinned(pk.SKIN_TORSO):
         for side in (1, -1):
             with part.anchored(pk.torso_point(body, 1.50, side * 0.030)):
-                part.plate(pk.torso_point(body, 1.490, side * 0.030, 0.030), Z, Y, 0.014, 0.104, 0.009, 'accent')
+                part.plate(pk.torso_point(body, 1.490, side * 0.030, 0.035), Z, Y, 0.014, 0.104, 0.009, 'accent')
     with part.mirrored():
-        arm_stack(part, body, [(0, 0.011), (1, 0.012), (2, 0.012), (3, 0.012), (4, 0.014), (5.5, 0.015), (5.6, 0.011),
+        arm_stack(part, body, [(0, 0.011), (1, 0.020), (2, 0.018), (3, 0.012), (4, 0.014), (5.5, 0.016), (5.6, 0.011),
                                (6.0, 0.012), (6.0, 0.000, 0.654)], 'primary', armhole=armhole,
-                  band_ao=[0, 0, 0, 0, 0, -0.16, -0.1, -0.22])
+                  band_ao=[0.04, 0.02, 0, -0.06, 0.02, -0.16, -0.1, -0.22])
 
 
 def torso_sim_blazer(part, body):
@@ -823,7 +953,7 @@ def torso_sim_blazer(part, body):
     neck = body.torso['neck_base'].y
     armhole = torso_stack(part, body, [('hips', 0.018, {'y': 1.066, 'hem': 0.012}), ('belt', 0.018), ('waist', 0.016), ('ribs', 0.016),
                              ('chest', 0.018), ('shoulder', 0.017), ('neck_base', 0.009)], 'primary', sleeves=True)
-    torso_stack(part, body, [('neck_base', 0.010, {'y': neck - 0.004}), ('neck_base', 0.009, {'y': neck + 0.026, 'skin': SKIN_NECK})],
+    torso_stack(part, body, [('neck_base', 0.012, {'y': neck - 0.004}), ('neck_base', 0.015, {'y': neck + 0.054, 'widen': 0.010, 'back': 0.012, 'skin': SKIN_NECK})],
                 'metal', ao=0.12)
     # Curved V-front shirt panel conforming across ribs/chest/shoulder proud of the blazer shell.
     chest_y = body.torso['chest'].y
@@ -865,7 +995,7 @@ def torso_sim_blazer(part, body):
     with part.skinned(pk.SKIN_TORSO), part.anchored(pk.torso_point(body, 1.20, 0.0)):
         for height in (1.150, 1.235):
             part.plate(pk.torso_point(body, height, 0.012, 0.019), Z, Y, 0.024, 0.024, 0.008, 'metal', corner=0.007)
-    torso_plate(part, body, 1.448, 1, 0.024, 0.050, 0.020, 0.008, 'accent', shrink=0.9)
+    torso_plate(part, body, 1.448, 1, 0.028, 0.050, 0.020, 0.008, 'accent', shrink=0.9)
     with part.mirrored():
         arm_stack(part, body, [(0, 0.011), (1, 0.012), (2, 0.012), (3, 0.011), (4, 0.013), (5.6, 0.014), (5.6, 0.008),
                                (6.0, 0.009), (6.0, 0.000, 0.654)], 'primary', armhole=armhole,
@@ -883,7 +1013,7 @@ def torso_sim_varsity(part, body):
     front_strip(part, body, [(1.085, 0.014, 0.023), (1.135, 0.014, 0.019), (1.235, 0.014, 0.017),
                              (1.355, 0.014, 0.018), (body.torso['chest'].y, 0.014, 0.019), (body.torso['shoulder'].y, 0.014, 0.018),
                              (body.torso['shoulder'].y + 0.008, 0.014, 0.016)], 'metal', ao=0.08)
-    torso_plate(part, body, 1.440, 1, 0.025, 0.064, 0.078, 0.009, 'accent', shrink=0.8, corner=0.014)
+    torso_plate(part, body, 1.440, 1, 0.029, 0.064, 0.078, 0.009, 'accent', shrink=0.8, corner=0.014)
     with part.mirrored():
         arm_stack(part, body, [(0, 0.010), (1, 0.011), (2, 0.011), (3, 0.009), (4, 0.010), (5.5, 0.010), (5.6, 0.008),
                                (6.0, 0.009), (6.0, 0.000, 0.654)], 'metal', armhole=armhole,
@@ -906,8 +1036,9 @@ def legs_sim_shorts(part, body):
     part.covers = ['pelvis', 'thigh', 'foot']
     pelvis_shell(part, body, 'secondary')
     with part.mirrored():
-        leg_stack(part, body, [(0, 0.010), (1, 0.017), (1.82, 0.022), (1.92, 0.023)], 'secondary',
-                  band_regions=['secondary', 'secondary', 'accent'])
+        leg_stack(part, body, [(0, 0.010), (1, 0.017), (1.82, 0.022), (1.92, 0.023), (1.92, 0.000), (2.0, 0.000)],
+                  'secondary', band_regions=['secondary', 'secondary', 'accent', 'secondary', 'skin'],
+                  band_ao=[0.0, 0.0, 0.04, -0.18, 0.0])
         leg_stack(part, body, [(5.15, 0.008), (6.0, 0.009), (7.0, 0.005)], 'metal', ao=0.08)
         sneaker(part, body)
 
@@ -1037,10 +1168,10 @@ def torso_cyber_edgerunner(part, body):
     armhole = torso_stack(part, body, [('hips', 0.017, {'y': 1.072, 'hem': 0.012}), ('hips', 0.019, {'y': 1.098}), ('belt', 0.015),
                              ('waist', 0.014), ('ribs', 0.015), ('chest', 0.017), ('shoulder', 0.016), ('neck_base', 0.010)],
                 'primary', sleeves=True, band_ao=[-0.08, 0, 0, 0, 0.02, 0.02, 0])
-    # High flared tech-collar with glowing neon inner rim.
-    torso_stack(part, body, [('neck_base', 0.011, {'y': neck - 0.004}),
-                             ('neck_base', 0.022, {'y': neck + 0.032, 'widen': 0.010, 'back': 0.020, 'front': 0.008}),
-                             ('neck_base', 0.024, {'y': neck + 0.062, 'widen': 0.014, 'back': 0.026, 'front': 0.006, 'skin': SKIN_NECK})],
+    # High flared tech-collar with glowing neon inner rim rising cleanly up to the jawline.
+    torso_stack(part, body, [('neck_base', 0.014, {'y': neck - 0.004}),
+                             ('neck_base', 0.026, {'y': neck + 0.038, 'widen': 0.016, 'back': 0.024, 'front': 0.010}),
+                             ('neck_base', 0.030, {'y': neck + 0.074, 'widen': 0.022, 'back': 0.032, 'front': 0.010, 'skin': SKIN_NECK})],
                 'primary', band_regions=['primary', 'accent'], band_ao=[-0.06, 0.14])
     belt(part, body, 1.132, 0.016, 0.044, 'secondary', bulge=0.007, flat=False)
     torso_plate(part, body, 1.132, 2, 0.026, 0.048, 0.036, 0.010, 'metal')
@@ -1048,8 +1179,8 @@ def torso_cyber_edgerunner(part, body):
     front_strip(part, body, [(1.170, 0.011, 0.019), (1.235, 0.011, 0.018), (1.355, 0.012, 0.020),
                              (body.torso['chest'].y, 0.012, 0.022), (body.torso['shoulder'].y, 0.012, 0.021), (neck - 0.004, 0.011, 0.017)],
                 'accent', ao=0.14)
-    torso_plate(part, body, 1.445, 1, 0.026, 0.058, 0.066, 0.010, 'secondary', shrink=0.84, ao=0.02)
-    torso_plate(part, body, 1.445, 1, 0.034, 0.042, 0.020, 0.008, 'metal', shrink=0.88)
+    torso_plate(part, body, 1.445, 1, 0.034, 0.058, 0.066, 0.010, 'secondary', shrink=0.84, ao=0.02)
+    torso_plate(part, body, 1.445, 1, 0.042, 0.042, 0.020, 0.008, 'metal', shrink=0.88)
     with part.mirrored():
         arm_stack(part, body, [(0, 0.011), (1, 0.013), (2, 0.012), (2.9, 0.013), (3.1, 0.009), (4, 0.010),
                                (5.45, 0.011), (5.65, 0.013), (6.0, 0.010), (6.0, 0.000, 0.654)],
@@ -1085,17 +1216,17 @@ def torso_cyber_enforcer(part, body):
     chest_y = body.torso['chest'].y
     sh_y = body.torso['shoulder'].y
     armhole = torso_stack(part, body, [('hips', 0.017, {'y': 1.072, 'hem': 0.012}), ('belt', 0.015), ('waist', 0.014),
-                             ('ribs', 0.018), ('chest', 0.022), ('shoulder', 0.018), ('neck_base', 0.011),
-                             ('neck_base', 0.015, {'y': neck + 0.040, 'skin': SKIN_NECK})],
+                             ('ribs', 0.018, {'front': 0.010}), ('chest', 0.024, {'front': 0.014}), ('shoulder', 0.022, {'front': 0.008}), ('neck_base', 0.016),
+                             ('neck_base', 0.030, {'y': neck + 0.074, 'widen': 0.024, 'back': 0.026, 'front': 0.016, 'skin': SKIN_NECK})],
                 'secondary', sleeves=True,
                 band_regions=['secondary', 'secondary', 'primary', 'primary', 'primary', 'metal', 'accent'],
                 band_ao=[-0.08, -0.04, 0.04, 0.06, 0.04, 0.02, 0.12])
     front_bevel_panel(part, body, [
-        (1.320, 0.048, -0.048, 0.022, 0.032),
-        (chest_y, 0.058, -0.058, 0.026, 0.036),
-        (sh_y, 0.044, -0.044, 0.022, 0.031),
+        (1.320, 0.048, -0.048, 0.036, 0.048),
+        (chest_y, 0.058, -0.058, 0.042, 0.054),
+        (sh_y, 0.044, -0.044, 0.036, 0.046),
     ], 'metal', inset=0.006, ao=0.06, cap_start=True, cap_end=True)
-    front_strip(part, body, [(1.355, 0.013, 0.034), (chest_y, 0.013, 0.038), (sh_y, 0.012, 0.033)], 'accent', ao=0.18)
+    front_strip(part, body, [(1.355, 0.013, 0.050), (chest_y, 0.013, 0.056), (sh_y, 0.012, 0.048)], 'accent', ao=0.18)
     belt(part, body, 1.132, 0.016, 0.050, 'secondary', bulge=0.007, flat=False)
     torso_plate(part, body, 1.132, 2, 0.028, 0.052, 0.042, 0.011, 'metal')
     with part.mirrored():
@@ -1268,8 +1399,213 @@ def prop_neon_bollard(part):
 
 
 # --------------------------------------------------------------------------
-# Pack tables
+# Work clothes
 # --------------------------------------------------------------------------
+
+def work_shirt(part, body, *, rolled=False, field='primary', sleeve='secondary'):
+    part.covers = ['chest', 'upperarm', 'legs_waist']
+    hole = torso_stack(part, body, [
+        ('hips', .017, {'y': 1.075, 'hem': .012}), ('belt', .021), ('waist', .016),
+        ('ribs', .014), ('chest', .016), ('shoulder', .014), ('neck_base', .007),
+    ], field, sleeves=True)
+    sleeve_rows = [(0, .012), (1, .016), (2, .016)]
+    if rolled:
+        sleeve_rows.extend([(2.75, .013), (2.82, .021), (3.02, .021), (3.06, .004)])
+    else:
+        part.covers.append('forearm')
+        sleeve_rows.extend([(3, .014), (4, .012), (5, .013), (6, .009), (6, .001, .654)])
+    with part.mirrored():
+        arm_stack(part, body, sleeve_rows, sleeve, armhole=hole)
+
+
+def work_straps(part, body, region, x, half, bottom):
+    heights = [bottom] + [station.y for station in (body.torso[k] for k in ('ribs', 'chest', 'shoulder'))
+                          if station.y > bottom]
+    rings, refs = [], []
+    for side, rows in [('back', heights), ('front', reversed(heights))]:
+        for y in rows:
+            outer = min(x + half, pk.station_at(body, y).w * .89)
+            xs = (outer - 2 * half, outer)
+            rings.append([pk.torso_point(body, y, px, .029, side) for px in xs])
+            refs.append([pk.torso_point(body, y, px, 0, side) for px in xs])
+        if side == 'back':
+            middle = body.torso['shoulder']
+            rings.append([V(px, middle.y + .030, middle.zc) for px in xs])
+            refs.append([V(px, middle.y, middle.zc) for px in xs])
+    with part.mirrored(), part.skinned(pk.SKIN_TORSO):
+        shoulder = len(heights) - 1
+        for start, stop, direction in [(0, shoulder + 1, -Z), (shoulder, shoulder + 3, Y),
+                                       (shoulder + 2, len(rings), Z)]:
+            part.loft(rings[start:stop], region, refs=refs[start:stop], closed=False, toward=direction, ao=-.04)
+
+
+def bib(part, body, widths, region):
+    heights = (1.079, 1.135, 1.215, 1.38, 1.465, 1.50)
+    rings, refs = [], []
+    for height, width in zip(heights, widths):
+        half = min(width, pk.station_at(body, height).w * .78)
+        xs = (half, half * .52, 0, -half * .52, -half)
+        rings.append([pk.torso_point(body, height, x, .034) for x in xs])
+        refs.append([pk.torso_point(body, height, x) for x in xs])
+    with part.skinned(pk.SKIN_TORSO):
+        part.loft(rings, region, refs=refs, closed=False, toward=Z,
+                  two_sided=True, thickness=.004, inner_ao=-.20)
+    work_straps(part, body, region, .057, .013, 1.485)
+
+
+def torso_sim_counter_apron(part, body):
+    work_shirt(part, body, rolled=True, sleeve='primary')
+    bib(part, body, (.122, .115, .106, .083, .079, .071), 'secondary')
+    torso_plate(part, body, 1.427, 2, .043, .060, .029, .005, 'accent')
+
+
+def torso_sim_road_vest(part, body):
+    work_shirt(part, body)
+    work_straps(part, body, 'accent', .083, .025, 1.275)
+    belt(part, body, 1.275, .022, .042, 'accent', bulge=.004, flat=False)
+    with part.mirrored():
+        torso_plate(part, body, 1.162, 1, .026, .072, .075, .024, 'primary', corner=.012)
+
+
+def torso_medieval_inn_doublet(part, body):
+    work_shirt(part, body, rolled=True, sleeve='accent')
+    # Layered Synty tavern-keeper laced waistcoat with broader draped collar capelet & buckled leather belt.
+    torso_stack(part, body, [(1.490, .026, {'widen': .006, 'front': .008, 'back': .010}),
+                             ('shoulder', .036, {'widen': .010, 'front': .006, 'back': .008}),
+                             ('neck_base', .016)], 'secondary', ao=0.03)
+    # Sculpted open-V laced front placket over cream linen under-shirt + 3 metal lace clasps!
+    front_strip(part, body, [(1.22, .016, .028), (1.38, .025, .028), (1.51, .038, .031)], 'accent', ao=0.07)
+    for height in (1.28, 1.37, 1.45):
+        torso_plate(part, body, height, 2, .035, .052, .013, .008, 'metal', ao=0.07)
+    # Thick buckled leather tavern belt + brass buckle + sculpted hip coin pouch + flared front waistcoat peplum tabs.
+    belt(part, body, 1.155, .023, .074, 'secondary', bulge=.010, flat=False, ao=-0.06)
+    torso_plate(part, body, 1.155, 2, .037, .050, .046, .013, 'metal', ao=0.08)
+    center, normal, _ = pk.facet(pk.torso_ring(body, 1.155, .030), 3)
+    with part.skinned(pk.SKIN_TORSO), part.anchored(pk.facet(pk.torso_ring(body, 1.155), 3)[0]):
+        part.box(center + normal * .026, (.050, .048, .029), 'secondary', right=Y.cross(normal), taper=0.84, ao=-0.06)
+    p_top_z = pk.torso_point(body, 1.148, 0.04, 0.028).z
+    p_bot_z = pk.torso_point(body, 1.076, 0.04, 0.036).z
+    with part.mirrored(), part.skinned(pk.SKIN_TORSO):
+        part.loft([
+            [V(0.088, 1.148, p_top_z - 0.004), V(0.016, 1.148, p_top_z + 0.004)],
+            [V(0.098, 1.076, p_bot_z - 0.002), V(0.022, 1.076, p_bot_z + 0.006)],
+        ], 'primary', closed=False, toward=Z, ao=0.02, two_sided=True, thickness=0.004,
+            inner_region='secondary', inner_ao=-0.20)
+
+
+def torso_medieval_smith_apron(part, body):
+    # Rugged tucked workshirt ending cleanly at belt (y=1.142) so the hanging leather apron flaps clear all leg poses!
+    part.covers = ['chest', 'upperarm', 'legs_waist']
+    hole = torso_stack(part, body, [
+        ('belt', .020, {'y': 1.142}), ('waist', .016), ('ribs', .014), ('chest', .016), ('shoulder', .016, {'widen': .006}), ('neck_base', .007),
+    ], 'secondary', sleeves=True)
+    sleeve_rows = [(0, .012), (1, .016), (2, .016), (2.75, .013), (2.82, .021), (3.02, .021), (3.06, .004)]
+    # Iconic Synty Fantasy Kingdom cuffed leather blacksmith wrist bracers with forged-iron distal wrist rim!
+    bracer_rows = [(5.28, .003), (5.36, .014), (5.92, .013), (5.96, .004)]
+    with part.mirrored():
+        arm_stack(part, body, sleeve_rows, 'secondary', armhole=hole)
+        arm_stack(part, body, bracer_rows, 'accent',
+                  ring_skins=[pk.SKIN_FOREARM_END_L] * len(bracer_rows),
+                  band_regions=['accent', 'primary', 'metal'], band_ao=[-0.08, 0.05, 0.08])
+    # Heavy Synty Fantasy Kingdom blacksmith leather apron bib + dual straps + twin steel chest rivets!
+    heights = (1.142, 1.215, 1.38, 1.465, 1.50)
+    widths = (.136, .118, .098, .086, .080)
+    b_rings, b_refs = [], []
+    for height, width in zip(heights, widths):
+        half = min(width, pk.station_at(body, height).w * .78)
+        xs = (half, half * .52, 0, -half * .52, -half)
+        b_rings.append([pk.torso_point(body, height, x, .034) for x in xs])
+        b_refs.append([pk.torso_point(body, height, x) for x in xs])
+    with part.skinned(pk.SKIN_TORSO):
+        part.loft(b_rings, 'primary', refs=b_refs, closed=False, toward=Z,
+                  two_sided=True, thickness=.004, inner_ao=-.20)
+    work_straps(part, body, 'primary', .057, .013, 1.485)
+    with part.mirrored():
+        torso_plate(part, body, 1.485, 1, .036, .024, .022, .009, 'metal', shrink=0.78, ao=0.08)
+    # Heavy forged smith belt + bold iron buckle + deep leather tool pouch!
+    belt(part, body, 1.190, .038, .052, 'accent', bulge=.010, flat=False, ao=-0.06)
+    torso_plate(part, body, 1.190, 2, .052, .056, .048, .014, 'metal', ao=0.06)
+    torso_plate(part, body, 1.184, 3, .040, .070, .070, .030, 'secondary', corner=.012, ao=-0.04)
+    # Split lower leather forging apron flaps (kinematically clear across Sitting/Jog/Walk/Sword!).
+    a_skins = [pk.skirt_skin(1.0), pk.skirt_skin(0.18), pk.skirt_skin(0.0)]
+    belt_z = pk.torso_point(body, 1.152, 0.04, 0.046).z
+    hips_z = pk.torso_point(body, 1.045, 0.04, 0.058).z
+    z_bot = max(hips_z + 0.004, pk.leg_section_at_y(body, 0.895)[4] + pk.leg_section_at_y(body, 0.895)[2] + 0.048)
+    a_rings = [
+        [V(0.110, 1.152, belt_z - 0.006), V(0.012, 1.152, belt_z + 0.006)],
+        [V(0.122, 1.035, hips_z - 0.004), V(0.014, 1.035, hips_z + 0.010)],
+        [V(0.130, 0.895, z_bot - 0.004), V(0.016, 0.895, z_bot + 0.012)],
+    ]
+    with part.mirrored():
+        part.loft(a_rings, 'primary', closed=False, toward=Z, ring_skins=a_skins,
+                  band_ao=[0.02, -0.06], two_sided=True, thickness=0.004, inner_region='accent', inner_ao=-0.20)
+
+
+def torso_cyber_bench_harness(part, body):
+    work_shirt(part, body, rolled=True, field='secondary')
+    work_straps(part, body, 'primary', .073, .024, 1.245)
+    # A wide diagnostic screen spans the harness rails.
+    torso_plate(part, body, 1.396, 2, .048, .176, .100, .027, 'metal', corner=.018)
+    torso_plate(part, body, 1.396, 2, .079, .133, .065, .006, 'accent', corner=.010)
+    belt(part, body, 1.245, .023, .054, 'primary', flat=False)
+
+
+def wrap_panel(part, body, rows, region, **options):
+    fitted = []
+    for height, left, right, base, top in rows:
+        scale = pk.station_at(body, height).w / .165
+        fitted.append((height, left * scale, right * scale, base, top))
+    front_bevel_panel(part, body, fitted, region, **options)
+
+
+def torso_cyber_transit_shell(part, body):
+    work_shirt(part, body)
+    neck = body.torso['neck_base'].y
+    torso_stack(part, body, [(1.477, .025), ('shoulder', .033), ('neck_base', .018),
+                             ('neck_base', .028, {'y': neck + .036, 'skin': SKIN_NECK})],
+                'primary', band_regions=['metal', 'primary', 'accent'])
+    wrap_panel(part, body, [(1.08, .081, .040, .027, .039), (1.215, .064, .030, .021, .029),
+                                   (1.38, -.020, -.055, .021, .029), (1.49, -.067, -.10, .022, .034)],
+                      'secondary', inset=.004, cap_start=True)
+
+
+def torso_ww2_rail_bibs(part, body):
+    work_shirt(part, body, field='secondary')
+    bib(part, body, (.129, .125, .114, .103, .089, .082), 'primary')
+    torso_plate(part, body, 1.394, 2, .044, .113, .064, .011, 'primary', corner=.009)
+    with part.mirrored():
+        with part.skinned(pk.SKIN_TORSO):
+            part.plate(pk.torso_point(body, 1.50, .057, .042), Z, Y, .031, .022, .007, 'metal')
+
+
+def torso_ww2_orderly_wrap(part, body):
+    work_shirt(part, body, rolled=True, sleeve='primary')
+    # The overlap crosses from the left collar to the opposite waist tie.
+    wrap_panel(part, body, [
+        (1.082, .099, -.071, .026, .036), (1.135, .094, -.072, .026, .036),
+        (1.215, .090, -.067, .024, .033), (1.38, .104, -.009, .025, .035),
+        (1.465, .089, .026, .026, .036), (1.538, .069, .044, .026, .036),
+    ], 'primary', inset=.007, cap_start=True)
+    belt(part, body, 1.214, .032, .038, 'secondary', flat=False)
+    torso_plate(part, body, 1.411, 3, .033, .058, .072, .010, 'secondary', corner=.009)
+
+
+def headwear_rail_flatcap(part, shape=ENVELOPE):
+    part.skin = pk.SKIN_HEAD
+    low = BROW + .002
+    base = pk.head_ring(shape, low, .014)
+    band = pk.head_ring(shape, low + .020, .017)
+    crown = [V(p.x * 1.18, low + .064 - (p.z - pk.HEAD_Z) * .18, p.z + .018) for p in band]
+    top = pk.head_ring(shape, pk.HEAD_Y['crown'], .018)
+    top = [p + V(0, .013, 0) for p in top]
+    part.loft([base, band, crown, top], 'primary', band_regions=['secondary', 'primary', 'primary'],
+              tip_end=V(0, pk.HEAD_Y['crown'] + .026, pk.HEAD_Z - .016))
+    front = pk.head_front_z(shape, low, .015)
+    part.slab([V(.069, low, front - .023), V(.053, low - .012, front + .044),
+               V(-.053, low - .012, front + .044), V(-.069, low, front - .023)],
+              .009, 'secondary', normal=Y, back=True)
+    hat_hair(part, shape)
+
 
 def proportions(**changes):
     values = {'height': 1.0, 'legRatio': 0.94, 'armLength': 0.96, 'shoulderWidth': 1.04, 'torsoBulk': 1.0,
@@ -1280,6 +1616,9 @@ def proportions(**changes):
 
 def preset(pack, preset_id, label, clip, palette, *, body, head, hair, torso, legs, headwear=None, back=None,
            right=None, left=None, **scale):
+    if pack in ('medieval', 'ww2', 'sim', 'cyberpunk'):
+        scale['height'] = scale.get('height', 1.0) * HUMAN_HEIGHT_MULTIPLIER
+        scale.setdefault('headScale', 1.06)
     return {'id': preset_id, 'pack': pack, 'label': label, 'clip': clip, 'body': body, 'head': head, 'hair': hair,
             'torso': torso, 'legs': legs, 'headwear': headwear, 'back': back, 'heldRight': right, 'heldLeft': left,
             'palette': palette, 'proportions': proportions(**scale)}
@@ -1294,33 +1633,52 @@ PACK_TABLE = {
             ('legs', legs_medieval_breeches, 'Breeches and Boots', {}),
             ('headwear', headwear_great_helm, 'Great Helm', {'hides_hair': True}),
             ('headwear', headwear_kettle_helm, 'Kettle Helm', {'hides_hair': True}),
+            ('headwear', headwear_smith_goggles, 'Forge Goggles', {'hides_hair': True}),
             ('back', back_medieval_cloak, 'Travel Cloak', {}),
+            ('torso', torso_medieval_inn_doublet, 'Inn Doublet', {}),
+            ('torso', torso_medieval_smith_apron, 'Leather Smith Apron', {}),
+            *mc.MEDIEVAL_EXTRA_PARTS,
         ],
         'held': [(held_broadsword, 'Broadsword', 'hand_r'), (held_heater_shield, 'Heater Shield', 'hand_l'),
-                 (held_torch, 'Torch', 'hand_l')],
+                 (held_torch, 'Torch', 'hand_l'), *mc.MEDIEVAL_EXTRA_HELD],
         'props': [(prop_barrel, 'Oak Barrel'), (prop_crate, 'Supply Crate'), (prop_weapon_rack, 'Weapon Rack'),
                   (prop_war_banner, 'War Banner')],
         'presets': [
             preset('medieval', 'medieval_knight', 'Knight Captain', 'Sword_Idle',
-                   {'skin': '#d8a67e', 'hair': '#4a2e1f', 'primary': '#9e332d', 'secondary': '#593e29', 'accent': '#d49d3b',
-                    'metal': '#8a94a0', 'eye': '#2e5d8c'},
-                   body='body_athletic', head='head_hero', hair='hair_short_part', torso='torso_medieval_knight',
+                   {'skin': '#d8a67e', 'hair': '#4a2e1f', 'primary': '#a82f28', 'secondary': '#4e3422', 'accent': '#e0a838',
+                    'metal': '#98a2ae', 'eye': '#2e5d8c'},
+                   body='body_heavy', head='head_hero', hair='hair_short_part', torso='torso_medieval_knight',
                    legs='legs_medieval_greaves', headwear='headwear_great_helm', back='back_medieval_cloak',
-                   right='held_broadsword', left='held_heater_shield', height=1.04, shoulderWidth=1.1, torsoBulk=1.06,
-                   limbThickness=1.06),
+                   right='held_broadsword', left='held_heater_shield', height=1.04, legRatio=0.90, headScale=1.04,
+                   shoulderWidth=1.32, torsoBulk=1.24, waistScale=0.94, limbThickness=1.16, footScale=1.14,
+                   faceJaw=0.50, faceBrow=-0.20),
             preset('medieval', 'medieval_squire', 'Torchbearer Squire', 'Idle_Torch_Loop',
-                   {'skin': '#ecc8aa', 'hair': '#a84f2b', 'primary': '#3f6b45', 'secondary': '#5c3c24', 'accent': '#d9a441',
-                    'metal': '#8c96a3', 'eye': '#346b4c'},
+                   {'skin': '#ecc8aa', 'hair': '#b0532c', 'primary': '#3c6e44', 'secondary': '#5e3c22', 'accent': '#e2ad42',
+                    'metal': '#949eab', 'eye': '#346b4c'},
                    body='body_slim', head='head_cheerful', hair='hair_swept', torso='torso_medieval_tunic',
-                   legs='legs_medieval_breeches', left='held_torch', height=0.96, legRatio=0.95, armLength=0.96,
-                   shoulderWidth=1.06, limbThickness=1.0),
+                   legs='legs_medieval_breeches', left='held_torch', height=0.95, legRatio=0.95, armLength=0.98,
+                   headScale=1.10, shoulderWidth=1.14, torsoBulk=1.06, limbThickness=1.04, footScale=1.04,
+                   faceJaw=-0.25, faceNose=-0.15, faceBrow=0.25, faceSmile=0.50),
             preset('medieval', 'medieval_guard', 'Town Guard', 'Sword_Idle',
-                   {'skin': '#bc8358', 'hair': '#25262b', 'primary': '#2f4f8a', 'secondary': '#5c3c24', 'accent': '#d9a441',
-                    'metal': '#8c96a3', 'eye': '#1f2634'},
-                   body='body_heavy', head='head_stern', hair='hair_short_part', torso='torso_medieval_tunic',
+                   {'skin': '#bc8358', 'hair': '#25262b', 'primary': '#2d5292', 'secondary': '#5a3a22', 'accent': '#e0a838',
+                    'metal': '#949eab', 'eye': '#1f2634'},
+                   body='body_heavy', head='head_mustache', hair='hair_short_part', torso='torso_medieval_tunic',
                    legs='legs_medieval_greaves', headwear='headwear_kettle_helm', right='held_broadsword',
-                   left='held_heater_shield', legRatio=0.94, armLength=0.98, shoulderWidth=1.08, torsoBulk=1.06,
-                   limbThickness=1.0),
+                   left='held_heater_shield', height=1.01, legRatio=0.94, armLength=1.02, headScale=1.06,
+                   shoulderWidth=1.12, torsoBulk=1.02, waistScale=0.94, limbThickness=1.02, footScale=1.06,
+                   faceJaw=0.45, faceBrow=-0.40, faceSmile=-0.25),
+            preset('medieval', 'medieval_innkeeper', 'Innkeeper', 'Idle_Loop',
+                   dict(pk.COLOR_DIRECTION['packs']['medieval']['avatar'], primary='#7e3b3f', secondary='#4e3322', accent='#e0c89c'),
+                   body='body_athletic', head='head_cheerful', hair='hair_short_part',
+                   torso='torso_medieval_inn_doublet', legs='legs_medieval_breeches', height=0.98, legRatio=0.92, shoulderWidth=1.08,
+                   torsoBulk=1.06, limbThickness=1.06, faceJaw=0.20, faceNose=0.25, faceBrow=0.20, faceSmile=0.70),
+            preset('medieval', 'medieval_village_smith', 'Village Smith', 'Idle_Shield_Loop',
+                   dict(pk.COLOR_DIRECTION['packs']['medieval']['avatar'], primary='#96542e', secondary='#665f57', accent='#3f2c1f'),
+                   body='body_heavy', head='head_stern', hair='hair_swept',
+                   torso='torso_medieval_smith_apron', legs='legs_medieval_breeches', headwear='headwear_smith_goggles',
+                   right='held_smith_hammer', height=1.02, legRatio=0.92, shoulderWidth=1.18, torsoBulk=1.12,
+                   limbThickness=1.10, build=0.25, faceJaw=0.70, faceNose=0.35, faceBrow=-0.30, faceSmile=0.20),
+            *mc.medieval_extra_presets(preset),
         ],
     },
     'ww2': {
@@ -1332,9 +1690,15 @@ PACK_TABLE = {
             ('headwear', headwear_m1_helmet, 'M1 Steel Helmet', {'hides_hair': True}),
             ('headwear', headwear_officer_cap, 'Officer Peaked Cap', {'hides_hair': True}),
             ('back', back_ww2_field_pack, 'Field Pack', {}),
+            ('torso', torso_ww2_rail_bibs, 'Railway Bib Overalls', {}),
+            ('torso', torso_ww2_orderly_wrap, 'Wrap Work Smock', {}),
+            ('headwear', headwear_rail_flatcap, 'Railway Flat Cap', {'hides_hair': True}),
+            *wc.WW2_EXTRA_PARTS,
         ],
         'held': [(held_rifle, 'Service Rifle', 'hand_r'), (held_smg, 'Submachine Gun', 'hand_r'),
-                 (held_pistol, 'Service Pistol', 'hand_r'), (held_ammo_can, 'Ammo Can', 'hand_l')],
+                 (held_pistol, 'Service Pistol', 'hand_r'), (held_ammo_can, 'Ammo Can', 'hand_l'),
+                 (held_ww2_dispatch, 'Inspection Dispatch', 'hand_l'),
+                 *wc.WW2_EXTRA_HELD],
         'props': [(prop_sandbag_wall, 'Sandbag Wall'), (prop_jerrycan, 'Jerrycan'), (prop_ammo_crate, 'Ammo Crate'),
                   (prop_field_radio, 'Field Radio')],
         'presets': [
@@ -1343,19 +1707,35 @@ PACK_TABLE = {
                     'metal': '#454c52', 'eye': '#1f2634'},
                    body='body_athletic', head='head_hero', hair='hair_short_part', torso='torso_ww2_field_jacket',
                    legs='legs_ww2_field_trousers', headwear='headwear_m1_helmet', back='back_ww2_field_pack',
-                   right='held_rifle'),
+                   right='held_rifle', height=1.00, legRatio=0.93, headScale=1.08, shoulderWidth=1.00, torsoBulk=1.00,
+                   limbThickness=1.00, footScale=1.06, faceJaw=0.25, faceBrow=-0.20),
             preset('ww2', 'ww2_officer', 'Field Officer', 'Pistol_Idle_Loop',
                    {'skin': '#ecc8aa', 'hair': '#cfa563', 'primary': '#5c635f', 'secondary': '#4a4238', 'accent': '#b84a39',
                     'metal': '#3a4046', 'eye': '#2e5d8c'},
-                   body='body_athletic', head='head_stern', hair='hair_short_part', torso='torso_ww2_trenchcoat',
+                   body='body_athletic', head='head_mustache', hair='hair_short_part', torso='torso_ww2_trenchcoat',
                    legs='legs_ww2_officer_breeches', headwear='headwear_officer_cap', right='held_pistol',
-                   height=1.02, shoulderWidth=1.06),
+                   height=1.03, legRatio=0.92, headScale=1.08, shoulderWidth=1.16, torsoBulk=1.06, limbThickness=1.04,
+                   footScale=1.10, neckScale=1.06, faceJaw=0.30, faceBrow=-0.35, faceSmile=-0.20),
             preset('ww2', 'ww2_sapper', 'Assault Sapper', 'Walk_Loop',
                    {'skin': '#945d3b', 'hair': '#25262b', 'primary': '#545e43', 'secondary': '#8c7d5b', 'accent': '#d4a24c',
                     'metal': '#3a4046', 'eye': '#3c2a21'},
-                   body='body_heavy', head='head_cheerful', hair='hair_short_part', torso='torso_ww2_field_jacket',
+                   body='body_athletic', head='head_trimmed_beard', hair='hair_short_part', torso='torso_ww2_field_jacket',
                    legs='legs_ww2_field_trousers', headwear='headwear_m1_helmet', right='held_smg', left='held_ammo_can',
-                   legRatio=0.95, armLength=0.97, torsoBulk=1.06, limbThickness=1.06),
+                   legRatio=0.93, armLength=1.02, shoulderWidth=1.12, torsoBulk=1.06, limbThickness=1.04,
+                   faceJaw=0.50, faceNose=0.35, faceBrow=-0.20, faceSmile=0.30),
+            preset('ww2', 'ww2_rail_worker', 'Civilian Rail Worker', 'Walk_Loop',
+                   dict(pk.COLOR_DIRECTION['packs']['ww2']['avatar'], primary='#3c5265', secondary='#ac9f83', accent='#716444'),
+                   body='body_athletic', head='head_mustache', hair='hair_short_part',
+                   torso='torso_ww2_rail_bibs', legs='legs_ww2_field_trousers', headwear='headwear_rail_flatcap',
+                   height=0.98, legRatio=0.88, shoulderWidth=0.98, build=0.15,
+                   faceJaw=0.40, faceNose=0.35, faceBrow=-0.15, faceSmile=0.20),
+            preset('ww2', 'ww2_depot_orderly', 'Depot Medical Orderly', 'Idle_Loop',
+                   dict(pk.COLOR_DIRECTION['packs']['ww2']['avatar'], primary='#dbd5bd', secondary='#6a796f', accent='#966652'),
+                   body='body_slim', head='head_angular', hair='hair_short_part',
+                   torso='torso_ww2_orderly_wrap', legs='legs_ww2_field_trousers',
+                   height=0.94, legRatio=0.88, waistScale=0.92,
+                   faceJaw=-0.35, faceBrow=0.15, faceSmile=0.35),
+            *wc.ww2_extra_presets(preset),
         ],
     },
     'sim': {
@@ -1368,9 +1748,12 @@ PACK_TABLE = {
             ('headwear', headwear_sim_cap, 'Baseball Cap', {'hides_hair': True}),
             ('headwear', headwear_sim_beanie, 'Pom Beanie', {'hides_hair': True}),
             ('back', back_sim_daypack, 'Daypack', {}),
+            ('torso', torso_sim_counter_apron, 'Counter Apron', {}),
+            ('torso', torso_sim_road_vest, 'Reflective Road Vest', {}),
+            *sc.SIM_EXTRA_PARTS,
         ],
         'held': [(held_coffee_cup, 'Coffee Cup', 'hand_r'), (held_phone, 'Phone', 'hand_l'),
-                 (held_briefcase, 'Briefcase', 'hand_l')],
+                 (held_briefcase, 'Briefcase', 'hand_l'), *sc.SIM_EXTRA_HELD],
         'props': [(prop_cafe_table, 'Cafe Table'), (prop_park_bench, 'Park Bench'), (prop_street_bollard, 'Street Bollard'),
                   (prop_planter, 'Planter')],
         'presets': [
@@ -1379,17 +1762,31 @@ PACK_TABLE = {
                     'metal': '#a3bfca', 'eye': '#426757'},
                    body='body_slim', head='head_cheerful', hair='hair_bob', torso='torso_sim_hoodie', legs='legs_sim_jeans',
                    back='back_sim_daypack', right='held_coffee_cup', left='held_phone',
-                   height=0.96, legRatio=0.95, armLength=0.96, headScale=1.06, limbThickness=1.0),
+                   height=0.96, legRatio=0.95, armLength=0.96, headScale=1.02, limbThickness=1.0,
+                   faceJaw=-0.25, faceBrow=0.25, faceSmile=0.60),
             preset('sim', 'sim_executive', 'Executive', 'Walk_Formal_Loop',
                    {'skin': '#e9ad81', 'hair': '#693c39', 'primary': '#3348a1', 'secondary': '#d8e1eb', 'accent': '#fb6655',
                     'metal': '#b6ccda', 'eye': '#305774'},
-                   body='body_athletic', head='head_stern', hair='hair_short_part', torso='torso_sim_blazer',
-                   legs='legs_sim_jeans', left='held_briefcase', height=1.03, shoulderWidth=1.06),
+                   body='body_athletic', head='head_mustache', hair='hair_short_part', torso='torso_sim_blazer',
+                   legs='legs_sim_jeans', left='held_briefcase', height=1.03, shoulderWidth=1.06,
+                   faceJaw=0.30, faceNose=0.15, faceBrow=-0.15, faceSmile=0.15),
             preset('sim', 'sim_varsity', 'Varsity Dancer', 'Dance_Loop',
                    {'skin': '#895639', 'hair': '#514fa2', 'primary': '#2db58b', 'secondary': '#f2c56a', 'accent': '#fb6655',
                     'metal': '#e6ecef', 'eye': '#49352f'},
                    body='body_heavy', head='head_hero', hair='hair_ponytail', torso='torso_sim_varsity',
-                   legs='legs_sim_shorts', headwear='headwear_sim_beanie', legRatio=0.93, torsoBulk=1.06, limbThickness=1.04),
+                   legs='legs_sim_shorts', headwear='headwear_sim_beanie', legRatio=0.93, torsoBulk=1.06, limbThickness=1.04,
+                   faceJaw=0.25, faceBrow=0.20, faceSmile=0.65),
+            preset('sim', 'sim_shopkeeper', 'Shopkeeper', 'Idle_Loop',
+                   dict(pk.COLOR_DIRECTION['packs']['sim']['avatar'], primary='#eff0da', secondary='#34675f', accent='#ed855d'),
+                   body='body_slim', head='head_cheerful', hair='hair_bob',
+                   torso='torso_sim_counter_apron', legs='legs_sim_jeans', legRatio=0.88,
+                   faceJaw=-0.20, faceNose=-0.15, faceBrow=0.25, faceSmile=0.65),
+            preset('sim', 'sim_street_worker', 'Street Service Worker', 'Walk_Loop',
+                   dict(pk.COLOR_DIRECTION['packs']['sim']['avatar'], primary='#e99541', secondary='#344553', accent='#f1e9aa'),
+                   body='body_athletic', head='head_trimmed_beard', hair='hair_short_part',
+                   torso='torso_sim_road_vest', legs='legs_sim_jeans', headwear='headwear_sim_cap', legRatio=0.88, shoulderWidth=0.96,
+                   faceJaw=0.40, faceNose=0.25, faceBrow=-0.15, faceSmile=0.20),
+            *sc.sim_extra_presets(preset),
         ],
     },
     'cyberpunk': {
@@ -1402,36 +1799,54 @@ PACK_TABLE = {
             ('headwear', headwear_cyber_helm, 'Oni Cyber Helm', {'hides_hair': True}),
             ('headwear', headwear_cyber_visor, 'Neon AR Visor', {'hides_hair': False}),
             ('back', back_cyber_deck, 'Neural Relay Pack', {}),
+            ('torso', torso_cyber_bench_harness, 'Diagnostic Harness', {}),
+            ('torso', torso_cyber_transit_shell, 'Transit Shell', {}),
+            *cc.CYBERPUNK_EXTRA_PARTS,
         ],
         'held': [(held_cyber_katana, 'Thermal Katana', 'hand_r'), (held_smart_smg, 'Smart Pulse SMG', 'hand_r'),
-                 (held_holo_deck, 'Holo Cyberdeck', 'hand_l')],
+                 (held_holo_deck, 'Holo Cyberdeck', 'hand_l'), *cc.CYBERPUNK_EXTRA_HELD],
         'props': [(prop_holo_kiosk, 'Holo Kiosk'), (prop_server_terminal, 'Server Terminal'),
                   (prop_cyber_crate, 'Cyber Crate'), (prop_neon_bollard, 'Neon Bollard')],
         'presets': [
             preset('cyberpunk', 'cyber_edgerunner', 'Street Edgerunner', 'Sword_Idle',
-                   {'skin': '#744535', 'hair': '#f64c87', 'primary': '#5845bd', 'secondary': '#b9cfe2',
-                    'accent': '#40f5ce', 'metal': '#889dca', 'eye': '#40f5ce'},
+                   {'skin': '#84523c', 'hair': '#22242e', 'primary': '#2d3344', 'secondary': '#232836',
+                    'accent': '#38f2e0', 'metal': '#dce6f2', 'eye': '#38f2e0'},
                    body='body_athletic', head='head_hero', hair='hair_swept', torso='torso_cyber_edgerunner',
                    legs='legs_cyber_cargo', headwear='headwear_cyber_visor', back='back_cyber_deck',
-                   right='held_cyber_katana', height=1.02, shoulderWidth=1.08, torsoBulk=1.04),
+                   right='held_cyber_katana', height=1.00, legRatio=0.92, headScale=1.12, shoulderWidth=1.16, torsoBulk=1.10, limbThickness=1.12, handScale=1.14, footScale=1.08,
+                   faceJaw=0.35, faceBrow=-0.30, faceSmile=0.15),
             preset('cyberpunk', 'cyber_netrunner', 'Ghost Netrunner', 'Jog_Fwd_Loop',
-                   {'skin': '#f2c8b2', 'hair': '#c6cfda', 'primary': '#2b9db8', 'secondary': '#2b2b54',
-                    'accent': '#f64c87', 'metal': '#a3bfca', 'eye': '#40f5ce'},
-                   body='body_slim', head='head_cheerful', hair='hair_bob', torso='torso_cyber_netrunner',
+                   {'skin': '#ecc4ac', 'hair': '#d8e0ea', 'primary': '#2b7a88', 'secondary': '#242a38',
+                    'accent': '#ff3e7a', 'metal': '#a4b4c8', 'eye': '#38f2e0'},
+                   body='body_slim', head='head_angular', hair='hair_bob', torso='torso_cyber_netrunner',
                    legs='legs_cyber_cyberlegs', headwear='headwear_cyber_visor', back='back_cyber_deck',
-                   left='held_holo_deck', height=0.97, legRatio=0.96, armLength=0.96, headScale=1.04, limbThickness=0.96),
+                   left='held_holo_deck', height=0.96, legRatio=0.93, armLength=1.02, headScale=1.08, shoulderWidth=1.10, torsoBulk=1.04, limbThickness=1.06, handScale=1.06, footScale=1.08,
+                   faceJaw=-0.30, faceBrow=0.15, faceSmile=0.35),
             preset('cyberpunk', 'cyber_enforcer', 'Corp Enforcer', 'Pistol_Idle_Loop',
-                   {'skin': '#895639', 'hair': '#32273d', 'primary': '#e2ebf3', 'secondary': '#394578',
-                    'accent': '#f54345', 'metal': '#6b7ea4', 'eye': '#f54345'},
-                   body='body_heavy', head='head_stern', hair='hair_short_part', torso='torso_cyber_enforcer',
+                   {'skin': '#925d3e', 'hair': '#24222c', 'primary': '#dce4ee', 'secondary': '#283040',
+                    'accent': '#ff3c48', 'metal': '#8290a8', 'eye': '#ff3c48'},
+                   body='body_heavy', head='head_trimmed_beard', hair='hair_short_part', torso='torso_cyber_enforcer',
                    legs='legs_cyber_cargo', headwear='headwear_cyber_helm', right='held_smart_smg',
-                   height=1.04, legRatio=0.94, shoulderWidth=1.10, torsoBulk=1.08, limbThickness=1.06),
+                   height=1.02, legRatio=0.91, headScale=1.12, shoulderWidth=1.18, torsoBulk=1.14, limbThickness=1.14, handScale=1.16, footScale=1.08,
+                   faceJaw=0.55, faceBrow=-0.45),
             preset('cyberpunk', 'cyber_ronin', 'Chrome Ronin', 'Sword_Attack',
-                   {'skin': '#bc7751', 'hair': '#32273d', 'primary': '#e03b6a', 'secondary': '#2e2b4f',
-                    'accent': '#ffe188', 'metal': '#b6ccda', 'eye': '#ffe188'},
-                   body='body_athletic', head='head_stern', hair='hair_ponytail', torso='torso_cyber_edgerunner',
+                   {'skin': '#c4835c', 'hair': '#1e202a', 'primary': '#b82a38', 'secondary': '#252a38',
+                    'accent': '#ffc83c', 'metal': '#ccd8e6', 'eye': '#ffc83c'},
+                   body='body_athletic', head='head_trimmed_beard', hair='hair_ponytail', torso='torso_cyber_edgerunner',
                    legs='legs_cyber_cyberlegs', right='held_cyber_katana',
-                   height=1.01, shoulderWidth=1.06, limbThickness=1.02),
+                   height=0.99, legRatio=0.92, headScale=1.12, shoulderWidth=1.14, torsoBulk=1.08, limbThickness=1.10, handScale=1.14, footScale=1.16,
+                   faceJaw=0.30, faceBrow=-0.45, faceSmile=-0.25),
+            preset('cyberpunk', 'cyber_bench_technician', 'Bench Technician', 'Idle_Loop',
+                   dict(pk.COLOR_DIRECTION['packs']['cyberpunk']['avatar'], hair='#262832', primary='#384c64', secondary='#262c3a', accent='#3cf0d8'),
+                   body='body_slim', head='head_cheerful', hair='hair_swept',
+                   torso='torso_cyber_bench_harness', legs='legs_cyber_cargo', headwear='headwear_cyber_visor', height=0.96, legRatio=0.90, headScale=1.12, shoulderWidth=1.06, limbThickness=1.08, footScale=1.14,
+                   faceJaw=-0.20, faceBrow=0.20, faceSmile=0.50),
+            preset('cyberpunk', 'cyber_transit_worker', 'Transit Worker', 'Walk_Loop',
+                   dict(pk.COLOR_DIRECTION['packs']['cyberpunk']['avatar'], hair='#3a3430', primary='#4c6470', secondary='#282e3c', accent='#f2a832'),
+                   body='body_heavy', head='head_mustache', hair='hair_short_part',
+                   torso='torso_cyber_transit_shell', legs='legs_cyber_cyberlegs', height=0.98, legRatio=0.88, headScale=1.12, shoulderWidth=1.08, armLength=1.00, limbThickness=1.12, footScale=1.16,
+                   faceJaw=0.40, faceNose=0.30, faceBrow=-0.15, faceSmile=0.20),
+            *cc.cyberpunk_extra_presets(preset),
         ],
     },
 }
@@ -1442,6 +1857,8 @@ PACK_TABLE = {
 # --------------------------------------------------------------------------
 
 def build_pack(pack, table, core, solver, stage):
+    from collectibles import COLLECTIBLES_BY_PACK
+
     characters = pk.leaf_dir(stage, pack, 'characters')
     world = pk.leaf_dir(stage, pack, 'world')
     parts_file = f'{pack}-parts.glb'
@@ -1460,7 +1877,7 @@ def build_pack(pack, table, core, solver, stage):
         raise ValueError(f'{parts_file}: the inverse bind matrices changed.')
 
     held = []
-    for build, label, hand in table['held']:
+    for build, label, hand in (*table['held'], *COLLECTIBLES_BY_PACK[pack].COLLECTIBLE_HELD):
         part = pk.Part(build.__name__)
         build(part)
         mesh = part.to_mesh()
@@ -1476,7 +1893,9 @@ def build_pack(pack, table, core, solver, stage):
         # Rule M4: ground the prop and centre it on X/Z.
         mesh.positions -= np.array([(low[0] + high[0]) / 2, low[1], (low[2] + high[2]) / 2])
         path = f'props/{mesh.name}.glb'
-        props.append(pk.prop_entry(mesh, pack, label, path, pk.write_static_glb(world / path, mesh)))
+        props.append(pk.prop_entry(mesh, pack, label, path, pk.write_prop_glb(world / path, mesh, pack)))
+    from build_props import build_extra_props_for_pack
+    props.extend(build_extra_props_for_pack(pack, world))
     return pk.pack_catalog(pack, parts=parts, held=held, props=props, presets=table['presets'])
 
 

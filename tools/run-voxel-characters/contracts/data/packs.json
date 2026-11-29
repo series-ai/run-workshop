@@ -48,6 +48,14 @@
       "description": "Armored knights, battle mages, necromancer, spirit shaman, swamp witch, sorceress, goblin scavengers and shamans, orc warriors, hulking trolls, and medieval props.",
       "hasWorldLeaf": true,
       "license": "LicenseRef-RUN-Repository-Supplemental-1.0"
+    },
+    "apocalypse": {
+      "dir": "run-cubix-apocalypse",
+      "worldTheme": "post-apocalypse",
+      "label": "Post-Apocalypse & Quarantine",
+      "description": "Survivors, quarantine medics, biohazard techs, wasteland raiders, riot troopers, militia scouts, infected shamblers and runners, firearms, melee tools, vehicles, and the Last Light modular city kit.",
+      "hasWorldLeaf": true,
+      "license": "LicenseRef-RUN-Repository-Supplemental-1.0"
     }
   }
 }

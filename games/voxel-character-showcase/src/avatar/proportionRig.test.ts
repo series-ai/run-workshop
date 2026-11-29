@@ -445,5 +445,57 @@ describe('scaleAnimatedPelvis', () => {
     expect(thick.x).toBeCloseTo(-0.0399 * 1.07, 5)
     expect(thick.y).toBeCloseTo(0.09 * 1.07, 5)
     expect(thick.z).toBeCloseTo(0.0053 * 1.07, 5)
+
+    const largeHand = computeHeldSocketPosition(palmOffset, 1.0, 1.0, new Vector3(), 1.35)
+    expect(largeHand.x).toBeCloseTo(-0.0399 * 1.35, 5)
+    expect(largeHand.y).toBeCloseTo(0.09 * 1.35, 5)
+    expect(largeHand.z).toBeCloseTo(0.0053 * 1.35, 5)
+  })
+
+  it('scales neck, hands, and feet independently while keeping soles grounded on UAL1', async () => {
+    const rig = await loadRig()
+    const basePts = skinnedPositions(rig)
+    const base = bounds(basePts)
+    const handPos = worldPosition(rig.bone('hand_r'))
+    const neckPos = worldPosition(rig.bone('neck_01'))
+    const footPos = worldPosition(rig.bone('foot_r'))
+    const nearSpan = (pts: Vector3[], center: Vector3, radius: number, axis: 'x' | 'z') => {
+      const box = bounds(pts.filter((p) => p.distanceTo(center) < radius))
+      return box.max[axis] - box.min[axis]
+    }
+    const beforeNeck = nearSpan(basePts, neckPos, 0.11, 'x')
+    const beforeHand = nearSpan(basePts, handPos, 0.14, 'z')
+    const beforeFoot = nearSpan(basePts, footPos, 0.18, 'z')
+
+    applyProportionsToSkeleton(rig.root, with_({ neckScale: 1.35, handScale: 1.4, footScale: 1.35 }))
+    const pts = skinnedPositions(rig)
+    const after = bounds(pts)
+    expect(Math.abs(after.min.y)).toBeLessThan(0.01)
+    expect(after.max.y).toBeCloseTo(base.max.y, 2)
+    expect(nearSpan(pts, neckPos, 0.15, 'x')).toBeGreaterThan(beforeNeck * 1.1)
+    expect(nearSpan(pts, handPos, 0.2, 'z')).toBeGreaterThan(beforeHand * 1.15)
+    expect(nearSpan(pts, footPos, 0.24, 'z')).toBeGreaterThan(beforeFoot * 1.15)
+  })
+
+  it('lifts prone UAL1 pelvis via ual1FloorLiftY (accounting for root rotation) and round-trips through unscaleAnimatedPelvis', async () => {
+    const rig = await loadRig()
+    const pelvis = rig.bone('pelvis')
+    const rest = pelvis.position.clone()
+    const applied = new Vector3(1, 1, 1)
+    // Simulate a Death01 prone drop where pelvis drops > 0.61 m along root Z and pitches horizontal
+    const rawZ = rest.z - 0.72
+    pelvis.position.set(rest.x, rest.y, rawZ)
+    pelvis.quaternion.setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2)
+    scaleAnimatedPelvis(
+      pelvis,
+      rest,
+      with_({ torsoBulk: 1.45, waistScale: 1.35, headScale: 1.3 }),
+      'ual1',
+      applied,
+    )
+    expect(pelvis.position.z).toBeGreaterThan(rawZ + 0.1)
+    unscaleAnimatedPelvis(pelvis, rest, applied)
+    expect(pelvis.position.z).toBeCloseTo(rawZ, 5)
+    expect(applied.toArray()).toEqual([1, 1, 1])
   })
 })

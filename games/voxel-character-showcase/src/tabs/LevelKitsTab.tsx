@@ -6,8 +6,15 @@ import { ZodError } from 'zod'
 import type { LevelPropEntry } from '@voxchar/contracts/catalog'
 import { BUDGETS } from '@voxchar/contracts/budgets'
 import { boardKitsSchema, levelKitsSchema, resolveLevelKit, resolveLevelKits, type ResolvedLevelKit } from '@voxchar/contracts/levelKits'
-import { VOXCHAR_PACK_KEYS, type VoxCharPackKey } from '@voxchar/contracts/packs'
-import { BOARD_PACK_KEYS, isCharacterPack, LEVEL_PACK_KEYS, type LevelPackKey } from '@voxchar/contracts/levelPacks'
+import { VOXCHAR_PACK_KEYS } from '@voxchar/contracts/packs'
+import {
+  BOARD_PACK_KEYS,
+  isBoardPack,
+  isOriginalLevelPack,
+  LEVEL_PACK_KEYS,
+  type LevelPackKey,
+  type OriginalLevelPackKey,
+} from '@voxchar/contracts/levelPacks'
 import type { PaletteColors } from '@voxchar/contracts/palette'
 import { PolyProp } from '../avatar/PolyAvatar'
 import type { PolyPartIndex } from '../avatar/composePolyAvatar'
@@ -23,6 +30,12 @@ import { STUDIO_GL, StudioLights } from '../scenes/studio'
 import { useLevelVoxels } from '../scenes/useLevelVoxels'
 import { useLevelWater } from '../scenes/useLevelWater'
 import { KitVehicle } from './KitVehicle'
+
+const EXPANSION_STOP_LABELS = new Set([
+  'Fortified outpost yard',
+  'Modular corner shelter',
+  'Highway roadblock',
+])
 
 const PACK_LABELS = {
   core: 'Core',
@@ -51,7 +64,7 @@ type LevelLight = {
   fixtures: [position: [number, number, number], color: string][]
 }
 
-const LEVEL_LIGHTS: Record<VoxCharPackKey, LevelLight> = {
+const LEVEL_LIGHTS: Record<OriginalLevelPackKey, LevelLight> = {
   core: {
     zenith: '#6f8eaa', horizon: '#d5d4c2', sun: [-2.1, 2.2, 1.8, '#ffe6bc'],
     fixtures: [[[-6, 2.35, -3.55], '#ffce8a'], [[3.6, 2.7, -5.8], '#b7d6ff']],
@@ -86,8 +99,8 @@ function LevelEnvironment({ pack, reach, eyeLevel, fixtures, environment, viewpo
   environment: ResolvedLevelKit['environment']
   viewpoint?: Viewpoint
 }) {
-  const standalone = !isCharacterPack(pack)
-  const legacy = LEVEL_LIGHTS[isCharacterPack(pack) ? pack : 'core']
+  const standalone = isBoardPack(pack)
+  const legacy = LEVEL_LIGHTS[isOriginalLevelPack(pack) ? pack : 'core']
   const { zenith, horizon } = environment ?? legacy
   const defaultFixtures = legacy.fixtures
   const allFixtures = fixtures ?? defaultFixtures.map(([position, color]) => ({ position, color, intensity: 8, distance: 4.5 }))
@@ -223,7 +236,6 @@ function KitCamera({ subject, view, viewpoint }: {
   const [x, z] = subject || !view ? [0, 0] : view.center
   const targetY = subject ? subject.bounds.size[1] / 2 : 0
   const extent = subject ? Math.max(...subject.bounds.size) : Math.max(...(view?.size ?? [12]))
-  const zoom = Math.min(width / (extent * 1.39), height / (extent * 1.09))
   const far = subject ? 100 : (view?.far ?? 100)
 
   if (viewpoint && !subject) {
@@ -237,9 +249,35 @@ function KitCamera({ subject, view, viewpoint }: {
   }
 
   const distance = subject ? 1 : Math.max(1, extent / 16)
+  const offsetX = 7 * distance
+  const offsetY = subject?.motion ? 4 : 7 * distance
+  const offsetZ = 12 * distance
+
+  let zoom: number
+  if (subject) {
+    // Exact 8-corner AABB projection onto camera right/up axes so tall towers & long buses fit with clean margin.
+    const dLen = Math.hypot(offsetX, offsetY, offsetZ)
+    const fx = -offsetX / dLen
+    const fy = -offsetY / dLen
+    const fz = -offsetZ / dLen
+    const rLen = Math.hypot(fz, fx) || 1
+    const rx = -fz / rLen
+    const rz = fx / rLen
+    const ux = -rz * fy
+    const uy = rz * fx - rx * fz
+    const uz = rx * fy
+    const [sx, sy, sz] = subject.bounds.size
+    const projW = Math.max(0.25, Math.abs(rx) * sx + Math.abs(rz) * sz)
+    const projH = Math.max(0.25, Math.abs(ux) * sx + Math.abs(uy) * sy + Math.abs(uz) * sz)
+    const margin = 1.24
+    zoom = Math.min(width / (projW * margin), height / (projH * margin))
+  } else {
+    zoom = Math.min(width / (extent * 1.39), height / (extent * 1.09))
+  }
+
   return (
     <>
-      <OrthographicCamera makeDefault position={[x + 7 * distance, (subject?.motion ? 4 : 7 * distance) + targetY, z + 12 * distance]} zoom={zoom} near={0.1} far={far} />
+      <OrthographicCamera makeDefault position={[x + offsetX, offsetY + targetY, z + offsetZ]} zoom={zoom} near={0.1} far={far} />
       <OrbitControls makeDefault target={[x, targetY, z]} minZoom={zoom * 0.65} maxZoom={zoom * 5} enableDamping />
     </>
   )
@@ -288,7 +326,7 @@ function KitModels({ pack, palette, layout, subject, motion, lightsOn, eyeLevel,
     const base = createPolyMaterial(palette, 'level', optimized)
     const overrides = new Map<string, MeshStandardMaterial>()
     const models = subject ? [subject] : groups.map(({ item }) => item)
-    const { zenith, horizon } = layout?.environment ?? LEVEL_LIGHTS[isCharacterPack(pack) ? pack : 'core']
+    const { zenith, horizon } = layout?.environment ?? LEVEL_LIGHTS[isOriginalLevelPack(pack) ? pack : 'core']
     for (const item of models) {
       if (item.palette || item.surface) {
         const surface = item.surface === 'water' ? { water: { zenith, horizon, reflection } } : item.surface ?? 'level'
@@ -342,9 +380,9 @@ export function LevelKitsTab({ bundle, index }: { bundle: PolyCatalogBundle; ind
   const [viewIndex, setViewIndex] = useState(0)
   const [renderer, setRenderer] = useState<'mesh' | 'voxel'>('mesh')
   const [optimized, setOptimized] = useState(false)
-  const board = state.kind === 'ready' && !isCharacterPack(pack) ? state.boards[pack] : undefined
-  const palette = board?.palette ?? PALETTES[isCharacterPack(pack) ? pack : 'core']
-  const props = isCharacterPack(pack) ? bundle.packs[pack].levelKitProps : board?.props
+  const board = state.kind === 'ready' && isBoardPack(pack) ? state.boards[pack] : undefined
+  const palette = board?.palette ?? PALETTES[isOriginalLevelPack(pack) ? pack : 'core']
+  const props = isOriginalLevelPack(pack) ? bundle.packs[pack].levelKitProps : board?.props
   const items = useMemo(() => new Map(props?.map((prop) => [prop.id, prop])), [props])
   const subject = items.get(selected)
   const sceneKey = `${pack}:${selected}`
@@ -409,7 +447,26 @@ export function LevelKitsTab({ bundle, index }: { bundle: PolyCatalogBundle; ind
             <select value={viewIndex} onChange={(event) => setViewIndex(Number(event.target.value))}>
               <option value={0}>Overview</option>
               <option value={1}>Approach</option>
-              {stops.map((stop, index) => <option key={index} value={index + 2}>{stop.label}</option>)}
+              {pack === 'apocalypse' && stops.some((s) => EXPANSION_STOP_LABELS.has(s.label)) ? (
+                <>
+                  <optgroup label="Last Light district">
+                    {stops.map((stop, index) =>
+                      !EXPANSION_STOP_LABELS.has(stop.label) ? (
+                        <option key={index} value={index + 2}>{stop.label}</option>
+                      ) : null,
+                    )}
+                  </optgroup>
+                  <optgroup label="Last Light expansion">
+                    {stops.map((stop, index) =>
+                      EXPANSION_STOP_LABELS.has(stop.label) ? (
+                        <option key={index} value={index + 2}>{stop.label}</option>
+                      ) : null,
+                    )}
+                  </optgroup>
+                </>
+              ) : (
+                stops.map((stop, index) => <option key={index} value={index + 2}>{stop.label}</option>)
+              )}
             </select>
           </label>
         )}
@@ -475,7 +532,7 @@ export function LevelKitsTab({ bundle, index }: { bundle: PolyCatalogBundle; ind
                   lightsOn={lightsOn} eyeLevel={eyeLevel} renderer={renderer} optimized={!subject && optimized} />
               </Suspense>
               <Suspense fallback={null}>
-                {!subject && isCharacterPack(pack) && <LevelWorkstations pack={pack} stop={viewStop?.label} bundle={bundle} index={index} />}
+                {!subject && isOriginalLevelPack(pack) && <LevelWorkstations pack={pack} stop={viewStop?.label} bundle={bundle} index={index} />}
               </Suspense>
             </Canvas>
           </div>

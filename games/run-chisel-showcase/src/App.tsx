@@ -6,10 +6,18 @@ import { ContextStageTab } from './tabs/ContextStageTab'
 import { GalleryTab } from './tabs/GalleryTab'
 import { OverviewTab } from './tabs/OverviewTab'
 import { PerfBenchTab } from './tabs/PerfBenchTab'
+import { StageLoadBenchView } from './scenes/StageLoadBench'
 
 export type TabId = 'overview' | 'gallery' | 'lab' | 'stage' | 'perf'
 
 export function App() {
+  if (new URLSearchParams(window.location.search).get('bench') === 'load') {
+    return <StageLoadBenchView />
+  }
+  return <WorkshopApp />
+}
+
+function WorkshopApp() {
   const [tab, setTab] = useState<TabId>('lab')
   const [labPresetId, setLabPresetId] = useState<string | null>(null)
   const [bundle, setBundle] = useState<PolyCatalogBundle | null>(null)

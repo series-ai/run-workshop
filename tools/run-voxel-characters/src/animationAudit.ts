@@ -23,6 +23,7 @@ import {
   boneScaleFor,
   humanStatureFor,
   quadrupedRollLiftY,
+  ual1FloorLiftY,
 } from '../contracts/proportions'
 import { ragdollGroupFor, type CharacterRagdollMetadata, type RagdollCapsule } from '../contracts/ragdoll'
 import { isAnimalRig, RIG_SPECS, type RigId } from '../contracts/rig'
@@ -182,14 +183,15 @@ export function optimizeClipForAudit(clip: AnimationClip, restBones: ReadonlyMap
   return new AnimationClip(clip.name, clip.duration, tracks)
 }
 
-const appliedAuditYOffsets = new WeakMap<Object3D, number>()
+const appliedAuditLifts = new WeakMap<Object3D, { axis: 'y' | 'z'; amount: number }>()
+const auditScratchQuat = new Quaternion()
 
 function unscalePelvisDisplacement(pelvis: Object3D | null, restPelvis: Vector3 | null, applied: Vector3): void {
   if (!pelvis || !restPelvis) return
-  const yOffset = appliedAuditYOffsets.get(pelvis) ?? 0
-  if (yOffset !== 0) {
-    pelvis.position.y -= yOffset
-    appliedAuditYOffsets.set(pelvis, 0)
+  const lift = appliedAuditLifts.get(pelvis)
+  if (lift && lift.amount !== 0) {
+    pelvis.position[lift.axis] -= lift.amount
+    appliedAuditLifts.set(pelvis, { axis: lift.axis, amount: 0 })
   }
   if (Math.abs(applied.x - 1) < 1e-4 && Math.abs(applied.y - 1) < 1e-4 && Math.abs(applied.z - 1) < 1e-4) {
     return
@@ -212,16 +214,21 @@ function scalePelvisDisplacement(
     return
   }
   if (rigId === 'ual1') {
-    appliedAuditYOffsets.set(pelvis, 0)
     const { legY } = humanStatureFor(proportions)
-    if (Math.abs(legY - 1) < 1e-4) {
+    const q = pelvis.parent ? auditScratchQuat.copy(pelvis.parent.quaternion).multiply(pelvis.quaternion) : pelvis.quaternion
+    const localUpY = 1 - 2 * (q.x * q.x + q.z * q.z)
+    const rawDropZ = Math.max(0, restPelvis.z - pelvis.position.z)
+    const liftZ = ual1FloorLiftY(proportions, localUpY, rawDropZ)
+    if (Math.abs(legY - 1) < 1e-4 && liftZ < 1e-4) {
+      appliedAuditLifts.set(pelvis, { axis: 'z', amount: 0 })
       applied.set(1, 1, 1)
       return
     }
     const xz = 0.5 + 0.5 * legY
     pelvis.position.x = restPelvis.x + (pelvis.position.x - restPelvis.x) * xz
     pelvis.position.y = restPelvis.y + (pelvis.position.y - restPelvis.y) * xz
-    pelvis.position.z = restPelvis.z + (pelvis.position.z - restPelvis.z) * legY
+    pelvis.position.z = restPelvis.z + (pelvis.position.z - restPelvis.z) * legY + liftZ
+    appliedAuditLifts.set(pelvis, { axis: 'z', amount: liftZ })
     applied.set(xz, xz, legY)
   } else if (rigId === 'quadruped') {
     const legY = proportions.legRatio ?? 1
@@ -231,20 +238,20 @@ function scalePelvisDisplacement(
     const rawDropY = Math.max(0, restPelvis.y - pelvis.position.y)
     const liftY = quadrupedRollLiftY(proportions, localSideY, rawDropY)
     if (Math.abs(legY - 1) < 1e-4 && Math.abs(bodyZ - 1) < 1e-4 && liftY < 1e-4) {
-      appliedAuditYOffsets.set(pelvis, 0)
+      appliedAuditLifts.set(pelvis, { axis: 'y', amount: 0 })
       applied.set(1, 1, 1)
       return
     }
     pelvis.position.y = restPelvis.y + (pelvis.position.y - restPelvis.y) * legY + liftY
     pelvis.position.z = restPelvis.z + (pelvis.position.z - restPelvis.z) * bodyZ
-    appliedAuditYOffsets.set(pelvis, liftY)
+    appliedAuditLifts.set(pelvis, { axis: 'y', amount: liftY })
     applied.set(1, legY, bodyZ)
   } else if (rigId === 'arachnid') {
     const q = pelvis.quaternion
     const localUpY = 1 - 2 * (q.x * q.x + q.z * q.z)
     const liftY = arachnidFlipLiftY(proportions, localUpY)
     if (liftY > 0) pelvis.position.y += liftY
-    appliedAuditYOffsets.set(pelvis, liftY)
+    appliedAuditLifts.set(pelvis, { axis: 'y', amount: liftY })
     applied.set(1, 1, 1)
   } else {
     applied.set(1, 1, 1)

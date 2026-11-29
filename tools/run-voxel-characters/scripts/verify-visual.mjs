@@ -141,7 +141,7 @@ async function main() {
     await page.waitForTimeout(1800)
     await page.screenshot({ path: join(OUT_DIR, 'stage-all.png') })
 
-    for (const ctxLabel of ['HEIST', 'INDUSTRIAL', 'SECURITY', 'CREATURES', 'FANTASY']) {
+    for (const ctxLabel of ['HEIST', 'INDUSTRIAL', 'SECURITY', 'CREATURES', 'FANTASY', 'APOCALYPSE']) {
       await page.locator('.hud-card button', { hasText: new RegExp(`^${ctxLabel}$`, 'i') }).click()
       await page.waitForTimeout(900)
       await page.screenshot({ path: join(OUT_DIR, `stage-${ctxLabel.toLowerCase()}.png`) })

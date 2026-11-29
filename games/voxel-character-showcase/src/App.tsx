@@ -53,7 +53,7 @@ export function App() {
             Animation Reviewer
           </button>
           <button className={`tab-btn ${tab === 'stage' ? 'active' : ''}`} onClick={() => setTab('stage')}>
-            Context Stage (Heist · Industrial · Security · Creatures · Fantasy)
+            Context Stage (Heist · Industrial · Security · Creatures · Fantasy · Apocalypse)
           </button>
           <button className={`tab-btn ${tab === 'levels' ? 'active' : ''}`} onClick={() => setTab('levels')}>
             Level Kits

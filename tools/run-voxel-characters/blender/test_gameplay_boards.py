@@ -18,7 +18,7 @@ from verify_level_voxels import read_glb, read_accessor
 from voxchar import PACKS, accessor_array
 
 APPROVED_BOARDS = {'caverns': 'dungeon', 'apocalypse': 'post-apocalypse', 'ww2': 'misc', 'medieval': 'fantasy'}
-ORIGINAL_BOARDS = {key: spec['worldTheme'] for key, spec in PACKS.items() if spec['hasWorldLeaf']}
+ORIGINAL_BOARDS = {key: spec['worldTheme'] for key, spec in PACKS.items() if spec['hasWorldLeaf'] and key not in APPROVED_BOARDS}
 
 
 def board_leaves(stage):
