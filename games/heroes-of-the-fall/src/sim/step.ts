@@ -10,6 +10,7 @@
 
 import type { PlanetThemeId } from '../catalog'
 import { computeCoopFog, FOG_VISIBLE, type VisionEmitter } from './fogOfWar'
+import { isPrimaryReadyForExtraction } from './quests'
 import {
   isSectorWalkable,
   MAP_TILES_H,
@@ -289,6 +290,10 @@ export interface HeroesFallState {
   readonly refineryOverclocked: boolean
   /** True once the Extraction Beacon terminal has been calibrated to call the shuttle */
   readonly extractionArmed: boolean
+  /** True once a Field Med-Bay terminal has been calibrated (Secondary Quest reward: +1 Reinforce) */
+  readonly medpadCalibrated: boolean
+  /** Count of Rift Breaches interrupted or sealed (Secondary Quest reward: +35 Salvage on 1st) */
+  readonly breachesCountered: number
   readonly upgrades: Readonly<Record<FieldUpgradeId, boolean>>
   readonly monolithsRemaining: number
   readonly totalEldritchSlain: number
@@ -786,7 +791,7 @@ function computeStateChecksum(state: Omit<HeroesFallState, 'runningChecksum'>): 
     0x01000193,
   ) >>> 0
   h = Math.imul(
-    h ^ state.units.length ^ (state.husks.length << 8) ^ (state.beacons.length << 12) ^ (state.breaches.length << 16) ^ (state.seafUnlocked ? 0x55 : 0) ^ (state.refineryOverclocked ? 0x110 : 0) ^ (state.extractionArmed ? 0x220 : 0) ^ (state.friendlyFireEnabled ? 0xaa00 : 0),
+    h ^ state.units.length ^ (state.husks.length << 8) ^ (state.beacons.length << 12) ^ (state.breaches.length << 16) ^ (state.seafUnlocked ? 0x55 : 0) ^ (state.refineryOverclocked ? 0x110 : 0) ^ (state.extractionArmed ? 0x220 : 0) ^ (state.medpadCalibrated ? 0x440 : 0) ^ (state.breachesCountered << 20) ^ (state.friendlyFireEnabled ? 0xaa00 : 0),
     0x01000193,
   ) >>> 0
   for (const s of state.seats) {
@@ -1317,6 +1322,8 @@ export function createInitialGameState(
     seafProgress: 0,
     refineryOverclocked: false,
     extractionArmed: false,
+    medpadCalibrated: false,
+    breachesCountered: 0,
     upgrades: {
       'harvester-mk2': false,
       'rearm-bay': false,
@@ -1514,6 +1521,8 @@ export function stepHeroesFall(
   let seafProgress = prev.seafProgress
   let refineryOverclocked = prev.refineryOverclocked
   let extractionArmed = prev.extractionArmed
+  let medpadCalibrated = prev.medpadCalibrated
+  let breachesCountered = prev.breachesCountered
   let friendlyFireEnabled = prev.friendlyFireEnabled
   let tutorialMode = prev.tutorialMode
   let breachCooldownTicks = Math.max(0, prev.breachCooldownTicks - 1)
@@ -1757,13 +1766,18 @@ export function stepHeroesFall(
         const mp = structures.find((st) => st.id === prox.nearMedpad!.id)
         if (mp) {
           mp.atkCd = 450
+          const firstTime = !medpadCalibrated
+          if (firstTime) {
+            medpadCalibrated = true
+            reinforceCharges += 1
+          }
           for (const u of units) {
             if (u.team !== 'ally' || u.hp <= 0) continue
             const dx = (u.xFx >> 8) - mp.x
             const dy = (u.yFx >> 8) - mp.y
             if (dx * dx + dy * dy <= 96 * 96) u.hp = Math.min(u.maxHp, u.hp + 120)
           }
-          events.push({ kind: 'pod-land', x: mp.x, y: mp.y, text: 'NANO-HEAL SURGE!' })
+          events.push({ kind: 'pod-land', x: mp.x, y: mp.y, text: firstTime ? 'MED-BAY ONLINE (+1 REINF)!' : 'NANO-HEAL SURGE!' })
         }
       } else if (inp.redeemAction === 'rebuild-harvester' && prox.nearDownedNode && salvage >= HARVESTER_REBUILD_COST) {
         const hero0 = units.find((u) => u.id === seat.heroUnitId && u.hp > 0)
@@ -2392,16 +2406,37 @@ export function stepHeroesFall(
     if (leftWaves > 0) {
       remainingBreaches.push({ ...br, wavesRemaining: leftWaves, nextWaveTicks: 4 * SIM_TICK_RATE })
     } else {
-      events.push({ kind: 'pod-land', x: br.x, y: br.y, text: 'BREACH SEALED!' })
+      breachesCountered++
+      if (breachesCountered === 1) salvage += 35
+      events.push({ kind: 'pod-land', x: br.x, y: br.y, text: breachesCountered === 1 ? 'BREACH SEALED (+35)!' : 'BREACH SEALED!' })
     }
   }
 
-  // Extraction phase unlocks once Resource Quota (300) is gathered (or all 3 Monoliths purged)!
+  // Extraction phase unlocks once the mission's Primary Objective steps are complete!
   let phase: MatchPhase = prev.phase
   let extractTicksLeft = prev.extractTicksLeft
-  if ((totalHarvested >= prev.resourceQuota || monolithsAlive === 0) && phase === 'active') {
+  if (
+    !tutorialMode &&
+    phase === 'active' &&
+    isPrimaryReadyForExtraction(
+      {
+        seed: prev.seed,
+        phase,
+        totalHarvested,
+        resourceQuota: prev.resourceQuota,
+        monolithsRemaining: monolithsAlive,
+        seafUnlocked,
+        refineryOverclocked,
+        extractionArmed,
+        medpadCalibrated,
+        breachesCountered,
+        structures,
+      },
+      sector,
+    )
+  ) {
     phase = 'extracting'
-    events.push({ kind: 'pod-land', x: sector.extractionPad.x, y: sector.extractionPad.y, text: 'QUOTA MET — EXTRACT!' })
+    events.push({ kind: 'pod-land', x: sector.extractionPad.x, y: sector.extractionPad.y, text: 'PRIMARY COMPLETE — CALIBRATE EXTRACTION!' })
   }
   if (phase === 'extracting') {
     const heroOnPad = units.some(
@@ -2445,7 +2480,14 @@ export function stepHeroesFall(
       if ((u.breachCastTicks ?? 0) > 0) {
         u.breachCastTicks = 0
         breachCooldownTicks = Math.max(breachCooldownTicks, 10 * SIM_TICK_RATE)
-        events.push({ kind: 'pod-land', x: u.xFx >> 8, y: (u.yFx >> 8) - 10, text: 'BREACH INTERRUPTED!' })
+        breachesCountered++
+        if (breachesCountered === 1) salvage += 35
+        events.push({
+          kind: 'pod-land',
+          x: u.xFx >> 8,
+          y: (u.yFx >> 8) - 10,
+          text: breachesCountered === 1 ? 'BREACH INTERRUPTED (+35)!' : 'BREACH INTERRUPTED!',
+        })
       }
       u.empStunTicks--
       continue
@@ -2984,7 +3026,14 @@ export function stepHeroesFall(
       pushDecal('ichor', ux, uy)
       if ((u.breachCastTicks ?? 0) > 0) {
         breachCooldownTicks = Math.max(breachCooldownTicks, 10 * SIM_TICK_RATE)
-        events.push({ kind: 'explosion-lg', x: ux, y: uy, text: 'BREACH INTERRUPTED!' })
+        breachesCountered++
+        if (breachesCountered === 1) salvage += 35
+        events.push({
+          kind: 'explosion-lg',
+          x: ux,
+          y: uy,
+          text: breachesCountered === 1 ? 'BREACH INTERRUPTED (+35)!' : 'BREACH INTERRUPTED!',
+        })
       } else {
         events.push({ kind: u.twoLayer ? 'explosion-lg' : 'explosion-sm', x: ux, y: uy })
       }
@@ -3108,6 +3157,8 @@ export function stepHeroesFall(
     seafProgress,
     refineryOverclocked,
     extractionArmed,
+    medpadCalibrated,
+    breachesCountered,
     upgrades,
     monolithsRemaining: monolithsAlive,
     totalEldritchSlain,

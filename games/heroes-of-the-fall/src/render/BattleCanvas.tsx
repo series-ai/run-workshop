@@ -466,6 +466,13 @@ export function BattleCanvas({
           `rgba(255, 210, 76, ${(0.55 + pulse * 0.4).toFixed(2)})`,
           { dashOn: 4, dashOff: 3, phase, shadowColor: 'rgba(6, 8, 14, 0.65)', cardinalTicks: true },
         )
+        ctx.font = 'bold 6px monospace'
+        ctx.fillStyle = st.extractionArmed ? '#5ee88d' : '#ffd24c'
+        ctx.fillText(
+          st.extractionArmed ? 'HOLD PAD' : 'BEACON [TERM]',
+          sector.extractionPad.x - (st.extractionArmed ? 15 : 24),
+          sector.extractionPad.y - 18,
+        )
       }
 
       // Ground march pings
@@ -586,6 +593,10 @@ export function BattleCanvas({
                   ctx.fillStyle = '#5fe7ff'
                   ctx.fillText('DISH [TERM]', s.x - 20, s.y - 16)
                 }
+              } else if (s.kind === 'medpad' && s.atkCd <= 0) {
+                ctx.font = 'bold 6px monospace'
+                ctx.fillStyle = '#5ee88d'
+                ctx.fillText('MED [TERM]', s.x - 18, s.y - 14)
               }
               return
             }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { LEAF_2D, type HotfCatalog, type PlanetThemeId, type RosterUnitEntry } from '../catalog'
 import type { CareerStats, SavedCheckpoint, SquadInviteParams } from '../persist'
 import { FOG_EXPLORED, FOG_VISIBLE } from '../sim/fogOfWar'
+import { resolveMissionQuests } from '../sim/quests'
 import { MAP_TILES_H, MAP_TILES_W, WORLD_H, WORLD_W, type GeneratedSector } from '../sim/sectorGen'
 import {
   getHeroProximityInfo,
@@ -211,6 +212,9 @@ export function HudOverlay({
   const refineryRef = useRef<HTMLDivElement | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [refineryOpen, setRefineryOpen] = useState(false)
+  const [questsExpanded, setQuestsExpanded] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true,
+  )
   const [hoverSlot, setHoverSlot] = useState<number | null>(null)
   const [hoverSpecialId, setHoverSpecialId] = useState<StratagemId | null>(null)
   const [heroFactionTab, setHeroFactionTab] = useState<HeroFactionId>(() => CHASSIS_BY_ID[chassis].faction)
@@ -286,6 +290,7 @@ export function HudOverlay({
   const seat0 = state.seats[0]!
   const prox = getHeroProximityInfo(state, sector)
   const specials = getSpecialStratagems(state, sector)
+  const quests = useMemo(() => resolveMissionQuests(state, sector), [state, sector])
   const rigOccupied = isPassiveSlotOccupied(state, 0)
   const affordableUpgrades = FIELD_UPGRADES.filter((u) => !state.upgrades[u.id] && state.salvage >= u.cost).length
   const purged = 3 - state.monolithsRemaining
@@ -410,6 +415,15 @@ export function HudOverlay({
     ctx.fillStyle = '#ffd24c'
     ctx.fillRect((sector.extractionPad.x >> 3) - 1, (sector.extractionPad.y >> 3) - 1, 3, 3)
 
+    // Pulsing gold waypoint box on radar for the current active Primary Objective POI!
+    if (quests.activePrimaryTarget) {
+      const qx = quests.activePrimaryTarget.x >> 3
+      const qy = quests.activePrimaryTarget.y >> 3
+      ctx.strokeStyle = pulseOn ? '#ffd24c' : 'rgba(255, 210, 76, 0.45)'
+      ctx.lineWidth = 1
+      ctx.strokeRect(qx - 3.5, qy - 3.5, 7, 7)
+    }
+
     for (const u of state.units) {
       const tx = (u.xFx >> 8) >> 3
       const ty = (u.yFx >> 8) >> 3
@@ -432,7 +446,7 @@ export function HudOverlay({
       ctx.lineWidth = 1
       ctx.strokeRect(cam.x / 8 - vw / 2 + 0.5, cam.y / 8 - vh / 2 + 0.5, vw, vh)
     }
-  }, [state, sector, cameraRef, canvasRef])
+  }, [state, sector, quests, cameraRef, canvasRef])
 
   const handleMinimapClick = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
@@ -890,8 +904,85 @@ export function HudOverlay({
         </div>
       </header>
 
-      {/* ---------------- Middle Layer: Alerts, Tutorial, Return & Squad Modals ---------------- */}
+      {/* ---------------- Middle Layer: Mission Orders, Alerts, Tutorial, Return & Squad Modals ---------------- */}
       <div className="hud-mid">
+        {/* Compact Helldivers Mission Orders Tracker: 1 Multi-Step Primary + Cluster of 3 Secondaries */}
+        {!ended && !activeTerminal && !resumePrompt && !squadModalOpen && (
+          <aside className={`quest-panel ${questsExpanded ? 'open' : 'compact'}`} aria-label="Mission Orders">
+            <button
+              type="button"
+              className="quest-head"
+              onClick={() => setQuestsExpanded((o) => !o)}
+              aria-expanded={questsExpanded}
+            >
+              <span className="quest-op-dot" />
+              <span className="quest-op-name">{quests.operationName}</span>
+              <span className="quest-sec-pill tnum">
+                SEC {quests.secondariesCompleted}/{quests.secondaries.length}
+              </span>
+            </button>
+
+            {questsExpanded ? (
+              <div className="quest-body">
+                <div className="quest-section-lbl">PRIMARY OBJECTIVE</div>
+                <div className="quest-list">
+                  {quests.primarySteps.map((st, idx) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      className={`quest-item primary ${st.done ? 'done' : st.current ? 'current' : 'queued'}`}
+                      onClick={() => {
+                        if (st.targetX !== undefined && st.targetY !== undefined) onPeekMinimap(st.targetX, st.targetY)
+                      }}
+                      title="Tap to locate POI on map"
+                    >
+                      <span className="quest-check tnum">{st.done ? 'OK' : `${idx + 1}`}</span>
+                      <span className="quest-label">{st.label}</span>
+                      {st.terminalTag && !st.done && <span className="quest-term-tag">{st.terminalTag}</span>}
+                      {st.progressText && <span className="quest-prog tnum">{st.progressText}</span>}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="quest-section-lbl sec">
+                  SECONDARY OBJECTIVES ({quests.secondariesCompleted}/{quests.secondaries.length})
+                </div>
+                <div className="quest-list">
+                  {quests.secondaries.map((sq) => (
+                    <button
+                      key={sq.id}
+                      type="button"
+                      className={`quest-item secondary ${sq.done ? 'done' : ''}`}
+                      onClick={() => {
+                        if (sq.targetX !== undefined && sq.targetY !== undefined) onPeekMinimap(sq.targetX, sq.targetY)
+                      }}
+                      title={`Tap to locate POI · Reward: ${sq.rewardTag}`}
+                    >
+                      <span className="quest-check">{sq.done ? 'OK' : '·'}</span>
+                      <span className="quest-label">{sq.title}</span>
+                      <span className="quest-reward tnum">{sq.done ? 'DONE' : sq.rewardTag}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              quests.primarySteps.find((s) => s.current) && (
+                <button
+                  type="button"
+                  className="quest-compact-cur"
+                  onClick={() => {
+                    const cur = quests.primarySteps.find((s) => s.current)
+                    if (cur?.targetX !== undefined && cur?.targetY !== undefined) onPeekMinimap(cur.targetX, cur.targetY)
+                  }}
+                >
+                  <span className="quest-label">{quests.primarySteps.find((s) => s.current)!.label}</span>
+                  <span className="quest-prog tnum">{quests.primarySteps.find((s) => s.current)!.progressText}</span>
+                </button>
+              )
+            )}
+          </aside>
+        )}
+
         {inviteBanner && (
           <button type="button" className="invite-toast" onClick={onClearInviteBanner} title="Dismiss">
             <HudIcon name="squad" size={12} />
@@ -1076,7 +1167,7 @@ export function HudOverlay({
                 <HudIcon name={state.phase === 'victory' ? 'extract' : 'skull'} size={30} />
               </div>
               <span className="debrief-kicker">
-                MISSION DEBRIEF / SECTOR #{state.seed}
+                {quests.operationName} / SECTOR #{state.seed}
                 {career.bestSecBySeed[String(state.seed)] !== undefined
                   ? ` · BEST ${formatSecClock(career.bestSecBySeed[String(state.seed)]!)}`
                   : ''}
@@ -1115,8 +1206,10 @@ export function HudOverlay({
                 </div>
                 <div className="dstat">
                   <HudIcon name="threat" size={14} />
-                  <span className="dstat-value tnum">T{state.threatLevel}</span>
-                  <span className="dstat-label">Final Threat</span>
+                  <span className="dstat-value tnum">
+                    {quests.secondariesCompleted}/{quests.secondaries.length}
+                  </span>
+                  <span className="dstat-label">Secondaries</span>
                 </div>
               </div>
               {debriefShareFeedback && <div className="squad-feedback">{debriefShareFeedback}</div>}

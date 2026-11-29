@@ -2603,6 +2603,223 @@ svg {
   box-shadow: 0 0 14px color-mix(in srgb, var(--card-accent, #ffd24c) 32%, transparent);
 }
 
+/* ---------------------------------------------------------------------
+   Helldivers Mission Orders Panel (1 Multi-Step Primary + 3 Secondaries)
+   --------------------------------------------------------------------- */
+.quest-panel {
+  pointer-events: auto;
+  position: absolute;
+  top: 36px;
+  left: 0;
+  width: 248px;
+  border-radius: 8px;
+  background: rgba(8, 11, 18, 0.78);
+  border: 1px solid rgba(255, 210, 76, 0.26);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  overflow: hidden;
+  z-index: 4;
+}
+
+.quest-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 0;
+  background: rgba(255, 210, 76, 0.08);
+  color: #ffe89e;
+  cursor: pointer;
+  text-align: left;
+}
+
+.quest-head:hover {
+  background: rgba(255, 210, 76, 0.14);
+}
+
+.quest-op-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: #ffd24c;
+  box-shadow: 0 0 6px rgba(255, 210, 76, 0.7);
+  flex-shrink: 0;
+}
+
+.quest-op-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.09em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quest-sec-pill {
+  font-family: var(--mono);
+  font-size: 8px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(95, 231, 255, 0.14);
+  border: 1px solid rgba(95, 231, 255, 0.3);
+  color: #8eeeff;
+  flex-shrink: 0;
+}
+
+.quest-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 7px 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.quest-section-lbl {
+  font-family: var(--mono);
+  font-size: 7.5px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #d4b054;
+}
+
+.quest-section-lbl.sec {
+  margin-top: 4px;
+  color: #6bcce0;
+}
+
+.quest-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.quest-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 5px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.03);
+  color: #cfd9f0;
+  text-align: left;
+  cursor: pointer;
+  transition: background 100ms ease, border-color 100ms ease;
+}
+
+.quest-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.quest-item.primary.current {
+  background: rgba(255, 210, 76, 0.11);
+  border-color: rgba(255, 210, 76, 0.42);
+  color: #fff;
+}
+
+.quest-item.primary.queued {
+  opacity: 0.62;
+}
+
+.quest-item.done {
+  opacity: 0.62;
+  color: #86d9a3;
+}
+
+.quest-item.done .quest-label {
+  text-decoration: line-through;
+}
+
+.quest-check {
+  width: 16px;
+  height: 15px;
+  border-radius: 3px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-family: var(--mono);
+  font-size: 8px;
+  font-weight: 900;
+  background: rgba(255, 255, 255, 0.07);
+  color: #b5c3e0;
+}
+
+.quest-item.current .quest-check {
+  background: #ffd24c;
+  color: #141004;
+}
+
+.quest-item.done .quest-check {
+  background: rgba(94, 232, 141, 0.25);
+  color: #7effad;
+}
+
+.quest-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quest-term-tag {
+  font-family: var(--mono);
+  font-size: 7px;
+  font-weight: 900;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(255, 184, 56, 0.16);
+  border: 1px solid rgba(255, 184, 56, 0.36);
+  color: #ffd97d;
+  flex-shrink: 0;
+}
+
+.quest-prog,
+.quest-reward {
+  font-family: var(--mono);
+  font-size: 8px;
+  font-weight: 800;
+  color: #9bb0d4;
+  flex-shrink: 0;
+}
+
+.quest-reward {
+  color: #6ce8b2;
+}
+
+.quest-compact-cur {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 8px 5px;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  background: transparent;
+  color: #eef5ff;
+  cursor: pointer;
+  text-align: left;
+}
+
+@media (max-width: 640px) {
+  .quest-panel {
+    top: 64px;
+    width: min(214px, calc(100% - 112px));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

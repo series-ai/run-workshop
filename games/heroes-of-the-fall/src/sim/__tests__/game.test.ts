@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { EnvObjectEntry, PlanetThemeId } from '../../catalog'
 import { formatSquadCode, parseSquadCode } from '../../persist'
 import { FOG_EXPLORED, FOG_UNEXPLORED, FOG_VISIBLE } from '../fogOfWar'
+import { getPrimaryOperationId, resolveMissionQuests } from '../quests'
 import { createHotfSyncplaySession, hydrateGameState, serializeGameState } from '../runtime'
 import { generateSectorMap, isSectorWalkable } from '../sectorGen'
 import {
@@ -441,5 +442,54 @@ describe('Heroes of the Fall — Zero-Mana Helldivers Stratagems, Harvesters, SE
     expect(st.extractionArmed).toBe(true)
     st = stepHeroesFall(st, [EMPTY_INPUT], sector)
     expect(st.extractTicksLeft).toBeLessThan(ticksBefore)
+  })
+
+  it('generates 1 multi-step Primary Operation + 3 Secondary Objectives tied to POI terminals across all 3 operation types', () => {
+    // 1. Seed 18 -> OP: CRYSTAL EXTRACTION (Patch Refinery -> Refine 300 -> Calibrate Extraction)
+    const sec18 = generateSectorMap('temperate', 18, MOCK_OBJECTS)
+    let st18 = createInitialGameState(sec18, 'marshal', 0)
+    expect(getPrimaryOperationId(18)).toBe('harvest-convoy')
+    let q18 = resolveMissionQuests(st18, sec18)
+    expect(q18.primarySteps.length).toBe(3)
+    expect(q18.secondaries.length).toBe(3)
+    expect(q18.primarySteps[0]!.terminalGame).toBe('wire-patch')
+    // Completing quota alone does NOT unlock extraction until Refinery Rotor Bus is patched!
+    st18 = { ...st18, totalHarvested: 300 }
+    st18 = stepHeroesFall(st18, [EMPTY_INPUT], sec18)
+    expect(st18.phase).toBe('active')
+    st18 = stepHeroesFall(st18, [{ ...EMPTY_INPUT, redeemAction: 'refinery-overclock' }], sec18)
+    expect(st18.phase).toBe('extracting')
+
+    // 2. Seed 17 -> OP: ORBITAL TRIANGULATION (Radar Scope -> SEAF Cipher -> Purge 2 Monoliths -> Extraction)
+    const sec17 = generateSectorMap('temperate', 17, MOCK_OBJECTS)
+    let st17 = createInitialGameState(sec17, 'marshal', 0)
+    expect(getPrimaryOperationId(17)).toBe('orbital-uplink')
+    const q17 = resolveMissionQuests(st17, sec17)
+    expect(q17.primarySteps.length).toBe(4)
+    expect(q17.secondaries.length).toBe(3)
+    expect(q17.primarySteps[0]!.terminalGame).toBe('radar-align')
+    expect(q17.primarySteps[1]!.terminalGame).toBe('arrow-code')
+    expect(q17.primarySteps[2]!.terminalGame).toBe('signal-diff')
+    expect(q17.primarySteps[3]!.terminalGame).toBe('freq-lock')
+
+    // Complete Med-Bay Secondary -> grants +1 Reinforce
+    const mp = st17.structures.find((s) => s.kind === 'medpad')!
+    const hi = st17.units.findIndex((u) => u.id === st17.seats[0]!.heroUnitId)
+    st17 = {
+      ...st17,
+      units: st17.units.map((u, idx) => (idx === hi ? { ...u, xFx: mp.x * 256, yFx: mp.y * 256, hp: 500, maxHp: 500 } : u)),
+    }
+    const reinfBefore = st17.reinforceCharges
+    st17 = stepHeroesFall(st17, [{ ...EMPTY_INPUT, redeemAction: 'activate-medpad' }], sec17)
+    expect(st17.medpadCalibrated).toBe(true)
+    expect(st17.reinforceCharges).toBe(reinfBefore + 1)
+
+    // 3. Seed 19 -> OP: SILENCE THE CHOIR (Monolith Purge)
+    const sec19 = generateSectorMap('volcanic', 19, MOCK_OBJECTS)
+    const st19 = createInitialGameState(sec19, 'marshal', 0)
+    expect(getPrimaryOperationId(19)).toBe('monolith-purge')
+    const q19 = resolveMissionQuests(st19, sec19)
+    expect(q19.primarySteps.length).toBe(2)
+    expect(q19.secondaries.length).toBe(3)
   })
 })
