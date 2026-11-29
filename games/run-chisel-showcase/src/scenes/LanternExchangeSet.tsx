@@ -110,7 +110,7 @@ function rearFacadeGeometry() {
     if (passage) {
       band(left, 0, 0.28, base, z, '#303640')
       band(left + width - 0.31, 0, 0.31, base, z, '#303640')
-      band(left + 0.28, base - 0.23, width - 0.59, 0.12, z + 0.01, '#b08169')
+      band(left + 0.28, base - 0.23, width - 0.59, 0.12, z + 0.028, '#b08169')
       const jamb = left + 0.28
       const opposite = right - 0.31
       band(jamb, 0, 0, base - 0.23, z, '#766880', z - 1.15)
@@ -118,7 +118,7 @@ function rearFacadeGeometry() {
       const ceiling = base - 0.23
       quad([jamb, ceiling, z], [jamb, ceiling, z - 1.7], [opposite, ceiling, z - 1.7],
         [opposite, ceiling, z], '#4e465a')
-      const strip = ceiling - 0.008
+      const strip = ceiling - 0.024
       quad([jamb + 0.16, strip, z - 0.19], [jamb + 0.16, strip, z - 1.55],
         [jamb + 0.24, strip, z - 1.55], [jamb + 0.24, strip, z - 0.19], '#bda293')
       band(left + 0.26, 0, 0.67, 3.71, z - 1.15, '#71657e', z - 4.9)
@@ -130,9 +130,9 @@ function rearFacadeGeometry() {
       band(left + 0.62, 0.12, 0.22, 2.30, innerGate, '#cfab81')
       band(left + 1.94, 0.12, 0.22, 2.30, innerGate, '#cfab81')
       band(left + 0.62, 2.42, 1.54, 0.25, innerGate, '#edc696')
-      band(left + 0.77, 0.44, 0.075, 1.91, innerGate + 0.015, '#ffe7b7')
-      band(left + 1.94, 0.44, 0.075, 1.91, innerGate + 0.015, '#ffe7b7')
-      band(left + 0.77, 2.48, 1.25, 0.085, innerGate + 0.015, '#ffe7b7')
+      band(left + 0.77, 0.44, 0.075, 1.91, innerGate + 0.038, '#ffe7b7')
+      band(left + 1.94, 0.44, 0.075, 1.91, innerGate + 0.038, '#ffe7b7')
+      band(left + 0.77, 2.48, 1.25, 0.085, innerGate + 0.038, '#ffe7b7')
       band(left + 0.88, 0.14, 1.02, 1.13, z - 7.1, '#243948')
       band(left + 1.52, 1.27, 0.42, 1.69, z - 7.1, '#617283')
     }
@@ -141,15 +141,15 @@ function rearFacadeGeometry() {
     band(penthouse, height, penthouseWidth, crown, z - 0.44, '#425961')
     band(penthouse + penthouseWidth, height, 0, crown, z - 0.44, '#2c4149', rear)
     band(penthouse - 0.07, height + crown - 0.09, penthouseWidth + 0.14, 0.12, z - 0.40, '#49606a')
-    band(left + 0.04, 0, 0.32, height - 0.28, z + 0.008, '#263238')
+    band(left + 0.04, 0, 0.32, height - 0.28, z + 0.024, '#263238')
     for (let row = 0; row < 5; row++) {
       const y = height - 0.84 - row * 0.82
       if (y < base + 0.25) continue
-      band(left + 0.48, y, width - 0.64, 0.18, z + 0.01, '#20282d')
+      band(left + 0.48, y, width - 0.64, 0.18, z + 0.028, '#20282d')
       for (let bay = 0; bay < 3; bay++) {
         if ((row + bay) % 4 === 1) continue
         const pitch = (width - 0.64) / 3
-        band(left + 0.54 + bay * pitch, y + 0.035, pitch - 0.12, 0.10, z + 0.02,
+        band(left + 0.54 + bay * pitch, y + 0.035, pitch - 0.12, 0.10, z + 0.056,
           (row + bay) % 3 === 0 ? '#826c56' : '#506f70')
       }
     }
@@ -178,9 +178,9 @@ function pavementLightGeometry() {
     for (let facet = 0; facet < 8; facet++) {
       const start = facet * Math.PI / 4
       const end = start + Math.PI / 4
-      positions.push(x, 0.13, z)
-      positions.push(x + width * Math.cos(end), 0.13, z + length * Math.sin(end))
-      positions.push(x + width * Math.cos(start), 0.13, z + length * Math.sin(start))
+      positions.push(x, 0.138, z)
+      positions.push(x + width * Math.cos(end), 0.138, z + length * Math.sin(end))
+      positions.push(x + width * Math.cos(start), 0.138, z + length * Math.sin(start))
       colors.push(r, g, b, opacity, r, g, b, 0, r, g, b, 0)
     }
   }
@@ -226,7 +226,7 @@ export function LanternExchangeSet() {
         <meshBasicMaterial vertexColors />
       </mesh>
       <mesh geometry={reflectedLight}>
-        <meshBasicMaterial vertexColors transparent depthWrite={false} toneMapped={false} />
+        <meshBasicMaterial vertexColors transparent depthWrite={false} toneMapped={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
       </mesh>
       <mesh geometry={canopy}>
         <meshStandardMaterial vertexColors side={DoubleSide} roughness={1} />
@@ -242,9 +242,9 @@ export function LanternExchangeSet() {
           <boxGeometry args={[2.56, 0.79, 0.12]} />
           <meshStandardMaterial color="#394245" roughness={0.72} />
         </mesh>
-        <mesh position={[0, 0, 0.062]}>
+        <mesh position={[0, 0, 0.072]}>
           <planeGeometry args={[2.49, 0.73]} />
-          <meshBasicMaterial map={sign} color="#bfb4a0" toneMapped={false} />
+          <meshBasicMaterial map={sign} color="#bfb4a0" toneMapped={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
         </mesh>
         {[-0.91, 0.91].map((x) => (
           <mesh key={x} position={[x, -0.58, -0.17]}>

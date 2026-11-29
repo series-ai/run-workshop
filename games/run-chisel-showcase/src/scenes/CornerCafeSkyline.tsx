@@ -34,7 +34,7 @@ function skylineGeometry() {
     }
     for (let floor = height - 1.13; floor > 1.8; floor -= 1.48) {
       for (const offset of [-0.29, 0, 0.29]) {
-        box(x + width * offset, floor, z + 1.26, 0.56, 0.74, 0, trim)
+        box(x + width * offset, floor, z + 1.29, 0.56, 0.74, 0, trim)
       }
     }
   }
