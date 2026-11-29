@@ -117,6 +117,35 @@ body,
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(420px, 1fr);
   }
+
+  .split-lab.review-split {
+    height: auto;
+    grid-template-rows: minmax(460px, auto) auto;
+  }
+
+  .split-lab.review-split .review-main {
+    order: -1;
+    height: auto;
+  }
+
+  .split-lab.review-split .review-main .viewport-wrap {
+    height: 300px;
+    min-height: 260px;
+  }
+
+  .review-toolbar {
+    padding: 6px 10px;
+    gap: 4px;
+  }
+
+  .review-dock {
+    padding: 7px 10px;
+    gap: 6px;
+  }
+
+  .review-shortcuts-hint {
+    display: none;
+  }
 }
 
 .sidebar {
@@ -541,6 +570,26 @@ input[type='range'] {
   min-width: 0;
 }
 
+.review-export-wrap {
+  position: relative;
+}
+
+.review-export-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 30;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 150px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
 .review-export-status {
   display: flex;
   align-items: center;
@@ -565,6 +614,31 @@ input[type='range'] {
 .review-main .viewport-wrap {
   min-height: 280px;
   min-width: 0;
+}
+
+.viewport-loading-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: rgba(11, 15, 23, 0.35);
+}
+
+.viewport-loading-pill {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(14, 20, 31, 0.92);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pill-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .review-dock {

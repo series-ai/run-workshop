@@ -184,11 +184,13 @@ def headwear_apoc_gas_mask():
 
 
 def headwear_apoc_hazmat_hood():
-    """Sealed biohazard hood with panoramic tinted faceplate proud of projecting noses and collar ring."""
+    """Sealed biohazard hood with reflective panoramic tinted faceplate proud of projecting noses and collar ring."""
     part = vk.VoxelPart('headwear_apoc_hazmat_hood', covers=('hair',))
     suit = vox('accent', 0.05)
     suit_dark = vox('accent', -0.22)
-    visor = vox('visor', 0.25, mottle=False)
+    visor = vox('visor', 0.12, mottle=False)
+    visor_glint = vox('trim', 0.45, mottle=False)
+    visor_lo = vox('visor', -0.40, mottle=False)
     seal = vox('secondary', -0.25)
     y0, y1 = core.HAT_NOSE_Y - 2, core.HAT_CROWN_Y + 3
     grid = core.hat_seg(part, core.HAT_SHELL_X, (y0, y1), (-4, core.HAT_VISOR_Z + 1))
@@ -197,9 +199,14 @@ def headwear_apoc_hazmat_hood():
     grid.fill(-3, core.HAT_CROWN_Y + 3, -3, 2, core.HAT_CROWN_Y + 3, 4, suit_dark)
     # Collar gasket
     grid.fill(-4, y0, -4, 3, y0, 6, seal)
-    # Sealed gasket backing at z=6 + panoramic visor pane proud at HAT_VISOR_Z (z=7) so no nose pokes through
+    # Sealed gasket backing at z=6 + panoramic reflective glass visor pane proud at HAT_VISOR_Z (z=7)
     grid.fill(-4, core.HAT_NOSE_Y - 1, 6, 3, core.HAT_BROW_Y + 1, 6, seal)
     grid.fill(-3, core.HAT_NOSE_Y, core.HAT_VISOR_Z, 2, core.HAT_BROW_Y, core.HAT_VISOR_Z, visor)
+    # High-contrast diagonal specular glare streak + shaded lower glass band so visor reads as curved glass at 256px
+    grid.fill(-3, core.HAT_NOSE_Y, core.HAT_VISOR_Z, 2, core.HAT_NOSE_Y, core.HAT_VISOR_Z, visor_lo)
+    grid.fill(-3, core.HAT_BROW_Y, core.HAT_VISOR_Z, -1, core.HAT_BROW_Y, core.HAT_VISOR_Z, visor_glint)
+    grid.fill(-3, core.HAT_BROW_Y - 1, core.HAT_VISOR_Z, -2, core.HAT_BROW_Y - 1, core.HAT_VISOR_Z, visor_glint)
+    grid.set(1, core.HAT_BROW_Y, core.HAT_VISOR_Z, visor_glint)
     grid.fill(-3, core.HAT_BROW_Y + 1, core.HAT_VISOR_Z, 2, core.HAT_BROW_Y + 1, core.HAT_VISOR_Z, seal)
     grid.fill(-3, core.HAT_NOSE_Y - 1, core.HAT_VISOR_Z, 2, core.HAT_NOSE_Y - 1, core.HAT_VISOR_Z, seal)
     grid.fill(-4, core.HAT_NOSE_Y, core.HAT_VISOR_Z, -4, core.HAT_BROW_Y, core.HAT_VISOR_Z, seal)
@@ -394,13 +401,15 @@ def torso_apoc_medic_jacket():
     cross = vox('detail', 0.15, mottle=False)
     strap = vox('leather', -0.3)
     torso = core.shirt_torso(part, coat, hem=coat_dark, grid_y=(BELT_Y, SHOULDER_Y), z=TORSO_OUTER_Z)
-    # White medical chest panel with red cross
-    torso.fill(-1, SHOULDER_Y - 4, OUTER_FRONT, 1, SHOULDER_Y - 2, OUTER_FRONT, patch)
-    torso.set(0, SHOULDER_Y - 3, OUTER_FRONT, cross)
+    # White medical chest panel with a full 3x3 crimson '+' trauma cross
+    torso.fill(-2, SHOULDER_Y - 4, OUTER_FRONT, 2, SHOULDER_Y - 2, OUTER_FRONT, patch)
+    torso.fill(-1, SHOULDER_Y - 3, OUTER_FRONT, 1, SHOULDER_Y - 3, OUTER_FRONT, cross)
+    torso.fill(0, SHOULDER_Y - 4, OUTER_FRONT, 0, SHOULDER_Y - 2, OUTER_FRONT, cross)
     torso.fill(-3, BELT_Y, OUTER_FRONT, -2, BELT_Y + 1, OUTER_FRONT, strap)
     torso.fill(2, BELT_Y, OUTER_FRONT, 3, BELT_Y + 1, OUTER_FRONT, strap)
-    torso.fill(-2, SHOULDER_Y - 3, OUTER_BACK, 2, SHOULDER_Y - 1, OUTER_BACK, patch)
-    torso.set(0, SHOULDER_Y - 2, OUTER_BACK, cross)
+    torso.fill(-2, SHOULDER_Y - 4, OUTER_BACK, 2, SHOULDER_Y - 2, OUTER_BACK, patch)
+    torso.fill(-1, SHOULDER_Y - 3, OUTER_BACK, 1, SHOULDER_Y - 3, OUTER_BACK, cross)
+    torso.fill(0, SHOULDER_Y - 4, OUTER_BACK, 0, SHOULDER_Y - 2, OUTER_BACK, cross)
     core.low_collar(part, patch)
 
     def medic_arm(arm):
@@ -681,6 +690,32 @@ def legs_apoc_tattered_jeans():
     return part
 
 
+def legs_apoc_infected_trousers():
+    """Grimy torn infected trousers with dark, mud-caked uneven footwear so feet never distract from the face."""
+    part = vk.VoxelPart('legs_apoc_infected_trousers', covers=core.LEGS_COVERS)
+    cloth = vox('secondary', -0.05)
+    grime = vox('leather', -0.35)
+    skin = vox('skin', -0.18)
+    core.trouser_hips(part, cloth, belt=vox('leather', -0.45), buckle=vox('metal', -0.2, mottle=False))
+    tx0, tx1 = THIGH_X
+    cx0, cx1 = TROUSER_CALF_X
+
+    def thigh_l(g):
+        g.fill(tx0 + 1, KNEE_Y, THIGH_FRONT, tx1, KNEE_Y + 1, THIGH_FRONT, skin)
+
+    def thigh_r(g):
+        g.fill(tx0, KNEE_Y, THIGH_FRONT, tx1 - 1, KNEE_Y + 1, THIGH_FRONT, grime)
+
+    def calf(g):
+        g.fill(cx0, CUFF_Y, CALF_BACK, cx1, CUFF_Y + 1, CALF_FRONT, grime)
+
+    heist.trouser_legs(part, cloth, thigh_detail=thigh_l, thigh_detail_right=thigh_r, calf_detail=calf)
+    core.shoes(part, core.Shoe(
+        upper=vox('leather', -0.42), sole=vox('hair', -0.35), toe=vox('leather', -0.62),
+    ), wide=True)
+    return part
+
+
 # --------------------------------------------------------------------------
 # Back attachments (5 cm lattice)
 # --------------------------------------------------------------------------
@@ -793,14 +828,19 @@ def held_apoc_assault_rifle():
 
 
 def held_apoc_hunting_rifle():
-    part, g = static_part('held_apoc_hunting_rifle', (-1, 0, -4, 6, -10, 20), HELD_VOX)
-    wood, steel, dark = vox('leather', -0.08), vox('metal', -0.1), vox('secondary', -0.35)
+    part, g = static_part('held_apoc_hunting_rifle', (-1, 0, -4, 7, -10, 24), HELD_VOX)
+    wood, steel, dark = vox('leather', -0.1), vox('metal', 0.08), vox('secondary', -0.35)
+    optic = vox('visor', 0.3, mottle=False, emissive=True)
     g.fill(-1, -4, -1, 0, 1, 0, wood)                # Grip
     g.fill(-1, 0, -10, 0, 3, -1, wood)               # Rifle stock
-    g.fill(-1, 1, 0, 0, 3, 10, wood)                 # Forend
-    g.fill(-1, 3, 0, 0, 4, 20, steel)                # Long barrel
-    g.fill(-1, 5, 1, 0, 6, 7, dark)                  # Scope tube
-    g.fill(-1, 5, 7, 0, 6, 7, vox('visor', 0.2, mottle=False))
+    g.fill(-1, 1, 0, 0, 3, 11, wood)                 # Forend
+    g.fill(-1, 3, 0, 0, 4, 24, steel)                # Extended long sniper barrel
+    g.fill(-1, 2, 22, 0, 4, 24, dark)                # Muzzle brake
+    g.fill(-1, 1, 12, 0, 2, 16, dark)                # Folded front bipod
+    g.fill(-1, 5, 2, 0, 5, 3, steel)                 # Scope mount rings
+    g.fill(-1, 5, 7, 0, 5, 8, steel)
+    g.fill(-1, 6, 0, 0, 7, 10, dark)                 # Elevated sniper scope tube
+    g.fill(-1, 6, 10, 0, 7, 10, optic)               # Front optic lens
     return part
 
 
@@ -840,12 +880,12 @@ def held_apoc_fire_axe():
 
 
 def held_apoc_spiked_bat():
-    part, g = static_part('held_apoc_spiked_bat', (-1, 0, -5, 18, -3, 3), HELD_VOX)
-    wood, tape, nail = vox('leather', 0.15), vox('secondary', -0.35), vox('metal', 0.4, mottle=False)
+    part, g = static_part('held_apoc_spiked_bat', (-1, 0, -5, 21, -3, 3), HELD_VOX)
+    wood, tape, nail = vox('leather', 0.15), vox('secondary', -0.35), vox('metal', 0.45, mottle=False)
     g.fill(-1, -5, -1, 0, 5, 0, tape)                # Taped handle
-    g.fill(-1, 6, -1, 0, 18, 1, wood)                # Thick barrel
+    g.fill(-1, 6, -1, 0, 21, 1, wood)                # Extended heavy barrel clears shield silhouette
     g.fill(-1, 11, -1, 0, 12, 1, vox('metal', -0.1)) # Steel collar band
-    for y in (13, 16):
+    for y in (14, 17, 20):
         g.fill(-1, y, -3, 0, y, 3, nail)             # Driven spikes
     return part
 
@@ -922,13 +962,17 @@ def held_apoc_flashlight():
 
 
 def held_apoc_medkit():
-    part, g = static_part('held_apoc_medkit', (-1, 0, -8, 1, -5, 5), HELD_VOX)
-    shell, cross, dark = vox('trim', 0.35), vox('detail', 0.15, mottle=False), vox('secondary', -0.3)
-    g.fill(-1, -1, -2, 0, 1, 2, dark)                # Top carry handle at grip
+    part, g = static_part('held_apoc_medkit', (-3, 0, -9, 1, -5, 5), HELD_VOX)
+    shell, cross, dark, latch = vox('trim', 0.35), vox('detail', 0.15, mottle=False), vox('secondary', -0.3), vox('metal', 0.25, mottle=False)
+    g.fill(-1, -1, -2, 0, 1, 2, dark)                # Top carry handle stays in [-1..0] for clean grip
     g.clear(-1, -1, -1, 0, 0, 1)
-    g.fill(-1, -8, -5, 0, -2, 5, shell)              # Trauma case body
-    g.fill(-1, -6, -1, 0, -4, 1, cross)              # Red cross badge
-    g.fill(-1, -5, -2, 0, -5, 2, cross)
+    g.fill(-3, -9, -5, 0, -2, 5, shell)              # Volumetric 4-voxel-thick trauma case body on palm side
+    g.fill(-3, -2, -5, 0, -2, 5, dark)               # Top lid seam
+    for z in (-3, 3):
+        g.fill(-3, -3, z, 0, -2, z, latch)           # Steel latches
+    for face_x in (-3, 0):                           # Bold red cross on both broad faces
+        g.fill(face_x, -7, -1, face_x, -4, 1, cross)
+        g.fill(face_x, -6, -2, face_x, -5, 2, cross)
     return part
 
 
@@ -944,13 +988,22 @@ def held_apoc_molotov():
 
 
 def held_apoc_jerrycan():
-    part, g = static_part('held_apoc_jerrycan', (-1, 0, -10, 1, -5, 5), HELD_VOX)
-    red, dark, cap = vox('detail', 0.0), vox('detail', -0.3), vox('metal', 0.3, mottle=False)
-    g.fill(-1, -1, -3, 0, 1, 2, red)                 # Top handle bar
+    part, g = static_part('held_apoc_jerrycan', (-3, 0, -11, 1, -5, 5), HELD_VOX)
+    red, stamp, cap, seam = (
+        vox('detail', 0.08),
+        vox('secondary', -0.35, mottle=False),
+        vox('metal', 0.38, mottle=False),
+        vox('detail', -0.25),
+    )
+    g.fill(-1, -1, -3, 0, 1, 2, red)                 # Top handle bar stays in [-1..0] for clean grip
     g.clear(-1, -1, -2, 0, 0, 1)
-    g.fill(-1, -10, -5, 0, -2, 5, red)               # Steel fuel can
-    g.fill(-1, -8, -3, 0, -4, 3, dark)               # Stamped X recess
-    g.fill(-1, -1, 3, 0, 1, 4, cap)                  # Pour spout
+    g.fill(-3, -11, -5, 0, -2, 5, red)               # Volumetric 4-voxel-thick steel fuel can on palm side
+    g.fill(-3, -2, -5, 0, -2, 5, seam)               # Top welded shoulder seam
+    for face_x in (-3, 0):                           # Bold high-contrast 7-voxel stamped X on both broad faces
+        for step in range(7):
+            g.set(face_x, -10 + step, -3 + step, stamp)
+            g.set(face_x, -10 + step, 3 - step, stamp)
+    g.fill(-1, -1, 3, 0, 1, 4, cap)                  # Bright metallic pour spout
     return part
 
 
@@ -981,16 +1034,21 @@ def prop_apoc_barricade():
 
 
 def prop_apoc_burn_barrel():
-    """Dented steel burn drum with warm glowing embers and scorched rim."""
-    part, g = static_part('prop_apoc_burn_barrel', (-6, 6, 0, 19, -6, 6), PROP_VOX, center_x=True)
+    """Dented steel burn drum with recessed glowing ember clusters inside a dark scorched rim."""
+    part, g = static_part('prop_apoc_burn_barrel', (-6, 6, 0, 18, -6, 6), PROP_VOX, center_x=True)
     rust, dark, ember, glow = vox('primary', -0.15), vox('secondary', -0.35), vox('detail', 0.15), vox('accent', 0.45, mottle=False, emissive=True)
     g.fill(-5, 0, -5, 5, 16, 5, rust)
     for y in (0, 6, 12, 16):
         g.fill(-6, y, -5, 6, y, 5, dark)
         g.fill(-5, y, -6, 5, y, 6, dark)
-    g.clear(-3, 13, -3, 3, 16, 3)
-    g.fill(-3, 14, -3, 3, 16, 3, ember)
-    g.fill(-2, 16, -2, 2, 19, 2, glow)
+    # Hollow recessed fire pit inside the dark top steel rim
+    g.clear(-4, 13, -4, 4, 16, 4)
+    g.fill(-3, 13, -3, 3, 14, 3, dark)               # Charred wood bed
+    g.fill(-3, 14, -2, 3, 15, 2, ember)              # Red glowing coals
+    # Two unequal low ember/flame tongues recessed inside the dark rim (no floating yellow cube)
+    g.fill(-2, 15, -2, 0, 17, 0, glow)
+    g.fill(1, 15, 0, 2, 16, 2, glow)
+    g.set(-1, 18, -1, glow)
     return part
 
 
@@ -1062,6 +1120,7 @@ PARTS = (
     (legs_apoc_raider_greaves, 'legs', 'Scrap Raider Greaves', False, True),
     (legs_apoc_tactical_pants, 'legs', 'Tactical Knee-Pad Pants', False, True),
     (legs_apoc_tattered_jeans, 'legs', 'Tattered Jeans & Sneakers', False, True),
+    (legs_apoc_infected_trousers, 'legs', 'Grimy Infected Trousers', False, True),
     (back_apoc_survival_pack, 'back', 'Survival Rucksack', False, False),
     (back_apoc_oxygen_tank, 'back', 'Twin Oxygen Cylinders', False, False),
     (back_apoc_radio_pack, 'back', 'Evacuation Radio Pack', False, False),
@@ -1105,7 +1164,7 @@ def make_preset(pid, label, clip, body, head, hair, torso, legs, headwear, back,
 
 PRESETS = [
     make_preset(
-        'apoc_scavenger', 'Urban Scavenger', 'Ranged_2H_Aiming',
+        'apoc_scavenger', 'Urban Scavenger', 'Idle_Loop',
         'body_athletic', 'head_apoc_survivor_bandaged', 'hair_cropped_fade',
         'torso_apoc_scavenger_coat', 'legs_apoc_cargo_boots', 'headwear_apoc_scavenger_hood', 'back_apoc_survival_pack',
         'held_apoc_pump_shotgun', None,
@@ -1132,7 +1191,7 @@ PRESETS = [
          'visor': '#56c6df', 'detail': '#b83c30'},
     ),
     make_preset(
-        'apoc_raider_bruiser', 'Wasteland Raider', 'Idle_Shield_Loop',
+        'apoc_raider_bruiser', 'Wasteland Raider', 'Walk_Loop',
         'body_heavy', 'head_apoc_raider_goggles', 'hair_buzz_crew',
         'torso_apoc_raider_armor', 'legs_apoc_raider_greaves', 'headwear_apoc_raider_helm', 'back_apoc_scrap_quiver',
         'held_apoc_spiked_bat', 'held_apoc_scrap_shield',
@@ -1142,7 +1201,7 @@ PRESETS = [
         proportions={'height': 1.03, 'torsoBulk': 1.12, 'shoulderWidth': 1.52, 'limbThickness': 1.12},
     ),
     make_preset(
-        'apoc_raider_gunner', 'Scrap Gunner', 'Ranged_2H_Aiming',
+        'apoc_raider_gunner', 'Scrap Gunner', 'Walk_Loop',
         'body_slim', 'head_apoc_raider_goggles', 'hair_short_quiff',
         'torso_apoc_raider_armor', 'legs_apoc_tattered_jeans', None, 'back_apoc_scrap_quiver',
         'held_apoc_submachine_gun', None,
@@ -1161,7 +1220,7 @@ PRESETS = [
          'visor': '#52b8d6', 'detail': '#b43c32'},
     ),
     make_preset(
-        'apoc_militia_sniper', 'Outpost Sniper', 'Ranged_2H_Aiming',
+        'apoc_militia_sniper', 'Outpost Sniper', 'Idle_Loop',
         'body_slim', 'head_apoc_survivor_bandaged', 'hair_cropped_fade',
         'torso_apoc_militia_poncho', 'legs_apoc_cargo_boots', 'headwear_apoc_boonie_hat', 'back_apoc_radio_pack',
         'held_apoc_hunting_rifle', None,
@@ -1210,16 +1269,16 @@ PRESETS = [
     make_preset(
         'apoc_shambler', 'Infected Shambler', 'Zombie_Idle_Loop',
         'body_athletic', 'head_apoc_infected_shambler', 'hair_cropped_fade',
-        'torso_apoc_infected_rags', 'legs_apoc_tattered_jeans', None, None,
+        'torso_apoc_infected_rags', 'legs_apoc_infected_trousers', None, None,
         None, None,
         {'skin': '#869a72', 'hair': '#444236', 'primary': '#6e6c54', 'secondary': '#4c5448',
          'accent': '#a89c52', 'metal': '#7c8482', 'trim': '#bdb89e', 'leather': '#544638',
          'visor': '#6b7d64', 'detail': '#7e3a32'},
     ),
     make_preset(
-        'apoc_runner', 'Feral Runner', 'Push_Loop',
+        'apoc_runner', 'Feral Runner', 'Walk_Loop',
         'body_slim', 'head_apoc_infected_feral', 'hair_short_quiff',
-        'torso_apoc_infected_rags', 'legs_apoc_tattered_jeans', None, None,
+        'torso_apoc_infected_rags', 'legs_apoc_infected_trousers', None, None,
         None, None,
         {'skin': '#a4aa82', 'hair': '#3c463e', 'primary': '#9c6242', 'secondary': '#4e4b43',
          'accent': '#e4b84a', 'metal': '#828a88', 'trim': '#c8c2aa', 'leather': '#584434',

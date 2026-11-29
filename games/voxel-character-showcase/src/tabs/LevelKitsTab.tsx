@@ -236,7 +236,6 @@ function KitCamera({ subject, view, viewpoint }: {
   const [x, z] = subject || !view ? [0, 0] : view.center
   const targetY = subject ? subject.bounds.size[1] / 2 : 0
   const extent = subject ? Math.max(...subject.bounds.size) : Math.max(...(view?.size ?? [12]))
-  const zoom = Math.min(width / (extent * 1.39), height / (extent * 1.09))
   const far = subject ? 100 : (view?.far ?? 100)
 
   if (viewpoint && !subject) {
@@ -250,9 +249,35 @@ function KitCamera({ subject, view, viewpoint }: {
   }
 
   const distance = subject ? 1 : Math.max(1, extent / 16)
+  const offsetX = 7 * distance
+  const offsetY = subject?.motion ? 4 : 7 * distance
+  const offsetZ = 12 * distance
+
+  let zoom: number
+  if (subject) {
+    // Exact 8-corner AABB projection onto camera right/up axes so tall towers & long buses fit with clean margin.
+    const dLen = Math.hypot(offsetX, offsetY, offsetZ)
+    const fx = -offsetX / dLen
+    const fy = -offsetY / dLen
+    const fz = -offsetZ / dLen
+    const rLen = Math.hypot(fz, fx) || 1
+    const rx = -fz / rLen
+    const rz = fx / rLen
+    const ux = -rz * fy
+    const uy = rz * fx - rx * fz
+    const uz = rx * fy
+    const [sx, sy, sz] = subject.bounds.size
+    const projW = Math.max(0.25, Math.abs(rx) * sx + Math.abs(rz) * sz)
+    const projH = Math.max(0.25, Math.abs(ux) * sx + Math.abs(uy) * sy + Math.abs(uz) * sz)
+    const margin = 1.24
+    zoom = Math.min(width / (projW * margin), height / (projH * margin))
+  } else {
+    zoom = Math.min(width / (extent * 1.39), height / (extent * 1.09))
+  }
+
   return (
     <>
-      <OrthographicCamera makeDefault position={[x + 7 * distance, (subject?.motion ? 4 : 7 * distance) + targetY, z + 12 * distance]} zoom={zoom} near={0.1} far={far} />
+      <OrthographicCamera makeDefault position={[x + offsetX, offsetY + targetY, z + offsetZ]} zoom={zoom} near={0.1} far={far} />
       <OrbitControls makeDefault target={[x, targetY, z]} minZoom={zoom * 0.65} maxZoom={zoom * 5} enableDamping />
     </>
   )

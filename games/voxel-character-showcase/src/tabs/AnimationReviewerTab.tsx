@@ -119,31 +119,35 @@ function FramedReviewStage({
 function WallGridStage({
   rigId,
   pageKey,
+  wallBaseKey,
   specs,
-  baseSelection,
+  resolveClipSelection,
   index,
-  autoProp,
   yaw,
   playbackRate,
   paused,
   showSkeleton,
   selectedClip,
   reviews,
+  readyWallKeys,
+  onTileReady,
   onSelectClip,
   onQuickVerdict,
 }: {
   rigId: RigId
   pageKey: string
+  wallBaseKey: string
   specs: readonly ClipReviewSpec[]
-  baseSelection: PolyAvatarSelection
+  resolveClipSelection: (spec: ClipReviewSpec) => PolyAvatarSelection
   index: PolyPartIndex
-  autoProp: boolean
   yaw: number
   playbackRate: number
   paused: boolean
   showSkeleton: boolean
   selectedClip: string
   reviews: Readonly<Record<string, ClipReviewEntry>>
+  readyWallKeys: ReadonlySet<string>
+  onTileReady: (tileKey: string) => void
   onSelectClip: (clipName: string) => void
   onQuickVerdict: (clipName: string, status: ReviewStatus) => void
 }) {
@@ -184,18 +188,7 @@ function WallGridStage({
         const isSelected = spec.name === selectedClip
         const review = reviews[clipReviewKey(spec.rigId, spec.name)]
         const status: ReviewStatus = review?.status ?? 'todo'
-        const tileSelection: PolyAvatarSelection = {
-          ...baseSelection,
-          clip: spec.name,
-          ...(autoProp && rigId === 'ual1'
-            ? {
-                heldRight:
-                  spec.suggestedHeldRight !== undefined ? spec.suggestedHeldRight : baseSelection.heldRight,
-                heldLeft:
-                  spec.suggestedHeldLeft !== undefined ? spec.suggestedHeldLeft : baseSelection.heldLeft,
-              }
-            : {}),
-        }
+        const tileSelection = resolveClipSelection(spec)
 
         const badgeColor =
           status === 'pass'
@@ -205,6 +198,9 @@ function WallGridStage({
               : spec.auditNote
                 ? '#fbbf24'
                 : '#93a4bc'
+
+        const tileReadyKey = `${wallBaseKey}:${spec.name}:${tileSelection.heldRight ?? ''}:${tileSelection.heldLeft ?? ''}`
+        const tileReady = readyWallKeys.has(tileReadyKey)
 
         return (
           <group key={spec.name} position={[x, y, z]}>
@@ -231,6 +227,7 @@ function WallGridStage({
                 playbackRate={playbackRate}
                 paused={paused}
                 showSkeleton={showSkeleton}
+                onStats={() => onTileReady(tileReadyKey)}
               />
             </group>
             <Html position={[0, -0.22, 0]} center>
@@ -245,14 +242,16 @@ function WallGridStage({
                 </button>
                 <button
                   className={`wall-mark ${status === 'pass' ? 'active-pass' : ''}`}
-                  title="Mark Pass"
+                  disabled={!tileReady}
+                  title={tileReady ? 'Mark Pass' : 'Wait for clip preview to load'}
                   onClick={() => onQuickVerdict(spec.name, status === 'pass' ? 'todo' : 'pass')}
                 >
                   ✓
                 </button>
                 <button
                   className={`wall-mark ${status === 'issue' ? 'active-issue' : ''}`}
-                  title="Mark Issue"
+                  disabled={!tileReady}
+                  title={tileReady ? 'Mark Issue' : 'Wait for clip preview to load'}
                   onClick={() => onQuickVerdict(spec.name, status === 'issue' ? 'todo' : 'issue')}
                 >
                   ✕
@@ -357,26 +356,30 @@ export function AnimationReviewerTab({ catalogs, index }: { catalogs: PackCatalo
     }
   }, [activePreset, index, rigId, physique])
 
-  const effectiveSelection = useMemo<PolyAvatarSelection>(() => {
-    if (rigId !== 'ual1') {
-      return { ...baseSelection, clip: activeClipSpec.name }
-    }
-    const resolveAutoRight =
-      autoProp && activeClipSpec.suggestedHeldRight !== undefined
-        ? activeClipSpec.suggestedHeldRight
-        : baseSelection.heldRight
-    const resolveAutoLeft =
-      autoProp && activeClipSpec.suggestedHeldLeft !== undefined
-        ? activeClipSpec.suggestedHeldLeft
-        : baseSelection.heldLeft
+  const resolveClipSelection = useCallback(
+    (spec: ClipReviewSpec): PolyAvatarSelection => {
+      if (rigId !== 'ual1') {
+        return { ...baseSelection, clip: spec.name }
+      }
+      const resolveAutoRight =
+        autoProp && spec.suggestedHeldRight !== undefined ? spec.suggestedHeldRight : baseSelection.heldRight
+      const resolveAutoLeft =
+        autoProp && spec.suggestedHeldLeft !== undefined ? spec.suggestedHeldLeft : baseSelection.heldLeft
 
-    return {
-      ...baseSelection,
-      clip: activeClipSpec.name,
-      heldRight: heldRightOverride === 'auto' ? resolveAutoRight : heldRightOverride,
-      heldLeft: heldLeftOverride === 'auto' ? resolveAutoLeft : heldLeftOverride,
-    }
-  }, [baseSelection, rigId, activeClipSpec, autoProp, heldRightOverride, heldLeftOverride])
+      return {
+        ...baseSelection,
+        clip: spec.name,
+        heldRight: heldRightOverride === 'auto' ? resolveAutoRight : heldRightOverride,
+        heldLeft: heldLeftOverride === 'auto' ? resolveAutoLeft : heldLeftOverride,
+      }
+    },
+    [baseSelection, rigId, autoProp, heldRightOverride, heldLeftOverride],
+  )
+
+  const effectiveSelection = useMemo<PolyAvatarSelection>(
+    () => resolveClipSelection(activeClipSpec),
+    [resolveClipSelection, activeClipSpec],
+  )
 
   const heldRightItems = useMemo(() => [...index.heldById.values()].filter((h) => h.hand === 'hand_r'), [index])
   const heldLeftItems = useMemo(() => [...index.heldById.values()].filter((h) => h.hand === 'hand_l'), [index])
@@ -527,12 +530,71 @@ export function AnimationReviewerTab({ catalogs, index }: { catalogs: PackCatalo
     [progress.duration, progress.phase, activeClipSpec, loopAll, seekPhase],
   )
 
-  // Reset progress duration when active clip changes
+  const wallBaseKey = [
+    rigId,
+    presetId,
+    physique,
+    baseSelection.body,
+    autoProp ? 'auto' : 'manual',
+    heldRightOverride ?? 'none',
+    heldLeftOverride ?? 'none',
+  ].join(':')
+  const selectionKey = [
+    viewMode,
+    rigId,
+    presetId,
+    physique,
+    effectiveSelection.body,
+    effectiveSelection.clip,
+    effectiveSelection.heldRight ?? '',
+    effectiveSelection.heldLeft ?? '',
+    autoProp ? 'auto' : 'manual',
+  ].join(':')
+  const activeWallTileKey = `${wallBaseKey}:${activeClipSpec.name}:${effectiveSelection.heldRight ?? ''}:${effectiveSelection.heldLeft ?? ''}`
+  const [readySelectionKey, setReadySelectionKey] = useState<string | null>(null)
+  const [readyWallKeys, setReadyWallKeys] = useState<ReadonlySet<string>>(() => new Set())
+  const [exportMenuOpen, setExportMenuOpen] = useState(false)
+  const selectedOnWallPage = wallSlice.some((s) => s.name === activeClipSpec.name)
+  const stageReady =
+    viewMode === 'focus'
+      ? liveStats !== null && readySelectionKey === selectionKey
+      : wallSlice.length === 0 || (selectedOnWallPage ? readyWallKeys.has(activeWallTileKey) : readyWallKeys.size > 0)
+  // Global verdicts and P/I shortcuts only operate on a visible, loaded clip (never an off-page clip in Clip Wall).
+  const avatarReady =
+    viewMode === 'focus'
+      ? stageReady
+      : selectedOnWallPage && readyWallKeys.has(activeWallTileKey)
+  const handleAvatarStats = useCallback(
+    (stats: { triangles: number; drawCalls: number; activeBones: number }) => {
+      setLiveStats(stats)
+      setReadySelectionKey(selectionKey)
+    },
+    [selectionKey],
+  )
+  const handleWallTileReady = useCallback((tileKey: string) => {
+    setReadyWallKeys((prev) => {
+      if (prev.has(tileKey)) return prev
+      const next = new Set(prev)
+      next.add(tileKey)
+      return next
+    })
+  }, [])
+
+  // Reset progress duration and ready gate when active clip or avatar changes
   useEffect(() => {
     setProgress((prev) =>
       prev.duration === activeClipSpec.duration ? prev : { time: 0, duration: activeClipSpec.duration, phase: 0 },
     )
   }, [activeClipSpec.name, activeClipSpec.duration])
+
+  useEffect(() => {
+    setLiveStats(null)
+    setReadySelectionKey(null)
+  }, [selectionKey])
+
+  useEffect(() => {
+    setReadyWallKeys(new Set())
+  }, [wallBaseKey, viewMode, safePage])
 
   // Keyboard review workflow shortcuts
   useEffect(() => {
@@ -558,10 +620,10 @@ export function AnimationReviewerTab({ catalogs, index }: { catalogs: PackCatalo
         stepFrame(1)
       } else if (e.key === 'p' || e.key === 'P') {
         e.preventDefault()
-        setReviewStatus(rigId, activeClipSpec.name, 'pass')
+        if (avatarReady) setReviewStatus(rigId, activeClipSpec.name, 'pass')
       } else if (e.key === 'i' || e.key === 'I') {
         e.preventDefault()
-        setReviewStatus(rigId, activeClipSpec.name, 'issue')
+        if (avatarReady) setReviewStatus(rigId, activeClipSpec.name, 'issue')
       } else if (e.key === 'b' || e.key === 'B') {
         e.preventDefault()
         setShowSkeleton((s) => !s)
@@ -569,7 +631,7 @@ export function AnimationReviewerTab({ catalogs, index }: { catalogs: PackCatalo
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [stepClip, stepFrame, setReviewStatus, rigId, activeClipSpec.name])
+  }, [stepClip, stepFrame, setReviewStatus, rigId, activeClipSpec.name, avatarReady])
 
   const summary = useMemo(() => summarizeReviews(rigSpecs, reviews), [rigSpecs, reviews])
   const allSummary = useMemo(
@@ -607,7 +669,7 @@ export function AnimationReviewerTab({ catalogs, index }: { catalogs: PackCatalo
   }
 
   return (
-    <div className="split-lab">
+    <div className="split-lab review-split">
       <aside className="sidebar">
         <div className="section-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -625,7 +687,11 @@ export function AnimationReviewerTab({ catalogs, index }: { catalogs: PackCatalo
             </button>
             <button
               className={`pill-btn ${viewMode === 'wall' ? 'active' : ''}`}
-              onClick={() => setViewMode('wall')}
+              onClick={() => {
+                const activeIdx = filteredSpecs.findIndex((s) => s.name === activeClipSpec.name)
+                if (activeIdx >= 0) setWallPage(Math.floor(activeIdx / WALL_PAGE_SIZE))
+                setViewMode('wall')
+              }}
             >
               Clip Wall (3&times;3)
             </button>
@@ -943,20 +1009,41 @@ export function AnimationReviewerTab({ catalogs, index }: { catalogs: PackCatalo
               >
                 Skeleton: {showSkeleton ? 'On' : 'Off'}
               </button>
-              <button
-                className={`pill-btn ${avatarCopied ? 'active' : ''}`}
-                title="Copy current avatar + pose as run-cubix-avatar/v1 JSON"
-                onClick={() => void copyAvatarJson()}
-              >
-                {avatarCopied ? 'Copied!' : 'Copy Avatar JSON'}
-              </button>
-              <button
-                className="pill-btn"
-                title="Download current avatar + pose as .cubix-avatar.json"
-                onClick={downloadAvatarJson}
-              >
-                Download JSON
-              </button>
+              <div className="review-export-wrap">
+                <button
+                  className={`pill-btn ${exportMenuOpen || avatarCopied ? 'active' : ''}`}
+                  aria-expanded={exportMenuOpen}
+                  aria-haspopup="menu"
+                  title="Export current avatar + pose as run-cubix-avatar/v1 JSON"
+                  onClick={() => setExportMenuOpen((open) => !open)}
+                >
+                  {avatarCopied ? 'JSON Copied!' : 'Export JSON ▾'}
+                </button>
+                {exportMenuOpen && (
+                  <div className="review-export-popover" role="menu">
+                    <button
+                      role="menuitem"
+                      className="pill-btn"
+                      onClick={() => {
+                        setExportMenuOpen(false)
+                        void copyAvatarJson()
+                      }}
+                    >
+                      Copy Avatar JSON
+                    </button>
+                    <button
+                      role="menuitem"
+                      className="pill-btn"
+                      onClick={() => {
+                        setExportMenuOpen(false)
+                        downloadAvatarJson()
+                      }}
+                    >
+                      Download JSON
+                    </button>
+                  </div>
+                )}
+              </div>
               {viewMode === 'wall' && (
                 <button className="pill-btn" onClick={() => setPaused((p) => !p)}>
                   {paused ? 'Play All' : 'Pause All'}
@@ -1011,7 +1098,7 @@ export function AnimationReviewerTab({ catalogs, index }: { catalogs: PackCatalo
                     replayKey={replayKey}
                     seek={seek}
                     showSkeleton={showSkeleton}
-                    onStats={setLiveStats}
+                    onStats={handleAvatarStats}
                     onProgress={setProgress}
                   />
                 </FramedReviewStage>
@@ -1019,22 +1106,29 @@ export function AnimationReviewerTab({ catalogs, index }: { catalogs: PackCatalo
                 <WallGridStage
                   rigId={rigId}
                   pageKey={`${rigId}-${safePage}-${categoryFilter}-${statusFilter}-${search}`}
+                  wallBaseKey={wallBaseKey}
                   specs={wallSlice}
-                  baseSelection={baseSelection}
+                  resolveClipSelection={resolveClipSelection}
                   index={index}
-                  autoProp={autoProp}
                   yaw={wallYaw}
                   playbackRate={playbackRate}
                   paused={paused}
                   showSkeleton={showSkeleton}
                   selectedClip={activeClipSpec.name}
                   reviews={reviews}
+                  readyWallKeys={readyWallKeys}
+                  onTileReady={handleWallTileReady}
                   onSelectClip={(name) => selectClip(name, true)}
                   onQuickVerdict={(name, st) => setReviewStatus(rigId, name, st)}
                 />
               )}
             </Suspense>
           </Canvas>
+          {!stageReady && (
+            <div className="viewport-loading-overlay" role="status" aria-live="polite">
+              <span className="viewport-loading-pill">Loading {activePreset?.label ?? rigId} ({activeClipSpec.name})…</span>
+            </div>
+          )}
         </div>
 
         <div className="review-dock">
@@ -1119,14 +1213,16 @@ export function AnimationReviewerTab({ catalogs, index }: { catalogs: PackCatalo
             <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>Verdict:</span>
             <button
               className={`pill-btn ${currentStatus === 'pass' ? 'verdict-pass-active' : ''}`}
-              title="Mark clip Pass (P)"
+              disabled={!avatarReady}
+              title={avatarReady ? 'Mark clip Pass (P)' : 'Wait for avatar to finish loading'}
               onClick={() => setReviewStatus(rigId, activeClipSpec.name, currentStatus === 'pass' ? 'todo' : 'pass')}
             >
               ✓ Pass
             </button>
             <button
               className={`pill-btn ${currentStatus === 'issue' ? 'verdict-issue-active' : ''}`}
-              title="Mark clip Issue (I)"
+              disabled={!avatarReady}
+              title={avatarReady ? 'Mark clip Issue (I)' : 'Wait for avatar to finish loading'}
               onClick={() => setReviewStatus(rigId, activeClipSpec.name, currentStatus === 'issue' ? 'todo' : 'issue')}
             >
               ✕ Issue
