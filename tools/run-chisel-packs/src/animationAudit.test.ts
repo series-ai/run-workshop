@@ -350,7 +350,7 @@ describe.skipIf(!HAS_BUILT_MANIFEST)('geometry-accurate animation audit engine',
             expect(pHL.x, `${clip.name}@${s}: hand_l.x should stay left (+X) of hand_r.x`).toBeGreaterThan(
               pHR.x + 0.06,
             )
-            expect(pHL.distanceTo(pHR), `${clip.name}@${s}: support hand proximity`).toBeLessThan(0.22)
+            expect(pHL.distanceTo(pHR), `${clip.name}@${s}: tight two-handed support grip proximity`).toBeLessThan(0.175)
           }
         }
       }

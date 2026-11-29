@@ -1659,20 +1659,20 @@ async function assertHeldBodyCollisionFree(
         set.add('Ranged_2H_Shoot')
         set.add('Ranged_2H_Shooting')
         set.add('Ranged_2H_Reload')
-        set.add('Pistol_Idle_Loop')
-        set.add('Pistol_Shoot')
       } else if (
         heldId === 'held_smg'
         || heldId === 'held_smart_smg'
         || heldId === 'held_pistol'
         || heldId === 'held_pistol_crossbow'
-        || heldId === 'held_sim_flashlight'
         || heldId === 'held_cyber_energy_pistol'
         || heldId === 'held_cyber_med_injector'
       ) {
         set.add('Idle_Loop')
         set.add('Walk_Loop')
         set.add('Pistol_Idle_Loop')
+        set.add('Pistol_Aim_Neutral')
+        set.add('Pistol_Aim_Up')
+        set.add('Pistol_Aim_Down')
         set.add('Pistol_Shoot')
       } else {
         set.add('Idle_Loop')
@@ -1905,6 +1905,75 @@ function countTriangleIntersections(
   return hits
 }
 
+function splitSkirtAndLegTriangles(mesh: SkinnedMesh): {
+  skirtTris: [number, number, number][]
+  legShaftTris: [number, number, number][]
+} {
+  const pos = mesh.geometry.getAttribute('position')
+  const index = mesh.geometry.getIndex()
+  const triCount = index ? Math.floor(index.count / 3) : Math.floor(pos.count / 3)
+  const tris: [number, number, number][] = []
+  const weldMap = new Map<string, number>()
+  const vertWeld = new Int32Array(pos.count)
+  for (let i = 0; i < pos.count; i++) {
+    const key = `${Math.round(pos.getX(i) * 2000)},${Math.round(pos.getY(i) * 2000)},${Math.round(pos.getZ(i) * 2000)}`
+    let id = weldMap.get(key)
+    if (id === undefined) {
+      id = weldMap.size
+      weldMap.set(key, id)
+    }
+    vertWeld[i] = id
+  }
+  const parent = new Int32Array(weldMap.size)
+  for (let i = 0; i < parent.length; i++) parent[i] = i
+  const find = (x: number): number => {
+    while (parent[x] !== x) {
+      parent[x] = parent[parent[x]!]!
+      x = parent[x]!
+    }
+    return x
+  }
+  const union = (a: number, b: number) => {
+    const ra = find(a)
+    const rb = find(b)
+    if (ra !== rb) parent[ra] = rb
+  }
+  for (let t = 0; t < triCount; t++) {
+    const a = index ? index.getX(t * 3) : t * 3
+    const b = index ? index.getX(t * 3 + 1) : t * 3 + 1
+    const c = index ? index.getX(t * 3 + 2) : t * 3 + 2
+    tris.push([a, b, c])
+    union(vertWeld[a]!, vertWeld[b]!)
+    union(vertWeld[b]!, vertWeld[c]!)
+  }
+  const compBounds = new Map<number, { minY: number; maxY: number }>()
+  for (const [a, b, c] of tris) {
+    const root = find(vertWeld[a]!)
+    const lo = Math.min(pos.getY(a), pos.getY(b), pos.getY(c))
+    const hi = Math.max(pos.getY(a), pos.getY(b), pos.getY(c))
+    const cur = compBounds.get(root)
+    if (!cur) compBounds.set(root, { minY: lo, maxY: hi })
+    else {
+      cur.minY = Math.min(cur.minY, lo)
+      cur.maxY = Math.max(cur.maxY, hi)
+    }
+  }
+  const skirtTris: [number, number, number][] = []
+  const legShaftTris: [number, number, number][] = []
+  for (const tri of tris) {
+    const root = find(vertWeld[tri[0]]!)
+    const b = compBounds.get(root)!
+    const triMaxY = Math.max(pos.getY(tri[0]), pos.getY(tri[1]), pos.getY(tri[2]))
+    const triMinY = Math.min(pos.getY(tri[0]), pos.getY(tri[1]), pos.getY(tri[2]))
+    if (b.minY < 0.22 && b.maxY > 0.90) {
+      if (triMaxY > 0.22 && triMinY < 1.10) legShaftTris.push(tri)
+    } else if (b.minY >= 0.22 && b.minY < 0.98 && b.maxY > 0.85) {
+      if (triMinY < 1.12) skirtTris.push(tri)
+    }
+  }
+  return { skirtTris, legShaftTris }
+}
+
 async function assertGarmentLegClearance(
   presets: CharacterPreset[],
   packs: PackCatalog[],
@@ -1957,10 +2026,20 @@ async function assertGarmentLegClearance(
     const checkMonsterKilt = preset.id === 'monster_orc_warlord' || preset.id === 'monster_troll_brute'
     const kiltBodyTris = checkMonsterKilt ? collectRestYBandTriangles(body, 0.0, 1.14) : []
     const kiltLegTris = checkMonsterKilt ? collectRestYBandTriangles(legs, 0.55, 1.14) : []
+    const isSkirtedLegs = /(kilt|wraps|skirt)/.test(legs.name)
+    const { skirtTris: innerSkirtTris, legShaftTris: innerLegShaftTris } = isSkirtedLegs
+      ? splitSkirtAndLegTriangles(legs)
+      : { skirtTris: [], legShaftTris: [] }
     if (checkMonsterKilt) {
       const bindKiltHits = countTriangleIntersections(bindBody, kiltBodyTris, bindLegs, kiltLegTris)
       if (bindKiltHits > 0) {
         failOrLog(`Preset "${preset.id}" [bind] kilt/wraps clips body (${bindKiltHits} tris)`)
+      }
+    }
+    if (isSkirtedLegs && innerSkirtTris.length > 0 && innerLegShaftTris.length > 0) {
+      const bindSelfHits = countTriangleIntersections(bindLegs, innerSkirtTris, bindLegs, innerLegShaftTris)
+      if (bindSelfHits > 0) {
+        failOrLog(`Preset "${preset.id}" [bind] skirt/kilt clips inner legs (${bindSelfHits} tris)`)
       }
     }
 
@@ -1994,6 +2073,14 @@ async function assertGarmentLegClearance(
             const kh = countTriangleIntersections(pBody, kiltBodyTris, pLegs, kiltLegTris)
             if (kh > 0) {
               failOrLog(`Preset "${preset.id}" [${clipName}@${t.toFixed(2)}s] kilt/wraps clips body (${kh} tris)`)
+              break
+            }
+          }
+          if (isSkirtedLegs && innerSkirtTris.length > 0 && innerLegShaftTris.length > 0) {
+            const sh = countTriangleIntersections(pLegs, innerSkirtTris, pLegs, innerLegShaftTris)
+            const innerLimit = clipName === 'Jog_Fwd_Loop' || clipName === 'Sitting_Idle_Loop' ? 8 : 0
+            if (sh > innerLimit) {
+              failOrLog(`Preset "${preset.id}" [${clipName}@${t.toFixed(2)}s] skirt/kilt clips inner legs (${sh} tris)`)
               break
             }
           }

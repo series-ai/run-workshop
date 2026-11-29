@@ -313,11 +313,11 @@ def torso_medieval_tunic(part, body):
                 'primary', sleeves=True, band_ao=[-0.04, 0.0, 0.02, 0.04, 0.02])
     # Split left/right flared tunic tasset skirts enclosing pelvis + dressed thighs cleanly.
     skirt_rings = pk.skirt_tail_rings(body, [
-        {'y': 1.158, 'clearance': 0.001, 'back_x': 0.004, 'front_x': 0.004},
-        {'y': 1.060, 'clearance': 0.008, 'back_x': 0.004, 'front_x': 0.004,
-         'front_pad': 0.014, 'back_pad': 0.024},
-        {'y': 0.985, 'clearance': 0.006, 'back_x': 0.006, 'front_x': 0.006, 'front_pad': 0.003, 'back_pad': 0.032},
-        {'y': 0.875, 'clearance': 0.005, 'back_x': 0.008, 'front_x': 0.010, 'back_pad': 0.022},
+        {'y': 1.158, 'clearance': 0.008, 'back_x': 0.004, 'front_x': 0.004, 'front_pad': 0.010},
+        {'y': 1.060, 'clearance': 0.016, 'back_x': 0.004, 'front_x': 0.004,
+         'front_pad': 0.024, 'back_pad': 0.026},
+        {'y': 0.985, 'clearance': 0.014, 'back_x': 0.006, 'front_x': 0.006, 'front_pad': 0.018, 'back_pad': 0.032},
+        {'y': 0.875, 'clearance': 0.012, 'back_x': 0.008, 'front_x': 0.010, 'front_pad': 0.012, 'back_pad': 0.022},
     ], two_sided_margin=0.0045)
     skirt_cells = pk.skirt_cell_skins([1.0, 0.22, 0.04, 0.0], [1.0, 0.92, 0.95, 0.0], [1.0, 0.18, 0.04, 0.0])
     with part.mirrored():
@@ -535,10 +535,10 @@ def held_torch(part):
 
 def prop_barrel(part):
     profile = [(0.250, 0.0), (0.276, 0.10), (0.290, 0.10), (0.303, 0.18), (0.290, 0.18), (0.326, 0.46), (0.290, 0.74),
-               (0.303, 0.74), (0.290, 0.82), (0.276, 0.82), (0.250, 0.92)]
-    regions = ['primary', 'metal', 'metal', 'metal', 'primary', 'primary', 'metal', 'metal', 'metal', 'primary']
-    part.lathe(profile, 10, 'primary', band_regions=regions, cap_start=True)
-    part.lathe([(0.250, 0.92), (0.224, 0.92), (0.224, 0.89)], 10, 'secondary', cap_end=True, ao=-0.08)
+               (0.303, 0.74), (0.290, 0.82), (0.276, 0.82), (0.250, 0.92), (0.224, 0.92), (0.224, 0.89)]
+    regions = ['primary', 'metal', 'metal', 'metal', 'primary', 'primary', 'metal', 'metal', 'metal', 'primary',
+               'secondary', 'secondary']
+    part.lathe(profile, 10, 'primary', band_regions=regions, cap_start=True, cap_end=True)
 
 
 def prop_crate(part):
@@ -841,21 +841,21 @@ def held_ww2_dispatch(part):
 
 
 def held_ammo_can(part):
-    # Left hand carry: handle at palm x=+0.006 (<=0.032), straps angle outward (+X) so heavy can clears thigh_l/trousers.
-    part.tube([V(0.006, -0.062, 0), V(0.006, 0.062, 0)], [0.013, 0.013], 6, 'metal', up=Z)
-    cx = 0.168
+    # Left hand carry: handle centered in palm (x=+0.006), compact steel ammo can hanging cleanly below hand.
+    part.tube([V(0.006, -0.060, 0), V(0.006, 0.060, 0)], [0.012, 0.012], 6, 'metal', up=Z)
+    cx = 0.058
     for side in (1, -1):
-        sy = side * 0.064
+        sy = side * 0.060
         part.loft([
-            pk.rect_ring(V(0.008, sy, -0.004), X, Y, 0.009, 0.009),
-            pk.rect_ring(V(0.020, sy, 0.030), X, Y, 0.009, 0.009),
-            pk.rect_ring(V(cx, sy, 0.095), X, Y, 0.010, 0.009),
+            pk.rect_ring(V(0.008, sy, -0.004), X, Y, 0.008, 0.008),
+            pk.rect_ring(V(0.032, sy, 0.042), X, Y, 0.008, 0.008),
+            pk.rect_ring(V(cx, sy, 0.094), X, Y, 0.009, 0.009),
         ], 'metal', cap_start=True, cap_end=True)
-    part.box(V(cx, 0, 0.190), (0.300, 0.200, 0.150), 'primary', right=Y, up=Z, bevel=0.012, corner=0.014)
-    part.plate(V(cx, 0, 0.090), -Z, Y, 0.130, 0.270, 0.014, 'primary', shrink=0.9, ao=0.06)
+    part.box(V(cx, 0, 0.190), (0.290, 0.195, 0.112), 'primary', right=Y, up=Z, bevel=0.010, corner=0.012)
+    part.plate(V(cx, 0, 0.092), -Z, Y, 0.102, 0.260, 0.012, 'primary', shrink=0.9, ao=0.06)
     for side in (1, -1):
-        part.plate(V(cx + side * 0.075, 0, 0.190), X * side, Y, 0.110, 0.180, 0.006, 'accent', shrink=0.9)
-    part.plate(V(cx, 0.150, 0.130), Y, Z, 0.050, 0.060, 0.010, 'metal')
+        part.plate(V(cx + side * 0.056, 0, 0.190), X * side, Y, 0.100, 0.170, 0.005, 'accent', shrink=0.9)
+    part.plate(V(cx, 0.145, 0.130), Y, Z, 0.044, 0.056, 0.008, 'metal')
 
 
 def prop_sandbag_wall(part):
@@ -1100,20 +1100,20 @@ def held_phone(part):
 
 
 def held_briefcase(part):
-    # Left hand carry: handle at palm x=+0.006 (<=0.032), straps angle outward (+X) so briefcase clears thigh_l/jeans.
-    part.tube([V(0.006, -0.066, 0), V(0.006, 0.066, 0)], [0.013, 0.013], 6, 'secondary', up=Z)
-    cx = 0.150
+    # Left hand carry: handle centered in palm (x=+0.006), compact slim case hanging straight below hand clearing thigh_l.
+    part.tube([V(0.006, -0.062, 0), V(0.006, 0.062, 0)], [0.012, 0.012], 6, 'secondary', up=Z)
+    cx = 0.038
     for side in (1, -1):
-        sy = side * 0.068
+        sy = side * 0.062
         part.loft([
-            pk.rect_ring(V(0.008, sy, -0.004), X, Y, 0.009, 0.009),
-            pk.rect_ring(V(0.020, sy, 0.028), X, Y, 0.009, 0.009),
-            pk.rect_ring(V(cx, sy, 0.072), X, Y, 0.010, 0.009),
+            pk.rect_ring(V(0.008, sy, -0.004), X, Y, 0.008, 0.008),
+            pk.rect_ring(V(0.022, sy, 0.034), X, Y, 0.008, 0.008),
+            pk.rect_ring(V(cx, sy, 0.072), X, Y, 0.009, 0.009),
         ], 'secondary', cap_start=True, cap_end=True, ao=-0.1)
-    part.box(V(cx, 0, 0.230), (0.460, 0.330, 0.110), 'secondary', right=Y, up=Z, bevel=0.014, corner=0.016)
+    part.box(V(cx, 0, 0.228), (0.430, 0.312, 0.074), 'secondary', right=Y, up=Z, bevel=0.012, corner=0.014)
     for side in (1, -1):
-        part.plate(V(cx + 0.055, side * 0.130, 0.090), X, Y, 0.040, 0.046, 0.010, 'metal')
-        part.plate(V(cx + 0.055, side * 0.215, 0.230), X, Y, 0.330, 0.020, 0.006, 'accent', shrink=0.9)
+        part.plate(V(cx + 0.037, side * 0.120, 0.094), X, Y, 0.032, 0.038, 0.006, 'metal')
+        part.plate(V(cx + 0.037, side * 0.188, 0.228), X, Y, 0.268, 0.016, 0.004, 'accent', shrink=0.92)
 
 
 def prop_cafe_table(part):
