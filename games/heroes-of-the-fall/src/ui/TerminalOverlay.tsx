@@ -45,23 +45,23 @@ const CABLE_SPECS = [
 const CONSOLE_STENCIL: Record<TerminalMiniGameKind, { readonly model: string; readonly brief: string }> = {
   'arrow-code': {
     model: 'UPLINK CIPHER // MK-IV',
-    brief: '2-STAGE KEYBOARD/D-PAD SEQUENCE · MISTAKE RESETS STAGE',
+    brief: '2-STAGE SEQUENCE · ANY MISTAKE RESETS & RESHUFFLES CIPHER',
   },
   'wire-patch': {
     model: 'ROTARY JUNCTION BOX // 6-PIN',
-    brief: 'MATCH MILLED JACK SHAPES ONLY · BUS SHIFTS EVERY 5s · SHORT TRIPS 1 LINE',
+    brief: 'MATCH SHAPES · BUS SHIFTS EVERY 5s · SHORT RESETS & RESHUFFLES ALL',
   },
   'radar-align': {
     model: 'DUAL-AXIS SCOPE // AN/TPQ-9',
-    brief: 'TUNE AZIMUTH (A/D) + ELEVATION (W/S) TO >=96% HARMONIC LOCK',
+    brief: 'TUNE AZ (A/D) + EL (W/S) TO LOCK · BAD LOCK RESETS & RESHUFFLES TARGET',
   },
   'signal-diff': {
     model: 'ROM PARITY SCOPE // 5x5',
-    brief: 'PURGE 4 SUBTLE CORRUPTED GLYPHS IN LIVE BUS · FALSE HIT REVERTS 1',
+    brief: 'PURGE 4 CORRUPTED GLYPHS · FALSE HIT RESETS & RESHUFFLES MATRIX',
   },
   'freq-lock': {
     model: 'TURBINE IGNITION // 4-CH',
-    brief: 'SLAM LOCK [SPACE] INSIDE EACH NARROWING BAND · MISS SLIPS 1 CH',
+    brief: 'LOCK ALL 4 BANDS [SPACE] · MISS RESETS & RESHUFFLES ALL CHANNELS',
   },
 }
 
@@ -163,6 +163,7 @@ export function clearTerminalProgressCache(): void {
 export function TerminalOverlay({ session, state, onComplete, onExit }: TerminalOverlayProps) {
   const [granted, setGranted] = useState(false)
   const [faultFlash, setFaultFlash] = useState(false)
+  const [faultCount, setFaultCount] = useState(0)
   const completedRef = useRef(false)
 
   // Live Battle Telemetry embedded directly into the physical metal console bezel!
@@ -174,10 +175,13 @@ export function TerminalOverlay({ session, state, onComplete, onExit }: Terminal
   const activeBreach = state.breaches[0] ?? null
   const hpBarsLit = Math.ceil((heroHpPct / 100) * 10)
 
+  // Any mistake in ANY mini-game wipes progress, triggers CRT static fault, and reshuffles the puzzle!
   const triggerFault = useCallback(() => {
+    progressCache.delete(session.key)
+    setFaultCount((n) => n + 1)
     setFaultFlash(true)
-    window.setTimeout(() => setFaultFlash(false), 300)
-  }, [])
+    window.setTimeout(() => setFaultFlash(false), 450)
+  }, [session.key])
 
   const finishSuccess = useCallback(() => {
     if (completedRef.current) return
@@ -283,26 +287,57 @@ export function TerminalOverlay({ session, state, onComplete, onExit }: Terminal
               <p className="hw-crt-sub">{session.subtitle}</p>
             </div>
 
-            <div className="hw-crt-stage">
+            <div className="hw-crt-stage" data-fault-count={faultCount}>
               {granted ? (
                 <div className="term-granted-banner">
                   <span className="hw-granted-box">ACCESS GRANTED</span>
                   <span className="hw-granted-sub">RELAY LOCKED · RETURNING TO FIELD</span>
                 </div>
               ) : session.kind === 'arrow-code' ? (
-                <ArrowCipherHardware seed={session.seed} onFault={triggerFault} onWin={finishSuccess} />
+                <ArrowCipherHardware
+                  key={`${session.key}-${faultCount}`}
+                  seed={session.seed + faultCount * 131}
+                  onFault={triggerFault}
+                  onWin={finishSuccess}
+                />
               ) : session.kind === 'wire-patch' ? (
-                <JunctionBoxHardware cacheKey={session.key} seed={session.seed} onFault={triggerFault} onWin={finishSuccess} />
+                <JunctionBoxHardware
+                  key={`${session.key}-${faultCount}`}
+                  cacheKey={session.key}
+                  seed={session.seed + faultCount * 131}
+                  onFault={triggerFault}
+                  onWin={finishSuccess}
+                />
               ) : session.kind === 'radar-align' ? (
-                <DualAxisScopeHardware cacheKey={session.key} seed={session.seed} onFault={triggerFault} onWin={finishSuccess} />
+                <DualAxisScopeHardware
+                  key={`${session.key}-${faultCount}`}
+                  cacheKey={session.key}
+                  seed={session.seed + faultCount * 131}
+                  onFault={triggerFault}
+                  onWin={finishSuccess}
+                />
               ) : session.kind === 'signal-diff' ? (
-                <RomParityHardware cacheKey={session.key} seed={session.seed} onFault={triggerFault} onWin={finishSuccess} />
+                <RomParityHardware
+                  key={`${session.key}-${faultCount}`}
+                  cacheKey={session.key}
+                  seed={session.seed + faultCount * 131}
+                  onFault={triggerFault}
+                  onWin={finishSuccess}
+                />
               ) : (
-                <TurbineSyncHardware cacheKey={session.key} seed={session.seed} onFault={triggerFault} onWin={finishSuccess} />
+                <TurbineSyncHardware
+                  key={`${session.key}-${faultCount}`}
+                  cacheKey={session.key}
+                  seed={session.seed + faultCount * 131}
+                  onFault={triggerFault}
+                  onWin={finishSuccess}
+                />
               )}
             </div>
 
-            <div className="hw-crt-foot tnum">{stencil.brief}</div>
+            <div className={`hw-crt-foot tnum ${faultFlash ? 'fault' : ''}`}>
+              {faultFlash ? 'FAULT DETECTED — TERMINAL RESET & RESHUFFLED' : stencil.brief}
+            </div>
           </div>
         </div>
 
@@ -378,7 +413,6 @@ function ArrowCipherHardware({
           setCursor(next)
         }
       } else {
-        setCursor(0)
         onFault()
       }
     },
@@ -473,10 +507,11 @@ function JunctionBoxHardware({
   readonly onFault: () => void
   readonly onWin: () => void
 }) {
+  const leftOrder = useMemo<readonly number[]>(() => shuffleSix(seed + 137), [seed])
   const [shiftCount, setShiftCount] = useState(0)
   const [shiftMsLeft, setShiftMsLeft] = useState(BUS_SHIFT_MS)
   const [shiftPulse, setShiftPulse] = useState(false)
-  const [rightOrder, setRightOrder] = useState<readonly number[]>(() => shuffleSix(seed + 202))
+  const [rightOrder, setRightOrder] = useState<readonly number[]>(() => shuffleSix(seed + 202, leftOrder))
 
   const [matched, setMatched] = useState<number[]>(() => {
     const saved = progressCache.get(cacheKey)
@@ -519,11 +554,10 @@ function JunctionBoxHardware({
       setSelectedLeft(null)
       if (next.length >= CABLE_SPECS.length) onWin()
     } else {
-      // Short circuit! Sparks & trips 1 already-patched cable so guessing fails!
+      // Short circuit! Full reset & reshuffle of the entire junction box!
       setSparkAt(wireId)
-      window.setTimeout(() => setSparkAt(null), 320)
       setSelectedLeft(null)
-      setMatched((prev) => (prev.length > 0 ? prev.slice(0, prev.length - 1) : prev))
+      setMatched([])
       onFault()
     }
   }
@@ -546,7 +580,8 @@ function JunctionBoxHardware({
 
       <div className={`hw-jbox ${shiftPulse ? 'clunk' : ''}`}>
         <div className="hw-jbox-rail left">
-          {CABLE_SPECS.map((c, idx) => {
+          {leftOrder.map((wireId, idx) => {
+            const c = CABLE_SPECS[wireId]!
             const isDone = matched.includes(c.id)
             const isSel = selectedLeft === c.id
             return (
@@ -579,7 +614,7 @@ function JunctionBoxHardware({
             <circle cx="84" cy="186" r="3" fill="rgba(99, 240, 138, 0.14)" />
 
             {matched.map((wireId) => {
-              const leftIdx = wireId
+              const leftIdx = leftOrder.indexOf(wireId)
               const rightIdx = rightOrder.indexOf(wireId)
               const y1 = rowY(leftIdx)
               const y2 = rowY(rightIdx)
@@ -597,9 +632,9 @@ function JunctionBoxHardware({
             {selectedLeft !== null && (
               <line
                 x1="4"
-                y1={rowY(selectedLeft)}
+                y1={rowY(leftOrder.indexOf(selectedLeft))}
                 x2="120"
-                y2={rowY(selectedLeft)}
+                y2={rowY(leftOrder.indexOf(selectedLeft))}
                 stroke="#e8cf94"
                 strokeWidth="3.5"
                 strokeDasharray="4 4"
@@ -834,8 +869,6 @@ function RomParityHardware({
       setFound(next)
       if (next.length >= puzzle.diffIndices.length) onWin()
     } else {
-      // False hit trips 1 purged cell back to corrupted!
-      setFound((prev) => (prev.length > 0 ? prev.slice(0, prev.length - 1) : prev))
       onFault()
     }
   }
@@ -946,8 +979,6 @@ function TurbineSyncHardware({
       setLockedCount(next)
       if (next >= channels.length) onWin()
     } else {
-      // Miss slips back 1 channel!
-      setLockedCount((c) => Math.max(0, c - 1))
       onFault()
     }
   }, [lockedCount, channels, onWin, onFault])

@@ -435,6 +435,12 @@
   color: #6ea682;
 }
 
+.hw-crt-foot.fault {
+  color: #ff6675;
+  border-top-color: rgba(255, 66, 82, 0.55);
+  text-shadow: 0 0 10px rgba(255, 66, 82, 0.7);
+}
+
 .term-granted-banner {
   display: flex;
   flex-direction: column;
