@@ -437,10 +437,10 @@ def torso_apoc_scavenger_coat():
     strap = vox('leather', -0.3)
     steel = vox('metal', 0.05, mottle=False)
     torso = core.shirt_torso(part, coat, hem=coat_dark, grid_y=(BELT_Y, SHOULDER_Y), z=TORSO_OUTER_Z)
-    # Open coat lapels showing inner shirt
+    # Open coat lapels showing inner shirt (stop proud front panels at TORSO_Y[0] so thighs clear in Walk/Jog)
     torso.fill(-1, TORSO_Y[0], TORSO_FRONT, 1, SHOULDER_Y - 1, TORSO_FRONT, shirt)
     for side in (-2, 2):
-        torso.fill(side, BELT_Y, OUTER_FRONT, side, SHOULDER_Y - 1, OUTER_FRONT, coat)
+        torso.fill(side, TORSO_Y[0], OUTER_FRONT, side, SHOULDER_Y - 1, OUTER_FRONT, coat)
     # Diagonal bandolier strap + ammo loops
     for i, x in enumerate((-2, -1, 0, 1, 2)):
         y = SHOULDER_Y - 1 - i
@@ -482,8 +482,8 @@ def torso_apoc_medic_jacket():
     torso.fill(-2, SHOULDER_Y - 4, OUTER_FRONT, 2, SHOULDER_Y - 2, OUTER_FRONT, patch)
     torso.fill(-1, SHOULDER_Y - 3, OUTER_FRONT, 1, SHOULDER_Y - 3, OUTER_FRONT, cross)
     torso.fill(0, SHOULDER_Y - 4, OUTER_FRONT, 0, SHOULDER_Y - 2, OUTER_FRONT, cross)
-    torso.fill(-3, BELT_Y, OUTER_FRONT, -2, BELT_Y + 1, OUTER_FRONT, strap)
-    torso.fill(2, BELT_Y, OUTER_FRONT, 3, BELT_Y + 1, OUTER_FRONT, strap)
+    torso.fill(-3, TORSO_Y[0], OUTER_FRONT, -2, TORSO_Y[0] + 1, OUTER_FRONT, strap)
+    torso.fill(2, TORSO_Y[0], OUTER_FRONT, 3, TORSO_Y[0] + 1, OUTER_FRONT, strap)
     torso.fill(-2, SHOULDER_Y - 4, OUTER_BACK, 2, SHOULDER_Y - 2, OUTER_BACK, patch)
     torso.fill(-1, SHOULDER_Y - 3, OUTER_BACK, 1, SHOULDER_Y - 3, OUTER_BACK, cross)
     torso.fill(0, SHOULDER_Y - 4, OUTER_BACK, 0, SHOULDER_Y - 2, OUTER_BACK, cross)
@@ -530,7 +530,7 @@ def torso_apoc_raider_armor():
     for x in (-2, 2):
         torso.set(x, SHOULDER_Y - 2, OUTER_FRONT, rivet)
         torso.set(x, SHOULDER_Y - 5, OUTER_FRONT, rivet)
-    torso.fill(-3, BELT_Y, OUTER_FRONT, 3, BELT_Y, OUTER_FRONT, steel)
+    torso.fill(-3, TORSO_Y[0], OUTER_FRONT, 3, TORSO_Y[0], OUTER_FRONT, steel)
     # Bare tattooed/wrapped arms with heavy bolted left shoulder plate
     def pauldron_arm(arm):
         arm.fill(ARM_UPPER_X[0], ARM_Y[0], ARM_Z[0], ARM_UPPER_X[0] + 2, ARM_Y[1], ARM_Z[1], rust)
@@ -597,7 +597,7 @@ def torso_apoc_infected_rags():
     # Torn patches exposing grime and pale skin
     torso.fill(-2, SHOULDER_Y - 4, TORSO_FRONT, -1, SHOULDER_Y - 3, TORSO_FRONT, skin)
     torso.fill(1, TORSO_Y[0] + 1, TORSO_FRONT, 2, TORSO_Y[0] + 3, TORSO_FRONT, grime)
-    torso.fill(-3, BELT_Y, OUTER_FRONT, -2, BELT_Y + 1, OUTER_FRONT, tear)
+    torso.fill(-3, TORSO_Y[0], OUTER_FRONT, -2, TORSO_Y[0] + 1, OUTER_FRONT, tear)
     torso.fill(1, SHOULDER_Y - 3, TORSO_BACK, 2, SHOULDER_Y - 1, TORSO_BACK, tear)
     core.short_sleeves(part, rag, tear)
     return part
@@ -649,10 +649,10 @@ def torso_apoc_infected_bloater():
     torso = core.shirt_torso(part, skin, hem=rag, grid_y=(BELT_Y, SHOULDER_Y), z=(OUTER_BACK, OUTER_FRONT + 1))
     torso.fill(-3, BELT_Y, TORSO_BACK, 3, BELT_Y + 1, TORSO_FRONT, rag)
     torso.fill(-3, BELT_Y + 2, TORSO_BACK, -2, SHOULDER_Y, TORSO_FRONT, bruise)
-    # Projecting swollen lower belly & asymmetric uneven glowing blister sacs (no flat chest stripe)
-    torso.fill(-2, BELT_Y, OUTER_FRONT, 2, BELT_Y + 3, OUTER_FRONT + 1, skin)
-    torso.fill(-2, BELT_Y + 1, OUTER_FRONT + 1, 0, BELT_Y + 2, OUTER_FRONT + 1, sac)
-    torso.set(1, BELT_Y + 1, OUTER_FRONT + 1, sac_rim)
+    # Projecting swollen lower belly & asymmetric uneven glowing blister sacs (starts at TORSO_Y[0] to clear thighs)
+    torso.fill(-2, TORSO_Y[0], OUTER_FRONT, 2, TORSO_Y[0] + 3, OUTER_FRONT + 1, skin)
+    torso.fill(-2, TORSO_Y[0] + 1, OUTER_FRONT + 1, 0, TORSO_Y[0] + 2, OUTER_FRONT + 1, sac)
+    torso.set(1, TORSO_Y[0] + 1, OUTER_FRONT + 1, sac_rim)
     torso.fill(1, SHOULDER_Y - 2, OUTER_FRONT, 2, SHOULDER_Y - 1, OUTER_FRONT, sac)
     torso.set(-2, SHOULDER_Y - 2, OUTER_FRONT, bruise)
     # Uneven rear hunch blister clusters

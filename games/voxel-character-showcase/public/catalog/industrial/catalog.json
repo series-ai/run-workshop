@@ -13,7 +13,7 @@
       "nodeName": "torso_ind_work_apron",
       "slot": "torso",
       "label": "Work Shirt, Apron & Waist Pack",
-      "triangles": 426,
+      "triangles": 424,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -23,16 +23,16 @@
         "pelvis": {
           "type": "capsule",
           "a": [
-            -0.07431,
-            0.16627,
-            0.08075
+            -0.08284,
+            0.18951,
+            0.07476
           ],
           "b": [
-            0.07431,
-            0.16627,
-            0.08075
+            0.08284,
+            0.18951,
+            0.07476
           ],
-          "radius": 0.14807
+          "radius": 0.13553
         },
         "spine_01": {
           "type": "capsule",
@@ -128,7 +128,7 @@
       "nodeName": "legs_ind_weathered_cargo",
       "slot": "legs",
       "label": "Weathered Cargo Pants",
-      "triangles": 306,
+      "triangles": 318,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -389,7 +389,7 @@
       "nodeName": "legs_ind_heavy_boots",
       "slot": "legs",
       "label": "Coverall Legs & Heavy Boots",
-      "triangles": 256,
+      "triangles": 264,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,

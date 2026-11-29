@@ -178,7 +178,7 @@ IND_BADGE = c('accent', 0.25, mottle=False)
 def torso_ind_work_apron() -> vk.VoxelPart:
     """Chambray/olive work shirt, oiled leather apron, waist pack, and heavy leather work gloves."""
     part = vk.VoxelPart('torso_ind_work_apron', covers=('chest', 'arms_upper', 'hands'))
-    y0 = BELT_Y                                                         # The shirt hangs over the belt row
+    y0 = TORSO_Y[0]                                                     # Start above BELT_Y so forward thighs clear apron & pack
     bib_y = SHOULDER_Y - 2                                              # Top row of the apron bib
 
     # Work shirt with the belt on its hem row. The apron skirt and the packs hang over the belt row.
@@ -224,11 +224,13 @@ def legs_ind_weathered_cargo() -> vk.VoxelPart:
 
     def thigh_left(grid: vk.VoxelGrid):
         grid.fill(tx0, THIGH_Y[0], THIGH_BACK, tx1, THIGH_Y[1], THIGH_FRONT, IND_PANTS)
+        grid.clear(tx0, THIGH_Y[1], THIGH_FRONT, tx1, THIGH_Y[1], THIGH_FRONT)
         grid.fill(tx1 - 1, KNEE_Y + 1, THIGH_FRONT + 1, tx1, KNEE_Y + 2, THIGH_FRONT + 1, IND_PANTS_DARK)   # Cargo pocket
         grid.fill(tx0, KNEE_Y, THIGH_FRONT, tx1 - 1, KNEE_Y + 1, THIGH_FRONT, IND_PANTS_DARK)   # Reinforced knee patch
 
     def thigh_right(grid: vk.VoxelGrid):
         grid.fill(tx0, THIGH_Y[0], THIGH_BACK, tx1, THIGH_Y[1], THIGH_FRONT, IND_PANTS)
+        grid.clear(tx0, THIGH_Y[1], THIGH_FRONT, tx1, THIGH_Y[1], THIGH_FRONT)
         grid.fill(tx0, KNEE_Y, THIGH_FRONT, tx1 - 1, KNEE_Y + 1, THIGH_FRONT, IND_DUST)   # Dust on right knee
         grid.fill(tx1, KNEE_Y + 3, THIGH_BACK, tx1, KNEE_Y + 4, THIGH_FRONT, IND_PANTS_WET)
 
@@ -345,6 +347,7 @@ def legs_ind_heavy_boots() -> vk.VoxelPart:
 
     def thigh(grid: vk.VoxelGrid):
         grid.fill(tx0, THIGH_Y[0], THIGH_BACK, tx1, THIGH_Y[1], THIGH_FRONT, IND_SHIRT)
+        grid.clear(tx0, THIGH_Y[1], THIGH_FRONT, tx1, THIGH_Y[1], THIGH_FRONT)
         grid.fill(tx0, KNEE_Y, THIGH_FRONT, tx1, KNEE_Y, THIGH_FRONT, IND_SHIRT_DARK)   # Knee reinforcement
 
     def calf(grid: vk.VoxelGrid):
@@ -550,15 +553,15 @@ def torso_sec_guard_shirt() -> vk.VoxelPart:
         torso.set(side, SHOULDER_Y, 0, SEC_BADGE)
     core.low_collar(part, SEC_SHIRT_DARK)
 
-    # Duty belt and its gear stay on the hips: a pelvis grid on the belt row and the first shirt row.
+    # Duty belt and its gear stay on the hips; keep proud front pouch/holster at TORSO_Y[0]+ so thighs clear in Walk/Jog.
     belt_y = (BELT_Y, TORSO_Y[0])
-    gear = seg(part, 'pelvis', (-HIPS_HALF_X, HIPS_HALF_X), (BELT_Y - 1, belt_y[1]), TORSO_OUTER_Z, pad=PAD_BELT)
+    gear = seg(part, 'pelvis', (-HIPS_HALF_X, HIPS_HALF_X), (BELT_Y, belt_y[1] + 1), TORSO_OUTER_Z, pad=PAD_BELT)
     gear.fill(-HIPS_HALF_X, belt_y[0], TORSO_BACK, HIPS_HALF_X, belt_y[1], TORSO_FRONT, SEC_BELT)   # Duty belt
     gear.set(0, belt_y[1], TORSO_FRONT, SEC_STEEL)                     # Belt buckle
-    gear.fill(2, belt_y[0], OUTER_FRONT, 2, belt_y[1], OUTER_FRONT, SEC_RED)              # Red pouch, front-left
-    gear.set(2, belt_y[1], OUTER_FRONT, SEC_RED_DARK)
-    gear.fill(-3, belt_y[0] - 1, OUTER_FRONT, -2, belt_y[1], OUTER_FRONT, SEC_BELT)       # Holster, front-right
-    gear.fill(-1, belt_y[0], OUTER_BACK, 0, belt_y[1], OUTER_BACK, SEC_STEEL_DARK)        # Cuff case, rear
+    gear.fill(2, belt_y[1], OUTER_FRONT, 2, belt_y[1] + 1, OUTER_FRONT, SEC_RED)           # Red pouch, front-left
+    gear.set(2, belt_y[1] + 1, OUTER_FRONT, SEC_RED_DARK)
+    gear.fill(-3, belt_y[1], OUTER_FRONT, -2, belt_y[1] + 1, OUTER_FRONT, SEC_BELT)        # Holster, front-right
+    gear.fill(-1, belt_y[0], OUTER_BACK, 0, belt_y[1], OUTER_BACK, SEC_STEEL_DARK)         # Cuff case, rear
 
     add_short_sleeve_arm(part, SEC_SHIRT, SEC_SHIRT_DARK, SEC_SKIN, band=SEC_BAND)
     return part
@@ -574,6 +577,7 @@ def legs_sec_kneepad_cargo() -> vk.VoxelPart:
 
     def thigh(grid: vk.VoxelGrid):
         grid.fill(tx0, THIGH_Y[0], THIGH_BACK, tx1, THIGH_Y[1], THIGH_FRONT, SEC_PANTS)
+        grid.clear(tx0, THIGH_Y[1], THIGH_FRONT, tx1, THIGH_Y[1], THIGH_FRONT)
         grid.fill(tx1, KNEE_Y + 3, THIGH_FRONT + 1, tx1, KNEE_Y + 4, THIGH_FRONT + 1, SEC_PANTS_DARK)   # Cargo pocket
 
     def calf(grid: vk.VoxelGrid):
