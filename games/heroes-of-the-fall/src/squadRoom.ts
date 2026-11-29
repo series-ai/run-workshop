@@ -531,8 +531,9 @@ export class HotfSquadCoordinator {
     const snap = this.getSnapshot()
     const seats: SeatSpawnConfig[] = snap.members.map((m) => ({
       isHuman: m.isHuman,
-      chassis: m.isSelf ? plan.chassis : m.chassis,
-      passive: m.isSelf ? plan.passive : m.passive,
+      // Only apply host DropPlan's chassis/passive to the host seat; each non-host human keeps their own personal kit!
+      chassis: m.isHost ? plan.chassis : m.chassis,
+      passive: m.isHost ? plan.passive : m.passive,
       deck: m.deck.length === 4 ? [...m.deck] : [...STARTER_SKYCALL_IDS],
       cruiserModules: m.cruiserModules,
     }))
@@ -768,8 +769,14 @@ export class HotfSquadCoordinator {
       const cur = client.getPresentationFrame()
       if (cur.seq !== lastSeqApplied) {
         lastSeqApplied = cur.seq
+        // Only apply kits for peers currently present in room.players or active confirmedSeats (never resurrect departed peers!)
+        const activeIds = new Set<string>()
+        for (const p of room.players) if (p.id) activeIds.add(p.id)
+        for (const cs of client.confirmedSeats) if (cs.kind === 'human' && cs.owner) activeIds.add(cs.owner)
         for (const kitMsg of Object.values(cur.kitsBySlot)) {
-          this.handleBridgeWire(kitMsg)
+          if (activeIds.has(kitMsg.profileId)) {
+            this.handleBridgeWire(kitMsg)
+          }
         }
         if (cur.dropPlan) {
           this.handleBridgeWire(cur.dropPlan)
@@ -1010,9 +1017,6 @@ export class HotfSquadCoordinator {
     this.statusText = 'Opening drop-pod airlock...'
     this.emit()
 
-    const launchId = makeIdempotencyKey('launch')
-    this.seenLaunchIds.add(launchId)
-
     // Path A: Hosted RUN Cloud Run Staged Airlock (atomic squad admission + admissionSnapshot)
     if (mp.createStagedLobby && mp.commitStagedLobby && mp.joinRoomWithAirlockTicket) {
       let lobbyId: string | null = null
@@ -1026,9 +1030,11 @@ export class HotfSquadCoordinator {
         })
         lobbyId = created.lobbyId
 
+        const airlockLaunchId = makeIdempotencyKey('launch_airlock')
+        this.seenLaunchIds.add(airlockLaunchId)
         this.enqueueBridgeWire({
           type: 'hotf:launch_lobby',
-          launchId,
+          launchId: airlockLaunchId,
           lobbyId,
           plan,
           friendlyFire,
@@ -1068,9 +1074,11 @@ export class HotfSquadCoordinator {
         },
       })
       const transport = this.attachMissionRoom(missionRoom)
+      const directLaunchId = makeIdempotencyKey('launch_room')
+      this.seenLaunchIds.add(directLaunchId)
       this.enqueueBridgeWire({
         type: 'hotf:launch_room_code',
-        launchId,
+        launchId: directLaunchId,
         roomCode: missionRoom.roomCode,
         plan,
         friendlyFire,

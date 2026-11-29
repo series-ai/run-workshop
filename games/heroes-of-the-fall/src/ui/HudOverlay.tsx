@@ -48,6 +48,7 @@ interface HudOverlayProps {
   readonly tutorialStep: number | null
   readonly career: CareerStats
   readonly lastPayout: MissionPayoutBreakdown | null
+  readonly preMissionWallet?: { readonly marks: number; readonly shards: number } | null
   readonly resumePrompt: SavedCheckpoint | null
   readonly activeSquadCode: string
   readonly squad?: SquadRoomSnapshot
@@ -95,6 +96,7 @@ interface HudOverlayProps {
   readonly onTutorialNext: () => void
   readonly onTutorialBack: () => void
   readonly onTutorialSkip: () => void
+  readonly onTutorialDeployLive: () => void
   readonly onTutorialOpenArmory: () => void
   readonly onContinueSavedRun: () => void
   readonly onDiscardSavedRun: () => void
@@ -150,6 +152,7 @@ export function HudOverlay({
   tutorialStep,
   career,
   lastPayout,
+  preMissionWallet,
   resumePrompt,
   activeSquadCode,
   squad,
@@ -189,6 +192,7 @@ export function HudOverlay({
   onTutorialNext,
   onTutorialBack,
   onTutorialSkip,
+  onTutorialDeployLive,
   onTutorialOpenArmory,
   onContinueSavedRun,
   onDiscardSavedRun,
@@ -767,7 +771,7 @@ export function HudOverlay({
             onNext={onTutorialNext}
             onBack={onTutorialBack}
             onSkip={onTutorialSkip}
-            onDeployLive={onTutorialSkip}
+            onDeployLive={onTutorialDeployLive}
             onOpenArmory={onTutorialOpenArmory}
             marks={career.marks}
           />
@@ -839,6 +843,7 @@ export function HudOverlay({
             quests={quests}
             career={career}
             lastPayout={lastPayout}
+            preMissionWallet={preMissionWallet}
             onNextSector={onNextSector}
             onRetrySector={onRetrySector}
             onOpenBridge={() => onOpenBridge('mission')}
@@ -869,23 +874,37 @@ export function HudOverlay({
                 ))}
               </span>
               <span className="dial-matches">
-                {seat0.loadout
-                  .filter((sid) => dialBuffer.every((a, i) => STRATAGEM_BY_ID[sid].dialCode[i] === a))
-                  .map((sid) => {
-                    const d = STRATAGEM_BY_ID[sid]
-                    return (
-                      <span key={sid} className="dial-match-chip" style={{ '--card-accent': d.accentColor } as React.CSSProperties}>
-                        <span>{d.shortName}</span>
-                        <span className="dial-chip-code">
-                          {d.dialCode.map((dir, idx) => (
-                            <span key={idx} className={idx < dialBuffer.length ? 'hit' : ''}>
-                              <ArrowGlyph dir={dir} size={9} />
-                            </span>
-                          ))}
-                        </span>
-                      </span>
+                {[
+                  ...seat0.loadout.filter((sid) => {
+                    const def = STRATAGEM_BY_ID[sid]
+                    const cd = seat0.cardCooldowns[sid] ?? 0
+                    const depleted = def.maxUses !== null && (seat0.usesLeft[sid] ?? 0) <= 0
+                    const wingBlocked = Boolean(def.strikeWing) && (seat0.wingRearmTicks > 0 || (seat0.wingCharges[sid] ?? 0) <= 0)
+                    return cd <= 0 && !depleted && !wingBlocked && dialBuffer.every((a, i) => def.dialCode[i] === a)
+                  }),
+                  ...specials
+                    .filter(
+                      (sp): sp is Extract<SpecialStratagemSlot, { readonly kind: 'targeted' }> =>
+                        sp.kind === 'targeted' &&
+                        sp.ready &&
+                        dialBuffer.every((a, i) => STRATAGEM_BY_ID[sp.stratagemId].dialCode[i] === a),
                     )
-                  })}
+                    .map((sp) => sp.stratagemId),
+                ].map((sid) => {
+                  const d = STRATAGEM_BY_ID[sid]
+                  return (
+                    <span key={sid} className="dial-match-chip" style={{ '--card-accent': d.accentColor } as React.CSSProperties}>
+                      <span>{d.shortName}</span>
+                      <span className="dial-chip-code">
+                        {d.dialCode.map((dir, idx) => (
+                          <span key={idx} className={idx < dialBuffer.length ? 'hit' : ''}>
+                            <ArrowGlyph dir={dir} size={9} />
+                          </span>
+                        ))}
+                      </span>
+                    </span>
+                  )
+                })}
               </span>
             </div>
           )}

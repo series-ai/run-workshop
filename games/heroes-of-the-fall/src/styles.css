@@ -324,7 +324,7 @@ svg {
   top: max(6px, env(safe-area-inset-top));
   left: max(8px, env(safe-area-inset-left));
   right: max(8px, env(safe-area-inset-right));
-  z-index: 3;
+  z-index: 12;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -1117,7 +1117,7 @@ svg {
   z-index: 4;
   box-shadow:
     0 0 0 2px #ffd24c,
-    0 0 18px rgba(255, 210, 76, 0.65) !important;
+    0 0 18px rgba(255, 210, 76, 0.65);
   animation: tut-spotlight-pulse 1.2s ease-in-out infinite;
 }
 

@@ -1854,8 +1854,8 @@ export function stepHeroesFall(
   let seafProgress = prev.seafProgress
   let refineryOverclocked = prev.refineryOverclocked
   let extractionArmed = prev.extractionArmed
-  let medpadCalibrated = prev.medpadCalibrated
-  let breachesCountered = prev.breachesCountered
+  let medpadCalibrated = Boolean(prev.medpadCalibrated)
+  let breachesCountered = prev.breachesCountered ?? 0
   let friendlyFireEnabled = prev.friendlyFireEnabled
   let tutorialMode = prev.tutorialMode
   let breachCooldownTicks = Math.max(0, prev.breachCooldownTicks - 1)
@@ -1908,8 +1908,34 @@ export function stepHeroesFall(
   const spawnEldritch = (kind: EldritchUnitKind, x: number, y: number) => {
     if (units.length >= MAX_UNITS) return
     const spec = ELDRITCH_SPECS[kind]
-    const cx = Math.max(20, Math.min(WORLD_W - 20, x))
-    const cy = Math.max(20, Math.min(WORLD_H - 20, y))
+    let cx = Math.max(20, Math.min(WORLD_W - 20, x))
+    let cy = Math.max(20, Math.min(WORLD_H - 20, y))
+    if (!spec.isAir && !spec.isColossal && !isSectorWalkable(sector, cx, cy)) {
+      let found = false
+      for (const r of [8, 16, 24]) {
+        for (const [ox, oy] of [
+          [r, 0],
+          [-r, 0],
+          [0, r],
+          [0, -r],
+          [r, r],
+          [-r, r],
+          [r, -r],
+          [-r, -r],
+        ] as const) {
+          const nx = Math.max(20, Math.min(WORLD_W - 20, cx + ox))
+          const ny = Math.max(20, Math.min(WORLD_H - 20, cy + oy))
+          if (isSectorWalkable(sector, nx, ny)) {
+            cx = nx
+            cy = ny
+            found = true
+            break
+          }
+        }
+        if (found) break
+      }
+      if (!found) return
+    }
     const isBoss = isColossalBossKind(kind)
     const bMeta = isBoss ? COLOSSAL_BOSS_META[kind] : null
     units.push({
@@ -1990,8 +2016,11 @@ export function stepHeroesFall(
       if (tethered) dmg = Math.max(1, Math.floor((dmg * 65) / 100))
     }
     // S25 Zenith Tripod Aegis Prism Shield absorbs hits (EMP instantly shatters 100% of the shield!)
-    if ((target.bossShieldHp ?? 0) > 0) {
+    // Continuous hull hits also reset shield regen delay so the tripod cannot regenerate mid-barrage.
+    if (target.kind === 'S25') {
       target.bossShieldRegenDelay = 95
+    }
+    if ((target.bossShieldHp ?? 0) > 0) {
       if (isEmp) {
         target.bossShieldHp = 0
         events.push({ kind: 'emp-ring', x: target.xFx >> 8, y: (target.yFx >> 8) - 14, text: 'SHIELD SHATTERED!' })
@@ -2553,7 +2582,7 @@ export function stepHeroesFall(
         const dx = (u.xFx >> 8) - b.x
         const dy = (u.yFx >> 8) - b.y
         if (dx * dx + dy * dy <= 12 * 12) {
-          u.hp -= u.team === 'ally' ? 95 : def.damage
+          applyUnitDamage(u, u.team === 'ally' ? 95 : def.damage)
           u.hitFlash = 8
           u.lastDamagedFrame = prev.frame
           if (u.team === 'ally') {
@@ -2597,7 +2626,7 @@ export function stepHeroesFall(
         const dx = (u.xFx >> 8) - b.x
         const dy = (u.yFx >> 8) - b.y
         if (dx * dx + dy * dy <= 11 * 11) {
-          u.hp -= 85
+          applyUnitDamage(u, 85)
           u.hitFlash = 8
           u.lastDamagedFrame = prev.frame
           if (u.team === 'ally') {
@@ -2811,7 +2840,7 @@ export function stepHeroesFall(
           team: 'eldritch',
           seatIndex: -1,
           kind: k,
-          spriteId: k,
+          spriteId: enemySpriteFor(k),
           twoLayer: spec.twoLayer,
           isAir: spec.isAir,
           armor: spec.armor,
@@ -3202,11 +3231,16 @@ export function stepHeroesFall(
       } else {
         const nextCd = (u.bossAbilityCd ?? 160) - 1
         if (nextCd <= 0) {
-          const tgt = findNearestAllyIn(185)
-          if (tgt) {
-            u.bossWindupTicks = 30
+          if (u.kind === 'K25' && u.bossArmorBroken) {
+            // Acid sac ruptured — no bile spew telegraph or cast.
+            u.bossAbilityCd = 90
           } else {
-            u.bossAbilityCd = 45
+            const tgt = findNearestAllyIn(185)
+            if (tgt) {
+              u.bossWindupTicks = 30
+            } else {
+              u.bossAbilityCd = 45
+            }
           }
         } else {
           u.bossAbilityCd = nextCd
@@ -3588,7 +3622,7 @@ export function stepHeroesFall(
               const cy = cand.yFx >> 8
               if ((cx - ux) * (cx - ux) + (cy - uy) * (cy - uy) <= rangePx * rangePx) {
                 arcs++
-                cand.hp -= cand.team === 'ally' ? 16 : damage
+                applyUnitDamage(cand, cand.team === 'ally' ? 16 : damage)
                 cand.hitFlash = 6
                 cand.lastDamagedFrame = prev.frame
                 if (cand.team === 'ally') {
@@ -3614,7 +3648,7 @@ export function stepHeroesFall(
               }
             }
           } else if (rangePx <= 16 && targetU) {
-            targetU.hp -= damage
+            applyUnitDamage(targetU, damage)
             targetU.hitFlash = 6
             targetU.lastDamagedFrame = prev.frame
           } else if (targetHusk) {
@@ -3816,7 +3850,7 @@ export function stepHeroesFall(
             u.lastDamagedFrame = prev.frame
           }
         }
-        projectiles.push({
+        liveProj.push({
           id: nextId++,
           team: 'eldritch',
           kind: 'void-lance',
@@ -3871,7 +3905,35 @@ export function stepHeroesFall(
     }
   }
 
-  // 6. Unit Deaths -> Risen Protocol Husks + Ichor Decals + Hero Respawn Timer
+  // 6. Unit Deaths -> Pre-pass Colossal Boss Collapse Crush so units earlier in `units` die in the same tick!
+  const collapsedBossIds = new Set<number>()
+  let resolvedNewCollapse = true
+  while (resolvedNewCollapse) {
+    resolvedNewCollapse = false
+    for (const u of units) {
+      if (u.hp > 0 || u.team !== 'eldritch' || !u.isColossal || collapsedBossIds.has(u.id)) continue
+      collapsedBossIds.add(u.id)
+      resolvedNewCollapse = true
+      const ux = u.xFx >> 8
+      const uy = u.yFx >> 8
+      for (const other of units) {
+        if (other.id === u.id || other.hp <= 0) continue
+        if (other.team === 'ally' && !effectiveFriendlyFire) continue
+        const cdx = (other.xFx >> 8) - ux
+        const cdy = (other.yFx >> 8) - uy
+        if (cdx * cdx + cdy * cdy <= 34 * 34) {
+          applyUnitDamage(other, other.team === 'ally' ? 55 : 90)
+          other.hitFlash = 8
+          other.lastDamagedFrame = prev.frame
+          if (other.team === 'ally') {
+            events.push({ kind: 'ff-warn', x: other.xFx >> 8, y: (other.yFx >> 8) - 10, text: 'CRUSHED!' })
+          }
+        }
+      }
+    }
+  }
+
+  // 6b. Filter Alive Units -> Risen Protocol Husks + Ichor Decals + Hero Respawn Timer
   const aliveUnits: SimUnit[] = []
   for (const u of units) {
     if (u.hp > 0) {
@@ -3887,23 +3949,10 @@ export function stepHeroesFall(
       totalEldritchSlain++
       pushDecal(u.isColossal ? 'crater-lg' : 'ichor', ux, uy)
       if (u.isColossal) {
-        // Helldivers-2 classic: Lethal Boss Collapse crushes nearby units & pays +50 salvage!
+        // Lethal Boss Collapse pays +50 salvage (crush damage already applied above).
         bossesSlain++
         salvage += 50
         events.push({ kind: 'nova-blast', x: ux, y: uy, radius: 40, text: 'COLOSSAL DOWN +50!' })
-        for (const other of units) {
-          if (other.id === u.id || other.hp <= 0) continue
-          if (other.team === 'ally' && !effectiveFriendlyFire) continue
-          const cdx = (other.xFx >> 8) - ux
-          const cdy = (other.yFx >> 8) - uy
-          if (cdx * cdx + cdy * cdy <= 34 * 34) {
-            other.hp -= other.team === 'ally' ? 55 : 90
-            other.hitFlash = 8
-            if (other.team === 'ally') {
-              events.push({ kind: 'ff-warn', x: other.xFx >> 8, y: (other.yFx >> 8) - 10, text: 'CRUSHED!' })
-            }
-          }
-        }
       } else if ((u.breachCastTicks ?? 0) > 0) {
         breachCooldownTicks = Math.max(breachCooldownTicks, 10 * SIM_TICK_RATE)
         breachesCountered++

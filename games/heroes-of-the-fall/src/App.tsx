@@ -90,6 +90,7 @@ export function App() {
   const [sessionNonce, setSessionNonce] = useState<number>(0)
   const [squadCode, setSquadCode] = useState<string | null>(null)
   const [lastPayout, setLastPayout] = useState<MissionPayoutBreakdown | null>(null)
+  const [preMissionWallet, setPreMissionWallet] = useState<{ readonly marks: number; readonly shards: number } | null>(null)
 
   const [paused, setPaused] = useState(false)
   const [zoom, setZoom] = useState<number>(() => (typeof window !== 'undefined' && window.innerWidth < 640 ? 1.5 : 2))
@@ -117,6 +118,13 @@ export function App() {
   const startInTutorialRef = useRef<boolean>(false)
   const pendingResumeStateRef = useRef<HeroesFallState | null>(null)
   const recordedOutcomeFrameRef = useRef<number>(-1)
+  const settledRunRef = useRef<boolean>(false)
+  const localKitRef = useRef<{ readonly chassis: HeroChassisId; readonly passive: PassiveModId; readonly deck: readonly StratagemId[] | null }>({
+    chassis,
+    passive,
+    deck: customDeck,
+  })
+  localKitRef.current = { chassis, passive, deck: customDeck }
   const tutorialStepRef = useRef(tutorialStep)
   tutorialStepRef.current = tutorialStep
 
@@ -250,7 +258,13 @@ export function App() {
     coord.onRemotePlan((remotePlan, remoteFf) => {
       friendlyFirePrefRef.current = remoteFf
       setFriendlyFirePref(remoteFf)
-      setDraftDrop(remotePlan)
+      setDraftDrop((prev) => ({
+        theme: remotePlan.theme,
+        seed: remotePlan.seed,
+        chassis: prev?.chassis ?? localKitRef.current.chassis,
+        passive: prev?.passive ?? localKitRef.current.passive,
+        deck: prev?.deck ?? localKitRef.current.deck,
+      }))
       setInviteBanner(`Host staged Sector #${remotePlan.seed}`)
     })
     coord.onRemoteMissionLaunch((outcome, remoteFf) => {
@@ -365,6 +379,11 @@ export function App() {
 
   useEffect(() => {
     if (tutorialStep === null || !bootReady || !preloadState.ready) return
+    // If a recruit already overclocked the Refinery during earlier steps, don't soft-lock step 4.
+    if (tutorialStep === 3 && stateRef.current?.refineryOverclocked) {
+      advanceTutorial({ early_refinery_solved: true })
+      return
+    }
     tutorialStepEnteredAtRef.current = Date.now()
     const stepName = TUTORIAL_STEP_NAMES[tutorialStep] ?? `step_${tutorialStep}`
     if (tutorialStep === 0) {
@@ -382,7 +401,7 @@ export function App() {
       }
     }, 15000)
     return () => window.clearTimeout(stallTimer)
-  }, [tutorialStep, bootReady, preloadState.ready])
+  }, [tutorialStep, bootReady, preloadState.ready, advanceTutorial])
 
   const biome = useMemo(
     () => catalog?.biomes.find((b) => b.theme === theme) ?? catalog?.biomes[0] ?? null,
@@ -421,7 +440,9 @@ export function App() {
     sessionRef.current?.dispose()
     pendingInputRef.current = EMPTY_INPUT
     recordedOutcomeFrameRef.current = -1
+    settledRunRef.current = false
     setLastPayout(null)
+    setPreMissionWallet(null)
     const hydrated = pendingResumeStateRef.current
     pendingResumeStateRef.current = null
     const netLaunch = pendingNetworkLaunchRef.current
@@ -652,8 +673,12 @@ export function App() {
         if (!sess.isNetworked && next.frame % 150 === 0 && (next.phase === 'active' || next.phase === 'extracting')) {
           saveRunCheckpoint(next, chassis, passive, squadCode)
         }
-        if ((next.phase === 'victory' || next.phase === 'defeat') && recordedOutcomeFrameRef.current !== next.frame) {
+        const anchor = sess.getConfirmedSettlementAnchor()
+        const outcomeConfirmed = !sess.isNetworked || (anchor !== null && anchor.confirmedTick >= next.frame)
+        if ((next.phase === 'victory' || next.phase === 'defeat') && outcomeConfirmed && !settledRunRef.current) {
+          settledRunRef.current = true
           recordedOutcomeFrameRef.current = next.frame
+          setPreMissionWallet({ marks: careerRef.current.marks, shards: careerRef.current.shards })
           clearRunCheckpoint()
           const nextSeedForDraft = next.phase === 'victory' ? Math.min(999999, next.seed + 1) : next.seed
           setDraftDrop((d) => (d ? { ...d, seed: nextSeedForDraft } : d))
@@ -683,7 +708,6 @@ export function App() {
             elapsedSec,
           })
           setLastPayout(payoutPreview)
-          const anchor = sess.getConfirmedSettlementAnchor()
           const reportedToRoom =
             squadCoordRef.current?.reportMissionSettlement({
               runId: `${next.theme}_${next.seed}_${next.frame}`,
@@ -726,14 +750,21 @@ export function App() {
       } else {
         accum += dt
         let stepped = 0
+        const mergedEvents: HeroesFallState['events'][number][] = []
         while (accum >= STEP_MS && stepped < 3) {
           accum -= STEP_MS
           stepped++
           const next = sess.stepWithLocalInput(buildInput(), now)
-          stateRef.current = next
+          if (next.events.length > 0) {
+            hadEvents = true
+            mergedEvents.push(...next.events)
+          }
           latest = next
-          if (next.events.length > 0) hadEvents = true
           handlePostStep(next)
+        }
+        if (latest) {
+          stateRef.current =
+            stepped > 1 && mergedEvents.length > latest.events.length ? { ...latest, events: mergedEvents } : latest
         }
       }
       if (latest && (latest.frame % 3 === 0 || hadEvents || latest.phase !== 'active')) {
@@ -786,7 +817,7 @@ export function App() {
 
       if (wantsEnemy) {
         let bestPt: { x: number; y: number } | null = null
-        let bestScore = -1
+        let bestScore = -Infinity
         for (const u of st.units) {
           if (u.team !== 'eldritch' || u.hp <= 0) continue
           const ux = u.xFx >> 8
@@ -1247,6 +1278,7 @@ export function App() {
   //  - Quick-Tap on Touch (< 260ms, < 10px drag) -> Smart-Casts straight onto nearest Boss/enemy cluster!
   const handleStartCardDrag = useCallback(
     (slotIdx: number, stratagemId: StratagemId, startEvt: React.PointerEvent) => {
+      const pointerId = startEvt.pointerId
       const startX = startEvt.clientX
       const startY = startEvt.clientY
       const startMs = performance.now()
@@ -1254,6 +1286,7 @@ export function App() {
       let dragged = false
 
       const onMove = (e: PointerEvent) => {
+        if (e.pointerId !== pointerId) return
         if (!dragged && Math.hypot(e.clientX - startX, e.clientY - startY) > 8) {
           dragged = true
           setArmedSlot(null)
@@ -1274,12 +1307,14 @@ export function App() {
         window.removeEventListener('pointercancel', onCancel)
       }
 
-      const onCancel = () => {
+      const onCancel = (e: PointerEvent) => {
+        if (e.pointerId !== pointerId) return
         cleanup()
         setDragPreview(null)
       }
 
       const onUp = (e: PointerEvent) => {
+        if (e.pointerId !== pointerId) return
         cleanup()
         if (dragged) {
           const pt = screenToWorldRef.current(e.clientX, e.clientY)
@@ -1310,6 +1345,7 @@ export function App() {
       zoneAnchor: DragTargetPreview['zoneAnchor'],
       startEvt: React.PointerEvent,
     ) => {
+      const pointerId = startEvt.pointerId
       const startX = startEvt.clientX
       const startY = startEvt.clientY
       const startMs = performance.now()
@@ -1317,6 +1353,7 @@ export function App() {
       let dragged = false
 
       const onMove = (e: PointerEvent) => {
+        if (e.pointerId !== pointerId) return
         if (!dragged && Math.hypot(e.clientX - startX, e.clientY - startY) > 8) {
           dragged = true
           setArmedSlot(null)
@@ -1337,12 +1374,14 @@ export function App() {
         window.removeEventListener('pointercancel', onCancel)
       }
 
-      const onCancel = () => {
+      const onCancel = (e: PointerEvent) => {
+        if (e.pointerId !== pointerId) return
         cleanup()
         setDragPreview(null)
       }
 
       const onUp = (e: PointerEvent) => {
+        if (e.pointerId !== pointerId) return
         cleanup()
         if (dragged) {
           const pt = screenToWorldRef.current(e.clientX, e.clientY)
@@ -1467,6 +1506,7 @@ export function App() {
       }
       if (stateRef.current && (stateRef.current.phase === 'victory' || stateRef.current.phase === 'defeat')) {
         sessionRef.current?.dispose()
+        sessionRef.current = null
         void squadCoordRef.current?.returnToBridgeWithSquad()
       }
       if (stateRef.current) saveRunCheckpoint(stateRef.current, chassis, passive, squadCode)
@@ -1727,8 +1767,10 @@ export function App() {
         sessionRef.current = null
         stateRef.current = ended
         setHudState(ended)
-        if (recordedOutcomeFrameRef.current !== ended.frame) {
+        if (!settledRunRef.current && recordedOutcomeFrameRef.current !== ended.frame) {
+          settledRunRef.current = true
           recordedOutcomeFrameRef.current = ended.frame
+          setPreMissionWallet({ marks: careerRef.current.marks, shards: careerRef.current.shards })
           const elapsedSec = Math.floor(ended.frame / SIM_TICK_RATE)
           const payoutPreview = computeMissionPayout({
             victory: outcome === 'victory',
@@ -1765,6 +1807,10 @@ export function App() {
       delete (window as unknown as Record<string, unknown>).__HOTF_DEBUG__
     }
   }, [])
+
+  const handleClearInviteBanner = useCallback(() => setInviteBanner(null), [])
+  const handleDeployLiveFromBootcamp = useCallback(() => finishDrillDrop(false), [finishDrillDrop])
+  const handleSkipBootcamp = useCallback(() => finishDrillDrop(true), [finishDrillDrop])
 
   if (error) {
     return (
@@ -1846,13 +1892,14 @@ export function App() {
         tutorialStep={tutorialStep}
         career={career}
         lastPayout={lastPayout}
+        preMissionWallet={preMissionWallet}
         resumePrompt={resumePrompt?.meta ?? null}
         activeSquadCode={activeSquadCode}
         squad={squadSnapshot}
         onToggleSquadReady={() => squadCoordRef.current?.toggleReady()}
         friendlyFire={friendlyFirePref}
         inviteBanner={inviteBanner}
-        onClearInviteBanner={() => setInviteBanner(null)}
+        onClearInviteBanner={handleClearInviteBanner}
         bridgeOpen={bridgeOpen}
         bridgeTab={bridgeTab}
         bridgeMode={resolveBridgeMode(hudState.phase, hudState.frame, hudState.tutorialMode)}
@@ -1903,7 +1950,8 @@ export function App() {
             return prev
           })
         }
-        onTutorialSkip={() => finishDrillDrop(true)}
+        onTutorialSkip={handleSkipBootcamp}
+        onTutorialDeployLive={handleDeployLiveFromBootcamp}
         onContinueSavedRun={handleContinueSavedRun}
         onDiscardSavedRun={handleDiscardSavedRun}
         activeTerminal={activeTerminal}

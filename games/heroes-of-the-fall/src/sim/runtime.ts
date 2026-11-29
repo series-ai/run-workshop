@@ -431,10 +431,24 @@ export async function createNetworkedHotfSession(
         Boolean(localInput.toggleFriendlyFire) ||
         Boolean(localInput.endTutorialMode)
       if (hasEdge) {
+        // Merge overlapping 60Hz edge actions cleanly so click-move + rearm + Skycall never overwrite each other before 30Hz consumption!
         queuedEdge = {
-          ...localInput,
-          moveDirX: undefined,
-          moveDirY: undefined,
+          moveX: localInput.moveX >= 0 ? localInput.moveX : queuedEdge.moveX,
+          moveY: localInput.moveY >= 0 ? localInput.moveY : queuedEdge.moveY,
+          playCardSlot: localInput.playCardSlot !== 0 ? localInput.playCardSlot : queuedEdge.playCardSlot,
+          playSpecialId: (localInput.playSpecialId ?? '') !== '' ? localInput.playSpecialId : queuedEdge.playSpecialId,
+          targetX:
+            localInput.playCardSlot !== 0 || (localInput.playSpecialId ?? '') !== ''
+              ? localInput.targetX
+              : queuedEdge.targetX,
+          targetY:
+            localInput.playCardSlot !== 0 || (localInput.playSpecialId ?? '') !== ''
+              ? localInput.targetY
+              : queuedEdge.targetY,
+          ...(localInput.rearmWing || queuedEdge.rearmWing ? { rearmWing: true } : {}),
+          ...(localInput.redeemAction ? { redeemAction: localInput.redeemAction } : queuedEdge.redeemAction ? { redeemAction: queuedEdge.redeemAction } : {}),
+          ...(localInput.toggleFriendlyFire || queuedEdge.toggleFriendlyFire ? { toggleFriendlyFire: true } : {}),
+          ...(localInput.endTutorialMode || queuedEdge.endTutorialMode ? { endTutorialMode: true } : {}),
         }
       }
       client.pumpPaced(nowMs ?? (typeof performance !== 'undefined' ? performance.now() : Date.now()))

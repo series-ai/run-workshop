@@ -811,7 +811,7 @@ export function BattleCanvas({
         // Hero Commander Silhouette Primacy (Herzog Zwei inspired, crisp pixel ellipse)
         if (u.kind === 'hero') {
           const ch = CHASSIS_BY_ID[st.seats[u.seatIndex]!.chassis]
-          const isLocal = u.seatIndex === 0
+          const isLocal = u.seatIndex === mySeatIdx
           drawPixelEllipse(ctx, ux, uy + 1, 10, 6, isLocal ? '#62f2ff' : ch.accent)
           // Small Hero Crown/Chevron Pip above head so you never lose your Hero on 390px phone!
           ctx.fillStyle = isLocal ? '#ffe866' : ch.accent
@@ -1041,12 +1041,15 @@ export function BattleCanvas({
       // Split pass-under rendering for Colossal Boss Walkers:
       // Ground shadow & pass-under weakpoint ring draw UNDER regular infantry; towering walker chassis draws ABOVE infantry!
       for (const u of st.units) {
-        const uy = u.yFx / 256
+        const pose = poses.get(u.id)
+        const ux = snapPx(pose ? pose.x : u.xFx / 256)
+        const uy = snapPx(pose ? pose.y : u.yFx / 256)
         if (u.isColossal) {
-          const ux = u.xFx / 256
           queue.push({
             y: uy - 500,
             draw: () => {
+              if (u.team === 'eldritch' && !isVisiblePx(ux | 0, uy | 0)) return
+              if (ux + 32 < ox || ux - 32 > ox + viewW || uy + 32 < oy || uy - 32 > oy + viewH) return
               drawPixelDitherDisc(ctx, ux, uy + 2, 20, 'rgba(8, 6, 18, 0.52)', 2, 1)
               drawPixelCircle(
                 ctx,
@@ -1507,19 +1510,28 @@ export function BattleCanvas({
           const hoverExplored = isWorldPxExplored(st, hx, hy)
           let hoverPoiLabel: string | null = null
           if (hoverExplored) {
-            if (!st.refineryOverclocked && Math.hypot(hx - sector.refineryPad.x, hy - sector.refineryPad.y) <= 22) {
+            if (
+              !st.refineryOverclocked &&
+              isWorldPxExplored(st, sector.refineryPad.x, sector.refineryPad.y) &&
+              Math.hypot(hx - sector.refineryPad.x, hy - sector.refineryPad.y) <= 22
+            ) {
               hoverPoiLabel = 'REFINERY TERMINAL'
-            } else if (!st.seafUnlocked && Math.hypot(hx - sector.seafBattery.x, hy - sector.seafBattery.y) <= 22) {
+            } else if (
+              !st.seafUnlocked &&
+              isWorldPxExplored(st, sector.seafBattery.x, sector.seafBattery.y) &&
+              Math.hypot(hx - sector.seafBattery.x, hy - sector.seafBattery.y) <= 22
+            ) {
               hoverPoiLabel = 'BASTION TERMINAL'
             } else if (
               st.phase === 'extracting' &&
               !st.extractionArmed &&
+              isWorldPxExplored(st, sector.extractionPad.x, sector.extractionPad.y) &&
               Math.hypot(hx - sector.extractionPad.x, hy - sector.extractionPad.y) <= 24
             ) {
               hoverPoiLabel = 'EXTRACTION BEACON'
             } else {
               for (const s of st.structures) {
-                if (s.destroyed) continue
+                if (s.destroyed || !isWorldPxExplored(st, s.x, s.y)) continue
                 if (s.kind === 'watchtower' && s.team !== 'ally' && Math.hypot(hx - s.x, hy - s.y) <= 18) {
                   hoverPoiLabel = 'RADAR TERMINAL'
                   break
@@ -1630,6 +1642,8 @@ export function BattleCanvas({
       if (dist > joy.movedPx) joy.movedPx = dist
       if (dist >= 10) {
         joy.active = true
+      }
+      if (joy.active) {
         emitJoyVector(joy.curX - joy.baseX, joy.curY - joy.baseY)
       }
       return

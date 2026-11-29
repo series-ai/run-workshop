@@ -537,16 +537,16 @@ function JunctionBoxHardware({
   // Mechanical rotor bus shifts all right-side sockets every 5 seconds!
   useEffect(() => {
     let cycleStart = performance.now()
+    let shiftStep = 0
     const iv = window.setInterval(() => {
       const elapsed = performance.now() - cycleStart
       if (elapsed >= BUS_SHIFT_MS) {
         cycleStart = performance.now()
+        shiftStep += 1
+        const nextShift = shiftStep
         setShiftMsLeft(BUS_SHIFT_MS)
-        setShiftCount((c) => {
-          const next = c + 1
-          setRightOrder((prev) => shuffleSix(seed + 202 + next * 97, prev))
-          return next
-        })
+        setShiftCount(nextShift)
+        setRightOrder((prev) => shuffleSix(seed + 202 + nextShift * 97, prev))
         setShiftPulse(true)
         window.setTimeout(() => setShiftPulse(false), 260)
       } else {
@@ -737,7 +737,7 @@ function DualAxisScopeHardware({
   const signalPct = Math.round(azScore * 0.65 + elScore * 0.35)
   const azOk = azDiff <= 5
   const elOk = elDiff <= 5
-  const locked = azOk && elOk
+  const locked = (azOk && elOk) || signalPct >= 96
 
   const adjustAz = useCallback((d: number) => {
     setStateVal((v) => ({ ...v, az: (v.az + d + 360) % 360 }))

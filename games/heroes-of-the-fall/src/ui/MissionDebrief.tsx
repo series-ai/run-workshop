@@ -13,6 +13,7 @@ export interface MissionDebriefProps {
   readonly quests: MissionQuests
   readonly career: CareerStats
   readonly lastPayout: MissionPayoutBreakdown | null
+  readonly preMissionWallet?: { readonly marks: number; readonly shards: number } | null
   readonly onNextSector: () => void
   readonly onRetrySector: () => void
   readonly onOpenBridge: () => void
@@ -51,6 +52,7 @@ export function MissionDebrief({
   quests,
   career,
   lastPayout,
+  preMissionWallet,
   onNextSector,
   onRetrySector,
   onOpenBridge,
@@ -80,8 +82,16 @@ export function MissionDebrief({
   const affordable = useMemo(() => (lastPayout ? listAffordableUnlocks(career) : []), [lastPayout, career])
   const affordableMk = affordable.filter((a) => a.currency === 'MK')
   const affordableSh = affordable.filter((a) => a.currency === 'SH')
-  const prevMarks = lastPayout ? career.marks - lastPayout.marksEarned : career.marks
-  const prevShards = lastPayout ? career.shards - lastPayout.shardsEarned : career.shards
+  const prevMarks = preMissionWallet
+    ? preMissionWallet.marks
+    : lastPayout
+      ? Math.max(0, career.marks - lastPayout.marksEarned)
+      : career.marks
+  const prevShards = preMissionWallet
+    ? preMissionWallet.shards
+    : lastPayout
+      ? Math.max(0, career.shards - lastPayout.shardsEarned)
+      : career.shards
   const best = career.bestSecBySeed[String(state.seed)]
   const newBest = victory && best !== undefined && best === elapsedSec
 

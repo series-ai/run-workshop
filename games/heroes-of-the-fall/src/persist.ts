@@ -318,8 +318,12 @@ async function readStore(key: string, preferDevice = false): Promise<string | nu
   try {
     const sdk = await getSdk()
     if (!preferDevice && sdk.appStorage) {
-      const v = await sdk.appStorage.getItem(key as never)
-      if (v !== null) return v
+      try {
+        const v = await sdk.appStorage.getItem(key as never)
+        if (v !== null) return v
+      } catch {
+        // Fall through to deviceCache when appStorage rejects
+      }
     }
     if (sdk.deviceCache) {
       return await sdk.deviceCache.getItem(key)
@@ -328,6 +332,13 @@ async function readStore(key: string, preferDevice = false): Promise<string | nu
     // Fallback gracefully in restricted contexts
   }
   return null
+}
+
+let careerMutationQueue: Promise<unknown> = Promise.resolve()
+function serializeCareerMutation<T>(fn: () => Promise<T>): Promise<T> {
+  const next = careerMutationQueue.then(fn, fn)
+  careerMutationQueue = next.catch(() => {})
+  return next
 }
 
 async function writeStore(key: string, value: string, deviceOnly = false): Promise<void> {
@@ -391,38 +402,48 @@ export async function resetAccountData(): Promise<void> {
 }
 
 export async function loadPlayerPrefs(): Promise<PlayerPrefs> {
+  let chassis: HeroChassisId = DEFAULT_PREFS.chassis
+  let passive: PassiveModId = DEFAULT_PREFS.passive
+  let theme: PlanetThemeId = DEFAULT_PREFS.theme
+  let friendlyFire: boolean = DEFAULT_PREFS.friendlyFire
+  let lastSeed: number = DEFAULT_PREFS.lastSeed
+  let customDeck: readonly StratagemId[] | null = null
+
   const raw = await readStore(PREFS_KEY)
-  if (!raw) return DEFAULT_PREFS
-  try {
-    const parsed = JSON.parse(raw) as Partial<PlayerPrefs>
-    const chassis = parsed.chassis && parsed.chassis in CHASSIS_BY_ID ? parsed.chassis : DEFAULT_PREFS.chassis
-    const passive = parsed.passive && parsed.passive in PASSIVE_BY_ID ? parsed.passive : DEFAULT_PREFS.passive
-    const theme = parsed.theme && VALID_THEMES.includes(parsed.theme) ? parsed.theme : DEFAULT_PREFS.theme
-    const friendlyFire = typeof parsed.friendlyFire === 'boolean' ? parsed.friendlyFire : DEFAULT_PREFS.friendlyFire
-    const lastSeed = typeof parsed.lastSeed === 'number' && Number.isFinite(parsed.lastSeed) && parsed.lastSeed > 0 ? Math.floor(parsed.lastSeed) : DEFAULT_PREFS.lastSeed
-    let customDeck: readonly StratagemId[] | null = null
-    if (Array.isArray(parsed.customDeck)) {
-      const valid = parsed.customDeck.filter(
-        (id): id is StratagemId => typeof id === 'string' && id in STRATAGEM_BY_ID && !STRATAGEM_BY_ID[id as StratagemId].mapBonusOnly,
-      )
-      const uniq = Array.from(new Set(valid)).slice(0, 4)
-      if (uniq.length === 4) customDeck = uniq
-    }
-    // Prefer server-stamped active_deck slot container when simulation backend is active
+  if (raw) {
     try {
-      const sdk = await getSdk()
-      if (sdk.simulation?.isEnabled?.()) {
-        const slots = await sdk.simulation.getSlotAssignmentsAsync(ACTIVE_DECK_CONTAINER_ID)
-        const serverDeck = parseServerDeckSlots(slots)
-        if (serverDeck) customDeck = serverDeck
+      const parsed = JSON.parse(raw) as Partial<PlayerPrefs>
+      if (parsed.chassis && parsed.chassis in CHASSIS_BY_ID) chassis = parsed.chassis
+      if (parsed.passive && parsed.passive in PASSIVE_BY_ID) passive = parsed.passive
+      if (parsed.theme && VALID_THEMES.includes(parsed.theme)) theme = parsed.theme
+      if (typeof parsed.friendlyFire === 'boolean') friendlyFire = parsed.friendlyFire
+      if (typeof parsed.lastSeed === 'number' && Number.isFinite(parsed.lastSeed) && parsed.lastSeed > 0) {
+        lastSeed = Math.floor(parsed.lastSeed)
+      }
+      if (Array.isArray(parsed.customDeck)) {
+        const valid = parsed.customDeck.filter(
+          (id): id is StratagemId => typeof id === 'string' && id in STRATAGEM_BY_ID && !STRATAGEM_BY_ID[id as StratagemId].mapBonusOnly,
+        )
+        const uniq = Array.from(new Set(valid)).slice(0, 4)
+        if (uniq.length === 4) customDeck = uniq
       }
     } catch {
-      // Fall back to local pref
+      // Fall through to defaults + server deck lookup
     }
-    return { chassis, passive, theme, friendlyFire, lastSeed, customDeck }
-  } catch {
-    return DEFAULT_PREFS
   }
+
+  // Always hydrate server-stamped active_deck slot container when simulation backend is active (even on fresh device!)
+  try {
+    const sdk = await getSdk()
+    if (sdk.simulation?.isEnabled?.()) {
+      const slots = await sdk.simulation.getSlotAssignmentsAsync(ACTIVE_DECK_CONTAINER_ID)
+      const serverDeck = parseServerDeckSlots(slots)
+      if (serverDeck) customDeck = serverDeck
+    }
+  } catch {
+    // Fall back to local pref
+  }
+  return { chassis, passive, theme, friendlyFire, lastSeed, customDeck }
 }
 
 export function savePlayerPrefs(prefs: PlayerPrefs): void {
@@ -565,7 +586,7 @@ export function computeMissionPayout(input: MissionPayoutInput): MissionPayoutBr
   }
 }
 
-export async function recordMissionOutcome(
+export function recordMissionOutcome(
   victory: boolean,
   seed: number,
   elapsedSec: number,
@@ -578,138 +599,172 @@ export async function recordMissionOutcome(
     readonly settledByServerRoom?: boolean
   },
 ): Promise<{ readonly career: CareerStats; readonly payout: MissionPayoutBreakdown }> {
-  const prev = await loadCareerStats()
-  const payout = computeMissionPayout({
-    victory,
-    primaryComplete: extra?.primaryComplete ?? victory,
-    secondariesCompleted: extra?.secondariesCompleted ?? 0,
-    bossesSlain: extra?.bossesSlain ?? 0,
-    elapsedSec,
-  })
-  const nextBest = { ...prev.bestSecBySeed }
-  if (victory) {
-    const k = String(seed)
-    const cur = nextBest[k]
-    if (cur === undefined || elapsedSec < cur) nextBest[k] = elapsedSec
-  }
-  if (extra?.settledByServerRoom) {
-    // Re-read authoritative server balances after Syncplay quorum/soloPolicy settlement.
-    // If Simulation backend is not active (e.g. local Vite dev room server), fall through to local credit.
-    const refreshed = await readServerCareerStats(nextBest)
-    if (refreshed) {
-      const nextLocalBest: CareerStats = {
-        ...refreshed,
-        bestSecBySeed: nextBest,
-      }
-      void writeStore(CAREER_KEY, JSON.stringify(nextLocalBest))
-      return { career: nextLocalBest, payout }
+  return serializeCareerMutation(async () => {
+    const prev = await loadCareerStats()
+    const payout = computeMissionPayout({
+      victory,
+      primaryComplete: extra?.primaryComplete ?? victory,
+      secondariesCompleted: extra?.secondariesCompleted ?? 0,
+      bossesSlain: extra?.bossesSlain ?? 0,
+      elapsedSec,
+    })
+    const nextBest = { ...prev.bestSecBySeed }
+    if (victory) {
+      const k = String(seed)
+      const cur = nextBest[k]
+      if (cur === undefined || elapsedSec < cur) nextBest[k] = elapsedSec
     }
-  }
-  const next: CareerStats = {
-    ...prev,
-    missionsCompleted: prev.missionsCompleted + (victory ? 1 : 0),
-    totalKills: prev.totalKills + kills,
-    bestSecBySeed: nextBest,
-    marks: prev.marks + payout.marksEarned,
-    shards: prev.shards + payout.shardsEarned,
-  }
-  void writeStore(CAREER_KEY, JSON.stringify(next))
-  return { career: next, payout }
+    if (extra?.settledByServerRoom) {
+      // Poll briefly for server settlement quorum/soloPolicy to commit into Simulation state
+      let refreshed: CareerStats | null = null
+      for (let attempt = 0; attempt < 4; attempt++) {
+        if (attempt > 0) await new Promise((r) => setTimeout(r, 250))
+        refreshed = await readServerCareerStats(nextBest)
+        if (!refreshed) break
+        const progressed =
+          refreshed.marks > prev.marks ||
+          refreshed.shards > prev.shards ||
+          refreshed.totalKills > prev.totalKills ||
+          refreshed.missionsCompleted > prev.missionsCompleted ||
+          (payout.marksEarned === 0 && payout.shardsEarned === 0 && kills === 0 && !victory)
+        if (progressed) break
+      }
+      if (refreshed) {
+        const progressed =
+          refreshed.marks > prev.marks ||
+          refreshed.shards > prev.shards ||
+          refreshed.totalKills > prev.totalKills ||
+          refreshed.missionsCompleted > prev.missionsCompleted
+        const resolvedCareer: CareerStats = progressed
+          ? { ...refreshed, bestSecBySeed: nextBest }
+          : {
+              ...refreshed,
+              missionsCompleted: refreshed.missionsCompleted + (victory ? 1 : 0),
+              totalKills: refreshed.totalKills + kills,
+              marks: refreshed.marks + payout.marksEarned,
+              shards: refreshed.shards + payout.shardsEarned,
+              bestSecBySeed: nextBest,
+            }
+        await writeStore(CAREER_KEY, JSON.stringify(resolvedCareer))
+        return { career: resolvedCareer, payout }
+      }
+    }
+    const next: CareerStats = {
+      ...prev,
+      missionsCompleted: prev.missionsCompleted + (victory ? 1 : 0),
+      totalKills: prev.totalKills + kills,
+      bestSecBySeed: nextBest,
+      marks: prev.marks + payout.marksEarned,
+      shards: prev.shards + payout.shardsEarned,
+    }
+    await writeStore(CAREER_KEY, JSON.stringify(next))
+    return { career: next, payout }
+  })
 }
 
 /** One-time +100 Bounty Marks commissioning grant upon completing Boot Camp. */
-export async function claimBootcampGraduationBonus(): Promise<{ readonly career: CareerStats; readonly granted: number }> {
-  const prev = await loadCareerStats()
-  if (prev.bootcampRewardClaimed) return { career: prev, granted: 0 }
-  try {
-    const sdk = await getSdk()
-    if (sdk.simulation?.isEnabled?.()) {
-      const res = await sdk.simulation.executeRecipeAsync('claim_bootcamp_bonus')
-      const refreshed = await readServerCareerStats(prev.bestSecBySeed)
-      if (refreshed) {
-        return { career: refreshed, granted: res.success ? BOOTCAMP_GRADUATION_MARKS : 0 }
+export function claimBootcampGraduationBonus(): Promise<{ readonly career: CareerStats; readonly granted: number }> {
+  return serializeCareerMutation(async () => {
+    const prev = await loadCareerStats()
+    if (prev.bootcampRewardClaimed) return { career: prev, granted: 0 }
+    try {
+      const sdk = await getSdk()
+      if (sdk.simulation?.isEnabled?.()) {
+        const res = await sdk.simulation.executeRecipeAsync('claim_bootcamp_bonus')
+        const refreshed = await readServerCareerStats(prev.bestSecBySeed)
+        if (refreshed) {
+          await writeStore(CAREER_KEY, JSON.stringify(refreshed))
+          return { career: refreshed, granted: res.success ? BOOTCAMP_GRADUATION_MARKS : 0 }
+        }
       }
+    } catch {
+      // Fall back gracefully when offline
     }
-  } catch {
-    // Fall back gracefully when offline
-  }
-  const next: CareerStats = {
-    ...prev,
-    marks: prev.marks + BOOTCAMP_GRADUATION_MARKS,
-    bootcampRewardClaimed: true,
-  }
-  void writeStore(CAREER_KEY, JSON.stringify(next))
-  return { career: next, granted: BOOTCAMP_GRADUATION_MARKS }
+    const next: CareerStats = {
+      ...prev,
+      marks: prev.marks + BOOTCAMP_GRADUATION_MARKS,
+      bootcampRewardClaimed: true,
+    }
+    await writeStore(CAREER_KEY, JSON.stringify(next))
+    return { career: next, granted: BOOTCAMP_GRADUATION_MARKS }
+  })
 }
 
 /** Permanently unlock a Skycall using Bounty Marks (server-authoritative recipe when online). */
-export async function purchaseSkycallUnlock(
+export function purchaseSkycallUnlock(
   id: StratagemId,
 ): Promise<{ readonly ok: boolean; readonly career: CareerStats; readonly cost: number }> {
-  const prev = await loadCareerStats()
-  const cost = SKYCALL_UNLOCK_COST[id] ?? 0
-  if (prev.unlockedSkycalls.includes(id)) return { ok: true, career: prev, cost: 0 }
-  if (prev.marks < cost) return { ok: false, career: prev, cost }
-  const recipeId = SKYCALL_UNLOCK_RECIPE_BY_ID[id]
-  if (recipeId) {
+  return serializeCareerMutation(async () => {
+    const prev = await loadCareerStats()
+    const cost = SKYCALL_UNLOCK_COST[id] ?? 0
+    if (prev.unlockedSkycalls.includes(id)) return { ok: true, career: prev, cost: 0 }
+    if (prev.marks < cost) return { ok: false, career: prev, cost }
+    const recipeId = SKYCALL_UNLOCK_RECIPE_BY_ID[id]
+    if (recipeId) {
+      try {
+        const sdk = await getSdk()
+        if (sdk.simulation?.isEnabled?.()) {
+          const res = await sdk.simulation.executeRecipeAsync(recipeId)
+          const refreshed = await readServerCareerStats(prev.bestSecBySeed)
+          const finalCareer = refreshed ?? prev
+          if (refreshed) await writeStore(CAREER_KEY, JSON.stringify(finalCareer))
+          return { ok: Boolean(res.success), career: finalCareer, cost: res.success ? cost : 0 }
+        }
+      } catch {
+        return { ok: false, career: prev, cost }
+      }
+    }
+    const next: CareerStats = {
+      ...prev,
+      marks: prev.marks - cost,
+      unlockedSkycalls: [...prev.unlockedSkycalls, id],
+    }
+    await writeStore(CAREER_KEY, JSON.stringify(next))
+    return { ok: true, career: next, cost }
+  })
+}
+
+/** Permanently upgrade an Orbital Cruiser Module tier using Rift Shards (server-authoritative recipe when online). */
+export function purchaseCruiserModule(
+  id: CruiserModuleId,
+): Promise<{ readonly ok: boolean; readonly career: CareerStats; readonly tier: number; readonly cost: number }> {
+  return serializeCareerMutation(async () => {
+    const prev = await loadCareerStats()
+    const def = CRUISER_MODULE_BY_ID[id]
+    const curTier = prev.cruiserModules[id] ?? 0
+    if (!def || curTier >= def.maxTier) return { ok: false, career: prev, tier: curTier, cost: 0 }
+    const cost = def.costs[curTier] ?? 999
+    if (prev.shards < cost) return { ok: false, career: prev, tier: curTier, cost }
+    const recipeId = CRUISER_UPGRADE_RECIPE_BY_ID[id]
     try {
       const sdk = await getSdk()
       if (sdk.simulation?.isEnabled?.()) {
         const res = await sdk.simulation.executeRecipeAsync(recipeId)
         const refreshed = await readServerCareerStats(prev.bestSecBySeed)
-        return { ok: Boolean(res.success), career: refreshed ?? prev, cost: res.success ? cost : 0 }
+        const finalCareer = refreshed ?? prev
+        if (refreshed) await writeStore(CAREER_KEY, JSON.stringify(finalCareer))
+        return {
+          ok: Boolean(res.success),
+          career: finalCareer,
+          tier: finalCareer.cruiserModules[id] ?? curTier,
+          cost: res.success ? cost : 0,
+        }
       }
     } catch {
-      return { ok: false, career: prev, cost }
+      return { ok: false, career: prev, tier: curTier, cost }
     }
-  }
-  const next: CareerStats = {
-    ...prev,
-    marks: prev.marks - cost,
-    unlockedSkycalls: [...prev.unlockedSkycalls, id],
-  }
-  void writeStore(CAREER_KEY, JSON.stringify(next))
-  return { ok: true, career: next, cost }
-}
-
-/** Permanently upgrade an Orbital Cruiser Module tier using Rift Shards (server-authoritative recipe when online). */
-export async function purchaseCruiserModule(
-  id: CruiserModuleId,
-): Promise<{ readonly ok: boolean; readonly career: CareerStats; readonly tier: number; readonly cost: number }> {
-  const prev = await loadCareerStats()
-  const def = CRUISER_MODULE_BY_ID[id]
-  const curTier = prev.cruiserModules[id] ?? 0
-  if (!def || curTier >= def.maxTier) return { ok: false, career: prev, tier: curTier, cost: 0 }
-  const cost = def.costs[curTier] ?? 999
-  if (prev.shards < cost) return { ok: false, career: prev, tier: curTier, cost }
-  const recipeId = CRUISER_UPGRADE_RECIPE_BY_ID[id]
-  try {
-    const sdk = await getSdk()
-    if (sdk.simulation?.isEnabled?.()) {
-      const res = await sdk.simulation.executeRecipeAsync(recipeId)
-      const refreshed = await readServerCareerStats(prev.bestSecBySeed)
-      const finalCareer = refreshed ?? prev
-      return {
-        ok: Boolean(res.success),
-        career: finalCareer,
-        tier: finalCareer.cruiserModules[id] ?? curTier,
-        cost: res.success ? cost : 0,
-      }
+    const nextTier = curTier + 1
+    const next: CareerStats = {
+      ...prev,
+      shards: prev.shards - cost,
+      cruiserModules: {
+        ...prev.cruiserModules,
+        [id]: nextTier,
+      },
     }
-  } catch {
-    return { ok: false, career: prev, tier: curTier, cost }
-  }
-  const nextTier = curTier + 1
-  const next: CareerStats = {
-    ...prev,
-    shards: prev.shards - cost,
-    cruiserModules: {
-      ...prev.cruiserModules,
-      [id]: nextTier,
-    },
-  }
-  void writeStore(CAREER_KEY, JSON.stringify(next))
-  return { ok: true, career: next, tier: nextTier, cost }
+    await writeStore(CAREER_KEY, JSON.stringify(next))
+    return { ok: true, career: next, tier: nextTier, cost }
+  })
 }
 
 function bytesToB64(bytes: Uint8Array): string {
@@ -861,8 +916,11 @@ async function consumeLaunchInviteOnce(): Promise<SquadInviteParams | null> {
         ? true
         : (fromCode?.friendlyFire ?? true)
 
+  const cleanRawSquad = rawSquad ? rawSquad.trim().toUpperCase() : null
+  const isLiveRoomCode = Boolean(cleanRawSquad && /^[A-Z0-9]{6}$/.test(cleanRawSquad))
+
   return {
-    squadCode: formatSquadCode(seed, theme, friendlyFire),
+    squadCode: isLiveRoomCode ? cleanRawSquad! : formatSquadCode(seed, theme, friendlyFire),
     seed,
     theme,
     friendlyFire,

@@ -424,8 +424,11 @@ export function OrbitalBridge({
     )
   })()
 
-  // In pre-drop mode nothing is lost, so the close button applies staged edits too.
+  // In pre-drop mode nothing is lost, so the close button applies staged edits too —
+  // EXCEPT when a multi-human live squad launch is gated (e.g. non-host waiting on host or waiting for squad ready).
+  const preCloseBlocked = mode === 'pre' && Boolean(launchBlockedReason)
   const handleCloseButton = () => {
+    if (preCloseBlocked) return
     if (mode === 'pre' && !inTutorial && changes.length > 0) onDeploy(staged)
     else onClose()
   }
@@ -502,9 +505,18 @@ export function OrbitalBridge({
           <button
             type="button"
             className="br-close"
+            disabled={preCloseBlocked}
             onClick={handleCloseButton}
             aria-label={mode === 'mid' ? 'Resume drop' : mode === 'between' ? 'Back to debrief' : 'Close bridge'}
-            title={mode === 'mid' ? 'Resume Drop (Esc)' : mode === 'between' ? 'Back to Debrief (Esc)' : 'Close (Esc)'}
+            title={
+              preCloseBlocked
+                ? (launchBlockedReason ?? 'Waiting for squad')
+                : mode === 'mid'
+                  ? 'Resume Drop (Esc)'
+                  : mode === 'between'
+                    ? 'Back to Debrief (Esc)'
+                    : 'Close (Esc)'
+            }
           >
             <HudIcon name="close" size={12} />
           </button>

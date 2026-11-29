@@ -8,9 +8,40 @@ import type { StratagemId } from './sim/stratagems'
 
 let ctx: AudioContext | null = null
 let noiseBuf: AudioBuffer | null = null
+let unlockHooked = false
+
+function ensureAudioUnlock(): void {
+  if (unlockHooked || typeof window === 'undefined') return
+  unlockHooked = true
+  const onGesture = () => {
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!AC) return
+    if (!ctx) {
+      try {
+        ctx = new AC()
+      } catch {
+        return
+      }
+    }
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {})
+    }
+    if (ctx.state === 'running') {
+      window.removeEventListener('pointerdown', onGesture, true)
+      window.removeEventListener('keydown', onGesture, true)
+    }
+  }
+  window.addEventListener('pointerdown', onGesture, { capture: true, passive: true })
+  window.addEventListener('keydown', onGesture, { capture: true, passive: true })
+}
+
+if (typeof window !== 'undefined') {
+  ensureAudioUnlock()
+}
 
 function getCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null
+  ensureAudioUnlock()
   const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
   if (!AC) return null
   if (!ctx) {
@@ -23,7 +54,7 @@ function getCtx(): AudioContext | null {
   if (ctx.state === 'suspended') {
     void ctx.resume().catch(() => {})
   }
-  return ctx.state === 'running' ? ctx : null
+  return ctx.state === 'closed' ? null : ctx
 }
 
 function getNoiseBuffer(ac: AudioContext): AudioBuffer {
