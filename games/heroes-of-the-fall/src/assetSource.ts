@@ -1,6 +1,7 @@
 import { PINS } from './pins'
 
 declare const __HOTF_ASSET_MODE__: 'local' | 'pinned' | undefined
+declare const __HOTF_BUNDLED_FALLBACK__: boolean | undefined
 
 export type AssetSource =
   | { kind: 'pinned'; pins: Readonly<Record<string, string>> }
@@ -16,6 +17,8 @@ export const ASSET_SOURCE: AssetSource =
     ? { kind: 'pinned', pins: PINS }
     : { kind: 'local', base: 'jam' }
 
+const HAS_BUNDLED_FALLBACK = typeof __HOTF_BUNDLED_FALLBACK__ !== 'undefined' && __HOTF_BUNDLED_FALLBACK__ === true
+
 function encodePath(path: string): string {
   return path
     .split('/')
@@ -25,6 +28,27 @@ function encodePath(path: string): string {
 
 const baseUrls = new Map<string, Promise<string>>()
 
+async function resolvePinnedBaseUrl(leafId: string, version: string, probePath: string): Promise<string> {
+  const localFallback = `jam/${encodePath(leafId)}`
+  try {
+    const { default: RundotGameAPI } = await import('@series-inc/rundot-game-sdk/api')
+    const url = await RundotGameAPI.assetLibrary.getPackBaseUrl(leafId, version)
+    if (!url) throw new Error(`Asset library returned empty URL for ${leafId}`)
+    const cdnBase = url.replace(/\/+$/, '')
+    if (!HAS_BUNDLED_FALLBACK) return cdnBase
+    try {
+      const probe = await fetch(`${cdnBase}/${encodePath(probePath)}`, { method: 'HEAD' })
+      if (probe.ok) return cdnBase
+    } catch {
+      // CDN pack not yet published or unreachable; use bundled fallback copy in dist/jam/
+    }
+    return localFallback
+  } catch (err) {
+    if (HAS_BUNDLED_FALLBACK) return localFallback
+    throw err
+  }
+}
+
 export async function resolveAssetUrl(ref: AssetRef, source: AssetSource = ASSET_SOURCE): Promise<string> {
   if (source.kind === 'local') {
     return `${source.base}/${encodePath(ref.leafId)}/${encodePath(ref.path)}`
@@ -33,16 +57,10 @@ export async function resolveAssetUrl(ref: AssetRef, source: AssetSource = ASSET
   if (!version) throw new Error(`No published jam-ready-assets pin for "${ref.leafId}"`)
   let base = baseUrls.get(ref.leafId)
   if (!base) {
-    base = import('@series-inc/rundot-game-sdk/api')
-      .then(({ default: RundotGameAPI }) => RundotGameAPI.assetLibrary.getPackBaseUrl(ref.leafId, version))
-      .then((url) => {
-        if (!url) throw new Error(`Asset library returned empty URL for ${ref.leafId}`)
-        return url.replace(/\/+$/, '')
-      })
-      .catch((err: unknown) => {
-        baseUrls.delete(ref.leafId)
-        throw err
-      })
+    base = resolvePinnedBaseUrl(ref.leafId, version, ref.path).catch((err: unknown) => {
+      baseUrls.delete(ref.leafId)
+      throw err
+    })
     baseUrls.set(ref.leafId, base)
   }
   return `${await base}/${encodePath(ref.path)}`

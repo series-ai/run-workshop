@@ -1,11 +1,24 @@
-import { createReadStream, existsSync, realpathSync, statSync } from 'node:fs'
+import { cpSync, createReadStream, existsSync, mkdirSync, realpathSync, statSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { homedir } from 'node:os'
-import { extname, join, normalize, sep } from 'node:path'
+import { dirname, extname, join, normalize, sep } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { rundotGameLibrariesPlugin } from '@series-inc/rundot-game-sdk/vite'
 import { PINS, REQUIRED_LEAVES } from './src/pins'
+
+const RUNTIME_JAM_PATHS = [
+  'run-micro-rts/2D/space-scifi/micro-rts-manifest.json',
+  'run-micro-rts/2D/space-scifi/units',
+  'run-micro-rts/2D/space-scifi/buildings',
+  'run-micro-rts/2D/space-scifi/environment',
+  'run-micro-rts/2D/space-scifi/vfx',
+  'run-micro-rts/ui/ui-manifest.json',
+  'run-micro-rts/ui/selection-rings',
+  'run-micro-rts/ui/markers',
+  'run-micro-rts/ui/icons',
+  'run-micro-rts/ui/cursors',
+] as const
 
 const MIME: Record<string, string> = {
   '.png': 'image/png',
@@ -66,17 +79,58 @@ function requirePins(): Plugin {
   }
 }
 
-export default defineConfig(({ mode }) => ({
-  plugins: [react(), rundotGameLibrariesPlugin(), ...(mode === 'production' ? [requirePins()] : [localJamAssets()])],
-  base: './',
-  define: { __HOTF_ASSET_MODE__: JSON.stringify(mode === 'production' ? 'pinned' : 'local') },
-  resolve: {
-    dedupe: ['react', 'react-dom'],
-  },
-  esbuild: { target: 'es2022' },
-  optimizeDeps: { esbuildOptions: { target: 'es2022' }, exclude: ['@series-inc/rundot-game-sdk'] },
-  server: { host: true, port: 5199, strictPort: true },
-  preview: { port: 4199, strictPort: true },
-  build: { target: 'es2022', outDir: 'dist', emptyOutDir: true },
-  test: { include: ['src/**/*.test.{ts,tsx}'], environment: 'node' },
-}))
+function bundleLocalJamAssets(): Plugin {
+  let outDir = 'dist'
+  return {
+    name: 'hotf-bundle-local-jam-assets',
+    configResolved(config) {
+      outDir = config.build.outDir
+    },
+    closeBundle() {
+      const jamRoot = process.env.VITE_JAM_ASSETS_DIR ?? join(homedir(), 'dev/jam-ready-assets')
+      if (!existsSync(jamRoot)) {
+        throw new Error(`VITE_BUNDLE_LOCAL_JAM=1 requires local jam-ready-assets checkout at ${jamRoot}`)
+      }
+      for (const rel of RUNTIME_JAM_PATHS) {
+        const src = join(jamRoot, rel)
+        if (!existsSync(src)) {
+          throw new Error(`Missing runtime asset path in jam-ready-assets: ${src}`)
+        }
+        const dst = join(outDir, 'jam', rel)
+        mkdirSync(dirname(dst), { recursive: true })
+        cpSync(src, dst, {
+          recursive: true,
+          filter: (p) => {
+            const base = p.split(sep).pop() ?? ''
+            return !base.startsWith('.')
+          },
+        })
+      }
+    },
+  }
+}
+
+export default defineConfig(({ mode }) => {
+  const bundleFallback = mode === 'production' && process.env.VITE_BUNDLE_LOCAL_JAM === '1'
+  return {
+    plugins: [
+      react(),
+      rundotGameLibrariesPlugin(),
+      ...(mode === 'production' ? [requirePins(), ...(bundleFallback ? [bundleLocalJamAssets()] : [])] : [localJamAssets()]),
+    ],
+    base: './',
+    define: {
+      __HOTF_ASSET_MODE__: JSON.stringify(mode === 'production' ? 'pinned' : 'local'),
+      __HOTF_BUNDLED_FALLBACK__: JSON.stringify(bundleFallback),
+    },
+    resolve: {
+      dedupe: ['react', 'react-dom'],
+    },
+    esbuild: { target: 'es2022' },
+    optimizeDeps: { esbuildOptions: { target: 'es2022' }, exclude: ['@series-inc/rundot-game-sdk'] },
+    server: { host: true, port: 5199, strictPort: true },
+    preview: { port: 4199, strictPort: true },
+    build: { target: 'es2022', outDir: 'dist', emptyOutDir: true },
+    test: { include: ['src/**/*.test.{ts,tsx}'], environment: 'node' },
+  }
+})
