@@ -8,6 +8,7 @@ import { ROAD, ROAD_WORKER_FSM } from './roadCourse';
 import { isYardMaterial } from './materials';
 import { assertShowcase } from './showcase';
 import { CRATE_ARROWS, MAX_PAINT_MARKS, type CrateFace, type CrateFaces, type YardBody, type YardGameState } from './state';
+import { assertStorageHeights } from './storageStack';
 
 
 const utf8 = new TextEncoder();
@@ -303,6 +304,7 @@ export const yardGameCodec = {
     assertPlayerSeatFields(header.players);
     assertPaintMarks(header.paint, header.players.length);
     assertShowcase(header.showcase);
+    assertStorageHeights(header.attractions?.storageHeights);
     assertRoadFields(header.contraptions);
     assertLampFields(header.contraptions);
     assertImpacts(header.impacts);

@@ -10,6 +10,8 @@ export interface AttractionState {
   readonly elevator: { readonly y: number; readonly velocity: number; readonly target: ElevatorFloor; readonly status: 'ready' | 'moving' | 'blocked' };
   readonly resetFrame: number;
   readonly resetStatus: 'ready' | 'blocked';
+  /** Remaining fused crate count (0..STORAGE.tiers) in each of the 40 storage columns (row * columns + col). */
+  readonly storageHeights: readonly number[];
 }
 export const STORAGE = {
   center: [-13.1, FLOOR_Y, -20.7] as Vec3,
@@ -28,6 +30,7 @@ export const ELEVATOR = {
 export const INITIAL_ATTRACTIONS: AttractionState = {
   elevator: { y: FLOOR_Y, velocity: 0, target: 0, status: 'ready' },
   resetFrame: -1000, resetStatus: 'ready',
+  storageHeights: Object.freeze(Array.from({ length: STORAGE.columns * STORAGE.rows }, () => STORAGE.tiers)),
 };
 export const STORAGE_BOUNDS = {
   min: [STORAGE.center[0] - STORAGE.columns * STORAGE.spacing / 2 - 0.3, FLOOR_Y - 0.05, STORAGE.center[2] - STORAGE.rows * STORAGE.spacing / 2 - 0.3] as Vec3,

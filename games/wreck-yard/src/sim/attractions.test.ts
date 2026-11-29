@@ -5,6 +5,8 @@ import { NEUTRAL_INPUT, TOOL, type YardInput } from './input';
 import { makePhysicsBody, physicsStateBodyById, removePhysicsBody, replacePhysicsBody, setPhysicsBodyLinearDamping, setPhysicsBodyVelocity, voxelStats } from './physics';
 import { RETURNS_PAIR } from './returns';
 import { createCrateSpawns } from './storage';
+import { detachStorageCells } from './storageRuntime';
+import { fusedStorageCrateCount, STORAGE_STACK_ID, storageCrateCoords } from './storageStack';
 import { STORAGE_FIXTURE_SOLIDS, STORAGE_RESTACK_SIGN } from './storageFixtures';
 import { replacePhysicsPose, aimFrom, patchPlayer, patchState, testSim, type YardFixture } from './testSim';
 
@@ -37,12 +39,34 @@ function standAtReset(sim: YardFixture): void {
   patchPlayer(sim, { x: ELEVATOR.resetButton[0], y: FLOOR_Y + PLAYER_RADIUS, z: ELEVATOR.resetButton[2] + 0.8, vx: 0, vy: 0, vz: 0 });
 }
 
+/** Detaches every fused storage crate (all 40 columns from tier 0) into live dynamic bodies. */
+function detachAllStorage(sim: YardFixture, wake = false): void {
+  const cells = Array.from({ length: STORAGE.columns * STORAGE.rows }, (_, i) => ({
+    col: i % STORAGE.columns,
+    row: Math.floor(i / STORAGE.columns),
+    tier: 0,
+  }));
+  let nextAttractions = sim.state.attractions;
+  let nextBodies = [...sim.state.bodies];
+  sim.edit((physics) => {
+    const out = detachStorageCells(physics, nextAttractions, nextBodies, cells, { wake });
+    nextAttractions = out.attractions;
+    nextBodies = out.bodies;
+  });
+  patchState(sim, (state) => ({ ...state, attractions: nextAttractions, bodies: nextBodies }));
+}
+
 describe('native storage attraction', () => {
-  it('keeps 400 separate boxes stable and transfers native bottom-layer motion upward', () => {
+  it('starts with 400 fused crates in one column compound and transfers bottom-layer motion upward once detached', () => {
     const sim = testSim(4);
     const spawns = createCrateSpawns('storage');
-    expect(sim.state.bodies.filter((b) => b.storageBay === 'storage')).toHaveLength(400);
+    expect(fusedStorageCrateCount(sim.state.attractions.storageHeights)).toBe(400);
+    expect(sim.state.bodies.filter((b) => b.storageBay === 'storage')).toHaveLength(0);
+    expect(physicsStateBodyById(sim.state.world, STORAGE_STACK_ID)).toBeDefined();
     expect(sim.state.bodies.filter((b) => b.storageBay === 'returns')).toHaveLength(36);
+    detachAllStorage(sim, false);
+    expect(fusedStorageCrateCount(sim.state.attractions.storageHeights)).toBe(0);
+    expect(sim.state.bodies.filter((b) => b.storageBay === 'storage')).toHaveLength(400);
     step(sim, 180);
     for (const spawn of spawns) {
       const body = physicsStateBodyById(sim.state.world, spawn.body.id)!;
@@ -97,6 +121,7 @@ describe('native storage attraction', () => {
 
   it('drops the upper stack after all native bottom supports are removed', () => {
     const sim = testSim(4);
+    detachAllStorage(sim, false);
     step(sim, 30);
     const spawns = createCrateSpawns('storage');
     const removed = new Set(spawns.slice(0, STORAGE.columns * STORAGE.rows).map((spawn) => spawn.body.id));
@@ -190,19 +215,37 @@ describe('native storage attraction', () => {
 
   it('restacks owned crates outside the bay and preserves returns crates', () => {
     const sim = testSim();
-    sim.edit((physics) => replacePhysicsPose(physics, 'shipping-storage-399', { x: 5, y: 0, z: 11, vx: 0, vy: 0, vz: 0 }));
+    let nextAttractions = sim.state.attractions;
+    let nextBodies = [...sim.state.bodies];
+    sim.edit((physics) => {
+      const out = detachStorageCells(physics, nextAttractions, nextBodies, [storageCrateCoords(399)]);
+      nextAttractions = out.attractions;
+      nextBodies = out.bodies;
+      replacePhysicsPose(physics, 'shipping-storage-399', { x: 5, y: 0, z: 11, vx: 0, vy: 0, vz: 0 });
+    });
+    patchState(sim, (state) => ({ ...state, attractions: nextAttractions, bodies: nextBodies }));
     const returns = sim.state.bodies.filter((body) => body.storageBay === 'returns').map((body) => body.id);
     standAtReset(sim);
     command(sim, 5);
     expect(sim.state.attractions.resetStatus).toBe('ready');
     expect(sim.state.attractions.resetFrame).toBe(sim.state.frame);
-    expect(physicsStateBodyById(sim.state.world, 'shipping-storage-399')!.x).toBeLessThan(-9);
-    expect(sim.state.bodies.filter((body) => body.storageBay === 'storage')).toHaveLength(400);
+    expect(physicsStateBodyById(sim.state.world, 'shipping-storage-399')).toBeUndefined();
+    expect(physicsStateBodyById(sim.state.world, STORAGE_STACK_ID)).toBeDefined();
+    expect(fusedStorageCrateCount(sim.state.attractions.storageHeights)).toBe(400);
+    expect(sim.state.bodies.filter((body) => body.storageBay === 'storage')).toHaveLength(0);
     expect(sim.state.bodies.filter((body) => body.storageBay === 'returns').map((body) => body.id)).toEqual(returns);
   });
 
   it('removes cut storage fragments outside the bay on restack', () => {
     const sim = testSim();
+    let nextAttractions = sim.state.attractions;
+    let nextBodies = [...sim.state.bodies];
+    sim.edit((physics) => {
+      const out = detachStorageCells(physics, nextAttractions, nextBodies, [storageCrateCoords(399)]);
+      nextAttractions = out.attractions;
+      nextBodies = out.bodies;
+    });
+    patchState(sim, (state) => ({ ...state, attractions: nextAttractions, bodies: nextBodies }));
     const source = sim.state.bodies.find((body) => body.id === 'shipping-storage-399')!;
     // Fix a thin crate in place to test fragment ownership with a local stroke.
     const plate = { ...source, motion: 'fixed' as const, anchorFaces: ['-x'] as const, dims: { ...source.dims, z: 2 }, voxels: source.voxels.slice(0, source.dims.x * source.dims.y * 2) };
@@ -227,7 +270,8 @@ describe('native storage attraction', () => {
       expect(sim.state.bodies.some((body) => body.id === fragment.id)).toBe(false);
       expect(physicsStateBodyById(sim.state.world, fragment.id)).toBeUndefined();
     }
-    expect(sim.state.bodies.filter((body) => body.storageBay === 'storage')).toHaveLength(400);
+    expect(fusedStorageCrateCount(sim.state.attractions.storageHeights)).toBe(400);
+    expect(sim.state.bodies.filter((body) => body.storageBay === 'storage')).toHaveLength(0);
   });
 
   it('replays moving lift state through native and serialized checkpoints', () => {
@@ -258,8 +302,15 @@ describe('native returns doors', () => {
       const sim = testSim();
       if (side === 'B') {
         const ids = sim.state.bodies.filter((body) => body.storageBay === 'storage').map((body) => body.id);
-        sim.edit((physics) => { for (const id of ids) removePhysicsBody(physics, id); });
-        patchState(sim, (state) => ({ ...state, bodies: state.bodies.filter((body) => body.storageBay !== 'storage') }));
+        sim.edit((physics) => {
+          for (const id of ids) removePhysicsBody(physics, id);
+          if (physics.bodyIds.has(STORAGE_STACK_ID)) removePhysicsBody(physics, STORAGE_STACK_ID);
+        });
+        patchState(sim, (state) => ({
+          ...state,
+          attractions: { ...state.attractions, storageHeights: Array(STORAGE.columns * STORAGE.rows).fill(0) },
+          bodies: state.bodies.filter((body) => body.storageBay !== 'storage'),
+        }));
       }
       const direction = side === 'A' ? 1 : -1;
       const planeZ = side === 'A' ? 20 : -21;
@@ -413,7 +464,7 @@ describe('native checkpoint checksum', () => {
     try {
       const before = sim.commitment(saved);
       const bodies = saved.state.bodies.map((body) => {
-        if (body.id !== 'shipping-storage-399') return body;
+        if (body.id !== 'shipping-returns-35') return body;
         const voxels = body.voxels.slice();
         voxels[0] = 0;
         return { ...body, voxels };

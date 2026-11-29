@@ -16,6 +16,7 @@ import { getToonGradientMap } from './style/toonMaterial';
 import { CRATE_APPEARANCE } from './crateAppearance';
 import { COLD_AGE, HEAT_GLSL, heatAge, heatOfBody } from './heatLook';
 import { RETURNS_PAIR } from '../sim/returns';
+import { isStorageCrateFused, STORAGE_CRATE_INDEX_BY_ID, STORAGE_CRATE_SPAWNS } from '../sim/storageStack';
 import { portalEndClipPlane } from './portalScene';
 import { createGravitySurfaceUniforms, createGravityToonMaterial, type GravitySurfaceUniforms } from './gravitySurface';
 import { isMobileDevice } from './DynamicDpr';
@@ -332,6 +333,30 @@ export function stabilizeCrateGroups(previous: readonly CrateGroup[], next: read
   });
 }
 
+/** Static spawn poses for untouched fused storage crates (reused by reference so fused crates do 0 matrix writes). */
+const FUSED_STORAGE_POSES: ReadonlyMap<string, RenderPose> = new Map(
+  STORAGE_CRATE_SPAWNS.map((spawn) => [
+    spawn.body.id,
+    Object.freeze({
+      dims: spawn.body.dims,
+      position: spawn.position,
+      rotation: spawn.rotation,
+    }),
+  ]),
+);
+
+const STORAGE_CRATE_BODIES: readonly YardBody[] = Object.freeze(STORAGE_CRATE_SPAWNS.map((spawn) => spawn.body));
+const INTACT_IDS_CACHE = new WeakMap<readonly YardBody[], ReadonlySet<string>>();
+
+function cachedIntactCrateIds(bodies: readonly YardBody[]): ReadonlySet<string> {
+  let ids = INTACT_IDS_CACHE.get(bodies);
+  if (ids === undefined) {
+    ids = instancedShippingCrateIds(bodies);
+    INTACT_IDS_CACHE.set(bodies, ids);
+  }
+  return ids;
+}
+
 export const ShippingCrates = memo(function ShippingCrates({ bodies, renderRef }: {
   bodies: readonly YardBody[];
   renderRef: MutableRefObject<YardRender | null>;
@@ -340,8 +365,13 @@ export const ShippingCrates = memo(function ShippingCrates({ bodies, renderRef }
   const frameGeometry = useMemo(crateFrameGeometry, []);
   const materials = useMemo(createCrateMaterials, []);
   const skinGeometries = useMemo(() => allSkinGeometries(boxGeometry), [boxGeometry]);
-  const ids = useMemo(() => instancedShippingCrateIds(bodies), [bodies]);
-  const crates = useMemo(() => bodies.filter((body) => ids.has(body.id)), [bodies, ids]);
+  const ids = useMemo(() => cachedIntactCrateIds(bodies), [bodies]);
+  // Keep all 400 storage crates in stable InstancedMesh slots whether fused or detached so detaching,
+  // smashing, or restacking never invalidates CrateBatch caches or flickers for a frame.
+  const crates = useMemo(() => [
+    ...STORAGE_CRATE_BODIES,
+    ...bodies.filter((body) => ids.has(body.id) && !STORAGE_CRATE_INDEX_BY_ID.has(body.id)),
+  ], [bodies, ids]);
   const previousGroupsRef = useRef<readonly CrateGroup[]>([]);
   const groups = useMemo(() => {
     const stabilized = stabilizeCrateGroups(previousGroupsRef.current, groupCrates(crates));
@@ -442,13 +472,17 @@ const CrateBatch = memo(function CrateBatch({ crates, renderRef, bodyGeometry, f
     previousRender.current = render;
     const straddlers = render?.portalStraddlers;
     const hasReturnsStraddlers = Boolean(straddlers?.length && straddlers.some((entry) => entry.pairId === RETURNS_PAIR.id));
+    const renderIntactIds = render ? cachedIntactCrateIds(render.bodies) : null;
+    const storageHeights = render?.attractions.storageHeights;
     let writes = 0;
     let firstChanged = crates.length;
     let lastChanged = -1;
     for (let index = 0; index < crates.length; index += 1) {
       const crate = crates[index]!;
       const crateId = crate.id;
-      const pose = render?.poses.get(crateId);
+      const pose = isStorageCrateFused(storageHeights, crateId)
+        ? FUSED_STORAGE_POSES.get(crateId)
+        : (renderIntactIds?.has(crateId) ? render?.poses.get(crateId) : undefined);
       if (pose?.dims && (pose.dims.x !== crate.dims.x || pose.dims.y !== crate.dims.y || pose.dims.z !== crate.dims.z)) continue;
       const straddlingPortal = hasReturnsStraddlers && straddlers!.some((entry) => entry.bodyId === crateId && entry.pairId === RETURNS_PAIR.id);
       const hidden = !pose || straddlingPortal;

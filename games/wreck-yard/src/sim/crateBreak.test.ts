@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { assertCrateBodyFields } from './codec';
+import { STORAGE } from './attractions';
 import { FLOOR_Y, GRAVITY_GUN_PUNT_SPEED, IMPACT_COOLDOWN_TICKS, TICK_RATE, VOXEL_SIZE } from './constants';
-import { breakCrate, CRATE_BREAK, isBreakableCrate } from './crateBreak';
+import { breakCrate, CRATE_BREAK, crateBreakLod, isBreakableCrate } from './crateBreak';
 import { NEUTRAL_INPUT } from './input';
 import { IDENTITY_QUAT, rotateInverse, sub, type Vec3 } from './math';
 import { physicsStateBodyById, setPhysicsBodyVelocity, voxelStats } from './physics';
 import type { YardBody, YardState } from './state';
 import { createCrateSpawns } from './storage';
-import { replacePhysicsPose, testSim, type YardFixture } from './testSim';
+import { detachStorageCells } from './storageRuntime';
+import { patchState, replacePhysicsPose, testSim, type YardFixture } from './testSim';
 
 const crate = (): YardBody => createCrateSpawns('storage')[0]!.body;
 const pose = { position: [0, 1, 0] as const, rotation: IDENTITY_QUAT, linearVelocity: [0, -0.3, 0] as const, angularVelocity: [0, 0, 0] as const };
@@ -115,8 +118,46 @@ describe('fragile crate break', () => {
     expect(state.stats.fractures).toBe(0);
   });
 
+  it('scales cave-in and shell burst fragment counts across adaptive LOD tiers while preserving crate art invariants', () => {
+    expect(crateBreakLod(0)).toBe('full');
+    expect(crateBreakLod(CRATE_BREAK.mediumAwakeBodies)).toBe('medium');
+    expect(crateBreakLod(CRATE_BREAK.chunkyAwakeBodies)).toBe('chunky');
+
+    const source = crate();
+    const medCave = breakCrate(source, pose, [11.4, 6, 6], 0, 10, undefined, 'medium');
+    expect(medCave.fragments).toHaveLength(4);
+    for (const { body } of medCave.fragments) expect(() => assertCrateBodyFields(body)).not.toThrow();
+
+    const chunkyCave = breakCrate(source, pose, [11.4, 6, 6], 0, 10, undefined, 'chunky');
+    expect(chunkyCave.fragments).toHaveLength(2);
+    for (const { body } of chunkyCave.fragments) expect(() => assertCrateBodyFields(body)).not.toThrow();
+
+    const shell = medCave.fragments[0]!.body;
+    const shellVoxels = voxelStats(shell.voxels).occupiedCount;
+    const medBurst = breakCrate(shell, pose, [0, 6, 6], 10, 40, undefined, 'medium');
+    expect(medBurst.fragments).toHaveLength(3);
+    expect(medBurst.fragments.reduce((sum, p) => sum + voxelStats(p.body.voxels).occupiedCount, 0)).toBe(shellVoxels);
+    for (const { body } of medBurst.fragments) expect(() => assertCrateBodyFields(body)).not.toThrow();
+
+    const chunkyBurst = breakCrate(shell, pose, [0, 6, 6], 20, 40, undefined, 'chunky');
+    expect(chunkyBurst.fragments).toHaveLength(2);
+    expect(chunkyBurst.fragments.reduce((sum, p) => sum + voxelStats(p.body.voxels).occupiedCount, 0)).toBe(shellVoxels);
+    for (const { body } of chunkyBurst.fragments) expect(() => assertCrateBodyFields(body)).not.toThrow();
+  });
+
   it('breaks at most CRATE_BREAK.maxPerTick crates in one tick when the whole stack is shoved hard', () => {
     const sim = testSim(1);
+    const cells = Array.from({ length: STORAGE.columns * STORAGE.rows }, (_, i) => ({
+      col: i % STORAGE.columns, row: Math.floor(i / STORAGE.columns), tier: 0,
+    }));
+    let nextAttractions = sim.state.attractions;
+    let nextBodies = [...sim.state.bodies];
+    sim.edit((physics) => {
+      const out = detachStorageCells(physics, nextAttractions, nextBodies, cells, { wake: false });
+      nextAttractions = out.attractions;
+      nextBodies = out.bodies;
+    });
+    patchState(sim, (state) => ({ ...state, attractions: nextAttractions, bodies: nextBodies }));
     runTicks(sim, 5);
     const bottom = sim.state.bodies.filter((body) => body.storageBay === 'storage').slice(0, 40).map((body) => body.id);
     sim.edit((physics) => { for (const id of bottom) setPhysicsBodyVelocity(physics, id, [0, 0, 12 / TICK_RATE]); });

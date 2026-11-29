@@ -1,9 +1,11 @@
 import { expect, it } from 'vitest';
+import { STORAGE } from './attractions';
 import { FLOOR_Y, IMPACT_COOLDOWN_TICKS, PLAYER_EYE_OFFSET, PLAYER_RADIUS, SCORCH_MATERIAL } from './constants';
 import { isBreakableCrate } from './crateBreak';
 import { decodeYardInput, encodeYardInput, NEUTRAL_INPUT, TOOL } from './input';
 import { physicsStateBodyById, voxelStats } from './physics';
 import { MAX_PAINT_MARKS, type PaintMark } from './state';
+import { STORAGE_CRATE_SPAWNS, storageCrateIndex } from './storageStack';
 import { replacePhysicsPose, aimFrom, patchState, testSim } from './testSim';
 
 it('bashes a nearby movable box once per press and whacks out a cold voxel chunk', () => {
@@ -139,15 +141,16 @@ it('paints static yard surfaces (walls and floor) and keeps marks through a snap
     expect(attached?.normal[0]).toBeCloseTo(0, 6);
     expect(attached?.normal[1]).toBeCloseTo(0, 6);
     expect(attached?.normal[2]).toBeCloseTo(1, 6);
-    const crateBody = sim.state.bodies.find((body) => body.renderModel === 'shipping-crate' && body.storageBay === 'storage' && isBreakableCrate(body, sim.state.frame))!;
-    const crateId = crateBody.id;
-    sim.edit((physics) => replacePhysicsPose(physics, crateId, { x: 4, y: 2, z: 10, vx: 0, vy: 0, vz: 0 }));
-    const onCrate = { ...wall, ...aimFrom([4, 2, 12.2], [0, 0, -1]) };
+    // Spraying a fused front-row storage crate lazily detaches that column (sleeping) and attaches the paint mark flush to its face.
+    const frontSpawn = STORAGE_CRATE_SPAWNS[storageCrateIndex(0, STORAGE.rows - 1, 0)]!;
+    const crateId = frontSpawn.body.id;
+    const sprayEye = [frontSpawn.position[0], FLOOR_Y + PLAYER_RADIUS + PLAYER_EYE_OFFSET, frontSpawn.position[2] + 1.5] as const;
+    const onCrate = { ...wall, ...aimFrom(sprayEye, [0, frontSpawn.position[1] - sprayEye[1], -1.5]) };
     expect(sim.step([onCrate]).players[0]!.feedback?.result).toBe('paint');
     const crateMark = sim.state.paint?.at(-1);
     expect(crateMark?.bodyId).toBe(crateId);
     // Side mark on an intact storage crate is pushed out from the inset box collider to the visible crate face.
-    expect(crateMark?.position[2]).toBeCloseTo(crateBody.dims.z * 0.08 / 2, 3);
+    expect(crateMark?.position[2]).toBeCloseTo(frontSpawn.body.dims.z * 0.08 / 2, 3);
     const attachedSave = sim.save();
     try {
       const attachedPacket = sim.snapshot(attachedSave);
@@ -159,7 +162,8 @@ it('paints static yard surfaces (walls and floor) and keeps marks through a snap
     // Smashing a painted crate prunes its attached paint marks instead of leaving them floating.
     sim.step([NEUTRAL_INPUT]);
     const cratePose = physicsStateBodyById(sim.state.world, crateId)!;
-    const smash = { ...NEUTRAL_INPUT, tool: TOOL.hammer, pressed: true, ...aimFrom([cratePose.x, cratePose.y, cratePose.z + 1.5], [0, 0, -1]) };
+    const smashEye = [cratePose.x, FLOOR_Y + PLAYER_RADIUS + PLAYER_EYE_OFFSET, cratePose.z + 1.5] as const;
+    const smash = { ...NEUTRAL_INPUT, tool: TOOL.hammer, pressed: true, ...aimFrom(smashEye, [0, cratePose.y - smashEye[1], -1.5]) };
     expect(sim.step([smash]).players[0]!.feedback?.result).toBe('bash');
     expect(sim.state.bodies.some((body) => body.id === crateId)).toBe(false);
     expect(sim.state.paint?.some((mark) => mark.bodyId === crateId)).toBe(false);

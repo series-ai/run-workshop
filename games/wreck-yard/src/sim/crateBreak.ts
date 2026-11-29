@@ -27,7 +27,26 @@ export const CRATE_BREAK = {
   boardVoxels: 2,
   /** Most voxels that a board loses at each end where it splinters. */
   splinterVoxels: 2,
+  /** Awake body count at which new crate breaks switch to medium LOD (4-piece cave-in / 3-piece burst). */
+  mediumAwakeBodies: 160,
+  /** Awake body count at which new crate breaks switch to chunky LOD (2-piece cave-in / 2-piece burst). */
+  chunkyAwakeBodies: 280,
+  /** Maximum non-shell broken crate splinters kept once total body count exceeds `debrisRetireMinBodies`. */
+  maxSplinters: 120,
+  /** Total physics body count above which excess non-shell crate splinters are retired oldest-first. */
+  debrisRetireMinBodies: 620,
+  /** Maximum splinters retired in a single tick. */
+  debrisRetirePerTick: 6,
 } as const;
+
+export type CrateBreakLod = 'full' | 'medium' | 'chunky';
+
+/** Deterministic shatter detail tier derived from Box3D's deterministic awake body counter. */
+export function crateBreakLod(awakeBodies: number): CrateBreakLod {
+  if (awakeBodies >= CRATE_BREAK.chunkyAwakeBodies) return 'chunky';
+  if (awakeBodies >= CRATE_BREAK.mediumAwakeBodies) return 'medium';
+  return 'full';
+}
 
 /** Ticks that a crate break stays in the state, so a render that skips ticks still sees it. */
 export const CRATE_BREAK_SHOW_TICKS = 6;
@@ -119,7 +138,7 @@ function slab(source: YardBody, min: Cell, size: Cell, keep: (local: Cell, cell:
 }
 
 /** The open shell and the boards of the struck face of a whole crate. */
-function caveIn(source: YardBody, face: Face): Piece[] {
+function caveIn(source: YardBody, face: Face, lod: CrateBreakLod): Piece[] {
   const size = sizeOf(source.dims);
   const layer = face.side > 0 ? size[face.axis] - 1 : 0;
   const onBoundary = (cell: Cell) => cell.some((value, axis) => value === 0 || value === size[axis]! - 1);
@@ -130,18 +149,19 @@ function caveIn(source: YardBody, face: Face): Piece[] {
   // Boards run across the face like the painted ones: rows go up a side face and front to back on the top.
   const rowAxis: Axis = face.axis === 1 ? 2 : 1;
   const longAxis = ([0, 1, 2] as const).find((axis) => axis !== face.axis && axis !== rowAxis)!;
-  const rows = Math.floor(size[rowAxis] / CRATE_BREAK.boardVoxels);
+  const boardWidth = lod === 'chunky' ? size[rowAxis] : lod === 'medium' ? CRATE_BREAK.boardVoxels * 2 : CRATE_BREAK.boardVoxels;
+  const rows = Math.floor(size[rowAxis] / boardWidth);
   const long = size[longAxis];
   for (let row = 0; row < rows; row++) {
     const min: Cell = [0, 0, 0];
     min[face.axis] = layer;
-    min[rowAxis] = row * CRATE_BREAK.boardVoxels;
+    min[rowAxis] = row * boardWidth;
     const extent: Cell = [0, 0, 0];
     extent[face.axis] = 1;
-    extent[rowAxis] = CRATE_BREAK.boardVoxels;
+    extent[rowAxis] = boardWidth;
     extent[longAxis] = long;
     // Each voxel row of the board splinters at its own length at both ends.
-    const trims = Array.from({ length: CRATE_BREAK.boardVoxels }, (_, strand) => [
+    const trims = Array.from({ length: boardWidth }, (_, strand) => [
       hash(`${source.id}:${row}:${strand}:a`) % (CRATE_BREAK.splinterVoxels + 1),
       hash(`${source.id}:${row}:${strand}:b`) % (CRATE_BREAK.splinterVoxels + 1),
     ] as const);
@@ -154,8 +174,43 @@ function caveIn(source: YardBody, face: Face): Piece[] {
   return pieces;
 }
 
+/**
+ * Slices a shell into `bands` connected strips along its widest horizontal/non-open axis
+ * for medium (3-piece) and chunky (2-piece) shatter LOD while keeping 100% of voxels and crate art.
+ */
+function burstBands(source: YardBody, bands: 2 | 3): Piece[] {
+  const size = sizeOf(source.dims);
+  const sliceAxis: Axis = size[0] >= size[2] ? 0 : 2;
+  const total = size[sliceAxis];
+  const pieces: Piece[] = [];
+  for (let band = 0; band < bands; band += 1) {
+    const start = Math.floor((band * total) / bands);
+    const end = Math.floor(((band + 1) * total) / bands);
+    if (end <= start) continue;
+    const lo: Cell = [Infinity, Infinity, Infinity];
+    const hi: Cell = [-Infinity, -Infinity, -Infinity];
+    for (let z = 0; z < size[2]; z++) for (let y = 0; y < size[1]; y++) for (let x = 0; x < size[0]; x++) {
+      const cell: Cell = [x, y, z];
+      if (cell[sliceAxis]! < start || cell[sliceAxis]! >= end) continue;
+      if (source.voxels[indexOf(source.dims, cell)] === 0) continue;
+      for (const axis of [0, 1, 2] as const) { lo[axis] = Math.min(lo[axis], cell[axis]); hi[axis] = Math.max(hi[axis], cell[axis]); }
+    }
+    if (lo[0] === Infinity) continue;
+    const extent: Cell = [hi[0] - lo[0] + 1, hi[1] - lo[1] + 1, hi[2] - lo[2] + 1];
+    const voxels = slab(source, lo, extent, () => true);
+    if (voxels) {
+      const dir = band === 0 ? -1 : band === bands - 1 ? 1 : 0;
+      const out: Vec3 = dir === 0 ? [0, 1, 0] : unitAxis(sliceAxis, dir);
+      pieces.push({ min: lo, dims: { x: extent[0], y: extent[1], z: extent[2] }, voxels, out });
+    }
+  }
+  return pieces;
+}
+
 /** The walls of a shell. Each voxel on an edge goes to the first wall in WALL_ORDER that holds it. */
-function burst(source: YardBody): Piece[] {
+function burst(source: YardBody, lod: CrateBreakLod): Piece[] {
+  if (lod === 'chunky') return burstBands(source, 2);
+  if (lod === 'medium') return burstBands(source, 3);
   const origin = source.crateOrigin ?? [0, 0, 0];
   const size = sizeOf(source.dims);
   const crateSize = 12;
@@ -200,10 +255,11 @@ export function breakCrate(
   serial: number,
   frame: number,
   impact?: CrateBreakImpact,
+  lod: CrateBreakLod = 'full',
 ): CrateBreakResult {
   const whole = source.renderModel === 'shipping-crate' && voxelStats(source.voxels).occupiedCount === source.voxels.length;
   if (!source.storageBay || (!whole && !source.crateShell)) throw new Error(`WRECK_YARD_CRATE_NOT_BREAKABLE: ${source.id}`);
-  const pieces = whole ? caveIn(source, caveInFace(hitVoxel, source.dims, pose.rotation)) : burst(source);
+  const pieces = whole ? caveIn(source, caveInFace(hitVoxel, source.dims, pose.rotation), lod) : burst(source, lod);
   const origin = source.crateOrigin ?? [0, 0, 0];
   const size = sizeOf(source.dims);
   const away = impact ? normalize(impact.away) : null;

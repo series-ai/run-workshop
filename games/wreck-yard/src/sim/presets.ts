@@ -8,6 +8,7 @@ import { installSort, sortSpawns } from './sortLine';
 import { INITIAL_SHOWCASE } from './showcase';
 import { ROAD, roadSpawns } from './roadCourse';
 import { createCrateSpawns, spawnInAttractionZone } from './storage';
+import { buildStorageStackBody, INITIAL_STORAGE_HEIGHTS } from './storageStack';
 import { isDeterministicMathInstalled } from '@series-inc/rundot-syncplay/core/deterministic-math';
 import { makeEmptyVoxelField, stampBox, stampSphere, type VoxelDims } from 'voxel-kit';
 import { FLOOR_Y, getTerrainHeightAt, TANK, VOXEL_SIZE } from './constants';
@@ -368,9 +369,10 @@ export function createInitialYard(playerCount: number): { readonly physics: Retu
   if (!isDeterministicMathInstalled()) {
     throw new Error('WRECK_YARD_DETERMINISTIC_MATH_MISSING: import src/deterministicMath.ts before any sim module');
   }
-  const spawns = [...createSpawns().filter((entry) => !spawnInAttractionZone(entry.position, entry.body.dims)), ...createCrateSpawns('storage'), ...createCrateSpawns('returns')];
-  const physics = createWorld(
-    spawns.map((entry) =>
+  const spawns = [...createSpawns().filter((entry) => !spawnInAttractionZone(entry.position, entry.body.dims)), ...createCrateSpawns('returns')];
+  const fusedStack = buildStorageStackBody(INITIAL_STORAGE_HEIGHTS);
+  const physics = createWorld([
+    ...spawns.map((entry) =>
       makePhysicsBody(entry.body, {
         position: entry.position,
         rotation: entry.rotation,
@@ -380,7 +382,8 @@ export function createInitialYard(playerCount: number): { readonly physics: Retu
         sleeping: entry.body.collider === 'cylinder' ? true : undefined,
       }),
     ),
-  );
+    ...(fusedStack ? [fusedStack] : []),
+  ]);
   try {
     installCrane(physics);
     installSort(physics);

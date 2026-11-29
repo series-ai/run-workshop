@@ -2,9 +2,25 @@ import { meters, metersPerSecond, vec3 } from '@series-inc/rundot-syncplay/physi
 import { ELEVATOR, STORAGE_BOUNDS, elevatorPanelWithinReach, restackWithinReach, type AttractionState, type ElevatorFloor } from './attractions';
 import { DT, PLAYER_RADIUS, PLAYER_HEIGHT, VOXEL_SIZE } from './constants';
 import type { YardInput } from './input';
-import { addPhysicsBodies, makePhysicsBody, physicsBodyById, physicsBodyHandle, removePhysicsBodies, type OpenYardPhysicsWorld } from './physics';
+import { scale, type Vec3 } from './math';
+import {
+  addPhysicsBodies,
+  makePhysicsBody,
+  physicsBodyById,
+  physicsBodyHandle,
+  replacePhysicsBody,
+  swapPhysicsBodies,
+  type OpenYardPhysicsWorld,
+} from './physics';
 import type { PlayerState, YardBody } from './state';
-import { createCrateSpawns, elevatorMotion } from './storage';
+import { elevatorMotion } from './storage';
+import {
+  buildStorageStackBody,
+  INITIAL_STORAGE_HEIGHTS,
+  planStorageDetachment,
+  STORAGE_STACK_ID,
+  type StorageCell,
+} from './storageStack';
 
 function intersectsBay(at: readonly [number, number, number], half: readonly [number, number, number]): boolean {
   return at.every((value, axis) => value + half[axis]! > STORAGE_BOUNDS.min[axis]! && value - half[axis]! < STORAGE_BOUNDS.max[axis]!);
@@ -20,19 +36,80 @@ export function storageBayOccupied(physics: OpenYardPhysicsWorld, bodies: readon
   });
 }
 
+export interface StorageDetachOptions {
+  /** Whether newly detached crates start awake (default true; false for spray paint so columns stay still). */
+  readonly wake?: boolean;
+  /** Optional knockback velocity (m/s) applied with distance falloff around `origin` on impact detach. */
+  readonly kick?: { readonly origin: Vec3; readonly velocityMps: Vec3; readonly radius?: number };
+}
+
+/**
+ * Detaches the specified storage cells and every fused crate stacked directly above them
+ * into real dynamic shipping crates in a single atomic physics edit.
+ */
+export function detachStorageCells(
+  physics: OpenYardPhysicsWorld,
+  attractions: AttractionState,
+  bodies: YardBody[],
+  cells: readonly StorageCell[],
+  options: StorageDetachOptions = {},
+): { readonly attractions: AttractionState; readonly bodies: YardBody[]; readonly detached: readonly YardBody[] } {
+  const { nextHeights, detachedSpawns } = planStorageDetachment(attractions.storageHeights, cells);
+  if (detachedSpawns.length === 0) return { attractions, bodies, detached: [] };
+  const sleeping = options.wake === false;
+  const kick = options.kick;
+  const kickRadius = kick?.radius ?? 2.2;
+  const addedPhysics = detachedSpawns.map((spawn) => {
+    let linearVelocity: Vec3 = [0, 0, 0];
+    if (kick) {
+      const dist = Math.hypot(
+        spawn.position[0] - kick.origin[0],
+        spawn.position[1] - kick.origin[1],
+        spawn.position[2] - kick.origin[2],
+      );
+      const falloff = Math.max(0, 1 - dist / kickRadius);
+      if (falloff > 0) linearVelocity = scale(kick.velocityMps, falloff * DT);
+    }
+    return makePhysicsBody(spawn.body, {
+      position: spawn.position,
+      rotation: spawn.rotation,
+      linearVelocity,
+      angularVelocity: [0, 0, 0],
+      sleeping,
+    });
+  });
+  const nextCompound = buildStorageStackBody(nextHeights);
+  if (nextCompound) {
+    if (physics.bodyIds.has(STORAGE_STACK_ID)) replacePhysicsBody(physics, nextCompound, addedPhysics);
+    else addPhysicsBodies(physics, [nextCompound, ...addedPhysics]);
+  } else if (physics.bodyIds.has(STORAGE_STACK_ID)) {
+    swapPhysicsBodies(physics, [STORAGE_STACK_ID], addedPhysics);
+  } else {
+    addPhysicsBodies(physics, addedPhysics);
+  }
+  const detached = detachedSpawns.map((spawn) => spawn.body);
+  return {
+    attractions: { ...attractions, storageHeights: nextHeights },
+    bodies: [...bodies, ...detached],
+    detached,
+  };
+}
+
 export function restackStorage(physics: OpenYardPhysicsWorld, attractions: AttractionState, bodies: YardBody[], players: PlayerState[], frame: number) {
   if (storageBayOccupied(physics, bodies, players)) return { attractions: { ...attractions, resetStatus: 'blocked' as const }, bodies };
   const owned = new Set(bodies.filter((body) => body.storageBay === 'storage').map((body) => body.id));
-  removePhysicsBodies(physics, [...owned]);
-  const crates = createCrateSpawns('storage');
-  addPhysicsBodies(physics, crates.map((entry) => makePhysicsBody(entry.body, { position: entry.position, rotation: entry.rotation, linearVelocity: [0, 0, 0], angularVelocity: [0, 0, 0] })));
+  const toRemove = [...owned];
+  if (physics.bodyIds.has(STORAGE_STACK_ID)) toRemove.push(STORAGE_STACK_ID);
+  const fusedStack = buildStorageStackBody(INITIAL_STORAGE_HEIGHTS)!;
+  if (toRemove.length > 0) swapPhysicsBodies(physics, toRemove, [fusedStack]);
+  else addPhysicsBodies(physics, [fusedStack]);
   for (let i = 0; i < players.length; i++) {
     const p = players[i]!;
     players[i] = { ...p, grab: p.grab && owned.has(p.grab.bodyId) ? null : p.grab, torch: p.torch && owned.has(p.torch.bodyId) ? null : p.torch };
   }
   return {
-    attractions: { ...attractions, resetFrame: frame, resetStatus: 'ready' as const },
-    bodies: [...bodies.filter((body) => !owned.has(body.id)), ...crates.map((entry) => entry.body)],
+    attractions: { ...attractions, resetFrame: frame, resetStatus: 'ready' as const, storageHeights: INITIAL_STORAGE_HEIGHTS },
+    bodies: bodies.filter((body) => !owned.has(body.id)),
   };
 }
 

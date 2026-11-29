@@ -4,10 +4,11 @@ import { pressDrop } from './dropTest';
 import { pressSort } from './sortLine';
 import { readShowcaseResults, stepShowcaseForces, type ShowcaseState } from './showcase';
 import { resetLoadTest } from './loadTest';
-import type { AttractionState } from './attractions';
+import { STORAGE, type AttractionState } from './attractions';
 import type { KinetixSeatState } from '@series-inc/rundot-syncplay/core/runtime';
 import { applyPlayerSeats } from './playerSeats';
-import { applyAttractionRequests, startElevatorStep, finishElevatorStep, restackStorage } from './storageRuntime';
+import { applyAttractionRequests, detachStorageCells, startElevatorStep, finishElevatorStep, restackStorage, type StorageDetachOptions } from './storageRuntime';
+import { STORAGE_CRATE_SPAWNS, STORAGE_STACK_ID, storageColumnIndex, storageCrateIndex, worldPointToStorageCell, type StorageCell } from './storageStack';
 import { resolveUseTarget, type UseTarget } from './useTarget';
 import { meters, metersPerSecond, newtonSeconds, vec3, type PhysicsContactData3D } from '@series-inc/rundot-syncplay/physics/3d';
 import {
@@ -62,7 +63,7 @@ import { waterEntry } from './water';
 import { BLAST, blastDirection, blastFalloff, damageDrum, dentVoxels, EXPLOSION_SHOW_TICKS, FUEL_DRUM, hitDamage, scorchVoxels } from './fuelDrum';
 import { fuelDrumPreset } from './props';
 import { damageLamp, FLOODLIGHT, FLOODLIGHT_LENSES, floodlightLensByKey, lampHitDamage, lampsToRelight, LAMP_SHOW_TICKS, LIGHTS_OUT_TICKS, REPAIR_TICKS, wholeLamp } from './floodlights';
-import { breakCrate, CRATE_BREAK, CRATE_BREAK_SHOW_TICKS, isBreakableCrate, type CrateBreakImpact } from './crateBreak';
+import { breakCrate, CRATE_BREAK, CRATE_BREAK_SHOW_TICKS, crateBreakLod, isBreakableCrate, type CrateBreakImpact } from './crateBreak';
 import { collectImpacts, IMPACT_MIN_SPEED, keepImpacts, stepContacts } from './impacts';
 import { SHELL_BOXES, shellBoxQuaternion } from './shell';
 import type { ShellBox } from './setPieces';
@@ -86,6 +87,7 @@ import {
   physicsBodyIds,
   bodyNameOf,
   poseOf,
+  removePhysicsBodies,
   removePhysicsBody,
   swapPhysicsBodies,
   replacePhysicsBody,
@@ -170,7 +172,23 @@ type AimHit =
   | { readonly kind: 'portal'; readonly point: Vec3 }
   | { readonly kind: 'none'; readonly point: Vec3 };
 
-function aimRay(w: Working, origin: Vec3, direction: Vec3, maxDistance = MAX_RAY_DISTANCE): AimHit {
+interface AimRayOptions {
+  /** Detach a hit fused storage crate (and its vertical column above) before returning it as a live body. */
+  readonly detachFused?: boolean;
+  /** Only detach fused crates within this distance (defaults to `maxDistance`). */
+  readonly detachMaxDistance?: number;
+  /** Whether newly detached crates wake immediately (default true; false for spray paint). */
+  readonly wakeFused?: boolean;
+}
+
+function detachFusedCells(w: Working, cells: readonly StorageCell[], options?: StorageDetachOptions): void {
+  if (cells.length === 0) return;
+  const result = detachStorageCells(w.physics, w.attractions, w.bodies, cells, options);
+  w.attractions = result.attractions;
+  w.bodies = result.bodies;
+}
+
+function aimRay(w: Working, origin: Vec3, direction: Vec3, maxDistance = MAX_RAY_DISTANCE, options?: AimRayOptions): AimHit {
   const end = add(origin, scale(direction, maxDistance));
   const portal = toolPortalBlock(w.physics.world, origin, end);
   if (portal && portal.distance <= 1e-5) return { kind: 'portal', point: portal.point };
@@ -187,6 +205,22 @@ function aimRay(w: Working, origin: Vec3, direction: Vec3, maxDistance = MAX_RAY
   const point: Vec3 = [first.point.x, first.point.y, first.point.z];
   const normal: Vec3 = [first.normal.x, first.normal.y, first.normal.z];
   const bodyId = bodyNameOf(first.bodyKey);
+  if (bodyId === STORAGE_STACK_ID && options?.detachFused && first.distance <= (options.detachMaxDistance ?? maxDistance)) {
+    const inside = sub(point, scale(normal, 0.04));
+    const cell = worldPointToStorageCell(inside, w.attractions.storageHeights);
+    if (cell) {
+      detachFusedCells(w, [cell], { wake: options.wakeFused });
+      const crateId = STORAGE_CRATE_SPAWNS[storageCrateIndex(cell.col, cell.row, cell.tier)]!.body.id;
+      const body = findBody(w.bodies, crateId);
+      if (body) {
+        return {
+          kind: 'body',
+          body,
+          hit: { bodyId: body.id, distance: first.distance, point, normal },
+        };
+      }
+    }
+  }
   const body = isShell(bodyId) ? undefined : findBody(w.bodies, bodyId);
   if (!body) return { kind: 'solid', point, normal, bodyId };
   return {
@@ -405,7 +439,7 @@ function stepHand(
       const held = physicsBodyById(w.physics, grab.bodyId)!;
       punt = { bodyId: grab.bodyId, point: [held.x, held.y, held.z] };
     } else {
-      const aim = aimRay(w, ray.origin, ray.direction);
+      const aim = aimRay(w, ray.origin, ray.direction, MAX_RAY_DISTANCE, { detachFused: true, detachMaxDistance: GRAVITY_GUN_PUNT_RANGE });
       if (aim.kind === 'body' && aim.body.motion === 'dynamic' && aim.hit.distance <= GRAVITY_GUN_PUNT_RANGE) {
         punt = { bodyId: aim.body.id, point: aim.hit.point };
       } else {
@@ -440,7 +474,7 @@ function stepHand(
 
   // Primary action: Gravity Gun LEVITATE / HOLD
   if (input.pressed && !player.wasPressed && !grab) {
-    const aim = aimRay(w, ray.origin, ray.direction);
+    const aim = aimRay(w, ray.origin, ray.direction, MAX_RAY_DISTANCE, { detachFused: true });
     const physics = aim.kind === 'body' ? physicsBodyById(w.physics, aim.body.id) : undefined;
     if (aim.kind === 'body' && aim.body.motion === 'dynamic' && physics) {
       const distance = clamp(aim.hit.distance, 2.5, 6.0);
@@ -523,7 +557,7 @@ function stepTorch(
   const water = waterEntry(ray.origin, ray.direction, TORCH_RANGE);
   const aim: AimHit = water === 0
     ? { kind: 'none', point: ray.origin }
-    : aimRay(w, ray.origin, ray.direction, water ?? TORCH_RANGE);
+    : aimRay(w, ray.origin, ray.direction, water ?? TORCH_RANGE, { detachFused: true });
   if (aim.kind === 'none' && water !== null) {
     return {
       ...player,
@@ -632,7 +666,7 @@ function clearToolActions(player: PlayerState, input: YardInput): PlayerState {
 function stepHammer(w: Working, input: YardInput, player: PlayerState, ray: ReturnType<typeof getPlayerRay>): PlayerState {
   const next = clearToolActions(player, input);
   if (!input.pressed || player.wasPressed) return next;
-  const aim = aimRay(w, ray.origin, ray.direction, HAMMER_REACH);
+  const aim = aimRay(w, ray.origin, ray.direction, HAMMER_REACH, { detachFused: true });
   if (aim.kind !== 'body') return { ...next, feedback: refusal(w, aim) };
   const world = w.physics.world;
   const handle = physicsBodyHandle(w.physics, aim.body.id);
@@ -682,7 +716,7 @@ function isPaintableSolid(bodyId: string): boolean {
 function stepSpray(w: Working, input: YardInput, player: PlayerState, ray: ReturnType<typeof getPlayerRay>): PlayerState {
   const next = clearToolActions(player, input);
   if (!input.pressed || (player.wasPressed && w.frame % SPRAY_PULSE_TICKS !== 0)) return next;
-  const aim = aimRay(w, ray.origin, ray.direction, SPRAY_REACH);
+  const aim = aimRay(w, ray.origin, ray.direction, SPRAY_REACH, { detachFused: true, wakeFused: false });
 
   let targetBodyId: string | undefined;
   let position: Vec3;
@@ -989,6 +1023,54 @@ function breakCrates(w: Working, contacts: readonly PhysicsContactData3D[], fram
 }
 
 /**
+ * Detaches fused storage columns struck hard by dynamic bodies (e.g. buggy ram, punted prop, falling debris)
+ * so the stack breaks apart smoothly on impact rather than feeling like a static wall.
+ */
+function detachStorageFromContacts(w: Working, contacts: readonly PhysicsContactData3D[]): void {
+  if (!w.physics.bodyIds.has(STORAGE_STACK_ID)) return;
+  const cells: StorageCell[] = [];
+  let kick: StorageDetachOptions['kick'];
+  for (const contact of contacts) {
+    const keyA = contact.bodyKeyA ? bodyNameOf(contact.bodyKeyA) : undefined;
+    const keyB = contact.bodyKeyB ? bodyNameOf(contact.bodyKeyB) : undefined;
+    const stackIsA = keyA === STORAGE_STACK_ID;
+    const stackIsB = keyB === STORAGE_STACK_ID;
+    if (!stackIsA && !stackIsB) continue;
+    const otherKey = stackIsA ? keyB : keyA;
+    const minSpeed = otherKey === 'vehicle-chassis' ? 1.0 : 1.5;
+    if (contact.approachSpeed < minSpeed) continue;
+    const sign = stackIsA ? -1 : 1;
+    const inside: Vec3 = [
+      contact.point.x + contact.normal.x * 0.06 * sign,
+      contact.point.y + contact.normal.y * 0.06 * sign,
+      contact.point.z + contact.normal.z * 0.06 * sign,
+    ];
+    const cell = worldPointToStorageCell(inside, w.attractions.storageHeights);
+    if (!cell) continue;
+    const spread = contact.approachSpeed >= 4.0 ? 1 : 0;
+    const tierDrop = contact.approachSpeed >= 6.0 ? 1 : 0;
+    for (let dc = -spread; dc <= spread; dc += 1) {
+      for (let dr = -spread; dr <= spread; dr += 1) {
+        const col = cell.col + dc;
+        const row = cell.row + dr;
+        if (col < 0 || col >= STORAGE.columns || row < 0 || row >= STORAGE.rows) continue;
+        cells.push({ col, row, tier: Math.max(0, cell.tier - tierDrop) });
+      }
+    }
+    if (!kick && otherKey) {
+      const other = physicsBodyById(w.physics, otherKey);
+      if (other) {
+        kick = {
+          origin: [contact.point.x, contact.point.y, contact.point.z],
+          velocityMps: [other.vx * TICK_RATE * 0.65, Math.max(0.8, other.vy * TICK_RATE * 0.4 + 1.2), other.vz * TICK_RATE * 0.65],
+        };
+      }
+    }
+  }
+  if (cells.length > 0) detachFusedCells(w, cells, { wake: true, kick });
+}
+
+/**
  * Smashes breakable crates (sim/crateBreak.ts): a whole crate caves in at the face nearest
  * its `at` (world), and a shell bursts into its walls. Every piece enters the physics world
  * in one edit. No crate smashes while the world is at its body budget.
@@ -1001,18 +1083,22 @@ function smashCrates(
   const removed: string[] = [];
   const added: YardPhysicsBodyInput3D[] = [];
   let bodies = w.physics.bodyIds.size;
+  let awake = w.physics.world.readCounters().awakeBodyCount;
   for (const { body, at, impact } of targets) {
     if (bodies >= CRATE_BREAK.bodyBudget) break;
     const view = physicsBodyById(w.physics, body.id);
     if (!view) continue;
-    const result = breakCrate(body, poseOf(view), worldToVoxel(body, view, at), w.nextSerial, frame, impact);
+    const lod = crateBreakLod(awake);
+    const result = breakCrate(body, poseOf(view), worldToVoxel(body, view, at), w.nextSerial, frame, impact, lod);
     w.contraptions = { ...w.contraptions, crateBreaks: [...w.contraptions.crateBreaks, { crateId: body.id, at, frame }] };
     w.nextSerial = result.nextSerial;
     const index = w.bodies.findIndex((entry) => entry.id === body.id);
     w.bodies = [...w.bodies.slice(0, index), ...result.fragments.map((fragment) => fragment.body), ...w.bodies.slice(index + 1)];
     removed.push(body.id);
     added.push(...result.fragments.map((fragment) => fragment.physics));
-    bodies += result.fragments.length - 1;
+    const delta = result.fragments.length - 1;
+    bodies += delta;
+    awake += delta;
     w.stats = { ...w.stats, fractures: w.stats.fractures + 1 };
     w.players = w.players.map((player) => ({
       ...player,
@@ -1021,6 +1107,31 @@ function smashCrates(
     }));
   }
   swapPhysicsBodies(w.physics, removed, added);
+}
+
+/**
+ * Deterministically retires the oldest cold, unheld non-shell crate splinters when the yard
+ * accumulates heavy debris, keeping worst-case collapse contact counts bounded.
+ */
+function pruneExcessCrateDebris(w: Working): void {
+  if (w.physics.bodyIds.size <= CRATE_BREAK.debrisRetireMinBodies) return;
+  const activeIds = new Set<string>();
+  for (const player of w.players) {
+    if (player.grab) activeIds.add(player.grab.bodyId);
+    if (player.torch) activeIds.add(player.torch.bodyId);
+  }
+  const splinters: string[] = [];
+  for (const body of w.bodies) {
+    if (body.crateOrigin !== undefined && !body.crateShell && body.heat === null && !activeIds.has(body.id)) {
+      splinters.push(body.id);
+    }
+  }
+  const excess = splinters.length - CRATE_BREAK.maxSplinters;
+  if (excess <= 0) return;
+  const retired = splinters.slice(0, Math.min(excess, CRATE_BREAK.debrisRetirePerTick));
+  const retiredSet = new Set(retired);
+  w.bodies = w.bodies.filter((body) => !retiredSet.has(body.id));
+  removePhysicsBodies(w.physics, retired);
 }
 
 /** Meters around the flame point that stay hot: the torch carve radius plus one voxel. */
@@ -1236,6 +1347,25 @@ function explodeDrum(w: Working, id: string): void {
   for (const lens of FLOODLIGHT_LENSES) {
     const falloff = blastFalloff(Math.hypot(lens.at[0] - at[0], lens.at[1] - at[1], lens.at[2] - at[2]));
     if (falloff > 0) hurtLamp(w, lens.lampId, FLOODLIGHT.blastDamage * falloff, w.frame - 1);
+  }
+
+  // Detach any fused storage crates inside the blast radius (plus crates stacked above them) before applying impulses.
+  if (w.physics.bodyIds.has(STORAGE_STACK_ID)) {
+    const blastCells: StorageCell[] = [];
+    const maxReach = BLAST.radius + Math.hypot(STORAGE.size, STORAGE.size, STORAGE.size) * 0.25;
+    for (let row = 0; row < STORAGE.rows; row += 1) {
+      for (let col = 0; col < STORAGE.columns; col += 1) {
+        const height = w.attractions.storageHeights[storageColumnIndex(col, row)] ?? 0;
+        for (let tier = 0; tier < height; tier += 1) {
+          const spawn = STORAGE_CRATE_SPAWNS[storageCrateIndex(col, row, tier)]!;
+          if (Math.hypot(spawn.position[0] - at[0], spawn.position[1] - at[1], spawn.position[2] - at[2]) < maxReach) {
+            blastCells.push({ col, row, tier });
+            break;
+          }
+        }
+      }
+    }
+    if (blastCells.length > 0) detachFusedCells(w, blastCells, { wake: true });
   }
 
   const crates: { readonly body: YardBody; readonly reach: number }[] = [];
@@ -1510,6 +1640,7 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardGameState, in
   // Impacts name the bodies as the contacts saw them, before any of them breaks this tick.
   const impactsStart = beginPhase('sim.impacts');
   const impacts = collectImpacts(contacts.touching, (key) => (key === undefined ? undefined : findBody(w.bodies, key)), state.frame);
+  detachStorageFromContacts(w, contacts.touching);
   queueDrumHits(w, contacts.touching, state.frame);
   hitFloodlights(w, contacts.touching, state.frame);
   relightFloodlights(w, state.frame);
@@ -1526,6 +1657,7 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardGameState, in
   perfCount('torch.cuts', w.stats.torchCuts - cutsBefore);
   workStart = beginPhase('sim.cooling');
   coolBodies(w);
+  pruneExcessCrateDebris(w);
   endPhase('sim.cooling', workStart);
   if (perfActive()) {
     perfCount('sim.hotBodies', w.bodies.reduce((sum, body) => sum + Number(body.heat !== null), 0));
