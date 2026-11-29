@@ -3,8 +3,10 @@
 Each destructible structure compiles to:
   1. ONE SkinnedMesh GLB (`props/<id>.glb`, 1 draw call, 1 cull, Poly_Atlas_Mat)
      with `root` (joint 0) parenting 12..20 fragment bones (`frag_00`..`frag_NN`,
-     joints 1..N) placed at each fragment's geometric centroid so collapsing a bone
-     (scale -> 0) or detaching debris operates around its exact center of mass.
+     joints 1..N) placed at each fragment's authored pivot (e.g., door hinge or
+     structural bearing point) or vertex-weighted geometric centroid so collapsing
+     a bone (scale -> 0), rotating a hinged shutter/door, or detaching debris
+     operates around a physically meaningful point.
      Every vertex is rigid-weighted (1.0) to its single fragment bone.
   2. ONE sibling deterministic metadata JSON (`props/<id>.fragments.json`)
      matching game-factory's `FragmentedStructureDef` contract (`contracts/destructible.ts`).
@@ -14,6 +16,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 import json
+import math
 from pathlib import Path
 from typing import Iterable
 
@@ -24,6 +27,20 @@ import polykit as pk
 VALID_MATERIALS = frozenset(('stone', 'wood', 'timber', 'foliage'))
 MIN_FRAGMENTS = 12
 MAX_FRAGMENTS = 20
+MAX_SUPPORT_GAP_M = 0.08
+
+
+def _aabb_gap_m(a_min, a_max, b_min, b_max) -> float:
+    """Euclidean distance between two axis-aligned bounding boxes (0.0 if touching/overlapping)."""
+    sq = 0.0
+    for k in range(3):
+        if a_max[k] < b_min[k]:
+            d = float(b_min[k] - a_max[k])
+            sq += d * d
+        elif b_max[k] < a_min[k]:
+            d = float(a_min[k] - b_max[k])
+            sq += d * d
+    return math.sqrt(sq)
 
 
 class DestructibleBuilder:
@@ -40,6 +57,16 @@ class DestructibleBuilder:
     def next_bone_index(self) -> int:
         return len(self._fragments) + 1
 
+    def set_supports(self, bone_index: int, supported_by: Iterable[int]) -> None:
+        """Assign or replace a fragment's `supportedBy` list after emission (order-independent)."""
+        if bone_index < 1 or bone_index > len(self._fragments):
+            raise ValueError(f'{self.asset_id}: unknown boneIndex {bone_index}')
+        sup_list = sorted({int(s) for s in supported_by})
+        for s in sup_list:
+            if s < 1 or s == bone_index:
+                raise ValueError(f'{self.asset_id}/frag_{bone_index - 1:02d}: invalid supported_by {s}')
+        self._fragments[bone_index - 1]['supportedBy'] = sup_list
+
     @contextmanager
     def fragment(
         self,
@@ -48,6 +75,7 @@ class DestructibleBuilder:
         *,
         supported_by: Iterable[int] = (),
         navmesh_region: str | None = None,
+        pivot: tuple[float, float, float] | None = None,
     ):
         """Author geometry for one rigid fragment bone; yields its 1-based boneIndex."""
         if material not in VALID_MATERIALS:
@@ -68,6 +96,7 @@ class DestructibleBuilder:
             'hp': float(hp),
             'material': material,
             'supportedBy': sup_list,
+            'authoredPivot': tuple(float(v) for v in pivot) if pivot is not None else None,
         }
         if navmesh_region:
             meta['navmeshRegionId'] = str(navmesh_region)
@@ -128,6 +157,7 @@ class DestructibleBuilder:
 
         world_positions: dict[str, list[float]] = {'root': [0.0, 0.0, 0.0]}
         frag_defs: list[dict] = []
+        bounds_by_idx: dict[int, tuple[np.ndarray, np.ndarray]] = {}
         primary_bones = mesh.joints[:, 0]
 
         for f in self._fragments:
@@ -139,11 +169,19 @@ class DestructibleBuilder:
             pts = mesh.positions[mask]
             f_min = pts.min(axis=0)
             f_max = pts.max(axis=0)
-            center = (f_min + f_max) * 0.5
-            world_positions[b_name] = [round(float(c), 4) for c in center]
+            bounds_by_idx[b_idx] = (f_min, f_max)
+
+            if f['authoredPivot'] is not None:
+                piv = np.array(f['authoredPivot'], dtype=np.float64) + shift
+            else:
+                # Vertex-weighted geometric centroid (stays inside solid mass better than AABB midpoint)
+                piv = pts.mean(axis=0)
+            piv_list = [round(float(c), 4) for c in piv]
+            world_positions[b_name] = piv_list
             entry = {
                 'boneIndex': b_idx,
                 'boneName': b_name,
+                'pivot': piv_list,
                 'aabb': {
                     'min': [round(float(v), 4) for v in f_min],
                     'max': [round(float(v), 4) for v in f_max],
@@ -155,6 +193,18 @@ class DestructibleBuilder:
             if 'navmeshRegionId' in f:
                 entry['navmeshRegionId'] = f['navmeshRegionId']
             frag_defs.append(entry)
+
+        # Verify every declared structural support physically touches/overlaps its fragment.
+        for f in frag_defs:
+            a_min, a_max = bounds_by_idx[f['boneIndex']]
+            for sup in f['supportedBy']:
+                b_min, b_max = bounds_by_idx[sup]
+                gap = _aabb_gap_m(a_min, a_max, b_min, b_max)
+                if gap > MAX_SUPPORT_GAP_M:
+                    raise ValueError(
+                        f'{self.asset_id}/{f["boneName"]}: support boneIndex {sup} is {gap:.3f} m away '
+                        f'(max allowed {MAX_SUPPORT_GAP_M:.3f} m) — supports must physically contact geometry.'
+                    )
 
         contract = {
             'joints': joints,

@@ -22,12 +22,20 @@ export type FragmentAabb = z.infer<typeof fragmentAabbSchema>
  * destructible SkinnedMesh.
  *
  * - `boneIndex` is the 1-based joint index in the GLB skin (joint 0 is always `root`).
- * - `supportedBy` lists `boneIndex` values of supporting fragments in the same structure;
- *   an empty array means this fragment is ground-anchored / foundation.
+ * - `pivot` is the bone's rest-pose local position in meters (matching the exported GLB
+ *   joint translation): authored explicitly for hinged/asymmetric pieces (door leaves,
+ *   shutters, piers) or computed as the vertex-weighted geometric centroid for masonry/foliage.
+ *   Used for scale-to-zero collapse, debris detachment, or hinged shatter rotation.
+ * - `supportedBy` lists `boneIndex` values of physically touching supporting fragments in
+ *   the same structure; an empty array means this fragment is ground-anchored / foundation.
+ * - `navmeshRegionId` names an atomic passage/cover region; paired door leaves and shutters
+ *   carry distinct IDs (`*_left` / `*_right`) so consumers recompute clearance from all
+ *   surviving fragments rather than toggling an opening on the first leaf destroyed.
  */
 export const fragmentDefSchema = z.object({
   boneIndex: z.number().int().min(1),
   boneName: z.string().regex(/^frag_\d{2}$/),
+  pivot: vec3.optional(),
   aabb: fragmentAabbSchema,
   hp: z.number().positive(),
   material: z.enum(FRAGMENT_MATERIALS),

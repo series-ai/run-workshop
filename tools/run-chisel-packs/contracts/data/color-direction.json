@@ -1097,6 +1097,7 @@
             "accent": "#8c4a36"
           },
           "dest_palisade_wall": {
+            "skin": "#a59b87",
             "primary": "#825b38",
             "secondary": "#523a27",
             "metal": "#7a848e"

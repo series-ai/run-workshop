@@ -2727,7 +2727,7 @@
       "nodeName": "held_repeating_crossbow",
       "label": "Repeating Crossbow",
       "hand": "hand_r",
-      "triangles": 164
+      "triangles": 176
     },
     {
       "id": "held_heavy_arbalest",
@@ -2775,9 +2775,9 @@
       "leaf": "characters",
       "relativePath": "held/held_siege_hand_mortar.glb",
       "nodeName": "held_siege_hand_mortar",
-      "label": "Bronze Siege Hand Mortar",
+      "label": "Iron Siege Hand Mortar",
       "hand": "hand_r",
-      "triangles": 144
+      "triangles": 160
     },
     {
       "id": "held_powder_keg",
@@ -2787,7 +2787,7 @@
       "nodeName": "held_powder_keg",
       "label": "Black-Powder Keg Charge",
       "hand": "hand_l",
-      "triangles": 144
+      "triangles": 140
     },
     {
       "id": "held_smoke_pot",
@@ -2797,7 +2797,7 @@
       "nodeName": "held_smoke_pot",
       "label": "Alchemist Smoke Pot",
       "hand": "hand_l",
-      "triangles": 136
+      "triangles": 150
     },
     {
       "id": "held_flash_pot",
@@ -2807,7 +2807,7 @@
       "nodeName": "held_flash_pot",
       "label": "Alchemist Sunfire Flash Pot",
       "hand": "hand_l",
-      "triangles": 100
+      "triangles": 140
     },
     {
       "id": "held_bandage_roll",
@@ -2817,7 +2817,7 @@
       "nodeName": "held_bandage_roll",
       "label": "Linen Bandage Roll",
       "hand": "hand_l",
-      "triangles": 128
+      "triangles": 152
     },
     {
       "id": "held_apothecary_satchel",
@@ -2827,7 +2827,7 @@
       "nodeName": "held_apothecary_satchel",
       "label": "Apothecary Revive Satchel",
       "hand": "hand_l",
-      "triangles": 140
+      "triangles": 152
     },
     {
       "id": "held_spyglass",
@@ -13704,20 +13704,20 @@
       "relativePath": "props/prop_deploy_ammo_crate.glb",
       "nodeName": "prop_deploy_ammo_crate",
       "label": "Deployable Ammo Supply Chest",
-      "triangles": 388,
+      "triangles": 492,
       "bounds": {
         "min": [
-          -0.44,
+          -0.458,
           0,
           -0.32526
         ],
         "max": [
-          0.44,
+          0.458,
           0.96581,
           0.32526
         ],
         "size": [
-          0.88,
+          0.916,
           0.96581,
           0.65052
         ]
@@ -13730,20 +13730,20 @@
       "relativePath": "props/prop_deploy_med_crate.glb",
       "nodeName": "prop_deploy_med_crate",
       "label": "Deployable Apothecary Med Chest",
-      "triangles": 412,
+      "triangles": 460,
       "bounds": {
         "min": [
-          -0.42,
+          -0.429,
           0,
           -0.29272
         ],
         "max": [
-          0.42,
+          0.429,
           0.90987,
           0.29272
         ],
         "size": [
-          0.84,
+          0.858,
           0.90987,
           0.58545
         ]
@@ -13759,19 +13759,19 @@
       "triangles": 70,
       "bounds": {
         "min": [
-          -0.04455,
+          -0.04738,
           0,
-          -0.29
+          -0.23
         ],
         "max": [
-          0.04455,
-          0.06655,
-          0.29
+          0.04738,
+          0.07338,
+          0.23
         ],
         "size": [
-          0.0891,
-          0.06655,
-          0.58
+          0.09475,
+          0.07338,
+          0.46
         ]
       }
     },
@@ -13787,17 +13787,17 @@
         "min": [
           -0.04417,
           0,
-          -0.42
+          -0.43
         ],
         "max": [
           0.04417,
           0.07996,
-          0.42
+          0.43
         ],
         "size": [
           0.08833,
           0.07996,
-          0.84
+          0.86
         ]
       }
     },
@@ -13808,22 +13808,22 @@
       "relativePath": "props/prop_proj_mortar_shell.glb",
       "nodeName": "prop_proj_mortar_shell",
       "label": "Explosive Iron Mortar Shell",
-      "triangles": 210,
+      "triangles": 194,
       "bounds": {
         "min": [
-          -0.175,
+          -0.171,
           0,
-          -0.16815
+          -0.16445
         ],
         "max": [
-          0.175,
-          0.453,
-          0.16815
+          0.171,
+          0.456,
+          0.16445
         ],
         "size": [
-          0.35,
-          0.453,
-          0.33629
+          0.342,
+          0.456,
+          0.3289
         ]
       }
     },
@@ -13833,23 +13833,23 @@
       "leaf": "world",
       "relativePath": "props/prop_proj_catapult_boulder.glb",
       "nodeName": "prop_proj_catapult_boulder",
-      "label": "Iron-Bound Siege Boulder",
-      "triangles": 225,
+      "label": "Quarry Siege Boulder",
+      "triangles": 152,
       "bounds": {
         "min": [
-          -0.3039,
+          -0.32111,
           0,
-          -0.30279
+          -0.28336
         ],
         "max": [
-          0.3039,
-          0.62,
-          0.30279
+          0.32111,
+          0.55,
+          0.28336
         ],
         "size": [
-          0.60779,
-          0.62,
-          0.60558
+          0.64221,
+          0.55,
+          0.56672
         ]
       }
     },
@@ -14528,22 +14528,22 @@
       "relativePath": "props/prop_siege_ballista_rigged.glb",
       "nodeName": "prop_siege_ballista_rigged",
       "label": "Articulated Wheeled Ballista",
-      "triangles": 1238,
+      "triangles": 1250,
       "bounds": {
         "min": [
-          -1.00043,
+          -1.16229,
           0,
-          -1.15878
+          -1.16878
         ],
         "max": [
-          1.00043,
-          1.42,
-          1.15878
+          1.16229,
+          1.44,
+          1.16878
         ],
         "size": [
-          2.00086,
-          1.42,
-          2.31756
+          2.32458,
+          1.44,
+          2.33756
         ]
       },
       "clips": [
@@ -14559,22 +14559,22 @@
       "relativePath": "props/prop_siege_trebuchet_rigged.glb",
       "nodeName": "prop_siege_trebuchet_rigged",
       "label": "Articulated Counterweight Trebuchet",
-      "triangles": 910,
+      "triangles": 986,
       "bounds": {
         "min": [
           -0.9,
           0,
-          -3.27
+          -3.36
         ],
         "max": [
           0.9,
           4.55745,
-          3.27
+          3.36
         ],
         "size": [
           1.8,
           4.55745,
-          6.54
+          6.72
         ]
       },
       "clips": [
@@ -14589,22 +14589,22 @@
       "relativePath": "props/prop_siege_ram_rigged.glb",
       "nodeName": "prop_siege_ram_rigged",
       "label": "Articulated Covered Battering Ram",
-      "triangles": 1483,
+      "triangles": 1519,
       "bounds": {
         "min": [
           -1.31932,
           0,
-          -2.21
+          -2.325
         ],
         "max": [
           1.31932,
           2.81986,
-          2.21
+          2.325
         ],
         "size": [
           2.63864,
           2.81986,
-          4.42
+          4.65
         ]
       },
       "clips": [
@@ -14620,21 +14620,21 @@
       "relativePath": "props/prop_wagon_rigged.glb",
       "nodeName": "prop_wagon_rigged",
       "label": "Articulated Supply Wagon",
-      "triangles": 936,
+      "triangles": 1032,
       "bounds": {
         "min": [
-          -0.8238,
+          -0.826,
           0,
           -1.73665
         ],
         "max": [
-          0.8238,
-          2.24,
+          0.826,
+          2.30617,
           1.73665
         ],
         "size": [
-          1.6476,
-          2.24,
+          1.652,
+          2.30617,
           3.4733
         ]
       },
@@ -14651,21 +14651,21 @@
       "relativePath": "props/prop_siege_tower_rigged.glb",
       "nodeName": "prop_siege_tower_rigged",
       "label": "Articulated Rolling Siege Tower",
-      "triangles": 1348,
+      "triangles": 1516,
       "bounds": {
         "min": [
-          -1.5864,
+          -1.588,
           0,
           -1.48
         ],
         "max": [
-          1.5864,
-          8.08,
+          1.588,
+          8.1,
           1.48
         ],
         "size": [
-          3.1728,
-          8.08,
+          3.176,
+          8.1,
           2.96
         ]
       },
@@ -14682,22 +14682,22 @@
       "relativePath": "props/dest_castle_curtain_wall.glb",
       "nodeName": "dest_castle_curtain_wall",
       "label": "Destructible Castle Curtain Wall",
-      "triangles": 1240,
+      "triangles": 1760,
       "bounds": {
         "min": [
           -2,
           0,
-          -0.485
+          -0.49679
         ],
         "max": [
           2,
           3.28,
-          0.485
+          0.49679
         ],
         "size": [
           4,
           3.28,
-          0.97
+          0.99359
         ]
       },
       "isDestructible": true,
@@ -14711,22 +14711,22 @@
       "relativePath": "props/dest_castle_wall_doorway.glb",
       "nodeName": "dest_castle_wall_doorway",
       "label": "Destructible Castle Wall Doorway",
-      "triangles": 840,
+      "triangles": 1164,
       "bounds": {
         "min": [
           -2,
           0,
-          -0.48
+          -0.48683
         ],
         "max": [
           2,
           3.28,
-          0.48
+          0.48683
         ],
         "size": [
           4,
           3.28,
-          0.96
+          0.97366
         ]
       },
       "isDestructible": true,
@@ -14740,22 +14740,22 @@
       "relativePath": "props/dest_castle_wall_window.glb",
       "nodeName": "dest_castle_wall_window",
       "label": "Destructible Castle Wall Window",
-      "triangles": 796,
+      "triangles": 988,
       "bounds": {
         "min": [
           -2,
           0,
-          -0.485
+          -0.51937
         ],
         "max": [
           2,
           3.28,
-          0.485
+          0.51937
         ],
         "size": [
           4,
           3.28,
-          0.97
+          1.03875
         ]
       },
       "isDestructible": true,
@@ -14769,22 +14769,22 @@
       "relativePath": "props/dest_stone_staircase.glb",
       "nodeName": "dest_stone_staircase",
       "label": "Destructible Stone Staircase",
-      "triangles": 1160,
+      "triangles": 1444,
       "bounds": {
         "min": [
-          -1.02,
+          -1.01688,
           0,
-          -2.00333
+          -2.00833
         ],
         "max": [
-          1.02,
-          3.12,
-          2.00333
+          1.01688,
+          2.69,
+          2.00833
         ],
         "size": [
-          2.04,
-          3.12,
-          4.00667
+          2.03376,
+          2.69,
+          4.01667
         ]
       },
       "isDestructible": true,
@@ -14798,7 +14798,7 @@
       "relativePath": "props/dest_castle_tower_section.glb",
       "nodeName": "dest_castle_tower_section",
       "label": "Destructible Castle Tower Section",
-      "triangles": 1080,
+      "triangles": 1800,
       "bounds": {
         "min": [
           -1.68913,
@@ -14856,22 +14856,22 @@
       "relativePath": "props/dest_village_wall_door.glb",
       "nodeName": "dest_village_wall_door",
       "label": "Destructible Village Wall Door",
-      "triangles": 492,
+      "triangles": 584,
       "bounds": {
         "min": [
           -2,
           0,
-          -0.275
+          -0.29
         ],
         "max": [
           2,
           2.4,
-          0.275
+          0.29
         ],
         "size": [
           4,
           2.4,
-          0.55
+          0.58
         ]
       },
       "isDestructible": true,
@@ -14885,22 +14885,22 @@
       "relativePath": "props/dest_village_wall_window.glb",
       "nodeName": "dest_village_wall_window",
       "label": "Destructible Village Wall Window",
-      "triangles": 476,
+      "triangles": 572,
       "bounds": {
         "min": [
           -2,
           0,
-          -0.2
+          -0.245
         ],
         "max": [
           2,
           2.4,
-          0.2
+          0.245
         ],
         "size": [
           4,
           2.4,
-          0.4
+          0.49
         ]
       },
       "isDestructible": true,
@@ -14914,7 +14914,7 @@
       "relativePath": "props/dest_village_floor_bay.glb",
       "nodeName": "dest_village_floor_bay",
       "label": "Destructible Village Floor Bay",
-      "triangles": 1264,
+      "triangles": 1792,
       "bounds": {
         "min": [
           -2,
@@ -14943,26 +14943,26 @@
       "relativePath": "props/dest_village_roof_bay.glb",
       "nodeName": "dest_village_roof_bay",
       "label": "Destructible Village Roof Bay",
-      "triangles": 1328,
+      "triangles": 1604,
       "bounds": {
         "min": [
-          -2.03675,
+          -2.03381,
           0,
           -2
         ],
         "max": [
-          2.03675,
-          1.52,
+          2.03381,
+          1.54,
           2
         ],
         "size": [
-          4.07351,
-          1.52,
+          4.06762,
+          1.54,
           4
         ]
       },
       "isDestructible": true,
-      "fragmentCount": 16,
+      "fragmentCount": 19,
       "fragmentsMetadataPath": "props/dest_village_roof_bay.fragments.json"
     },
     {
@@ -14972,22 +14972,22 @@
       "relativePath": "props/dest_palisade_wall.glb",
       "nodeName": "dest_palisade_wall",
       "label": "Destructible Palisade Wall",
-      "triangles": 1056,
+      "triangles": 1264,
       "bounds": {
         "min": [
-          -1.98613,
+          -1.98381,
           0,
-          -0.41393
+          -0.445
         ],
         "max": [
-          1.98613,
-          2.38,
-          0.41393
+          1.98381,
+          2.48,
+          0.445
         ],
         "size": [
-          3.97226,
-          2.38,
-          0.82787
+          3.96762,
+          2.48,
+          0.89
         ]
       },
       "isDestructible": true,
@@ -15001,7 +15001,7 @@
       "relativePath": "props/dest_bridge_parapet.glb",
       "nodeName": "dest_bridge_parapet",
       "label": "Destructible Bridge Parapet",
-      "triangles": 700,
+      "triangles": 812,
       "bounds": {
         "min": [
           -2,
@@ -15010,12 +15010,12 @@
         ],
         "max": [
           2,
-          1.26,
+          1.28,
           0.26
         ],
         "size": [
           4,
-          1.26,
+          1.28,
           0.52
         ]
       },
@@ -15030,22 +15030,22 @@
       "relativePath": "props/dest_tree_oak.glb",
       "nodeName": "dest_tree_oak",
       "label": "Destructible Oak Tree",
-      "triangles": 380,
+      "triangles": 466,
       "bounds": {
         "min": [
-          -1.32775,
+          -1.42063,
           0,
-          -1.37813
+          -1.39733
         ],
         "max": [
-          1.32775,
-          3.64843,
-          1.37813
+          1.42063,
+          3.64022,
+          1.39733
         ],
         "size": [
-          2.65549,
-          3.64843,
-          2.75626
+          2.84125,
+          3.64022,
+          2.79467
         ]
       },
       "isDestructible": true,
@@ -15062,19 +15062,19 @@
       "triangles": 628,
       "bounds": {
         "min": [
-          -1.0432,
+          -0.98235,
           0,
-          -1.0432
+          -1.06967
         ],
         "max": [
-          1.0432,
-          3.84,
-          1.0432
+          0.98235,
+          3.95,
+          1.06967
         ],
         "size": [
-          2.0864,
-          3.84,
-          2.0864
+          1.96469,
+          3.95,
+          2.13933
         ]
       },
       "isDestructible": true,
@@ -29703,10 +29703,10 @@
       "palette": {
         "skin": "#d8a67e",
         "hair": "#3e2d24",
-        "primary": "#265394",
-        "secondary": "#3c4554",
-        "accent": "#d4dde8",
-        "metal": "#a8b4c2",
+        "primary": "#24549c",
+        "secondary": "#384152",
+        "accent": "#edf3fa",
+        "metal": "#7c8999",
         "eye": "#2e5d8c"
       },
       "proportions": {
@@ -30559,11 +30559,11 @@
       "heldLeft": null,
       "palette": {
         "skin": "#bc8358",
-        "hair": "#2b2422",
-        "primary": "#9e262b",
-        "secondary": "#4e3422",
-        "accent": "#e0ad38",
-        "metal": "#949ca6",
+        "hair": "#25262b",
+        "primary": "#9c2429",
+        "secondary": "#4a3324",
+        "accent": "#ebb63b",
+        "metal": "#828c96",
         "eye": "#63462c"
       },
       "proportions": {

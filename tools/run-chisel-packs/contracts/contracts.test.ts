@@ -4,7 +4,7 @@ import { AVATAR_SLOTS, REQUIRED_SLOTS } from './catalog'
 import { authoredPaletteSchema } from './colorDirection'
 import { fragmentedStructureDefSchema } from './destructible'
 import { leavesFor, POLY_PACK_KEYS } from './packs'
-import { MEDIEVAL_FACTION_PALETTES, PALETTE_REGIONS, PALETTE_REGION_U } from './palette'
+import { applyFactionTeamPalette, MEDIEVAL_FACTION_PALETTES, PALETTE_REGIONS, PALETTE_REGION_U } from './palette'
 import {
   AQUATIC_RIG,
   ARACHNID_RIG,
@@ -165,6 +165,11 @@ describe('run-chisel-packs contracts', () => {
     expect(MEDIEVAL_FACTION_PALETTES[0]!.avatar.primary).not.toBe(MEDIEVAL_FACTION_PALETTES[1]!.avatar.primary)
     expect(MEDIEVAL_FACTION_PALETTES[0]!.banner.accent).toBe(MEDIEVAL_FACTION_PALETTES[0]!.avatar.primary)
     expect(MEDIEVAL_FACTION_PALETTES[1]!.banner.accent).toBe(MEDIEVAL_FACTION_PALETTES[1]!.avatar.primary)
+    // Player skin/hair stay independent when applying team colors
+    const custom = applyFactionTeamPalette({ skin: '#5c3825', hair: '#cfa563' }, MEDIEVAL_FACTION_PALETTES[0]!)
+    expect(custom.skin).toBe('#5c3825')
+    expect(custom.hair).toBe('#cfa563')
+    expect(custom.primary).toBe(MEDIEVAL_FACTION_PALETTES[0]!.avatarTeam.primary)
   })
 
   it('validates FragmentedStructureDef DAG invariants and rejects cyclic or unanchored graphs', () => {
@@ -172,6 +177,7 @@ describe('run-chisel-packs contracts', () => {
       Array.from({ length: count }, (_, i) => ({
         boneIndex: i + 1,
         boneName: `frag_${String(i).padStart(2, '0')}`,
+        pivot: [0, (i + 0.5) * 0.2, 0] as [number, number, number],
         aabb: { min: [-1, i * 0.2, -0.5] as [number, number, number], max: [1, (i + 1) * 0.2, 0.5] as [number, number, number] },
         hp: 100,
         material: 'stone' as const,

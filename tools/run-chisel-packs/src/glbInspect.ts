@@ -23,7 +23,11 @@ export interface GlbDocument {
   nodes?: GlbNode[]
   meshes?: { name?: string; primitives: GlbPrimitive[]; extras?: { targetNames?: string[] } }[]
   skins?: { name?: string; joints: number[]; inverseBindMatrices?: number }[]
-  animations?: { name?: string }[]
+  animations?: {
+    name?: string
+    channels?: { sampler: number; target: { node?: number; path: string } }[]
+    samplers?: { input: number; output: number; interpolation?: string }[]
+  }[]
   materials?: { name?: string }[]
   accessors?: {
     bufferView?: number

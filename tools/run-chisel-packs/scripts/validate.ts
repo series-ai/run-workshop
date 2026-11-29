@@ -2257,6 +2257,29 @@ function assertDestructibleProp(glb: ParsedGlb, prop: WorldPropEntry, leafDir: s
       `Destructible "${prop.id}" skin joints mismatch: expected [${expectedJointNames.join(', ')}], got [${actualJointNames.join(', ')}]`,
     )
   }
+  // Verify every fragment joint is directly parented to `root` and matches its authored/centroid pivot
+  const rootNodeIdx = skin.joints[0]!
+  const rootNode = glb.doc.nodes?.[rootNodeIdx]
+  const rootChildren = new Set(rootNode?.children ?? [])
+  const rootT = rootNode?.translation ?? [0, 0, 0]
+  for (let i = 0; i < def.fragments.length; i++) {
+    const frag = def.fragments[i]!
+    const jNodeIdx = skin.joints[i + 1]!
+    if (!rootChildren.has(jNodeIdx)) {
+      throw new Error(`Destructible "${prop.id}" joint "${frag.boneName}" is not directly parented to "root"`)
+    }
+    if (frag.pivot) {
+      const jt = glb.doc.nodes?.[jNodeIdx]?.translation ?? [0, 0, 0]
+      for (const a of [0, 1, 2] as const) {
+        const worldPos = (rootT[a] ?? 0) + (jt[a] ?? 0)
+        if (Math.abs(worldPos - frag.pivot[a]!) > 0.002) {
+          throw new Error(
+            `Destructible "${prop.id}" joint "${frag.boneName}" rest pivot axis ${a} (${worldPos.toFixed(4)}) != metadata pivot (${frag.pivot[a]})`,
+          )
+        }
+      }
+    }
+  }
   const node = glb.doc.nodes?.find((n) => n.name === prop.nodeName)
   if (!node || node.mesh === undefined) throw new Error(`Destructible "${prop.id}" missing mesh node`)
   const mesh = glb.doc.meshes?.[node.mesh]
@@ -2314,6 +2337,191 @@ function assertDestructibleProp(glb: ParsedGlb, prop: WorldPropEntry, leafDir: s
     for (const a of [0, 1, 2] as const) {
       if (Math.abs(lo[a]! - frag.aabb.min[a]!) > 0.002 || Math.abs(hi[a]! - frag.aabb.max[a]!) > 0.002) {
         throw new Error(`Destructible "${prop.id}" fragment ${frag.boneName} AABB axis ${a} differs from GLB geometry`)
+      }
+    }
+  }
+
+  // Verify every declared structural support edge physically contacts its fragment (<= 0.08 m AABB gap)
+  const MAX_SUPPORT_GAP = 0.08
+  for (const frag of def.fragments) {
+    const aLo = mins.get(frag.boneIndex)!
+    const aHi = maxs.get(frag.boneIndex)!
+    for (const supIdx of frag.supportedBy) {
+      const bLo = mins.get(supIdx)!
+      const bHi = maxs.get(supIdx)!
+      let sq = 0
+      for (const a of [0, 1, 2] as const) {
+        if (aHi[a]! < bLo[a]!) sq += (bLo[a]! - aHi[a]!) ** 2
+        else if (bHi[a]! < aLo[a]!) sq += (aLo[a]! - bHi[a]!) ** 2
+      }
+      const gap = Math.sqrt(sq)
+      if (gap > MAX_SUPPORT_GAP) {
+        throw new Error(
+          `Destructible "${prop.id}" fragment ${frag.boneName} declares support boneIndex ${supIdx} across ${gap.toFixed(3)} m air gap (max ${MAX_SUPPORT_GAP} m)`,
+        )
+      }
+    }
+  }
+}
+
+interface RiggedSiegeContract {
+  readonly parents: Readonly<Record<string, string | null>>
+  readonly clips: Readonly<Record<string, readonly string[]>>
+}
+
+const RIGGED_SIEGE_CONTRACTS: Readonly<Record<string, RiggedSiegeContract>> = {
+  prop_siege_ballista_rigged: {
+    parents: {
+      root: null,
+      chassis: 'root',
+      wheel_fl: 'root',
+      wheel_fr: 'root',
+      wheel_rl: 'root',
+      wheel_rr: 'root',
+      turret_yaw: 'chassis',
+      turret_pitch: 'turret_yaw',
+      bow_arm_l: 'turret_pitch',
+      bow_arm_r: 'turret_pitch',
+      bolt_slide: 'turret_pitch',
+      projectile: 'turret_pitch',
+    },
+    clips: {
+      Idle: ['turret_yaw', 'turret_pitch'],
+      Fire: ['bow_arm_l', 'bow_arm_r', 'bolt_slide', 'projectile'],
+      Drive: ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'],
+    },
+  },
+  prop_siege_trebuchet_rigged: {
+    parents: {
+      root: null,
+      frame: 'root',
+      throw_arm: 'frame',
+      counterweight: 'throw_arm',
+      sling_pouch: 'throw_arm',
+      projectile: 'sling_pouch',
+      windlass_drum: 'frame',
+    },
+    clips: {
+      Idle: ['throw_arm', 'counterweight', 'sling_pouch'],
+      Fire: ['throw_arm', 'counterweight', 'sling_pouch', 'projectile', 'windlass_drum'],
+    },
+  },
+  prop_siege_ram_rigged: {
+    parents: {
+      root: null,
+      chassis: 'root',
+      wheel_fl: 'root',
+      wheel_fr: 'root',
+      wheel_rl: 'root',
+      wheel_rr: 'root',
+      ram_beam: 'chassis',
+      sling_front: 'chassis',
+      sling_mid: 'chassis',
+      sling_rear: 'chassis',
+    },
+    clips: {
+      Idle: ['ram_beam', 'sling_front', 'sling_mid', 'sling_rear'],
+      Fire: ['ram_beam', 'sling_front', 'sling_mid', 'sling_rear'],
+      Drive: ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr', 'ram_beam'],
+    },
+  },
+  prop_wagon_rigged: {
+    parents: {
+      root: null,
+      chassis: 'root',
+      wheel_fl: 'root',
+      wheel_fr: 'root',
+      wheel_rl: 'root',
+      wheel_rr: 'root',
+      tailgate: 'chassis',
+    },
+    clips: {
+      Idle: ['chassis'],
+      Drive: ['chassis', 'wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'],
+      Open: ['tailgate'],
+    },
+  },
+  prop_siege_tower_rigged: {
+    parents: {
+      root: null,
+      chassis: 'root',
+      wheel_fl: 'root',
+      wheel_fr: 'root',
+      wheel_rl: 'root',
+      wheel_rr: 'root',
+      boarding_ramp: 'chassis',
+      banner_flag: 'chassis',
+    },
+    clips: {
+      Idle: ['banner_flag'],
+      Open: ['boarding_ramp', 'banner_flag'],
+      Drive: ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr', 'banner_flag'],
+    },
+  },
+}
+
+function assertRiggedSiegeProp(glb: ParsedGlb, prop: WorldPropEntry): void {
+  const spec = RIGGED_SIEGE_CONTRACTS[prop.id]
+  if (!spec) return
+  const skin = glb.doc.skins?.[0]
+  if (!skin) throw new Error(`Rigged siege prop "${prop.id}" missing skin`)
+  const nodes = glb.doc.nodes ?? []
+  const parentOf = new Map<number, number>()
+  for (let i = 0; i < nodes.length; i++) {
+    for (const c of nodes[i]?.children ?? []) parentOf.set(c, i)
+  }
+  const jointIdxByName = new Map<string, number>()
+  for (const ni of skin.joints) {
+    const name = nodes[ni]?.name ?? ''
+    jointIdxByName.set(name, ni)
+  }
+  for (const [bone, expectedParent] of Object.entries(spec.parents)) {
+    const ni = jointIdxByName.get(bone)
+    if (ni === undefined) {
+      throw new Error(`Rigged siege prop "${prop.id}" missing required joint "${bone}"`)
+    }
+    if (expectedParent !== null) {
+      const pIdx = parentOf.get(ni)
+      const actualParent = pIdx !== undefined ? nodes[pIdx]?.name : null
+      if (actualParent !== expectedParent) {
+        throw new Error(
+          `Rigged siege prop "${prop.id}" joint "${bone}" parent is "${actualParent}", expected "${expectedParent}"`,
+        )
+      }
+    }
+  }
+  const anims = glb.doc.animations ?? []
+  for (const [clipName, reqJoints] of Object.entries(spec.clips)) {
+    const anim = anims.find((a) => a.name === clipName)
+    if (!anim) {
+      throw new Error(`Rigged siege prop "${prop.id}" missing required clip "${clipName}"`)
+    }
+    const moving = new Set<string>()
+    for (const ch of anim.channels ?? []) {
+      const targetNode = ch.target.node
+      if (targetNode === undefined) continue
+      const jName = nodes[targetNode]?.name
+      if (!jName) continue
+      const sampler = anim.samplers?.[ch.sampler]
+      if (!sampler) continue
+      const vals = readAccessor(glb, sampler.output)
+      if (vals.length < 2) continue
+      const first = vals[0]!
+      let maxDelta = 0
+      for (let k = 1; k < vals.length; k++) {
+        const cur = vals[k]!
+        for (let c = 0; c < first.length; c++) {
+          const d = Math.abs((cur[c] ?? 0) - (first[c] ?? 0))
+          if (d > maxDelta) maxDelta = d
+        }
+      }
+      if (maxDelta > 1e-4) moving.add(jName)
+    }
+    for (const rj of reqJoints) {
+      if (!moving.has(rj)) {
+        throw new Error(
+          `Rigged siege prop "${prop.id}" clip "${clipName}" has no motion on required joint "${rj}"`,
+        )
       }
     }
   }
@@ -2493,6 +2701,16 @@ async function main(): Promise<void> {
       const glb = loadCached(held.leaf, held.relativePath)
       assertFiniteWeightsAndPositions(glb, held.nodeName, false, 0)
       assertHeldPalmClearance(glb, held)
+      if (held.id === 'held_bandage_roll') {
+        const hNode = glb.doc.nodes!.find((n) => n.name === held.nodeName)!
+        const prim = glb.doc.meshes![hNode.mesh!]!.primitives[0]!
+        const uvs = readAccessor(glb, prim.attributes.TEXCOORD_0!)
+        for (const uv of uvs) {
+          if (uv[0]! < 0.143) {
+            throw new Error(`Held "${held.id}" assigns linen vertices to "skin" region (u=${uv[0]!.toFixed(3)}) — use cloth/accent region`)
+          }
+        }
+      }
       const node = glb.doc.nodes!.find((n) => n.name === held.nodeName)!
       const tris = nodeTriangleCount(glb, node)
       if (tris > BUDGETS.classes.held.maxTriangles) {
@@ -2522,6 +2740,7 @@ async function main(): Promise<void> {
       if (isDestructible) {
         assertDestructibleProp(glb, prop, leafDir)
       }
+      assertRiggedSiegeProp(glb, prop)
       const tris = nodeTriangleCount(glb, node)
       const propBudget = propTierForBounds(prop.bounds.size)
       if (tris > propBudget.maxTriangles) {

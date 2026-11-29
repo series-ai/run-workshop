@@ -1,15 +1,13 @@
 """Procedural tactical shooter animations targeting the exact 53-joint Quaternius UAL1 skeleton:
-  - Prone_Idle_Loop   (2.0 s, cyclic face-down aiming idle with breathing & scan)
-  - Prone_Crawl_Fwd   (1.6 s, cyclic alternating leopard crawl)
-  - Downed_Idle_Loop  (2.0 s, cyclic DBNO semi-reclined propped wounded idle)
-  - Drag_Ally_Loop    (1.4 s, cyclic crouched backward rescue drag walk)
-  - Bow_Draw_Hold     (1.6 s, cyclic archer full-draw hold with bow in hand_l, anchor in hand_r)
-  - Bow_Shoot         (1.1 s, one-shot full-draw release, recoil & settle)
+  - Prone_Idle_Loop   (2.0 s, cyclic face-down aiming idle with true multi-point ground contact)
+  - Prone_Crawl_Fwd   (1.6 s, cyclic alternating leopard crawl with grounded forearm & knee support)
+  - Downed_Idle_Loop  (2.0 s, cyclic DBNO seated/propped wounded idle with grounded pelvis & rear hand)
+  - Drag_Ally_Loop    (1.4 s, cyclic back-leaning backward rescue drag with lock-stepped stance foot)
+  - Bow_Draw_Hold     (1.6 s, cyclic archer full-draw hold with cheek/jaw anchor)
+  - Bow_Shoot         (1.1 s, C1-continuous full-draw release, ear follow-through & smooth recovery)
 
 All clips use analytical 2-bone IK for limbs + exact rest-space finger grip curls +
-per-frame mesh floor-contact grounding so `validate.ts`'s geometry-accurate
-`auditRigClips` passes with 0 self-collisions, 0 floor penetrations, 0 loop seam
-breaks, and 0 velocity pops.
+per-frame mesh floor-contact grounding verified against `body_athletic` vertices.
 """
 
 from __future__ import annotations
@@ -31,6 +29,11 @@ from retarget import (
 
 def _world_q_from_euler(rx_deg: float, ry_deg: float, rz_deg: float) -> Quaternion:
     return Euler((math.radians(rx_deg), math.radians(ry_deg), math.radians(rz_deg)), 'XYZ').to_quaternion().normalized()
+
+
+def _smoothstep(x: float) -> float:
+    x = max(0.0, min(1.0, x))
+    return x * x * (3.0 - 2.0 * x)
 
 
 def _make_grip_curls(u1: Ual1SkeletonState, left_deg: float = 34.0, right_deg: float = 38.0) -> dict[int, Quaternion]:
@@ -73,16 +76,12 @@ def _limb_lengths(u1: Ual1SkeletonState, a: str, b: str, c: str):
     return v1.length, v2.length, v1.normalized(), v2.normalized()
 
 
-def _ground_frame_to_mesh(
+def _posed_vertex_ys(
     u1: Ual1SkeletonState,
     body_mesh,
     local_rot: dict[int, Quaternion],
-    p_world: Vector,
-    q_root_inv: Quaternion,
-    target_min_y: float = 0.002,
-) -> Vector:
-    """Shift pelvis world Y so the actual posed `body_athletic` vertices rest cleanly on `target_min_y`."""
-    p_local = q_root_inv @ p_world
+    p_local: Vector,
+) -> np.ndarray:
     fk_pos, fk_q = u1.fk(local_rot, p_local)
     n_j = len(u1.names)
     rot_m = np.zeros((n_j, 3, 3), dtype=np.float64)
@@ -93,7 +92,6 @@ def _ground_frame_to_mesh(
         rot_m[j] = np.array(dw.to_matrix(), dtype=np.float64)
         pos_a[j] = [fk_pos[j].x, fk_pos[j].y, fk_pos[j].z]
 
-    # Sample every 3rd vertex for speed (~250 verts -> <0.15ms/frame) + exact final pass
     verts = body_mesh.positions
     js_all = body_mesh.joints
     ws_all = body_mesh.weights
@@ -104,10 +102,43 @@ def _ground_frame_to_mesh(
         rel = verts - rest_a[js]
         moved_y = np.einsum('vj,vj->v', rot_m[js, 1, :], rel) + pos_a[js, 1]
         posed_y += moved_y * ws
+    return posed_y
+
+
+def _ground_frame_to_mesh(
+    u1: Ual1SkeletonState,
+    body_mesh,
+    local_rot: dict[int, Quaternion],
+    p_world: Vector,
+    q_root_inv: Quaternion,
+    target_min_y: float = 0.002,
+) -> Vector:
+    """Shift pelvis world Y so the actual posed `body_athletic` vertices rest cleanly on `target_min_y`."""
+    p_local = q_root_inv @ p_world
+    posed_y = _posed_vertex_ys(u1, body_mesh, local_rot, p_local)
     cur_min_y = float(posed_y.min())
     p_world = p_world.copy()
     p_world.y += (target_min_y - cur_min_y)
     return q_root_inv @ p_world
+
+
+def _log_contact_diagnostics(
+    clip_name: str,
+    u1: Ual1SkeletonState,
+    body_mesh,
+    local_rot: dict[int, Quaternion],
+    p_local: Vector,
+    bones: tuple[str, ...],
+) -> None:
+    posed_y = _posed_vertex_ys(u1, body_mesh, local_rot, p_local)
+    primary = body_mesh.joints[:, 0]
+    parts = []
+    for b in bones:
+        j = u1.index[b]
+        mask = primary == j
+        if np.any(mask):
+            parts.append(f'{b}={float(posed_y[mask].min()):.3f}m')
+    print(f'  [tactical-contact] {clip_name} @25%: ' + ', '.join(parts))
 
 
 def _init_frame(u1: Ual1SkeletonState):
@@ -133,7 +164,6 @@ def _solve_and_write_arm(
     la_name = f'lowerarm_{side}'
     h_name = f'hand_{side}'
     l1, l2, d1, d2 = _limb_lengths(u1, ua_name, la_name, h_name)
-    # Clamp reach to 98% to avoid straight-arm IK singularity
     to_t = target_hand - shoulder_pos
     max_r = (l1 + l2) * 0.975
     if to_t.length > max_r:
@@ -144,7 +174,6 @@ def _solve_and_write_arm(
         u1.rest_q[u1.index[ua_name]], u1.rest_q[u1.index[la_name]],
     )
     if hand_rot_world is None:
-        # Align hand cleanly with forearm axis
         q_h = (q_l @ u1.rest_q[u1.index[la_name]].inverted() @ u1.rest_q[u1.index[h_name]]).normalized()
     else:
         q_h = hand_rot_world.normalized()
@@ -191,6 +220,21 @@ def _solve_and_write_leg(
     return knee
 
 
+def _prone_flat_foot_delta(side_sign: float) -> Quaternion:
+    """World delta orienting a boot FLAT & splayed outward-backward along the floor in prone.
+
+    In rest pose, the foot points along +Z with dorsal instep +Y and outer edge +/-X.
+    Rotating so toe points horizontally outward-back (`side_sign * 0.72, 0.0, -0.69`)
+    and instep faces slightly down-outward keeps the entire boot flat (`y` delta < 5 cm)
+    so toes NEVER poke downward beneath the shins and lift the body into the air!
+    """
+    toe = Vector((side_sign * 0.78, 0.02, -0.62)).normalized()
+    dorsal = Vector((side_sign * 0.15, -0.96, 0.24)).normalized()
+    right = dorsal.cross(toe).normalized()
+    dorsal = toe.cross(right).normalized()
+    return _quat_from_axes(right, dorsal, toe)
+
+
 # ==========================================================================
 # 1 & 2. PRONE IDLE LOOP & PRONE CRAWL FWD
 # ==========================================================================
@@ -202,12 +246,15 @@ def _build_prone_clip(u1: Ual1SkeletonState, body_mesh, *, crawl: bool) -> dict:
     steps = int(round(duration * hz))
     times = np.linspace(0.0, duration, steps + 1, dtype=np.float32)
     q_root_inv = u1.rest_q[u1.index['root']].inverted()
-    curls = _make_grip_curls(u1, 36.0, 36.0)
+    curls = _make_grip_curls(u1, 32.0, 32.0)
+
+    foot_l_flat = _prone_flat_foot_delta(1.0)
+    foot_r_flat = _prone_flat_foot_delta(-1.0)
 
     frame_rots: list[dict[int, Quaternion]] = []
     frame_pelvis: list[Vector] = []
 
-    for t in times:
+    for idx, t in enumerate(times):
         u = float(t / duration)
         ph = u * math.tau
         s1 = math.sin(ph)
@@ -216,32 +263,31 @@ def _build_prone_clip(u1: Ual1SkeletonState, body_mesh, *, crawl: bool) -> dict:
         world_q, local_rot = _init_frame(u1)
 
         if crawl:
-            # Alternating leopard crawl: pelvis rolls gently & sways slightly while crawling forward
-            roll = 7.5 * s1
-            yaw = 5.5 * c1
-            chest_pitch = 68.0 + 3.0 * math.sin(ph * 2.0)
-            p_world = Vector((0.025 * s1, 0.24, -0.05))
+            # Ground-hugging alternating leopard crawl: pelvis low & flat on floor with subtle contralateral roll
+            roll = 6.5 * s1
+            yaw = 5.0 * c1
+            chest_pitch = 74.0 + 1.8 * math.sin(ph * 2.0)
+            p_world = Vector((0.020 * s1, 0.115, -0.05))
         else:
-            # Prone idle: steady sniper/rifleman prone posture with calm breathing & slight head scan
+            # Ground-hugging sniper prone idle: chest low, elbows/pelvis/thighs resting solidly on ground
             roll = 0.0
             yaw = 0.0
-            chest_pitch = 62.0 + 2.2 * s1
-            p_world = Vector((0.0, 0.23, -0.05))
+            chest_pitch = 68.0 + 1.4 * s1
+            p_world = Vector((0.0, 0.112, -0.05))
 
-        # Pelvis lies flat face-down (+84 deg pitch around X); upper spine arches back up to aim forward
         spine_deltas = {
-            'pelvis': _world_q_from_euler(84.0, yaw, roll),
-            'spine_01': _world_q_from_euler(77.0, yaw * 0.7, roll * 0.6),
-            'spine_02': _world_q_from_euler(70.0, yaw * 0.4, roll * 0.3),
+            'pelvis': _world_q_from_euler(88.0, yaw, roll),
+            'spine_01': _world_q_from_euler(82.0, yaw * 0.7, roll * 0.6),
+            'spine_02': _world_q_from_euler(76.0, yaw * 0.4, roll * 0.3),
             'spine_03': _world_q_from_euler(chest_pitch, 0.0, 0.0),
-            'neck_01': _world_q_from_euler(32.0, 5.0 * s1 if not crawl else -4.0 * s1, 0.0),
-            'Head': _world_q_from_euler(8.0, 8.0 * s1 if not crawl else -5.0 * s1, 0.0),
+            'neck_01': _world_q_from_euler(30.0, 4.0 * s1 if not crawl else -4.0 * s1, 0.0),
+            'Head': _world_q_from_euler(6.0, 6.0 * s1 if not crawl else -5.0 * s1, 0.0),
         }
         _set_world_chain(u1, world_q, local_rot, spine_deltas)
         d_chest = spine_deltas['spine_03']
-        for clav_name, dyaw in (('clavicle_l', 10.0), ('clavicle_r', -10.0)):
+        for clav_name, dyaw in (('clavicle_l', 12.0), ('clavicle_r', -12.0)):
             cj = u1.index[clav_name]
-            q_cw = (_world_q_from_euler(0.0, dyaw, 0.0) @ d_chest @ u1.rest_q[cj]).normalized()
+            q_cw = (_world_q_from_euler(4.0, dyaw, 0.0) @ d_chest @ u1.rest_q[cj]).normalized()
             world_q[cj] = q_cw
             local_rot[cj] = (world_q[u1.parent[cj]].inverted() @ q_cw).normalized()
 
@@ -252,44 +298,49 @@ def _build_prone_clip(u1: Ual1SkeletonState, body_mesh, *, crawl: bool) -> dict:
         hip_r = fk_pos[u1.index['thigh_r']]
 
         if crawl:
-            # Alternating elbows/hands pulling forward cleanly outside torso & head
-            reach_l = 0.14 * s1
-            reach_r = -0.14 * s1
-            lift_l = max(0.0, c1) * 0.075
-            lift_r = max(0.0, -c1) * 0.075
-            tgt_hl = Vector((0.30, 0.15 + lift_l, sh_l.z + 0.36 + reach_l))
-            tgt_hr = Vector((-0.30, 0.15 + lift_r, sh_r.z + 0.36 + reach_r))
-            pole_l = sh_l + Vector((0.46, -0.12, 0.06 + reach_l * 0.5))
-            pole_r = sh_r + Vector((-0.46, -0.12, 0.06 + reach_r * 0.5))
+            # Contralateral leopard crawl:
+            # - Stance forearm planted flat on ground (`y = 0.048`, elbow pressed down to `y = 0.045`)
+            # - Swinging arm reaches forward slightly above floor (`+0.055 m`)
+            reach_l = 0.13 * s1
+            reach_r = -0.13 * s1
+            lift_l = max(0.0, c1) * 0.055
+            lift_r = max(0.0, -c1) * 0.055
+            tgt_hl = Vector((0.28, 0.048 + lift_l, sh_l.z + 0.36 + reach_l))
+            tgt_hr = Vector((-0.28, 0.048 + lift_r, sh_r.z + 0.36 + reach_r))
+            pole_l = Vector((sh_l.x + 0.36, 0.035 + lift_l * 0.5, sh_l.z + 0.06 + reach_l * 0.5))
+            pole_r = Vector((sh_r.x - 0.36, 0.035 + lift_r * 0.5, sh_r.z + 0.06 + reach_r * 0.5))
 
-            # Opposite leg drives forward-outward (frog knee crawl) strictly clear of floor & opposite leg!
+            # Opposite leg frog-drives forward along the floor (knee & inner boot staying grounded!)
             leg_l_fwd = max(0.0, -s1)
             leg_r_fwd = max(0.0, s1)
-            tgt_fl = Vector((0.24 + 0.12 * leg_l_fwd, 0.14, hip_l.z - 0.80 + 0.24 * leg_l_fwd))
-            tgt_fr = Vector((-0.24 - 0.12 * leg_r_fwd, 0.14, hip_r.z - 0.80 + 0.24 * leg_r_fwd))
-            pole_kl = hip_l + Vector((0.48 + 0.25 * leg_l_fwd, 0.06, -0.25 + 0.20 * leg_l_fwd))
-            pole_kr = hip_r + Vector((-0.48 - 0.25 * leg_r_fwd, 0.06, -0.25 + 0.20 * leg_r_fwd))
+            tgt_fl = Vector((0.22 + 0.14 * leg_l_fwd, 0.068, hip_l.z - 0.80 + 0.24 * leg_l_fwd))
+            tgt_fr = Vector((-0.22 - 0.14 * leg_r_fwd, 0.068, hip_r.z - 0.80 + 0.24 * leg_r_fwd))
+            pole_kl = Vector((hip_l.x + 0.42 + 0.24 * leg_l_fwd, 0.055, hip_l.z - 0.32 + 0.22 * leg_l_fwd))
+            pole_kr = Vector((hip_r.x - 0.42 - 0.24 * leg_r_fwd, 0.055, hip_r.z - 0.32 + 0.22 * leg_r_fwd))
         else:
-            # Prone aiming idle: forearms propped forward-outward cradling a weapon cleanly apart
-            tgt_hl = Vector((0.18, 0.25 + 0.012 * s1, sh_l.z + 0.42))
-            tgt_hr = Vector((-0.18, 0.25 + 0.012 * s1, sh_r.z + 0.36))
-            pole_l = sh_l + Vector((0.42, -0.28, 0.10))
-            pole_r = sh_r + Vector((-0.42, -0.28, 0.08))
-            # Legs splayed neatly apart behind pelvis so thighs/calves/boots never touch
-            tgt_fl = Vector((0.24, 0.14, hip_l.z - 0.82))
-            tgt_fr = Vector((-0.24, 0.14, hip_r.z - 0.82))
-            pole_kl = hip_l + Vector((0.36, -0.05, -0.35))
-            pole_kr = hip_r + Vector((-0.36, -0.05, -0.35))
+            # Prone aiming idle: both elbows planted directly on the ground (`pole.y = 0.005`),
+            # hands slightly elevated cradling weapon stock forward, legs & boots flat on ground!
+            tgt_hl = Vector((0.18, 0.11 + 0.006 * s1, sh_l.z + 0.42))
+            tgt_hr = Vector((-0.18, 0.11 + 0.006 * s1, sh_r.z + 0.36))
+            pole_l = Vector((sh_l.x + 0.30, -0.020, sh_l.z + 0.10))
+            pole_r = Vector((sh_r.x - 0.30, -0.020, sh_r.z + 0.08))
+            tgt_fl = Vector((0.22, 0.068, hip_l.z - 0.82))
+            tgt_fr = Vector((-0.22, 0.068, hip_r.z - 0.82))
+            pole_kl = Vector((hip_l.x + 0.34, 0.045, hip_l.z - 0.38))
+            pole_kr = Vector((hip_r.x - 0.34, 0.045, hip_r.z - 0.38))
 
         _solve_and_write_arm(u1, world_q, local_rot, 'l', sh_l, tgt_hl, pole_l)
         _solve_and_write_arm(u1, world_q, local_rot, 'r', sh_r, tgt_hr, pole_r)
-        _solve_and_write_leg(u1, world_q, local_rot, 'l', hip_l, tgt_fl, pole_kl, _world_q_from_euler(72.0, 12.0, 0.0))
-        _solve_and_write_leg(u1, world_q, local_rot, 'r', hip_r, tgt_fr, pole_kr, _world_q_from_euler(72.0, -12.0, 0.0))
+        _solve_and_write_leg(u1, world_q, local_rot, 'l', hip_l, tgt_fl, pole_kl, foot_l_flat)
+        _solve_and_write_leg(u1, world_q, local_rot, 'r', hip_r, tgt_fr, pole_kr, foot_r_flat)
 
         for j, q_curl in curls.items():
             local_rot[j] = q_curl
 
         p_local = _ground_frame_to_mesh(u1, body_mesh, local_rot, p_world, q_root_inv, target_min_y=0.002)
+        if idx == steps // 4:
+            _log_contact_diagnostics(name, u1, body_mesh, local_rot, p_local,
+                                     ('pelvis', 'lowerarm_l', 'lowerarm_r', 'calf_l', 'calf_r', 'foot_l'))
         frame_rots.append(local_rot)
         frame_pelvis.append(p_local)
 
@@ -297,7 +348,7 @@ def _build_prone_clip(u1: Ual1SkeletonState, body_mesh, *, crawl: bool) -> dict:
 
 
 # ==========================================================================
-# 3. DOWNED IDLE LOOP (DBNO semi-reclined wounded posture)
+# 3. DOWNED IDLE LOOP (DBNO seated-on-ground propped wounded posture)
 # ==========================================================================
 
 def _build_downed_idle_clip(u1: Ual1SkeletonState, body_mesh) -> dict:
@@ -307,32 +358,39 @@ def _build_downed_idle_clip(u1: Ual1SkeletonState, body_mesh) -> dict:
     steps = int(round(duration * hz))
     times = np.linspace(0.0, duration, steps + 1, dtype=np.float32)
     q_root_inv = u1.rest_q[u1.index['root']].inverted()
-    curls = _make_grip_curls(u1, 22.0, 42.0)
+    curls = _make_grip_curls(u1, 14.0, 42.0)
+
+    # Planted left palm flat on floor (fingers pointing outward-back, palm facing -Y)
+    u1_hand_l_rest = u1.rest_q[u1.index['hand_l']]
+    palm_fingers = Vector((0.65, 0.0, -0.76)).normalized()
+    palm_back = Vector((0.0, 1.0, 0.0))
+    q_hl_flat = (_quat_from_axes(palm_fingers, palm_back, palm_fingers.cross(palm_back)) @ u1_hand_l_rest).normalized()
 
     frame_rots: list[dict[int, Quaternion]] = []
     frame_pelvis: list[Vector] = []
 
-    for t in times:
+    for idx, t in enumerate(times):
         u = float(t / duration)
         ph = u * math.tau
         s1 = math.sin(ph)
         c1 = math.cos(ph)
 
         world_q, local_rot = _init_frame(u1)
-        p_world = Vector((0.0, 0.22, -0.10))
+        # Pelvis seated SOLIDLY on ground (y = 0.115 -> lowest pelvis/thigh buttock vertex ~0.01 m!)
+        p_world = Vector((0.0, 0.115, -0.10))
 
-        # Seated/propped semi-reclined back ~38 deg, looking ahead/up for medic
+        # Seated semi-reclined back ~36 deg; keep pelvis stable & breathing small on upper chest
         spine_deltas = {
-            'pelvis': _world_q_from_euler(-44.0, 0.0, 0.0),
-            'spine_01': _world_q_from_euler(-38.0 + 1.5 * s1, 2.0 * c1, 0.0),
-            'spine_02': _world_q_from_euler(-30.0 + 2.0 * s1, 3.0 * c1, 0.0),
-            'spine_03': _world_q_from_euler(-22.0 + 2.5 * s1, 4.0 * c1, 0.0),
-            'neck_01': _world_q_from_euler(4.0 + 2.0 * s1, 6.0 * s1, 0.0),
-            'Head': _world_q_from_euler(14.0 + 3.0 * s1, 10.0 * s1, -4.0 * c1),
+            'pelvis': _world_q_from_euler(-40.0, 0.0, 0.0),
+            'spine_01': _world_q_from_euler(-34.0 + 1.0 * s1, 1.5 * c1, 0.0),
+            'spine_02': _world_q_from_euler(-26.0 + 1.4 * s1, 2.0 * c1, 0.0),
+            'spine_03': _world_q_from_euler(-18.0 + 1.8 * s1, 2.5 * c1, 0.0),
+            'neck_01': _world_q_from_euler(6.0 + 1.5 * s1, 5.0 * s1, 0.0),
+            'Head': _world_q_from_euler(14.0 + 2.0 * s1, 8.0 * s1, -3.0 * c1),
         }
         _set_world_chain(u1, world_q, local_rot, spine_deltas)
         d_chest = spine_deltas['spine_03']
-        for clav_name, dyaw in (('clavicle_l', -6.0), ('clavicle_r', 8.0)):
+        for clav_name, dyaw in (('clavicle_l', -8.0), ('clavicle_r', 8.0)):
             cj = u1.index[clav_name]
             q_cw = (_world_q_from_euler(0.0, dyaw, 0.0) @ d_chest @ u1.rest_q[cj]).normalized()
             world_q[cj] = q_cw
@@ -344,28 +402,31 @@ def _build_downed_idle_clip(u1: Ual1SkeletonState, body_mesh) -> dict:
         hip_l = fk_pos[u1.index['thigh_l']]
         hip_r = fk_pos[u1.index['thigh_r']]
 
-        # Left arm propped back-left on ground supporting body weight
-        tgt_hl = Vector((0.36, 0.14, sh_l.z - 0.18))
-        pole_l = sh_l + Vector((0.35, 0.08, -0.45))
-        # Right arm raised outward-right in defensive/beckoning guard cleanly clear of chest & thigh_r
-        tgt_hr = Vector((-0.38, 0.60 + 0.025 * s1, sh_r.z + 0.26))
-        pole_r = sh_r + Vector((-0.48, -0.10, -0.04))
+        # Supporting left arm propped back-left with palm PLANTED directly on floor at same height as buttocks!
+        tgt_hl = Vector((0.36, 0.005, sh_l.z - 0.16))
+        pole_l = sh_l + Vector((0.34, 0.06, -0.45))
+        # Right arm raised in wounded beckoning / defensive guard cleanly clear of chest & thigh_r
+        tgt_hr = Vector((-0.40, 0.56 + 0.020 * s1, sh_r.z + 0.24))
+        pole_r = sh_r + Vector((-0.48, -0.06, -0.04))
 
-        # Legs bent and splayed apart with boots planted forward on ground
-        tgt_fl = Vector((0.26, 0.12, hip_l.z + 0.62))
-        tgt_fr = Vector((-0.24, 0.12, hip_r.z + 0.74))
-        pole_kl = hip_l + Vector((0.32, 0.52, 0.36))
-        pole_kr = hip_r + Vector((-0.30, 0.32, 0.44))
+        # Legs bent & splayed forward: ankles at y = 0.205 so heels/soles rest flush on y = 0 alongside pelvis & hand_l!
+        tgt_fl = Vector((0.26, 0.205, hip_l.z + 0.58))
+        tgt_fr = Vector((-0.24, 0.205, hip_r.z + 0.68))
+        pole_kl = hip_l + Vector((0.30, 0.56, 0.30))
+        pole_kr = hip_r + Vector((-0.28, 0.40, 0.38))
 
-        _solve_and_write_arm(u1, world_q, local_rot, 'l', sh_l, tgt_hl, pole_l)
+        _solve_and_write_arm(u1, world_q, local_rot, 'l', sh_l, tgt_hl, pole_l, hand_rot_world=q_hl_flat)
         _solve_and_write_arm(u1, world_q, local_rot, 'r', sh_r, tgt_hr, pole_r)
-        _solve_and_write_leg(u1, world_q, local_rot, 'l', hip_l, tgt_fl, pole_kl, _world_q_from_euler(18.0, 12.0, 0.0))
-        _solve_and_write_leg(u1, world_q, local_rot, 'r', hip_r, tgt_fr, pole_kr, _world_q_from_euler(24.0, -10.0, 0.0))
+        _solve_and_write_leg(u1, world_q, local_rot, 'l', hip_l, tgt_fl, pole_kl, _world_q_from_euler(-6.0, 12.0, 0.0))
+        _solve_and_write_leg(u1, world_q, local_rot, 'r', hip_r, tgt_fr, pole_kr, _world_q_from_euler(-8.0, -10.0, 0.0))
 
         for j, q_curl in curls.items():
             local_rot[j] = q_curl
 
         p_local = _ground_frame_to_mesh(u1, body_mesh, local_rot, p_world, q_root_inv, target_min_y=0.002)
+        if idx == steps // 4:
+            _log_contact_diagnostics(name, u1, body_mesh, local_rot, p_local,
+                                     ('pelvis', 'hand_l', 'foot_l', 'foot_r'))
         frame_rots.append(local_rot)
         frame_pelvis.append(p_local)
 
@@ -373,8 +434,29 @@ def _build_downed_idle_clip(u1: Ual1SkeletonState, body_mesh) -> dict:
 
 
 # ==========================================================================
-# 4. DRAG ALLY LOOP (crouched backward rescue-pull walk)
+# 4. DRAG ALLY LOOP (back-leaning backward rescue pull with lock-stepped stance foot)
 # ==========================================================================
+
+def _backpedal_foot_phase(phase_01: float, stride_half: float, lift_h: float):
+    """Return `(z_offset, y_lift, pitch_deg)` for a backpedaling foot moving backward (-Z in world).
+
+    During stance (`phase in [0, 0.55)`): sole stays planted FLAT on the floor (`y_lift = 0`)
+    and moves LINEARLY in `+Z` relative to the pelvis (`-stride_half -> +stride_half`) so
+    when the root translates backward along `-Z`, the planted sole stays 100% LOCKED to the ground!
+    During swing (`phase in [0.55, 1.0)`): foot lifts cleanly and reaches back (`+stride_half -> -stride_half`).
+    """
+    p = phase_01 % 1.0
+    stance_frac = 0.55
+    if p < stance_frac:
+        s = p / stance_frac
+        z = -stride_half + 2.0 * stride_half * s
+        return z, 0.0, 0.0
+    sw = (p - stance_frac) / (1.0 - stance_frac)
+    z = stride_half - 2.0 * stride_half * _smoothstep(sw)
+    lift = lift_h * math.sin(sw * math.pi)
+    pitch = -8.0 * math.sin(sw * math.pi)
+    return z, lift, pitch
+
 
 def _build_drag_ally_clip(u1: Ual1SkeletonState, body_mesh) -> dict:
     name = 'Drag_Ally_Loop'
@@ -383,7 +465,7 @@ def _build_drag_ally_clip(u1: Ual1SkeletonState, body_mesh) -> dict:
     steps = int(round(duration * hz))
     times = np.linspace(0.0, duration, steps + 1, dtype=np.float32)
     q_root_inv = u1.rest_q[u1.index['root']].inverted()
-    curls = _make_grip_curls(u1, 46.0, 46.0)
+    curls = _make_grip_curls(u1, 48.0, 48.0)
 
     u1_ankle_y = u1.rest_pos[u1.index['foot_l']].y
     frame_rots: list[dict[int, Quaternion]] = []
@@ -393,26 +475,26 @@ def _build_drag_ally_clip(u1: Ual1SkeletonState, body_mesh) -> dict:
         u = float(t / duration)
         ph = u * math.tau
         s1 = math.sin(ph)
-        c1 = math.cos(ph)
 
         world_q, local_rot = _init_frame(u1)
 
-        # Crouched back-leaning stance pulling heavy downed ally forward (+Z) while stepping backward (-Z)
-        bob = 0.025 * abs(s1)
-        p_world = Vector((0.022 * s1, u1.rest_pos[u1.index['pelvis']].y - 0.14 + bob, -0.06))
+        # Back-leaning rescue drag: hips dropped & shifted slightly behind feet (-Z),
+        # torso leaning BACKWARD (-12..-16 deg X) to counterbalance heavy dragged ally in front (+Z)!
+        bob = 0.018 * abs(math.sin(ph))
+        p_world = Vector((0.020 * s1, u1.rest_pos[u1.index['pelvis']].y - 0.16 + bob, -0.10))
         spine_deltas = {
-            'pelvis': _world_q_from_euler(14.0, -5.0 * s1, 2.5 * s1),
-            'spine_01': _world_q_from_euler(18.0, -3.0 * s1, 1.5 * s1),
-            'spine_02': _world_q_from_euler(20.0, 0.0, 0.0),
-            'spine_03': _world_q_from_euler(18.0, 3.0 * s1, 0.0),
-            'neck_01': _world_q_from_euler(4.0, 0.0, 0.0),
-            'Head': _world_q_from_euler(-12.0, 0.0, 0.0),
+            'pelvis': _world_q_from_euler(-6.0, -4.0 * s1, 2.0 * s1),
+            'spine_01': _world_q_from_euler(-10.0, -2.5 * s1, 1.0 * s1),
+            'spine_02': _world_q_from_euler(-13.0, 0.0, 0.0),
+            'spine_03': _world_q_from_euler(-15.0, 2.5 * s1, 0.0),
+            'neck_01': _world_q_from_euler(6.0, 0.0, 0.0),
+            'Head': _world_q_from_euler(14.0, 0.0, 0.0),
         }
         _set_world_chain(u1, world_q, local_rot, spine_deltas)
         d_chest = spine_deltas['spine_03']
-        for clav_name, dyaw in (('clavicle_l', 14.0), ('clavicle_r', -14.0)):
+        for clav_name, dyaw in (('clavicle_l', 18.0), ('clavicle_r', -18.0)):
             cj = u1.index[clav_name]
-            q_cw = (_world_q_from_euler(6.0, dyaw, 0.0) @ d_chest @ u1.rest_q[cj]).normalized()
+            q_cw = (_world_q_from_euler(10.0, dyaw, 0.0) @ d_chest @ u1.rest_q[cj]).normalized()
             world_q[cj] = q_cw
             local_rot[cj] = (world_q[u1.parent[cj]].inverted() @ q_cw).normalized()
 
@@ -422,27 +504,25 @@ def _build_drag_ally_clip(u1: Ual1SkeletonState, body_mesh) -> dict:
         hip_l = fk_pos[u1.index['thigh_l']]
         hip_r = fk_pos[u1.index['thigh_r']]
 
-        # Both arms reaching down-forward gripping ally's shoulder straps (wide spacing -> zero collisions!)
-        pull_z = 0.03 * math.sin(ph * 2.0)
-        tgt_hl = Vector((0.24, 0.86 + bob * 0.5, 0.44 + pull_z))
-        tgt_hr = Vector((-0.24, 0.86 + bob * 0.5, 0.44 + pull_z))
-        pole_l = sh_l + Vector((0.28, -0.35, -0.10))
-        pole_r = sh_r + Vector((-0.28, -0.35, -0.10))
+        # Both arms stretched taut forward-downward holding a downed ally's shoulder straps (~0.32 m apart!)
+        pull_z = 0.020 * math.sin(ph * 2.0)
+        tgt_hl = Vector((0.16, 0.72 + bob * 0.35, 0.44 + pull_z))
+        tgt_hr = Vector((-0.16, 0.72 + bob * 0.35, 0.44 + pull_z))
+        pole_l = sh_l + Vector((0.26, -0.34, 0.02))
+        pole_r = sh_r + Vector((-0.26, -0.34, 0.02))
 
-        # Alternating backward-stepping heavy walk cycle
-        step_z_l = -0.22 * s1
-        step_z_r = 0.22 * s1
-        lift_l = max(0.0, -c1) * 0.095
-        lift_r = max(0.0, c1) * 0.095
-        tgt_fl = Vector((0.18, u1_ankle_y + lift_l, step_z_l))
-        tgt_fr = Vector((-0.18, u1_ankle_y + lift_r, step_z_r))
-        pole_kl = hip_l + Vector((0.14, -0.22, 0.55))
-        pole_kr = hip_r + Vector((-0.14, -0.22, 0.55))
+        # True lock-stepped backpedal gait: stance foot sweeps +Z relative to pelvis while flat on floor!
+        zl, lift_l, pitch_l = _backpedal_foot_phase(u, 0.21, 0.085)
+        zr, lift_r, pitch_r = _backpedal_foot_phase(u + 0.5, 0.21, 0.085)
+        tgt_fl = Vector((0.17, u1_ankle_y + lift_l, zl + 0.04))
+        tgt_fr = Vector((-0.17, u1_ankle_y + lift_r, zr + 0.04))
+        pole_kl = hip_l + Vector((0.14, -0.22, 0.58))
+        pole_kr = hip_r + Vector((-0.14, -0.22, 0.58))
 
         _solve_and_write_arm(u1, world_q, local_rot, 'l', sh_l, tgt_hl, pole_l)
         _solve_and_write_arm(u1, world_q, local_rot, 'r', sh_r, tgt_hr, pole_r)
-        _solve_and_write_leg(u1, world_q, local_rot, 'l', hip_l, tgt_fl, pole_kl, _world_q_from_euler(0.0, 8.0, 0.0))
-        _solve_and_write_leg(u1, world_q, local_rot, 'r', hip_r, tgt_fr, pole_kr, _world_q_from_euler(0.0, -8.0, 0.0))
+        _solve_and_write_leg(u1, world_q, local_rot, 'l', hip_l, tgt_fl, pole_kl, _world_q_from_euler(pitch_l, 8.0, 0.0))
+        _solve_and_write_leg(u1, world_q, local_rot, 'r', hip_r, tgt_fr, pole_kr, _world_q_from_euler(pitch_r, -8.0, 0.0))
 
         for j, q_curl in curls.items():
             local_rot[j] = q_curl
@@ -455,7 +535,7 @@ def _build_drag_ally_clip(u1: Ual1SkeletonState, body_mesh) -> dict:
 
 
 # ==========================================================================
-# 5 & 6. BOW DRAW HOLD & BOW SHOOT
+# 5 & 6. BOW DRAW HOLD & BOW SHOOT (cheek anchor + C1 continuous release)
 # ==========================================================================
 
 def _build_bow_clip(u1: Ual1SkeletonState, body_mesh, *, shoot: bool) -> dict:
@@ -472,92 +552,89 @@ def _build_bow_clip(u1: Ual1SkeletonState, body_mesh, *, shoot: bool) -> dict:
 
     frame_rots: list[dict[int, Quaternion]] = []
     frame_pelvis: list[Vector] = []
+    prev_hr: Vector | None = None
+    max_hr_step = 0.0
+    anchor_head_dist = 0.0
 
-    for t in times:
+    for idx, t in enumerate(times):
         u = float(t / duration)
         ph = u * math.tau
         s1 = math.sin(ph)
 
-        # Draw & release envelope
+        # Single C1-continuous release factor `rel in [0, 1]` (0 = cheek anchor, 1 = ear follow-through)
+        # ZERO branch jumps — starts and ends smoothly at cheek anchor (`rel = 0`) matching Bow_Draw_Hold!
         if shoot:
-            if u < 0.22:
-                # Taut full-draw anticipation
-                draw_pull = 1.0
+            if u < 0.18:
+                rel = 0.0
                 recoil_kick = 0.0
-            elif u < 0.40:
-                # Crisp release snap: string hand whips cleanly backward past cheek
-                k = (u - 0.22) / 0.18
-                k = k * k * (3.0 - 2.0 * k)
-                draw_pull = 1.0 - 1.35 * k
+            elif u < 0.34:
+                k = _smoothstep((u - 0.18) / 0.16)
+                rel = k
                 recoil_kick = math.sin(k * math.pi)
-            elif u < 0.68:
-                # Follow-through hold
-                k = (u - 0.40) / 0.28
-                draw_pull = -0.35 * (1.0 - 0.3 * k)
+            elif u < 0.56:
+                rel = 1.0
                 recoil_kick = 0.0
             else:
-                # Smooth return toward ready draw
-                k = (u - 0.68) / 0.32
-                k = k * k * (3.0 - 2.0 * k)
-                draw_pull = -0.245 + 1.045 * k
+                k = _smoothstep((u - 0.56) / 0.44)
+                rel = 1.0 - k
                 recoil_kick = 0.0
         else:
-            # Steady full-draw hold with subtle taut breathing tremor
-            draw_pull = 1.0 + 0.025 * s1
+            rel = 0.0
             recoil_kick = 0.0
 
         world_q, local_rot = _init_frame(u1)
 
-        # Side-on archer stance: pelvis/torso rotated -48 deg around Y so left shoulder points toward +Z target!
+        # Side-on archer stance: torso turned ~56 deg so left shoulder aims cleanly toward +Z target
         p_world = Vector((0.0, u1.rest_pos[u1.index['pelvis']].y - 0.055, -0.02))
         spine_deltas = {
             'pelvis': _world_q_from_euler(4.0, -46.0, 0.0),
             'spine_01': _world_q_from_euler(5.0, -50.0, 0.0),
             'spine_02': _world_q_from_euler(6.0, -54.0, 0.0),
-            'spine_03': _world_q_from_euler(6.0 - 3.0 * recoil_kick, -58.0, 0.0),
+            'spine_03': _world_q_from_euler(6.0 - 2.5 * recoil_kick, -58.0, 0.0),
             'neck_01': _world_q_from_euler(2.0, -24.0, 0.0),
             'Head': _world_q_from_euler(0.0, -2.0, 0.0),
         }
         _set_world_chain(u1, world_q, local_rot, spine_deltas)
         d_chest = spine_deltas['spine_03']
-        for clav_name, dyaw in (('clavicle_l', 6.0), ('clavicle_r', -12.0)):
+        for clav_name, dyaw in (('clavicle_l', 6.0), ('clavicle_r', -10.0)):
             cj = u1.index[clav_name]
             q_cw = (_world_q_from_euler(0.0, dyaw, 0.0) @ d_chest @ u1.rest_q[cj]).normalized()
             world_q[cj] = q_cw
             local_rot[cj] = (world_q[u1.parent[cj]].inverted() @ q_cw).normalized()
 
         fk_pos, _ = u1.fk(local_rot, q_root_inv @ p_world)
-        chest_pos = fk_pos[u1.index['spine_03']]
+        head_pos = fk_pos[u1.index['Head']]
         sh_l = fk_pos[u1.index['upperarm_l']]
         sh_r = fk_pos[u1.index['upperarm_r']]
         hip_l = fk_pos[u1.index['thigh_l']]
         hip_r = fk_pos[u1.index['thigh_r']]
 
-        # Left bow arm extended straight toward target (+Z) at shoulder height
-        bow_y = sh_l.y + 0.015 - 0.035 * recoil_kick + (0.008 * s1 if not shoot else 0.0)
-        tgt_hl = Vector((0.06, bow_y, sh_l.z + 0.54))
-        pole_l = sh_l + Vector((0.36, -0.18, 0.14))
+        # Left bow arm extended straight toward +Z target at shoulder/eye level
+        bow_y = sh_l.y + 0.025 - 0.028 * recoil_kick + (0.006 * s1 if not shoot else 0.0)
+        tgt_hl = Vector((0.05, bow_y, sh_l.z + 0.54))
+        pole_l = sh_l + Vector((0.36, -0.16, 0.14))
 
         # Orient hand_l upright so held_recurve_bow stands vertical facing +Z
         bow_fingers = Vector((0.0, 0.0, 1.0))
         bow_back = Vector((1.0, 0.0, 0.0))
         q_hl = (_quat_from_axes(bow_fingers, bow_back, bow_fingers.cross(bow_back)) @ u1_hand_l_rest).normalized()
 
-        # Right drawing arm in rotated chest space: strictly clear of spine_03 & Head!
-        # draw_pull=1.0 -> bowstring anchor cleanly outside right cheek/jaw; draw_pull=-0.35 -> release snap back
-        anchor_local = Vector((-0.14, 0.13, 0.25))
-        release_local = Vector((-0.34, 0.14, 0.06))
-        if draw_pull >= 0.0:
-            # Slightly forward when recovering toward draw, taut at anchor_local when draw_pull=1.0
-            fwd_shift = Vector((0.04, -0.02, 0.14)) * max(0.0, 1.0 - draw_pull)
-            hr_local = anchor_local + fwd_shift
-        else:
-            k_rel = min(1.0, -draw_pull / 0.35)
-            hr_local = anchor_local.lerp(release_local, k_rel)
-        tgt_hr = chest_pos + (d_chest @ hr_local)
-        pole_r = sh_r + (d_chest @ Vector((-0.44, 0.12, -0.14)))
+        # Right drawing hand anchored TIGHTLY beside right cheek/jaw (~16 cm from Head center, zero Head/chest collision!)
+        tremor = (0.006 * s1) if not shoot else 0.0
+        anchor_world = head_pos + Vector((-0.145, -0.045 + tremor, 0.055))
+        release_world = head_pos + Vector((-0.165, -0.035, -0.115))
+        # Subtle outward clearance arc during recovery (u in [0.56..1.0]) so hand stays strictly clear of spine_03!
+        arc_out = -0.055 * math.sin(rel * math.pi) if (shoot and u >= 0.56) else 0.0
+        tgt_hr = anchor_world.lerp(release_world, rel) + Vector((arc_out, 0.015 * math.sin(rel * math.pi), 0.0))
+        pole_r = sh_r + (d_chest @ Vector((-0.44, 0.14, -0.18)))
 
-        # Planted athletic side-stance feet (left foot forward toward +Z, right foot anchored back-right)
+        if prev_hr is not None:
+            max_hr_step = max(max_hr_step, (tgt_hr - prev_hr).length)
+        prev_hr = tgt_hr.copy()
+        if idx == 0:
+            anchor_head_dist = (tgt_hr - head_pos).length
+
+        # Planted athletic side-stance feet
         tgt_fl = Vector((0.12, u1_ankle_y, 0.24))
         tgt_fr = Vector((-0.18, u1_ankle_y, -0.24))
         pole_kl = hip_l + Vector((0.28, -0.28, 0.45))
@@ -575,6 +652,7 @@ def _build_bow_clip(u1: Ual1SkeletonState, body_mesh, *, shoot: bool) -> dict:
         frame_rots.append(local_rot)
         frame_pelvis.append(p_local)
 
+    print(f'  [tactical-bow] {name}: anchor_head_dist={anchor_head_dist:.3f}m, max_hr_step={max_hr_step:.4f}m')
     return _pack_clip_tracks(u1, name, times, frame_rots, frame_pelvis)
 
 
