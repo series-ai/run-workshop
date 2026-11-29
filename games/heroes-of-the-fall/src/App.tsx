@@ -27,12 +27,12 @@ import {
   type SavedCheckpoint,
   type SquadInviteParams,
 } from './persist'
-import { HotfSquadCoordinator, type SquadRoomSnapshot } from './squadRoom'
+import { HotfSquadCoordinator, type MissionLaunchOutcome, type SquadRoomSnapshot } from './squadRoom'
 import { diffDropPlan, resolveBridgeMode, type BridgeTab, type DropPlan } from './meta'
 import { BattleCanvas, collectBattleAssetRefs, type DragTargetPreview } from './render/BattleCanvas'
 import { preloadSpriteBatch } from './spriteCache'
 import { resolveMissionQuests } from './sim/quests'
-import { createHotfSyncplaySession, type HotfSyncplaySession } from './sim/runtime'
+import { createHotfSyncplaySession, createNetworkedHotfSession, type HotfSyncplaySession } from './sim/runtime'
 import { generateSectorMap, WORLD_H, WORLD_W } from './sim/sectorGen'
 import {
   EMPTY_INPUT,
@@ -122,6 +122,10 @@ export function App() {
 
   const sessionRef = useRef<HotfSyncplaySession | null>(null)
   const stateRef = useRef<HeroesFallState | null>(null)
+  const [localSeatIndex, setLocalSeatIndex] = useState(0)
+  const localSeatRef = useRef(0)
+  localSeatRef.current = localSeatIndex
+  const pendingNetworkLaunchRef = useRef<MissionLaunchOutcome | null>(null)
   const squadCoordRef = useRef<HotfSquadCoordinator | null>(null)
   if (!squadCoordRef.current) squadCoordRef.current = new HotfSquadCoordinator()
   const [squadSnapshot, setSquadSnapshot] = useState<SquadRoomSnapshot>(() => squadCoordRef.current!.getSnapshot())
@@ -251,6 +255,7 @@ export function App() {
     })
     coord.onRemoteMissionLaunch((outcome, remoteFf) => {
       const p = outcome.stampedPlan
+      pendingNetworkLaunchRef.current = outcome.usedLiveRoom ? outcome : null
       clearRunCheckpoint()
       setResumePrompt(null)
       friendlyFirePrefRef.current = remoteFf
@@ -409,29 +414,38 @@ export function App() {
   const careerRef = useRef<CareerStats>(career)
   careerRef.current = career
 
-  // Initialize deterministic SyncPlay session whenever sector/chassis/passive/deck/nonce changes
+  // Initialize deterministic SyncPlay session (local OR networked multi-human rollback!) whenever sector/loadout/nonce changes
   useEffect(() => {
     if (!sector) return
+    let live = true
+    sessionRef.current?.dispose()
     pendingInputRef.current = EMPTY_INPUT
     recordedOutcomeFrameRef.current = -1
     setLastPayout(null)
     const hydrated = pendingResumeStateRef.current
     pendingResumeStateRef.current = null
-    const inTut = hydrated ? false : startInTutorialRef.current
+    const netLaunch = pendingNetworkLaunchRef.current
+    pendingNetworkLaunchRef.current = null
+    const inTut = hydrated || netLaunch?.usedLiveRoom ? false : startInTutorialRef.current
     const effectiveDeck = resolveEffectiveDeck(chassis, careerRef.current.unlockedSkycalls, customDeck, inTut)
-    const sess = createHotfSyncplaySession(
+    const seatConfigs = netLaunch?.usedLiveRoom ? netLaunch.sessionConfig.seats : undefined
+
+    const localPreviewSess = createHotfSyncplaySession(
       sector,
-      chassis,
+      seatConfigs?.[0]?.chassis ?? chassis,
       3,
-      passive,
-      friendlyFirePrefRef.current,
+      seatConfigs?.[0]?.passive ?? passive,
+      netLaunch?.usedLiveRoom ? netLaunch.sessionConfig.friendlyFireEnabled : friendlyFirePrefRef.current,
       inTut,
       hydrated ?? undefined,
-      effectiveDeck,
-      careerRef.current.cruiserModules,
+      seatConfigs?.[0]?.deck ?? effectiveDeck,
+      seatConfigs?.[0]?.cruiserModules ?? careerRef.current.cruiserModules,
+      seatConfigs,
     )
-    sessionRef.current = sess
-    const init = sess.getState()
+    sessionRef.current = localPreviewSess
+    setLocalSeatIndex(0)
+    localSeatRef.current = 0
+    const init = localPreviewSess.getState()
     stateRef.current = init
     setHudState(init)
     setArmedSlot(null)
@@ -448,6 +462,40 @@ export function App() {
     joyVecRef.current = { x: 0, y: 0 }
     heldCastRef.current = null
     directMoveTicksRef.current = 0
+
+    if (netLaunch?.usedLiveRoom && netLaunch.missionTransport) {
+      void createNetworkedHotfSession(
+        netLaunch.missionTransport,
+        sector,
+        netLaunch.sessionConfig,
+        netLaunch.missionTransport.playerId,
+      )
+        .then((netSess) => {
+          if (!live) {
+            netSess.dispose()
+            return
+          }
+          sessionRef.current?.dispose()
+          sessionRef.current = netSess
+          localSeatRef.current = netSess.localSeatIndex
+          setLocalSeatIndex(netSess.localSeatIndex)
+          const st = netSess.getState()
+          stateRef.current = st
+          setHudState(st)
+          const myHero = st.units.find((u) => u.id === st.seats[netSess.localSeatIndex]?.heroUnitId)
+          if (myHero) {
+            cameraRef.current.x = myHero.xFx >> 8
+            cameraRef.current.y = myHero.yFx >> 8
+          }
+          setInviteBanner(
+            `SyncPlay Co-Op live · Seat P${netSess.localSeatIndex + 1} · Room ${netLaunch.missionCode ?? ''}`.trim(),
+          )
+        })
+        .catch(() => {
+          // Graceful fallback: stay on local deterministic preview session
+        })
+    }
+
     if (!init.tutorialMode) {
       resetFunnelTracking(MISSION_FUNNEL_NAME)
       trackMissionStep(MISSION_STEPS.MISSION_STARTED, {
@@ -457,16 +505,20 @@ export function App() {
         seed: sector.seed,
       })
     }
+
+    return () => {
+      live = false
+    }
   }, [sector, chassis, passive, customDeck, sessionNonce])
 
   // Auto-disarm any armed Special Stratagem if it disappears or becomes unavailable
   useEffect(() => {
     if (armedSpecialId === null || !hudState || !sector) return
-    const stillReady = getSpecialStratagems(hudState, sector).some(
+    const stillReady = getSpecialStratagems(hudState, sector, localSeatIndex).some(
       (sp) => sp.kind === 'targeted' && sp.stratagemId === armedSpecialId && sp.ready,
     )
     if (!stillReady) setArmedSpecialId(null)
-  }, [armedSpecialId, hudState, sector])
+  }, [armedSpecialId, hudState, sector, localSeatIndex])
 
   // Auto-exit active POI terminal if mission ends, Hero dies, or Hero leaves the POI proximity zone
   useEffect(() => {
@@ -475,7 +527,7 @@ export function App() {
       setActiveTerminal(null)
       return
     }
-    const stillValid = getSpecialStratagems(hudState, sector).some(
+    const stillValid = getSpecialStratagems(hudState, sector, localSeatIndex).some(
       (sp) =>
         sp.kind === 'instant' &&
         sp.action.type === 'redeem' &&
@@ -483,7 +535,7 @@ export function App() {
         sp.ready,
     )
     if (!stillValid) setActiveTerminal(null)
-  }, [activeTerminal, hudState, sector])
+  }, [activeTerminal, hudState, sector, localSeatIndex])
 
   const openTerminalForSpecial = useCallback(
     (sp: Extract<SpecialStratagemSlot, { readonly kind: 'instant' }>) => {
@@ -542,23 +594,23 @@ export function App() {
       const dt = Math.min(100, Math.max(0, now - last))
       last = now
 
-      if (pausedRef.current || !sessionRef.current) {
+      const sess = sessionRef.current
+      if (!sess) {
         accum = 0
         raf = requestAnimationFrame(loop)
         return
       }
 
-      accum += dt
-      let stepped = 0
-      let latest: HeroesFallState | null = null
-      let hadEvents = false
-      while (accum >= STEP_MS && stepped < 3) {
-        accum -= STEP_MS
-        stepped++
+      // Networked co-op sessions never pause locally when opening the Bridge mid-drop so peers stay synced!
+      if (!sess.isNetworked && pausedRef.current) {
+        accum = 0
+        raf = requestAnimationFrame(loop)
+        return
+      }
+
+      const buildInput = (): HeroesFallInput => {
         let inp = pendingInputRef.current
         pendingInputRef.current = EMPTY_INPUT
-
-        // Stream direct Casual-MOBA movement (Mobile Virtual Thumbstick or Desktop WASD) into deterministic integer axis!
         const joy = joyVecRef.current
         const keys = wasdHeldRef.current
         const wasdX = (keys.d ? 127 : 0) - (keys.a ? 127 : 0)
@@ -566,22 +618,21 @@ export function App() {
         const activeJoy = joy.x !== 0 || joy.y !== 0
         const moveDirX = activeJoy ? joy.x : wasdX
         const moveDirY = activeJoy ? joy.y : wasdY
-        if ((moveDirX !== 0 || moveDirY !== 0) && !activeTerminalRef.current) {
+        if ((moveDirX !== 0 || moveDirY !== 0) && !activeTerminalRef.current && !bridgeOpenRef.current) {
           inp = { ...inp, moveDirX, moveDirY }
           directMoveTicksRef.current++
           if (tutorialStepRef.current === 0 && directMoveTicksRef.current >= 4) {
             completeTutorialAction(0, { control_method: activeJoy ? 'joystick' : 'wasd' })
           }
         }
+        return inp
+      }
 
-        const next = sessionRef.current.stepWithLocalInput(inp)
-        stateRef.current = next
-        latest = next
-        if (next.events.length > 0) hadEvents = true
-
+      const handlePostStep = (next: HeroesFallState) => {
+        const mySeatIdx = localSeatRef.current
         // Funnel Telemetry: Boot Camp Refinery arrival + Live Mission milestones!
         if (sector && tutorialStepRef.current === 3 && next.frame % 6 === 0) {
-          if (getHeroProximityInfo(next, sector).nearRefinery) {
+          if (getHeroProximityInfo(next, sector, mySeatIdx).nearRefinery) {
             trackFtueStep(FTUE_STEPS.STEP4_REACHED_REFINERY, {
               dwell_ms: Math.max(0, Date.now() - tutorialStepEnteredAtRef.current),
             })
@@ -598,17 +649,16 @@ export function App() {
           }
         }
 
-        if (next.frame % 150 === 0 && (next.phase === 'active' || next.phase === 'extracting')) {
+        if (!sess.isNetworked && next.frame % 150 === 0 && (next.phase === 'active' || next.phase === 'extracting')) {
           saveRunCheckpoint(next, chassis, passive, squadCode)
         }
         if ((next.phase === 'victory' || next.phase === 'defeat') && recordedOutcomeFrameRef.current !== next.frame) {
           recordedOutcomeFrameRef.current = next.frame
           clearRunCheckpoint()
-          // Staged Bridge edits carry into the between-drop hub, retargeted at the next (or retry) sector.
           const nextSeedForDraft = next.phase === 'victory' ? Math.min(999999, next.seed + 1) : next.seed
           setDraftDrop((d) => (d ? { ...d, seed: nextSeedForDraft } : d))
           const elapsedSec = Math.floor(next.frame / SIM_TICK_RATE)
-          const s0 = next.seats[0]
+          const s0 = next.seats[mySeatIdx] ?? next.seats[0]
           if (next.phase === 'victory') {
             trackMissionStep(MISSION_STEPS.MISSION_COMPLETED, { duration_sec: elapsedSec })
           }
@@ -632,11 +682,14 @@ export function App() {
             bossesSlain: next.bossesSlain,
             elapsedSec,
           })
+          setLastPayout(payoutPreview)
+          const anchor = sess.getConfirmedSettlementAnchor()
           const reportedToRoom =
             squadCoordRef.current?.reportMissionSettlement({
               runId: `${next.theme}_${next.seed}_${next.frame}`,
-              confirmedTick: next.frame,
-              stateChecksum: `${next.frame}:${next.totalEldritchSlain}:${next.bossesSlain}:${next.phase}`,
+              confirmedTick: anchor?.confirmedTick ?? next.frame,
+              stateChecksum: anchor?.stateChecksum ?? (next.runningChecksum >>> 0).toString(16).padStart(8, '0'),
+              sessionDigest: anchor?.sessionDigest ?? sess.sessionDigest,
               payout: payoutPreview,
               victory: next.phase === 'victory',
               kills: next.totalEldritchSlain,
@@ -660,6 +713,29 @@ export function App() {
           })
         }
       }
+
+      let latest: HeroesFallState | null = null
+      let hadEvents = false
+      if (sess.isNetworked) {
+        accum = 0
+        const next = sess.stepWithLocalInput(buildInput(), now)
+        stateRef.current = next
+        latest = next
+        if (next.events.length > 0) hadEvents = true
+        handlePostStep(next)
+      } else {
+        accum += dt
+        let stepped = 0
+        while (accum >= STEP_MS && stepped < 3) {
+          accum -= STEP_MS
+          stepped++
+          const next = sess.stepWithLocalInput(buildInput(), now)
+          stateRef.current = next
+          latest = next
+          if (next.events.length > 0) hadEvents = true
+          handlePostStep(next)
+        }
+      }
       if (latest && (latest.frame % 3 === 0 || hadEvents || latest.phase !== 'active')) {
         setHudState(latest)
       }
@@ -674,7 +750,7 @@ export function App() {
     (stratagemId: StratagemId, wx: number, wy: number): boolean => {
       const st = stateRef.current
       if (!st || !sector) return true
-      const throwInfo = resolveHeroThrowInfo(st, 0, sector, stratagemId)
+      const throwInfo = resolveHeroThrowInfo(st, localSeatRef.current, sector, stratagemId)
       const clamped = clampStratagemTarget(
         throwInfo.originX,
         throwInfo.originY,
@@ -694,7 +770,8 @@ export function App() {
     (stratagemId: StratagemId): { x: number; y: number } => {
       const st = stateRef.current
       if (!st || !sector) return { x: 160, y: 256 }
-      const throwInfo = resolveHeroThrowInfo(st, 0, sector, stratagemId)
+      const mySeatIdx = localSeatRef.current
+      const throwInfo = resolveHeroThrowInfo(st, mySeatIdx, sector, stratagemId)
       const ox = throwInfo.originX
       const oy = throwInfo.originY
       const maxR = throwInfo.rangePx
@@ -726,7 +803,8 @@ export function App() {
       }
 
       // Default explored spot 26px ahead of Hero (in facing direction)
-      const hero = st.units.find((u) => u.id === st.seats[0]?.heroUnitId && u.hp > 0)
+      const mySeat = st.seats[mySeatIdx] ?? st.seats[0]
+      const hero = st.units.find((u) => u.id === mySeat?.heroUnitId && u.hp > 0)
       const dir = hero?.hullDir ?? 2
       const dxTab = [0, 1, 1, 1, 0, -1, -1, -1]
       const dyTab = [-1, -1, 0, 1, 1, 1, 0, -1]
@@ -739,7 +817,8 @@ export function App() {
 
   const issueCardPlay = useCallback(
     (slotIdx: number, wx: number, wy: number, castMethod: 'quick-cast' | 'drag' | 'smart-tap' | 'click-click' | 'dial' = 'click-click') => {
-      const sid = stateRef.current?.seats[0]?.loadout[slotIdx]
+      const mySeat = stateRef.current?.seats[localSeatRef.current] ?? stateRef.current?.seats[0]
+      const sid = mySeat?.loadout[slotIdx]
       if (sid && !checkTargetExplored(sid, wx, wy)) {
         setDragPreview(null)
         recordGameEvent('stratagem_blocked_fog', {
@@ -814,7 +893,7 @@ export function App() {
   //  - P: Pause toggle | Esc / Right-Click: Cancel held or armed Stratagem
   useEffect(() => {
     const isSlotReady = (slotIdx: number): StratagemId | null => {
-      const seat0 = stateRef.current?.seats[0]
+      const seat0 = stateRef.current?.seats[localSeatRef.current] ?? stateRef.current?.seats[0]
       if (!seat0) return null
       const sid = seat0.loadout[slotIdx]
       if (!sid) return null
@@ -829,7 +908,7 @@ export function App() {
     const pushDialArrow = (arrow: StratagemArrow) => {
       const st = stateRef.current
       if (!st || !sector) return
-      const seat0 = st.seats[0]
+      const seat0 = st.seats[localSeatRef.current] ?? st.seats[0]
       if (!seat0) return
 
       const candidates: Array<{
@@ -840,7 +919,7 @@ export function App() {
       seat0.loadout.forEach((sid, idx) => {
         if (isSlotReady(idx)) candidates.push({ code: STRATAGEM_BY_ID[sid].dialCode, slotIdx: idx, stratagemId: sid })
       })
-      for (const sp of getSpecialStratagems(st, sector)) {
+      for (const sp of getSpecialStratagems(st, sector, localSeatRef.current)) {
         if (sp.kind === 'targeted' && sp.ready) {
           candidates.push({ code: STRATAGEM_BY_ID[sp.stratagemId].dialCode, slotIdx: null, stratagemId: sp.stratagemId })
         }
@@ -919,7 +998,7 @@ export function App() {
         const readySid = isSlotReady(quickSlot)
         if (!readySid) {
           if (lower === 'r' && stateRef.current && sector) {
-            const rearmSp = getSpecialStratagems(stateRef.current, sector).find(
+            const rearmSp = getSpecialStratagems(stateRef.current, sector, localSeatRef.current).find(
               (sp) => sp.kind === 'instant' && sp.id === 'eagle-rearm' && sp.ready,
             )
             if (rearmSp) {
@@ -945,7 +1024,7 @@ export function App() {
         if (pausedRef.current) return
         const st = stateRef.current
         if (st && sector) {
-          const specials = getSpecialStratagems(st, sector)
+          const specials = getSpecialStratagems(st, sector, localSeatRef.current)
           const readyTerm = specials.find((sp) => sp.kind === 'instant' && sp.ready && sp.terminalGame)
           if (readyTerm && readyTerm.kind === 'instant') {
             openTerminalForSpecial(readyTerm)
@@ -972,7 +1051,7 @@ export function App() {
         const st = stateRef.current
         if (!st || !sector) return
         const upper = e.key.toUpperCase()
-        const specials = getSpecialStratagems(st, sector)
+        const specials = getSpecialStratagems(st, sector, localSeatRef.current)
         const match =
           specials.find((sp) => sp.hotkey === upper) ??
           (lower === 't' ? specials.find((sp) => sp.kind === 'instant' && sp.ready && Boolean(sp.terminalGame)) : undefined)
@@ -1093,7 +1172,7 @@ export function App() {
       // If clicking directly on a nearby ready POI Terminal, open it immediately!
       const st = stateRef.current
       if (st && sector) {
-        const readyTerms = getSpecialStratagems(st, sector).filter(
+        const readyTerms = getSpecialStratagems(st, sector, localSeatRef.current).filter(
           (sp): sp is Extract<SpecialStratagemSlot, { readonly kind: 'instant' }> =>
             sp.kind === 'instant' && sp.ready && Boolean(sp.terminalGame),
         )
@@ -1351,15 +1430,33 @@ export function App() {
       setBridgeOpen(false)
       const tut = tutorialStepRef.current
       if (tut !== null) {
-        finishDrillDrop(tut < TUTORIAL_STEP_COUNT - 1)
-        return
+        const skipped = tut < TUTORIAL_STEP_COUNT - 1
+        if (skipped) {
+          recordGameEvent('tutorial_step_skipped', {
+            from_step_index: tut,
+            from_step_name: TUTORIAL_STEP_NAMES[tut] ?? `step_${tut}`,
+            dwell_ms: Math.max(0, Date.now() - tutorialStepEnteredAtRef.current),
+          })
+        }
+        trackFtueStep(FTUE_STEPS.LIVE_SECTOR_DEPLOYED, { skipped })
+        saveTutorialProgress({ seen: true, step: TUTORIAL_STEP_COUNT - 1 })
+        setTutorialStep(null)
+        setActiveTerminal(null)
       }
       startInTutorialRef.current = false
       setPaused(false)
-      void squadCoordRef.current?.launchMissionWithSquad(plan, friendlyFirePrefRef.current)
-      setSessionNonce((n) => n + 1)
+      const coord = squadCoordRef.current
+      if (coord && coord.getSnapshot().mode === 'live-room') {
+        setInviteBanner('Opening drop-pod airlock...')
+        void coord.launchMissionWithSquad(plan, friendlyFirePrefRef.current).then((outcome) => {
+          pendingNetworkLaunchRef.current = outcome.usedLiveRoom ? outcome : null
+          setSessionNonce((n) => n + 1)
+        })
+      } else {
+        setSessionNonce((n) => n + 1)
+      }
     },
-    [theme, chassis, passive, customDeck, seed, hudState, finishDrillDrop],
+    [theme, chassis, passive, customDeck, seed, hudState],
   )
 
   const openBridge = useCallback(
@@ -1369,6 +1466,7 @@ export function App() {
         return
       }
       if (stateRef.current && (stateRef.current.phase === 'victory' || stateRef.current.phase === 'defeat')) {
+        sessionRef.current?.dispose()
         void squadCoordRef.current?.returnToBridgeWithSquad()
       }
       if (stateRef.current) saveRunCheckpoint(stateRef.current, chassis, passive, squadCode)
@@ -1571,6 +1669,103 @@ export function App() {
     openBridge('armory', 'recon-flare')
   }, [openBridge])
 
+  // Dev-only read-only state inspector for multi-client SyncPlay verification
+  useEffect(() => {
+    const isDev = Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV)
+    if (!isDev || typeof window === 'undefined') return
+    ;(window as unknown as Record<string, unknown>).__HOTF_DEBUG__ = {
+      getSnapshot: () => {
+        const st = stateRef.current
+        const sess = sessionRef.current
+        const sq = squadCoordRef.current?.getSnapshot()
+        return {
+          frame: st?.frame ?? -1,
+          phase: st?.phase ?? null,
+          seed: st?.seed ?? null,
+          runningChecksum: st?.runningChecksum ?? 0,
+          localSeatIndex: localSeatRef.current,
+          isNetworked: sess?.isNetworked ?? false,
+          appliedThrough: sess?.networkedClient?.appliedThrough ?? -1,
+          rollbacks: sess?.networkedClient?.rollbacks ?? 0,
+          bridgeCode: sq?.bridgeCode ?? null,
+          missionCode: sq?.missionCode ?? null,
+          squadMode: sq?.mode ?? null,
+          humanCount: sq?.humanCount ?? 0,
+          allHumansReady: sq?.allHumansReady ?? false,
+          heroes: (st?.seats ?? []).map((s) => {
+            const u = st?.units.find((x) => x.id === s.heroUnitId)
+            return {
+              seatIndex: s.seatIndex,
+              isBot: s.isBot,
+              chassis: s.chassis,
+              x: u ? u.xFx >> 8 : -1,
+              y: u ? u.yFx >> 8 : -1,
+              hp: u?.hp ?? 0,
+              stratagemsDropped: s.stratagemsDropped,
+            }
+          }),
+          beaconsCount: st?.beacons.length ?? 0,
+        }
+      },
+      // Dev-only verification helper: fast-forwards current run into Victory or Defeat to verify live Debrief + rdm-settle!
+      triggerDebriefTest: (outcome: 'victory' | 'defeat') => {
+        const st = stateRef.current
+        if (!st) return false
+        const ended: HeroesFallState = {
+          ...st,
+          phase: outcome,
+          frame: Math.max(st.frame, 1800),
+          bossesSlain: Math.max(st.bossesSlain, outcome === 'victory' ? 1 : 0),
+          totalEldritchSlain: Math.max(st.totalEldritchSlain, outcome === 'victory' ? 42 : 11),
+          totalHarvested: outcome === 'victory' ? st.resourceQuota : st.totalHarvested,
+          monolithsRemaining: outcome === 'victory' ? 0 : st.monolithsRemaining,
+          extractionArmed: outcome === 'victory',
+        }
+        const anchor = sessionRef.current?.getConfirmedSettlementAnchor()
+        const sessDigest = sessionRef.current?.sessionDigest
+        sessionRef.current?.dispose()
+        sessionRef.current = null
+        stateRef.current = ended
+        setHudState(ended)
+        if (recordedOutcomeFrameRef.current !== ended.frame) {
+          recordedOutcomeFrameRef.current = ended.frame
+          const elapsedSec = Math.floor(ended.frame / SIM_TICK_RATE)
+          const payoutPreview = computeMissionPayout({
+            victory: outcome === 'victory',
+            primaryComplete: outcome === 'victory',
+            secondariesCompleted: outcome === 'victory' ? 2 : 0,
+            bossesSlain: ended.bossesSlain,
+            elapsedSec,
+          })
+          setLastPayout(payoutPreview)
+          const reportedToRoom =
+            squadCoordRef.current?.reportMissionSettlement({
+              runId: `${ended.theme}_${ended.seed}_${ended.frame}`,
+              confirmedTick: anchor?.confirmedTick ?? ended.frame,
+              stateChecksum: anchor?.stateChecksum ?? (ended.runningChecksum >>> 0).toString(16).padStart(8, '0'),
+              sessionDigest: anchor?.sessionDigest ?? sessDigest,
+              payout: payoutPreview,
+              victory: outcome === 'victory',
+              kills: ended.totalEldritchSlain,
+            }) ?? false
+          void recordMissionOutcome(outcome === 'victory', ended.seed, elapsedSec, ended.totalEldritchSlain, {
+            primaryComplete: outcome === 'victory',
+            secondariesCompleted: outcome === 'victory' ? 2 : 0,
+            bossesSlain: ended.bossesSlain,
+            settledByServerRoom: reportedToRoom,
+          }).then(({ career: updated, payout }) => {
+            setCareer(updated)
+            setLastPayout(payout)
+          })
+        }
+        return true
+      },
+    }
+    return () => {
+      delete (window as unknown as Record<string, unknown>).__HOTF_DEBUG__
+    }
+  }, [])
+
   if (error) {
     return (
       <div className="loading-screen">
@@ -1605,10 +1800,11 @@ export function App() {
     )
   }
 
+  const myHudSeat = hudState.seats[localSeatIndex] ?? hudState.seats[0]
   const armedStratagemId: StratagemId | null =
-    armedSpecialId ?? (armedSlot !== null ? (hudState.seats[0]?.loadout[armedSlot] ?? null) : null)
+    armedSpecialId ?? (armedSlot !== null ? (myHudSeat?.loadout[armedSlot] ?? null) : null)
   const armedZoneAnchor = armedSpecialId
-    ? getSpecialStratagems(hudState, sector).find(
+    ? getSpecialStratagems(hudState, sector, localSeatIndex).find(
         (sp): sp is Extract<SpecialStratagemSlot, { readonly kind: 'targeted' }> =>
           sp.kind === 'targeted' && sp.stratagemId === armedSpecialId,
       )?.zoneAnchor
@@ -1621,6 +1817,7 @@ export function App() {
         biome={biome}
         sector={sector}
         stateRef={stateRef as React.MutableRefObject<HeroesFallState>}
+        localSeatIndex={localSeatIndex}
         cameraRef={cameraRef}
         dragPreview={dragPreview}
         armedStratagemId={armedStratagemId}
@@ -1637,6 +1834,7 @@ export function App() {
       <HudOverlay
         catalog={catalog}
         state={hudState}
+        localSeatIndex={localSeatIndex}
         sector={sector}
         cameraRef={cameraRef}
         canvasRef={canvasRef}

@@ -593,14 +593,17 @@ export async function recordMissionOutcome(
     if (cur === undefined || elapsedSec < cur) nextBest[k] = elapsedSec
   }
   if (extra?.settledByServerRoom) {
-    // Re-read authoritative server balances after Syncplay quorum/soloPolicy settlement
+    // Re-read authoritative server balances after Syncplay quorum/soloPolicy settlement.
+    // If Simulation backend is not active (e.g. local Vite dev room server), fall through to local credit.
     const refreshed = await readServerCareerStats(nextBest)
-    const nextLocalBest: CareerStats = {
-      ...(refreshed ?? prev),
-      bestSecBySeed: nextBest,
+    if (refreshed) {
+      const nextLocalBest: CareerStats = {
+        ...refreshed,
+        bestSecBySeed: nextBest,
+      }
+      void writeStore(CAREER_KEY, JSON.stringify(nextLocalBest))
+      return { career: nextLocalBest, payout }
     }
-    void writeStore(CAREER_KEY, JSON.stringify(nextLocalBest))
-    return { career: nextLocalBest, payout }
   }
   const next: CareerStats = {
     ...prev,

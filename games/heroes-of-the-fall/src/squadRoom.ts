@@ -5,6 +5,23 @@ import type {
   ServerPlayer,
   ServerRoom,
 } from '@series-inc/rundot-game-sdk'
+import {
+  bytesToBase64,
+  canonicalStringify,
+  createNetworkedSyncplayClient,
+  decodeUtf8,
+  encodeUtf8,
+  type CanonicalValue,
+  type NetworkedClientTransport,
+  type NetworkedSyncplayClient,
+} from '@series-inc/rundot-syncplay'
+import {
+  createInstalledRuntimeAdapter,
+  kinetixRuntimeAbiVersion,
+  kinetixSessionConfigDigest,
+  sha256Hex,
+  type KinetixRuntimeIdentity,
+} from '@series-inc/rundot-syncplay/core/runtime'
 import type { DropPlan } from './meta'
 import {
   DEFAULT_CRUISER_MODULES,
@@ -13,6 +30,12 @@ import {
   type CareerStats,
   type MissionPayoutBreakdown,
 } from './persist'
+import {
+  encodeHotfSessionConfig,
+  HOTF_RUNTIME_IDENTITY,
+  type HotfSessionConfig,
+} from './sim/runtime'
+import type { SeatSpawnConfig } from './sim/step'
 import {
   CHASSIS_BY_ID,
   HERO_FACTIONS,
@@ -27,6 +50,10 @@ import {
 
 export const BRIDGE_ROOM_TYPE = 'orbital_bridge' as const
 export const MISSION_ROOM_TYPE = 'sector_mission' as const
+
+const SESSION_MSG_TYPE = 'rdm'
+const BINARY_SESSION_MSG_TYPE = 'rdm-bin'
+const SETTLEMENT_MSG_TYPE = 'rdm-settle'
 
 export interface SquadMemberSeat {
   readonly seatIndex: number
@@ -51,6 +78,7 @@ export interface SquadRoomSnapshot {
   readonly bridgeRoomId: string | null
   readonly bridgeCode: string | null
   readonly missionRoomId: string | null
+  readonly missionCode: string | null
   readonly isHost: boolean
   readonly members: readonly SquadMemberSeat[]
   readonly humanCount: number
@@ -59,9 +87,28 @@ export interface SquadRoomSnapshot {
   readonly statusText: string | null
 }
 
+export interface RoomSettlementPayload {
+  readonly runId: string
+  readonly confirmedTick: number
+  readonly stateChecksum: string
+  readonly sessionDigest?: string
+  readonly playerInputs: Readonly<Record<string, Readonly<Record<string, number>>>>
+}
+
+export interface HotfRoomTransport extends NetworkedClientTransport {
+  readonly roomId: string
+  readonly roomCode: string
+  readonly playerId: string
+  reportSettlement(payload: RoomSettlementPayload): void
+  close(): void
+}
+
 export interface MissionLaunchOutcome {
   readonly usedLiveRoom: boolean
   readonly missionRoomId: string | null
+  readonly missionCode: string | null
+  readonly missionTransport: HotfRoomTransport | null
+  readonly sessionConfig: HotfSessionConfig
   readonly lobbyId: string | null
   readonly ticket: InstanceAirlockTicket | null
   readonly stampedPlan: DropPlan
@@ -75,6 +122,7 @@ type BridgeWireMessage =
       readonly passive: PassiveModId
       readonly deck: readonly StratagemId[]
       readonly ready: boolean
+      readonly cruiserModules?: Readonly<Record<CruiserModuleId, number>>
     }
   | {
       readonly type: 'hotf:drop_plan'
@@ -83,13 +131,17 @@ type BridgeWireMessage =
     }
   | {
       readonly type: 'hotf:launch_lobby'
+      readonly launchId: string
       readonly lobbyId: string
       readonly plan: DropPlan
       readonly friendlyFire: boolean
     }
   | {
-      readonly type: 'hotf:return_bridge'
-      readonly bridgeRoomId: string
+      readonly type: 'hotf:launch_room_code'
+      readonly launchId: string
+      readonly roomCode: string
+      readonly plan: DropPlan
+      readonly friendlyFire: boolean
     }
 
 interface PeerKitState {
@@ -114,7 +166,10 @@ async function getMultiplayerApi(): Promise<MultiplayerApi | null> {
   if (typeof window === 'undefined') return null
   try {
     const sdk = await getSdk()
-    if (!sdk.isAvailable() || sdk.isMock()) return null
+    const hasDevServer = Boolean(
+      (window as unknown as { __RUNDOT_MULTIPLAYER_DEV_SERVER__?: string }).__RUNDOT_MULTIPLAYER_DEV_SERVER__,
+    )
+    if (!hasDevServer && (!sdk.isAvailable() || sdk.isMock())) return null
     return sdk.realtime ?? null
   } catch {
     return null
@@ -132,6 +187,144 @@ function safeLeaveRoom(room: ServerRoom<Protocol> | null): void {
 
 function makeIdempotencyKey(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
+}
+
+export function buildSyncplayRuntimeMetadata(
+  identity: KinetixRuntimeIdentity,
+  sessionConfigBytes: Uint8Array,
+): Record<string, unknown> {
+  return {
+    syncplayRuntime: {
+      inputOwnership: 'adopt',
+      runtimeIdentity: { ...identity },
+      sessionConfigBytes: bytesToBase64(sessionConfigBytes),
+      sessionConfigDigest: kinetixSessionConfigDigest(sessionConfigBytes),
+    },
+  }
+}
+
+const BRIDGE_ENGINE_HASH = sha256Hex(encodeUtf8('heroes-of-the-fall.orbital-bridge.v1'))
+const BRIDGE_RUNTIME_IDENTITY: KinetixRuntimeIdentity = {
+  abiVersion: kinetixRuntimeAbiVersion,
+  tickRate: 10,
+  inputSchemaId: 'hotf.bridge.input.v1',
+  stateSchemaId: 'hotf.bridge.state.v1',
+  deterministicVersion: 'hotf-bridge-v1',
+  engineIdentityHash: BRIDGE_ENGINE_HASH,
+}
+
+/**
+ * Wraps a `ServerRoom<Protocol>` into a `NetworkedClientTransport` speaking the official
+ * `rdm` / `rdm-bin` / `rdm-settle` channels, buffering early messages until `onMessage` attaches
+ * so `session-start` is never dropped.
+ */
+export function createServerRoomTransport(
+  room: ServerRoom<Protocol>,
+  onRawRdmInspect?: (parsed: unknown) => void,
+): HotfRoomTransport {
+  let messageHandler: ((text: string) => void) | undefined
+  let binaryHandler: ((bytes: Uint8Array) => void) | undefined
+  const earlyFrames: Array<{ kind: 'text'; text: string } | { kind: 'binary'; bytes: Uint8Array }> = []
+  let draining = false
+  let closed = false
+
+  const drain = () => {
+    if (draining) return
+    draining = true
+    try {
+      while (earlyFrames.length > 0) {
+        const head = earlyFrames[0]!
+        if (head.kind === 'text') {
+          if (!messageHandler) break
+          earlyFrames.shift()
+          messageHandler(head.text)
+        } else {
+          if (!binaryHandler) break
+          earlyFrames.shift()
+          binaryHandler(head.bytes)
+        }
+      }
+    } finally {
+      draining = false
+    }
+  }
+
+  room.onRaw(SESSION_MSG_TYPE, (data: unknown) => {
+    const text = typeof data === 'string' ? data : JSON.stringify(data)
+    if (onRawRdmInspect) {
+      try {
+        onRawRdmInspect(typeof data === 'string' ? JSON.parse(data) : data)
+      } catch {
+        // Ignore non-JSON frames
+      }
+    }
+    if (messageHandler && earlyFrames.length === 0 && !draining) {
+      messageHandler(text)
+      return
+    }
+    if (earlyFrames.length < 4096) {
+      earlyFrames.push({ kind: 'text', text })
+      drain()
+    }
+  })
+
+  const binRoom = room as unknown as {
+    supportsBinaryMessages?: boolean
+    sendBinaryMessage?: (type: string, bytes: Uint8Array) => void
+    onBinaryMessage?: (type: string, cb: (bytes: Uint8Array) => void) => void
+  }
+  const supportsBinary =
+    binRoom.supportsBinaryMessages === true &&
+    typeof binRoom.sendBinaryMessage === 'function' &&
+    typeof binRoom.onBinaryMessage === 'function'
+
+  if (supportsBinary) {
+    binRoom.onBinaryMessage!(BINARY_SESSION_MSG_TYPE, (bytes: Uint8Array) => {
+      if (binaryHandler && earlyFrames.length === 0 && !draining) {
+        binaryHandler(bytes)
+        return
+      }
+      if (earlyFrames.length < 4096) {
+        earlyFrames.push({ kind: 'binary', bytes: bytes.slice() })
+        drain()
+      }
+    })
+  }
+
+  return {
+    roomId: room.roomId,
+    roomCode: room.roomCode,
+    playerId: room.playerId,
+    send(text: string): void {
+      if (closed) return
+      room.sendRaw(SESSION_MSG_TYPE, text)
+    },
+    onMessage(handler: (text: string) => void): void {
+      messageHandler = handler
+      drain()
+    },
+    ...(supportsBinary
+      ? {
+          sendBinary(bytes: Uint8Array): void {
+            if (closed) return
+            binRoom.sendBinaryMessage!(BINARY_SESSION_MSG_TYPE, bytes)
+          },
+          onBinaryMessage(handler: (bytes: Uint8Array) => void): void {
+            binaryHandler = handler
+            drain()
+          },
+        }
+      : {}),
+    reportSettlement(payload: RoomSettlementPayload): void {
+      if (closed) return
+      room.sendRaw(SETTLEMENT_MSG_TYPE, canonicalStringify(payload as unknown as CanonicalValue))
+    },
+    close(): void {
+      if (closed) return
+      closed = true
+      safeLeaveRoom(room)
+    },
+  }
 }
 
 /** Deterministic AI companion roster matching `createInitialGameState` seat backfill. */
@@ -165,20 +358,41 @@ export function buildAiCompanionSeats(
   return out
 }
 
+interface BridgeSimState {
+  readonly frame: number
+  readonly seq: number
+  readonly kitsBySlot: Readonly<Record<string, Extract<BridgeWireMessage, { type: 'hotf:member_kit' }>>>
+  readonly dropPlan: Extract<BridgeWireMessage, { type: 'hotf:drop_plan' }> | null
+  readonly latestLaunch:
+    | Extract<BridgeWireMessage, { type: 'hotf:launch_lobby' }>
+    | Extract<BridgeWireMessage, { type: 'hotf:launch_room_code' }>
+    | null
+}
+
 /**
  * Unified Syncplay Squad Coordinator for Heroes of the Fall.
  *
  * Manages:
- *  - Persistent `orbital_bridge` room (6-char code, live 4-seat roster, ready-up, host DropPlan)
- *  - Staged Bridge -> Mission launch (`createStagedLobby` -> `commitStagedLobby` -> `joinRoomWithAirlockTicket`)
+ *  - Persistent `orbital_bridge` deterministic Syncplay room (6-char code, live 4-seat roster,
+ *    ready-up, host DropPlan synced over official `rdm` protocol)
+ *  - Bridge -> Mission launch:
+ *      - Hosted RUN Cloud Run: staged airlock (`createStagedLobby` -> `commitStagedLobby` -> `joinRoomWithAirlockTicket`)
+ *      - Local Vite dev server (`rundotMultiplayerPlugin`, port 9027) / fallback: direct `sector_mission` room code handoff
  *  - Server-stamped `admissionSnapshot` ingestion (unlocked Skycalls, active_deck, Cruiser tiers)
- *  - Quorum + `soloPolicy` mission settlement (`settle_mission_contract`)
- *  - Mission -> Bridge return (`preserveSquad: true`) without losing your squad
+ *  - Quorum + `soloPolicy` mission settlement (`rdm-settle` -> `settle_mission_contract`)
+ *  - Mission -> Bridge return (`preserveSquad: true`) keeping the persistent `orbital_bridge` room alive!
  *  - Seamless local-squad fallback when running standalone/offline.
  */
 export class HotfSquadCoordinator {
   private bridgeRoom: ServerRoom<Protocol> | null = null
+  private bridgeTransport: HotfRoomTransport | null = null
+  private bridgeClient: NetworkedSyncplayClient<BridgeSimState, BridgeWireMessage | null> | null = null
+  private bridgePumpTimer: number | null = null
+  private bridgeOutboundQueue: BridgeWireMessage[] = []
+  private seenLaunchIds = new Set<string>()
+
   private missionRoom: ServerRoom<Protocol> | null = null
+  private missionTransport: HotfRoomTransport | null = null
   private phase: SquadRoomPhase = 'bridge'
   private serverPersistenceActive = false
   private statusText: string | null = null
@@ -229,21 +443,43 @@ export class HotfSquadCoordinator {
   getSnapshot(): SquadRoomSnapshot {
     const room = this.bridgeRoom
     const mode: 'live-room' | 'local-squad' = room ? 'live-room' : 'local-squad'
-    const isHost = room ? room.isCreator : true
     const humans: SquadMemberSeat[] = []
 
-    if (room && room.players.length > 0) {
-      room.players.slice(0, 4).forEach((p: ServerPlayer, idx: number) => {
-        const isSelf = p.id === room.playerId
-        const kit = isSelf ? this.localKit : this.peerKits.get(p.id)
+    if (room) {
+      const playersById = new Map<string, ServerPlayer>()
+      for (const p of room.players) playersById.set(p.id, p)
+
+      // Prefer authoritative Syncplay confirmedSeats order (works identically on host AND joiners!),
+      // merging room.players and peerKits so no connected human is ever missed.
+      const orderedIds: string[] = []
+      const confirmedSeats = this.bridgeClient?.ready ? this.bridgeClient.confirmedSeats : []
+      for (const cs of confirmedSeats) {
+        if (cs.kind === 'human' && cs.owner && !orderedIds.includes(cs.owner)) {
+          orderedIds.push(cs.owner)
+        }
+      }
+      for (const p of room.players) {
+        if (p.id && !orderedIds.includes(p.id)) orderedIds.push(p.id)
+      }
+      for (const pid of this.peerKits.keys()) {
+        if (pid && !orderedIds.includes(pid)) orderedIds.push(pid)
+      }
+      if (room.playerId && !orderedIds.includes(room.playerId)) {
+        orderedIds.push(room.playerId)
+      }
+
+      orderedIds.slice(0, 4).forEach((pid, idx) => {
+        const isSelf = pid === room.playerId
+        const p = playersById.get(pid)
+        const kit = isSelf ? this.localKit : this.peerKits.get(pid)
         humans.push({
           seatIndex: idx,
-          profileId: p.id,
-          displayName: p.username || (isSelf ? this.localName : `Trooper ${idx + 1}`),
+          profileId: pid,
+          displayName: p?.username || (isSelf ? this.localName : `Trooper ${idx + 1}`),
           isHuman: true,
           isSelf,
           isHost: idx === 0,
-          ready: isSelf ? (room.players.length <= 1 ? true : this.localReady) : (kit?.ready ?? true),
+          ready: isSelf ? (orderedIds.length <= 1 ? true : this.localReady) : (kit?.ready ?? true),
           connected: true,
           chassis: kit?.chassis ?? 'marshal',
           passive: kit?.passive ?? 'command-aura',
@@ -268,6 +504,7 @@ export class HotfSquadCoordinator {
       })
     }
 
+    const isHost = room ? (room.isCreator || (humans[0]?.isSelf ?? false)) : true
     const aiBackfill = buildAiCompanionSeats(this.localKit.chassis, this.currentPlan.seed, humans.length)
     const members = [...humans, ...aiBackfill].slice(0, 4)
     const humanCount = humans.length
@@ -279,12 +516,31 @@ export class HotfSquadCoordinator {
       bridgeRoomId: room?.roomId ?? null,
       bridgeCode: room?.roomCode ?? null,
       missionRoomId: this.missionRoom?.roomId ?? null,
+      missionCode: this.missionRoom?.roomCode ?? null,
       isHost,
       members,
       humanCount,
       allHumansReady,
       serverPersistenceActive: this.serverPersistenceActive,
       statusText: this.statusText,
+    }
+  }
+
+  /** Build canonical 4-seat `HotfSessionConfig` from the live Bridge roster. */
+  buildSessionConfig(plan: DropPlan, friendlyFire: boolean): HotfSessionConfig {
+    const snap = this.getSnapshot()
+    const seats: SeatSpawnConfig[] = snap.members.map((m) => ({
+      isHuman: m.isHuman,
+      chassis: m.isSelf ? plan.chassis : m.chassis,
+      passive: m.isSelf ? plan.passive : m.passive,
+      deck: m.deck.length === 4 ? [...m.deck] : [...STARTER_SKYCALL_IDS],
+      cruiserModules: m.cruiserModules,
+    }))
+    return {
+      seed: plan.seed,
+      theme: plan.theme,
+      friendlyFireEnabled: friendlyFire,
+      seats,
     }
   }
 
@@ -301,16 +557,17 @@ export class HotfSquadCoordinator {
       cruiserModules: career.cruiserModules,
     }
     if (this.bridgeRoom) {
-      this.sendBridgeWire({
+      this.enqueueBridgeWire({
         type: 'hotf:member_kit',
         profileId: this.bridgeRoom.playerId,
         chassis: this.localKit.chassis,
         passive: this.localKit.passive,
         deck: this.localKit.deck,
         ready: this.localReady,
+        cruiserModules: this.localKit.cruiserModules,
       })
       if (this.bridgeRoom.isCreator) {
-        this.sendBridgeWire({ type: 'hotf:drop_plan', plan, friendlyFire })
+        this.enqueueBridgeWire({ type: 'hotf:drop_plan', plan, friendlyFire })
       }
     }
     this.emit()
@@ -320,19 +577,20 @@ export class HotfSquadCoordinator {
     this.localReady = !this.localReady
     this.localKit = { ...this.localKit, ready: this.localReady }
     if (this.bridgeRoom) {
-      this.sendBridgeWire({
+      this.enqueueBridgeWire({
         type: 'hotf:member_kit',
         profileId: this.bridgeRoom.playerId,
         chassis: this.localKit.chassis,
         passive: this.localKit.passive,
         deck: this.localKit.deck,
         ready: this.localReady,
+        cruiserModules: this.localKit.cruiserModules,
       })
     }
     this.emit()
   }
 
-  /** Connect to or create a persistent `orbital_bridge` Syncplay room if hosted MP is available. */
+  /** Connect to or create a persistent `orbital_bridge` Syncplay room if hosted MP or dev server is available. */
   async init(initialPlan: DropPlan, career: CareerStats, friendlyFire: boolean): Promise<SquadRoomSnapshot> {
     this.serverPersistenceActive = await isServerSimulationActive()
     if (typeof window !== 'undefined') {
@@ -358,13 +616,18 @@ export class HotfSquadCoordinator {
     }
 
     try {
+      const bridgeCfgBytes = encodeUtf8(canonicalStringify({ kind: 'hotf-orbital-bridge', v: 1 }))
       const room = await mp.createRoom<Protocol>(BRIDGE_ROOM_TYPE, {
         criteria: { seed: initialPlan.seed, theme: initialPlan.theme },
+        createOptions: {
+          maxPlayers: 4,
+          metadata: buildSyncplayRuntimeMetadata(BRIDGE_RUNTIME_IDENTITY, bridgeCfgBytes),
+        },
       })
       this.attachBridgeRoom(room)
       this.statusText = `Squad Bridge ${room.roomCode} live`
     } catch {
-      // Graceful fallback in local preview/dev without a running room server
+      // Graceful fallback when no multiplayer room server is reachable
       this.bridgeRoom = null
       this.statusText = null
     }
@@ -379,10 +642,11 @@ export class HotfSquadCoordinator {
     const mp = await getMultiplayerApi()
     if (!mp) return false
     try {
-      const prev = this.bridgeRoom
+      const prevRoom = this.bridgeRoom
       const room = await mp.joinRoomByCode<Protocol>(clean)
-      if (prev && prev.roomId !== room.roomId) {
-        safeLeaveRoom(prev)
+      if (prevRoom && prevRoom.roomId !== room.roomId) {
+        this.teardownBridgeClient()
+        safeLeaveRoom(prevRoom)
       }
       this.attachBridgeRoom(room)
       this.statusText = `Joined Squad Bridge ${room.roomCode}`
@@ -393,23 +657,166 @@ export class HotfSquadCoordinator {
     }
   }
 
+  private teardownBridgeClient(): void {
+    if (this.bridgePumpTimer !== null && typeof window !== 'undefined') {
+      window.clearInterval(this.bridgePumpTimer)
+      this.bridgePumpTimer = null
+    }
+    if (this.bridgeClient) {
+      void this.bridgeClient.dispose()
+      this.bridgeClient = null
+    }
+    this.bridgeTransport = null
+    this.bridgeOutboundQueue = []
+  }
+
   private attachBridgeRoom(room: ServerRoom<Protocol>): void {
+    this.teardownBridgeClient()
+    this.peerKits.clear()
     this.bridgeRoom = room
     this.localProfileId = room.playerId
     this.phase = 'bridge'
 
+    const transport = createServerRoomTransport(room, (raw) => this.ingestAdmissionSnapshots(raw))
+    this.bridgeTransport = transport
+
+    const selfId = room.playerId
+    let simState: BridgeSimState = {
+      frame: 0,
+      seq: 0,
+      kitsBySlot: {},
+      dropPlan: null,
+      latestLaunch: null,
+    }
+
+    const client = createNetworkedSyncplayClient<BridgeSimState, BridgeWireMessage | null>({
+      transport,
+      playerId: selfId,
+      defaultInput: null,
+      encodeInput: (inp) => (inp ? (inp as unknown as CanonicalValue) : null),
+      decodeInput: (enc) => (enc && typeof enc === 'object' && !Array.isArray(enc) ? (enc as unknown as BridgeWireMessage) : null),
+      remoteInputPrediction: 'neutral',
+      snapshotBufferSize: 16,
+      checksumCadenceTicks: 50,
+      maxPredictionTicks: 4,
+      runtimeFactory: (_identity, sessionConfigBytes) =>
+        createInstalledRuntimeAdapter<BridgeSimState, BridgeWireMessage | null, never, BridgeSimState>({
+          identity: BRIDGE_RUNTIME_IDENTITY,
+          sessionConfigBytes:
+            sessionConfigBytes && sessionConfigBytes.byteLength > 0
+              ? sessionConfigBytes
+              : encodeUtf8(canonicalStringify({ kind: 'hotf-orbital-bridge', v: 1 })),
+          stateStorage: { kind: 'detached' },
+          step: (inputs) => {
+            let kits = simState.kitsBySlot
+            let dropPlan = simState.dropPlan
+            let latestLaunch = simState.latestLaunch
+            let seq = simState.seq
+            for (let i = 0; i < inputs.length; i++) {
+              const msg = inputs[i]
+              if (!msg) continue
+              seq++
+              if (msg.type === 'hotf:member_kit') {
+                kits = { ...kits, [msg.profileId]: msg }
+              } else if (msg.type === 'hotf:drop_plan') {
+                dropPlan = msg
+              } else if (msg.type === 'hotf:launch_lobby' || msg.type === 'hotf:launch_room_code') {
+                latestLaunch = msg
+              }
+            }
+            simState = {
+              frame: simState.frame + 1,
+              seq,
+              kitsBySlot: kits,
+              dropPlan,
+              latestLaunch,
+            }
+          },
+          captureState: () => simState,
+          restoreState: (st) => {
+            simState = st
+          },
+          frameOf: (st) => st.frame,
+          inspectState: (st) => st,
+          projectState: (st) => st,
+          checksumBytes: (st) => {
+            const buf = new Uint8Array(4)
+            buf[0] = st.frame & 0xff
+            buf[1] = (st.frame >> 8) & 0xff
+            buf[2] = st.seq & 0xff
+            buf[3] = (st.seq >> 8) & 0xff
+            return buf
+          },
+          serializeState: (st) => encodeUtf8(JSON.stringify(st)),
+          hydrateState: (_f, bytes) => JSON.parse(decodeUtf8(bytes)) as BridgeSimState,
+        }),
+      localInputForTick: () => this.bridgeOutboundQueue.shift() ?? null,
+    })
+    this.bridgeClient = client
+
+    let lastSeqApplied = -1
+    let lastSeatSig = ''
+    const processConfirmedBridgeFrames = () => {
+      if (!client.ready) return
+      const seatSig = client.confirmedSeats
+        .map((s) => `${s.slot}:${s.kind}:${s.owner ?? ''}`)
+        .join('|')
+      if (seatSig !== lastSeatSig) {
+        lastSeatSig = seatSig
+        this.emit()
+      }
+      const cur = client.getPresentationFrame()
+      if (cur.seq !== lastSeqApplied) {
+        lastSeqApplied = cur.seq
+        for (const kitMsg of Object.values(cur.kitsBySlot)) {
+          this.handleBridgeWire(kitMsg)
+        }
+        if (cur.dropPlan) {
+          this.handleBridgeWire(cur.dropPlan)
+        }
+        if (cur.latestLaunch) {
+          this.handleBridgeWire(cur.latestLaunch)
+        }
+      }
+    }
+
+    // Also accept ephemeral broadcasts as a fast low-latency hint for kits/plans
+    client.onEphemeral((_slot, payload) => {
+      this.handleBridgeWire(payload)
+    })
+
+    if (typeof window !== 'undefined') {
+      this.bridgePumpTimer = window.setInterval(() => {
+        if (!this.bridgeClient || !this.bridgeClient.ready) return
+        try {
+          this.bridgeClient.pumpPaced(performance.now())
+          processConfirmedBridgeFrames()
+        } catch {
+          // Non-fatal while reconnecting
+        }
+      }, 100)
+    }
+
+    void client
+      .whenReady()
+      .then(() => {
+        this.broadcastLocalKit()
+        if (room.isCreator) {
+          this.enqueueBridgeWire({
+            type: 'hotf:drop_plan',
+            plan: this.currentPlan,
+            friendlyFire: this.currentFriendlyFire,
+          })
+        }
+        this.emit()
+      })
+      .catch(() => {})
+
     room.on({
       onPlayerJoined: () => {
-        this.sendBridgeWire({
-          type: 'hotf:member_kit',
-          profileId: room.playerId,
-          chassis: this.localKit.chassis,
-          passive: this.localKit.passive,
-          deck: this.localKit.deck,
-          ready: this.localReady,
-        })
+        this.broadcastLocalKit()
         if (room.isCreator) {
-          this.sendBridgeWire({
+          this.enqueueBridgeWire({
             type: 'hotf:drop_plan',
             plan: this.currentPlan,
             friendlyFire: this.currentFriendlyFire,
@@ -423,51 +830,100 @@ export class HotfSquadCoordinator {
       },
       onEnded: () => {
         if (this.bridgeRoom?.roomId === room.roomId) {
+          this.teardownBridgeClient()
           this.bridgeRoom = null
           this.peerKits.clear()
           this.emit()
         }
       },
     })
+  }
 
-    room.onRaw('hotf-bridge', (raw: unknown) => {
-      this.handleBridgeWire(raw)
-    })
-
-    // Also inspect server-stamped admissionSnapshot events when delivered by mp-room-server
-    room.onRaw('rdm', (raw: unknown) => {
-      this.ingestAdmissionSnapshots(raw)
+  private broadcastLocalKit(): void {
+    if (!this.bridgeRoom) return
+    this.enqueueBridgeWire({
+      type: 'hotf:member_kit',
+      profileId: this.bridgeRoom.playerId,
+      chassis: this.localKit.chassis,
+      passive: this.localKit.passive,
+      deck: this.localKit.deck,
+      ready: this.localReady,
+      cruiserModules: this.localKit.cruiserModules,
     })
   }
 
-  private sendBridgeWire(msg: BridgeWireMessage): void {
+  private enqueueBridgeWire(msg: BridgeWireMessage): void {
+    if (!this.bridgeRoom) return
+    const isLaunch = msg.type === 'hotf:launch_lobby' || msg.type === 'hotf:launch_room_code'
+    if (isLaunch) {
+      // Launch commands always take priority at the head of the queue so kit/plan updates never delay or coalesce them
+      this.bridgeOutboundQueue.unshift(msg)
+    } else if (msg.type === 'hotf:member_kit' || msg.type === 'hotf:drop_plan') {
+      const idx = this.bridgeOutboundQueue.findIndex((m) => m.type === msg.type)
+      if (idx >= 0) this.bridgeOutboundQueue[idx] = msg
+      else this.bridgeOutboundQueue.push(msg)
+    } else {
+      this.bridgeOutboundQueue.push(msg)
+    }
     try {
-      this.bridgeRoom?.sendRaw('hotf-bridge', msg)
+      // Only send ephemeral hint if no launch command is currently pending (so latest-wins ephemeral never clobbers launch!)
+      const hasPendingLaunch = this.bridgeOutboundQueue.some(
+        (m) => m.type === 'hotf:launch_lobby' || m.type === 'hotf:launch_room_code',
+      )
+      if (isLaunch || !hasPendingLaunch) {
+        this.bridgeClient?.sendEphemeral(msg as unknown as CanonicalValue)
+      }
+      if (isLaunch && this.bridgeClient?.ready) {
+        this.bridgeClient.pumpPaced(typeof performance !== 'undefined' ? performance.now() : Date.now())
+      }
     } catch {
-      // Non-fatal
+      // Ephemeral hint is best-effort; confirmed tick input carries guaranteed delivery
     }
   }
 
   private handleBridgeWire(raw: unknown): void {
-    if (!raw || typeof raw !== 'object') return
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return
     const msg = raw as Partial<BridgeWireMessage>
     if (msg.type === 'hotf:member_kit' && msg.profileId && msg.chassis && msg.passive && Array.isArray(msg.deck)) {
+      if (msg.profileId === this.localProfileId) return
       const existing = this.peerKits.get(msg.profileId)
+      const changed =
+        !existing ||
+        existing.chassis !== msg.chassis ||
+        existing.passive !== msg.passive ||
+        existing.ready !== Boolean(msg.ready) ||
+        existing.deck.join(',') !== msg.deck.join(',')
       this.peerKits.set(msg.profileId, {
         chassis: msg.chassis,
         passive: msg.passive,
         deck: msg.deck,
         ready: Boolean(msg.ready),
-        cruiserModules: existing?.cruiserModules ?? { ...DEFAULT_CRUISER_MODULES },
+        cruiserModules: msg.cruiserModules ?? existing?.cruiserModules ?? { ...DEFAULT_CRUISER_MODULES },
       })
-      this.emit()
+      if (changed) this.emit()
     } else if (msg.type === 'hotf:drop_plan' && msg.plan) {
+      if (this.bridgeRoom?.isCreator) return
+      const same =
+        this.currentPlan.seed === msg.plan.seed &&
+        this.currentPlan.theme === msg.plan.theme &&
+        this.currentFriendlyFire === Boolean(msg.friendlyFire)
+      if (same) return
       this.currentPlan = msg.plan
       this.currentFriendlyFire = Boolean(msg.friendlyFire)
       this.remotePlanHandler?.(msg.plan, this.currentFriendlyFire)
       this.emit()
-    } else if (msg.type === 'hotf:launch_lobby' && msg.lobbyId && msg.plan) {
-      void this.commitAndJoinMissionLobby(msg.lobbyId, msg.plan, Boolean(msg.friendlyFire))
+    } else if (msg.type === 'hotf:launch_lobby' && msg.launchId && msg.lobbyId && msg.plan) {
+      if (this.seenLaunchIds.has(msg.launchId)) return
+      this.seenLaunchIds.add(msg.launchId)
+      if (this.bridgeRoom?.isCreator) return
+      const cfg = this.buildSessionConfig(msg.plan, Boolean(msg.friendlyFire))
+      void this.commitAndJoinMissionLobby(msg.lobbyId, msg.plan, Boolean(msg.friendlyFire), cfg)
+    } else if (msg.type === 'hotf:launch_room_code' && msg.launchId && msg.roomCode && msg.plan) {
+      if (this.seenLaunchIds.has(msg.launchId)) return
+      this.seenLaunchIds.add(msg.launchId)
+      if (this.bridgeRoom?.isCreator) return
+      const cfg = this.buildSessionConfig(msg.plan, Boolean(msg.friendlyFire))
+      void this.joinMissionRoomByCode(msg.roomCode, msg.plan, Boolean(msg.friendlyFire), cfg)
     }
   }
 
@@ -482,7 +938,10 @@ export class HotfSquadCoordinator {
         profileSnapshot?: { entities?: Record<string, string | number>; slots?: Record<string, Record<string, string>> }
       }>
     }
-    const applyOne = (pid: string, snap: { entities?: Record<string, string | number>; slots?: Record<string, Record<string, string>> }) => {
+    const applyOne = (
+      pid: string,
+      snap: { entities?: Record<string, string | number>; slots?: Record<string, Record<string, string>> },
+    ) => {
       const parsed = parseAdmissionProfileSnapshot(snap)
       if (pid === this.localProfileId) {
         this.localKit = {
@@ -518,72 +977,152 @@ export class HotfSquadCoordinator {
   }
 
   /**
-   * Bridge -> Mission Staged Airlock Launch (PR #7865 / #7868):
-   *  1. Host calls `mp.createStagedLobby` for `sector_mission` with `teamKey: bridgeRoomId`.
-   *  2. Broadcasts `lobbyId` to all Bridge teammates.
-   *  3. Each member calls `mp.commitStagedLobby` -> receives signed `InstanceAirlockTicket`
-   *     bound to their server-stamped `admissionSnapshot` -> joins via `joinRoomWithAirlockTicket`.
-   * Falls back cleanly to local deterministic SyncPlay if host does not support staged admission yet.
+   * Bridge -> Mission Launch:
+   *  1. On hosted RUN Cloud Run: staged airlock (`createStagedLobby` -> `commitStagedLobby` -> `joinRoomWithAirlockTicket`).
+   *  2. On local Vite dev server (`rundotMultiplayerPlugin`, port 9027) or if staged admission is unsupported:
+   *     direct `createRoom('sector_mission', ...)` + Bridge broadcast of `roomCode` -> teammates call `joinRoomByCode`.
+   *  3. Standalone/offline: falls back cleanly to local SyncPlay with `usedLiveRoom: false`.
    */
   async launchMissionWithSquad(plan: DropPlan, friendlyFire: boolean): Promise<MissionLaunchOutcome> {
     this.currentPlan = plan
     this.currentFriendlyFire = friendlyFire
+    const sessionConfig = this.buildSessionConfig(plan, friendlyFire)
+    const { bytes: configBytes } = encodeHotfSessionConfig(sessionConfig)
     const mp = await getMultiplayerApi()
     const bridge = this.bridgeRoom
 
-    if (!mp || !bridge || !mp.createStagedLobby || !mp.commitStagedLobby || !mp.joinRoomWithAirlockTicket) {
+    if (!mp || !bridge) {
       this.phase = 'in-mission'
       this.emit()
-      return { usedLiveRoom: false, missionRoomId: null, lobbyId: null, ticket: null, stampedPlan: plan }
+      return {
+        usedLiveRoom: false,
+        missionRoomId: null,
+        missionCode: null,
+        missionTransport: null,
+        sessionConfig,
+        lobbyId: null,
+        ticket: null,
+        stampedPlan: plan,
+      }
     }
 
     this.phase = 'airlock-launching'
     this.statusText = 'Opening drop-pod airlock...'
     this.emit()
 
-    let lobbyId: string | null = null
+    const launchId = makeIdempotencyKey('launch')
+    this.seenLaunchIds.add(launchId)
+
+    // Path A: Hosted RUN Cloud Run Staged Airlock (atomic squad admission + admissionSnapshot)
+    if (mp.createStagedLobby && mp.commitStagedLobby && mp.joinRoomWithAirlockTicket) {
+      let lobbyId: string | null = null
+      try {
+        const expectedSeats = Math.max(1, Math.min(4, bridge.players.length))
+        const created = await mp.createStagedLobby({
+          roomType: MISSION_ROOM_TYPE,
+          expectedSeats,
+          criteria: { seed: plan.seed, theme: plan.theme },
+          teamKey: bridge.roomId,
+        })
+        lobbyId = created.lobbyId
+
+        this.enqueueBridgeWire({
+          type: 'hotf:launch_lobby',
+          launchId,
+          lobbyId,
+          plan,
+          friendlyFire,
+        })
+
+        const committed = await mp.commitStagedLobby({
+          lobbyId,
+          idempotencyKey: makeIdempotencyKey('hotf_drop'),
+        })
+        const missionRoom = await mp.joinRoomWithAirlockTicket<Protocol>(committed.ticket)
+        const transport = this.attachMissionRoom(missionRoom)
+        return {
+          usedLiveRoom: true,
+          missionRoomId: missionRoom.roomId,
+          missionCode: missionRoom.roomCode,
+          missionTransport: transport,
+          sessionConfig,
+          lobbyId,
+          ticket: committed.ticket,
+          stampedPlan: plan,
+        }
+      } catch {
+        if (lobbyId && mp.cancelStagedLobby) {
+          void mp.cancelStagedLobby({ lobbyId }).catch(() => {})
+        }
+        // Fall through to Path B (direct `sector_mission` room — works on local Vite dev server!)
+      }
+    }
+
+    // Path B: Direct `sector_mission` deterministic room creation + Bridge roomCode handoff
     try {
-      const expectedSeats = Math.max(1, Math.min(4, bridge.players.length))
-      const created = await mp.createStagedLobby({
-        roomType: MISSION_ROOM_TYPE,
-        expectedSeats,
+      const missionRoom = await mp.createRoom<Protocol>(MISSION_ROOM_TYPE, {
         criteria: { seed: plan.seed, theme: plan.theme },
-        teamKey: bridge.roomId,
+        createOptions: {
+          maxPlayers: 4,
+          metadata: buildSyncplayRuntimeMetadata(HOTF_RUNTIME_IDENTITY, configBytes),
+        },
       })
-      lobbyId = created.lobbyId
-
-      // Notify Bridge teammates so every member self-commits their own auth token & admissionSnapshot
-      this.sendBridgeWire({ type: 'hotf:launch_lobby', lobbyId, plan, friendlyFire })
-
-      const committed = await mp.commitStagedLobby({
-        lobbyId,
-        idempotencyKey: makeIdempotencyKey('hotf_drop'),
+      const transport = this.attachMissionRoom(missionRoom)
+      this.enqueueBridgeWire({
+        type: 'hotf:launch_room_code',
+        launchId,
+        roomCode: missionRoom.roomCode,
+        plan,
+        friendlyFire,
       })
-      const missionRoom = await mp.joinRoomWithAirlockTicket<Protocol>(committed.ticket)
-      this.missionRoom = missionRoom
-      missionRoom.onRaw('rdm', (raw: unknown) => this.ingestAdmissionSnapshots(raw))
-      this.phase = 'in-mission'
-      this.statusText = `Mission Room ${missionRoom.roomCode} live`
-      this.emit()
       return {
         usedLiveRoom: true,
         missionRoomId: missionRoom.roomId,
-        lobbyId,
-        ticket: committed.ticket,
+        missionCode: missionRoom.roomCode,
+        missionTransport: transport,
+        sessionConfig,
+        lobbyId: null,
+        ticket: null,
         stampedPlan: plan,
       }
     } catch {
-      if (lobbyId && mp.cancelStagedLobby) {
-        void mp.cancelStagedLobby({ lobbyId }).catch(() => {})
-      }
       this.phase = 'in-mission'
       this.statusText = null
       this.emit()
-      return { usedLiveRoom: false, missionRoomId: null, lobbyId: null, ticket: null, stampedPlan: plan }
+      return {
+        usedLiveRoom: false,
+        missionRoomId: null,
+        missionCode: null,
+        missionTransport: null,
+        sessionConfig,
+        lobbyId: null,
+        ticket: null,
+        stampedPlan: plan,
+      }
     }
   }
 
-  private async commitAndJoinMissionLobby(lobbyId: string, plan: DropPlan, friendlyFire: boolean): Promise<void> {
+  private attachMissionRoom(missionRoom: ServerRoom<Protocol>): HotfRoomTransport {
+    if (this.missionTransport) {
+      this.missionTransport.close()
+    } else {
+      safeLeaveRoom(this.missionRoom)
+    }
+    this.missionRoom = missionRoom
+    const transport = createServerRoomTransport(missionRoom, (raw) => this.ingestAdmissionSnapshots(raw))
+    this.missionTransport = transport
+    this.phase = 'in-mission'
+    this.statusText = `Mission Room ${missionRoom.roomCode} live`
+    this.emit()
+    return transport
+  }
+
+  private async commitAndJoinMissionLobby(
+    lobbyId: string,
+    plan: DropPlan,
+    friendlyFire: boolean,
+    sessionConfig: HotfSessionConfig,
+  ): Promise<void> {
     const mp = await getMultiplayerApi()
     if (!mp?.commitStagedLobby || !mp.joinRoomWithAirlockTicket) return
     this.phase = 'airlock-launching'
@@ -595,15 +1134,14 @@ export class HotfSquadCoordinator {
         idempotencyKey: makeIdempotencyKey('hotf_join'),
       })
       const missionRoom = await mp.joinRoomWithAirlockTicket<Protocol>(committed.ticket)
-      this.missionRoom = missionRoom
-      missionRoom.onRaw('rdm', (raw: unknown) => this.ingestAdmissionSnapshots(raw))
-      this.phase = 'in-mission'
-      this.statusText = `Joined Mission ${missionRoom.roomCode}`
-      this.emit()
+      const transport = this.attachMissionRoom(missionRoom)
       this.remoteLaunchHandler?.(
         {
           usedLiveRoom: true,
           missionRoomId: missionRoom.roomId,
+          missionCode: missionRoom.roomCode,
+          missionTransport: transport,
+          sessionConfig,
           lobbyId,
           ticket: committed.ticket,
           stampedPlan: plan,
@@ -617,35 +1155,74 @@ export class HotfSquadCoordinator {
     }
   }
 
+  private async joinMissionRoomByCode(
+    roomCode: string,
+    plan: DropPlan,
+    friendlyFire: boolean,
+    sessionConfig: HotfSessionConfig,
+  ): Promise<void> {
+    const mp = await getMultiplayerApi()
+    if (!mp) return
+    this.phase = 'airlock-launching'
+    this.statusText = `Squad launching — joining Mission ${roomCode}...`
+    this.emit()
+    try {
+      const missionRoom = await mp.joinRoomByCode<Protocol>(roomCode)
+      const transport = this.attachMissionRoom(missionRoom)
+      this.remoteLaunchHandler?.(
+        {
+          usedLiveRoom: true,
+          missionRoomId: missionRoom.roomId,
+          missionCode: missionRoom.roomCode,
+          missionTransport: transport,
+          sessionConfig,
+          lobbyId: null,
+          ticket: null,
+          stampedPlan: plan,
+        },
+        friendlyFire,
+      )
+    } catch {
+      this.phase = 'bridge'
+      this.statusText = null
+      this.emit()
+    }
+  }
+
   /**
-   * Submit server-authoritative mission settlement report to `sector_mission` (`settle_mission_contract`).
-   * Works for both multi-human quorum (`unanimous`) and 1-human + 3-bot solo runs (`soloPolicy`).
+   * Submit server-authoritative mission settlement report on the official `rdm-settle` channel
+   * (`settle_mission_contract`). Works for both multi-human `unanimous` quorum and `soloPolicy`.
    */
   reportMissionSettlement(params: {
     readonly runId: string
     readonly confirmedTick: number
     readonly stateChecksum: string
+    readonly sessionDigest?: string
     readonly payout: MissionPayoutBreakdown
     readonly victory: boolean
     readonly kills: number
   }): boolean {
+    const transport = this.missionTransport
     const mission = this.missionRoom
-    if (!mission) return false
+    if (!transport || !mission) return false
     const pid = mission.playerId
     try {
-      mission.sendRaw('rdm', {
-        type: 'settlement_report',
-        runId: params.runId,
-        confirmedTick: params.confirmedTick,
+      const playerInputs: Record<string, Record<string, number>> = {}
+      const roster = mission.players.length > 0 ? mission.players : [{ id: pid }]
+      for (const p of roster) {
+        playerInputs[p.id] = {
+          marks: params.payout.marksEarned,
+          shards: params.payout.shardsEarned,
+          victory: params.victory ? 1 : 0,
+          kills: params.kills,
+        }
+      }
+      transport.reportSettlement({
+        runId: params.runId.replace(/[^A-Za-z0-9._:-]/g, '_').slice(0, 64),
+        confirmedTick: Math.max(0, Math.trunc(params.confirmedTick)),
         stateChecksum: params.stateChecksum,
-        playerInputs: {
-          [pid]: {
-            marks: params.payout.marksEarned,
-            shards: params.payout.shardsEarned,
-            victory: params.victory ? 1 : 0,
-            kills: params.kills,
-          },
-        },
+        ...(params.sessionDigest ? { sessionDigest: params.sessionDigest } : {}),
+        playerInputs,
       })
       return true
     } catch {
@@ -655,23 +1232,31 @@ export class HotfSquadCoordinator {
 
   /**
    * Mission -> Bridge Squad Return (`fillPolicy.transitions.preserveSquad: true`):
-   * Closes the finished mission room while keeping the persistent `orbital_bridge` room alive
-   * (or transfers back into it via `transferStagedLobby` / `joinRoomById`) so the squad stays together!
+   * Closes the finished `sector_mission` room while keeping the persistent `orbital_bridge` room alive
+   * so all squadmates regroup together without losing the party!
    */
   async returnToBridgeWithSquad(): Promise<void> {
     this.phase = 'returning-to-bridge'
     this.emit()
-    const mission = this.missionRoom
+    const transport = this.missionTransport
+    this.missionTransport = null
     this.missionRoom = null
-    safeLeaveRoom(mission)
+    if (transport) {
+      transport.close()
+    }
     this.phase = 'bridge'
     this.statusText = this.bridgeRoom ? `Squad regrouped on Bridge ${this.bridgeRoom.roomCode}` : null
     this.emit()
   }
 
   dispose(): void {
+    if (this.missionTransport) {
+      this.missionTransport.close()
+      this.missionTransport = null
+    }
     safeLeaveRoom(this.missionRoom)
     this.missionRoom = null
+    this.teardownBridgeClient()
     safeLeaveRoom(this.bridgeRoom)
     this.bridgeRoom = null
     this.listeners.clear()

@@ -42,6 +42,7 @@ interface BattleCanvasProps {
   readonly biome: BiomeEntry
   readonly sector: GeneratedSector
   readonly stateRef: React.MutableRefObject<HeroesFallState>
+  readonly localSeatIndex?: number
   readonly cameraRef: React.MutableRefObject<{ x: number; y: number; zoom: number; shake: number; manualUntil: number }>
   readonly dragPreview: DragTargetPreview | null
   readonly armedStratagemId?: StratagemId | null
@@ -209,6 +210,7 @@ export function BattleCanvas({
   biome,
   sector,
   stateRef,
+  localSeatIndex = 0,
   cameraRef,
   dragPreview,
   armedStratagemId = null,
@@ -222,6 +224,8 @@ export function BattleCanvas({
   canvasRefOut,
   screenToWorldRef,
 }: BattleCanvasProps) {
+  const localSeatRef = useRef(localSeatIndex)
+  localSeatRef.current = localSeatIndex
   const localCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const rightDragActiveRef = useRef(false)
   const lastRightMoveMsRef = useRef(0)
@@ -455,8 +459,9 @@ export function BattleCanvas({
       pingsRef.current = pingsRef.current.filter((p) => p.age < 0.65)
       cam.shake = Math.max(0, cam.shake - dt * 22)
 
-      // Smart Hero Camera tracking (tracks smoothed Hero pose for zero camera-vs-unit shimmer!)
-      const p0Seat = st.seats[0]
+      // Smart Hero Camera tracking (tracks smoothed local Hero pose for zero camera-vs-unit shimmer!)
+      const mySeatIdx = localSeatRef.current
+      const p0Seat = st.seats[mySeatIdx] ?? st.seats[0]
       const p0Hero = p0Seat ? st.units.find((u) => u.id === p0Seat.heroUnitId) : null
       if (p0Hero && now > cam.manualUntil) {
         const hp = poses.get(p0Hero.id)
@@ -1312,7 +1317,7 @@ export function BattleCanvas({
       let cursorAction: DesktopCursorAction = 'default'
       if (!pausedPropRef.current && st.phase !== 'victory' && st.phase !== 'defeat') {
         if (activeAim && p0Seat) {
-          const throwInfo = resolveHeroThrowInfo(st, 0, sector, activeAim.stratagemId)
+          const throwInfo = resolveHeroThrowInfo(st, p0Seat.seatIndex, sector, activeAim.stratagemId)
           const ch = CHASSIS_BY_ID[p0Seat.chassis]
           const ringColor = activeAim.zoneAnchor
             ? '#ffd24c'

@@ -499,9 +499,10 @@ export interface HeroProximityInfo {
 export function getHeroProximityInfo(
   state: Pick<HeroesFallState, 'seats' | 'units' | 'structures' | 'seafUnlocked' | 'phase' | 'extractionArmed'>,
   sector: GeneratedSector,
+  seatIndex = 0,
 ): HeroProximityInfo {
-  const seat0 = state.seats[0]
-  const hero = seat0 ? state.units.find((u) => u.id === seat0.heroUnitId && u.hp > 0) : undefined
+  const seat = state.seats[seatIndex] ?? state.seats[0]
+  const hero = seat ? state.units.find((u) => u.id === seat.heroUnitId && u.hp > 0) : undefined
   const harvesters = state.units.filter((u) => u.kind === 'harvester' && u.hp > 0)
   const harvestersMax = sector.resourceNodes.length
   if (!hero) {
@@ -624,10 +625,11 @@ export function getSpecialStratagems(
     'seats' | 'units' | 'structures' | 'seafUnlocked' | 'salvage' | 'phase' | 'refineryOverclocked' | 'extractionArmed' | 'tutorialMode'
   >,
   sector: GeneratedSector,
+  seatIndex = 0,
 ): readonly SpecialStratagemSlot[] {
-  const seat0 = state.seats[0]
+  const seat0 = state.seats[seatIndex] ?? state.seats[0]
   if (!seat0) return []
-  const prox = getHeroProximityInfo(state, sector)
+  const prox = getHeroProximityInfo(state, sector, seatIndex)
   const specials: SpecialStratagemSlot[] = []
 
   // 1. Extraction Shuttle Beacon Terminal (freq-lock mini-game while standing on Extraction Pad)
@@ -1065,6 +1067,14 @@ const ELDRITCH_SPECS: Record<
   V26: { hp: 1680, speedFx: 108, rangePx: 116, damage: 40, atkPeriod: 48, armor: 'siege', twoLayer: true, isAir: false, isColossal: true, reanimates: false },
 }
 
+export interface SeatSpawnConfig {
+  readonly isHuman: boolean
+  readonly chassis: HeroChassisId
+  readonly passive: PassiveModId
+  readonly deck: readonly StratagemId[]
+  readonly cruiserModules?: Readonly<Partial<Record<CruiserModuleId, number>>>
+}
+
 export function createInitialGameState(
   sector: GeneratedSector,
   playerChassis: HeroChassisId = 'marshal',
@@ -1074,26 +1084,23 @@ export function createInitialGameState(
   tutorialMode = false,
   playerDeck?: readonly StratagemId[],
   cruiserModules?: Readonly<Partial<Record<CruiserModuleId, number>>>,
+  seatConfigs?: readonly SeatSpawnConfig[],
 ): HeroesFallState {
   let nextId = 1
-  const modRearmTier = Math.max(0, Math.min(2, Math.trunc(cruiserModules?.['rearm-catapult'] ?? 0)))
-  const modBeaconTier = Math.max(0, Math.min(2, Math.trunc(cruiserModules?.['beacon-relay'] ?? 0)))
-  const modHullTier = Math.max(0, Math.min(2, Math.trunc(cruiserModules?.['hull-plating'] ?? 0)))
-  const modOrdnanceTier = Math.max(0, Math.min(2, Math.trunc(cruiserModules?.['ordnance-bay'] ?? 0)))
-
-  const cruiserCooldownPct = 100 - modRearmTier * 10
-  const cruiserThrowBonusPx = modBeaconTier * 18
-  const cruiserBonusHp = modHullTier * 40
+  const hostMods = seatConfigs?.[0]?.cruiserModules ?? cruiserModules
+  const modHullTier = Math.max(0, Math.min(2, Math.trunc(hostMods?.['hull-plating'] ?? 0)))
+  const modOrdnanceTier = Math.max(0, Math.min(2, Math.trunc(hostMods?.['ordnance-bay'] ?? 0)))
 
   // Pick 3 Co-Op bot allies from other factions using deterministic seed rotation so squads stay diverse!
-  const p0Def = CHASSIS_BY_ID[playerChassis]
+  const p0Chassis = seatConfigs?.[0]?.chassis ?? playerChassis
+  const p0Def = CHASSIS_BY_ID[p0Chassis]
   const otherFactions = HERO_FACTIONS.map((f) => f.id).filter((f) => f !== p0Def.faction)
   const botChassis: HeroChassisId[] = otherFactions.slice(0, 3).map((fid, i) => {
     const pool = HEROES_BY_FACTION[fid]
     return pool[(sector.seed + i) % pool.length]!.id
   })
-  const chassisOrder: HeroChassisId[] = [playerChassis, ...botChassis]
-  const seatCount = Math.max(1, Math.min(4, 1 + coopBotCount))
+  const chassisOrder: HeroChassisId[] = [p0Chassis, ...botChassis]
+  const seatCount = seatConfigs && seatConfigs.length > 0 ? Math.max(1, Math.min(4, seatConfigs.length)) : Math.max(1, Math.min(4, 1 + coopBotCount))
 
   const seats: SeatState[] = []
   const units: SimUnit[] = []
@@ -1102,31 +1109,42 @@ export function createInitialGameState(
   // Spawn 1..4 Co-Op Hero Commanders + 2 escort troopers each at Dropzone
   const dz = sector.dropzone
   for (let s = 0; s < seatCount; s++) {
-    const ch = CHASSIS_BY_ID[chassisOrder[s]!]
-    const passiveId: PassiveModId = s === 0 ? playerPassive : PASSIVE_MODS[(sector.seed + s) % PASSIVE_MODS.length]!.id
+    const cfg = seatConfigs?.[s]
+    const ch = CHASSIS_BY_ID[cfg?.chassis ?? chassisOrder[s]!]
+    const passiveId: PassiveModId =
+      cfg?.passive ?? (s === 0 ? playerPassive : PASSIVE_MODS[(sector.seed + s) % PASSIVE_MODS.length]!.id)
     const passive = PASSIVE_BY_ID[passiveId]
+    const seatMods = cfg ? cfg.cruiserModules : s === 0 ? cruiserModules : undefined
+    const sRearmTier = Math.max(0, Math.min(2, Math.trunc(seatMods?.['rearm-catapult'] ?? 0)))
+    const sBeaconTier = Math.max(0, Math.min(2, Math.trunc(seatMods?.['beacon-relay'] ?? 0)))
+    const sHullTier = Math.max(0, Math.min(2, Math.trunc(seatMods?.['hull-plating'] ?? 0)))
+    const sOrdTier = Math.max(0, Math.min(2, Math.trunc(seatMods?.['ordnance-bay'] ?? 0)))
+    const seatCdPct = 100 - sRearmTier * 10
+    const seatThrowPx = sBeaconTier * 18
+    const seatBonusHp = sHullTier * 40
     const ox = (s % 2) * 20 - 10
     const oy = ((s >> 1) * 20) - 10
     const hx = dz.x + ox
     const hy = dz.y + oy
     const heroId = nextId++
-    const heroMaxHp = ch.maxHp + passive.bonusHp + (s === 0 ? cruiserBonusHp : 0)
+    const heroMaxHp = ch.maxHp + passive.bonusHp + seatBonusHp
 
+    const rawDeck = cfg?.deck ?? (s === 0 ? playerDeck : undefined)
     const loadout: readonly StratagemId[] =
-      s === 0 && playerDeck && playerDeck.length === 4
-        ? [playerDeck[0]!, playerDeck[1]!, playerDeck[2]!, playerDeck[3]!]
+      rawDeck && rawDeck.length === 4
+        ? [rawDeck[0]!, rawDeck[1]!, rawDeck[2]!, rawDeck[3]!]
         : [ch.defaultDeck[0], ch.defaultDeck[1], ch.defaultDeck[2], ch.defaultDeck[3]]
     const usesLeft: Record<string, number> = {}
     const wingCharges: Record<string, number> = {}
     for (const sid of loadout) {
       const sdef = STRATAGEM_BY_ID[sid]
-      if (sdef.maxUses !== null) usesLeft[sid] = sdef.maxUses + (s === 0 ? modOrdnanceTier : 0)
+      if (sdef.maxUses !== null) usesLeft[sid] = sdef.maxUses + sOrdTier
       if (sdef.strikeWing) wingCharges[sid] = sdef.strikeWing.maxCharges
     }
 
     seats.push({
       seatIndex: s,
-      isBot: s > 0,
+      isBot: cfg ? !cfg.isHuman : s > 0,
       chassis: ch.id,
       passive: passiveId,
       heroUnitId: heroId,
@@ -1142,8 +1160,8 @@ export function createInitialGameState(
       friendlyFireHits: 0,
       rallyX: hx + 28,
       rallyY: hy,
-      ...(s === 0 && (modRearmTier > 0 || modBeaconTier > 0 || modHullTier > 0)
-        ? { cruiserCooldownPct, cruiserThrowBonusPx, cruiserBonusHp }
+      ...(sRearmTier > 0 || sBeaconTier > 0 || sHullTier > 0
+        ? { cruiserCooldownPct: seatCdPct, cruiserThrowBonusPx: seatThrowPx, cruiserBonusHp: seatBonusHp }
         : {}),
     })
 
@@ -2103,14 +2121,15 @@ export function stepHeroesFall(
         if (STRATAGEM_BY_ID[sid].strikeWing) seat.wingCharges[sid] = 0
       }
       const h0 = units.find((u) => u.id === seat.heroUnitId)
-      if (h0 && sIdx === 0) events.push({ kind: 'pod-land', x: h0.xFx >> 8, y: h0.yFx >> 8, text: 'VALKYRIE REARMING...' })
+      if (h0 && !seat.isBot) events.push({ kind: 'pod-land', x: h0.xFx >> 8, y: h0.yFx >> 8, text: 'VALKYRIE REARMING...' })
     }
 
-    // Contextual Map Redemption, POI Terminals & Field Refinery Upgrades (Seat 0 proximity!)
-    if (sIdx === 0 && inp.redeemAction) {
+    // Contextual Map Redemption, POI Terminals & Field Refinery Upgrades (any human seat!)
+    if (!seat.isBot && inp.redeemAction) {
       const prox = getHeroProximityInfo(
         { seats, units, structures, seafUnlocked, phase: prev.phase, extractionArmed },
         sector,
+        sIdx,
       )
       if (inp.redeemAction === 'activate-seaf' && prox.nearSeaf) {
         grantSeafToSquad()
@@ -2135,7 +2154,7 @@ export function stepHeroesFall(
           const fastFuse = 75
           beacons.push({
             id: nextId++,
-            seatIndex: 0,
+            seatIndex: sIdx,
             stratagemId: 'hellbomb-nuke',
             x: prox.nearMonolith.x,
             y: prox.nearMonolith.y,

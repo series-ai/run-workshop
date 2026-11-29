@@ -18,6 +18,7 @@ export interface ActiveTerminalSession {
 interface TerminalOverlayProps {
   readonly session: ActiveTerminalSession
   readonly state: HeroesFallState
+  readonly localSeatIndex?: number
   readonly onComplete: (redeemAction: RedeemActionId) => void
   readonly onExit: () => void
 }
@@ -161,14 +162,14 @@ export function clearTerminalProgressCache(): void {
   progressCache.clear()
 }
 
-export function TerminalOverlay({ session, state, onComplete, onExit }: TerminalOverlayProps) {
+export function TerminalOverlay({ session, state, localSeatIndex = 0, onComplete, onExit }: TerminalOverlayProps) {
   const [granted, setGranted] = useState(false)
   const [faultFlash, setFaultFlash] = useState(false)
   const [faultCount, setFaultCount] = useState(0)
   const completedRef = useRef(false)
 
   // Live Battle Telemetry embedded directly into the physical metal console bezel!
-  const seat0 = state.seats[0]
+  const seat0 = state.seats[localSeatIndex] ?? state.seats[0]
   const hero = seat0 ? state.units.find((u) => u.id === seat0.heroUnitId && u.hp > 0) : undefined
   const heroHpPct = hero ? Math.max(0, Math.min(100, Math.round((hero.hp / Math.max(1, hero.maxHp)) * 100))) : 0
   const underFire = hero ? state.frame - hero.lastDamagedFrame <= 45 : true

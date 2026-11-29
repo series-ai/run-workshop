@@ -35,6 +35,7 @@ import { TutorialOverlay } from './TutorialOverlay'
 interface HudOverlayProps {
   readonly catalog: HotfCatalog
   readonly state: HeroesFallState
+  readonly localSeatIndex?: number
   readonly sector: GeneratedSector
   readonly cameraRef: React.MutableRefObject<{ x: number; y: number; zoom: number; shake: number; manualUntil: number }>
   readonly canvasRef: React.MutableRefObject<HTMLCanvasElement | null>
@@ -137,6 +138,7 @@ function formatClock(frames: number): string {
 export function HudOverlay({
   catalog,
   state,
+  localSeatIndex = 0,
   sector,
   cameraRef,
   canvasRef,
@@ -212,9 +214,9 @@ export function HudOverlay({
     return () => window.clearTimeout(t)
   }, [inviteBanner, onClearInviteBanner])
 
-  const seat0 = state.seats[0]!
-  const prox = getHeroProximityInfo(state, sector)
-  const specials = getSpecialStratagems(state, sector)
+  const seat0 = state.seats[localSeatIndex] ?? state.seats[0]!
+  const prox = getHeroProximityInfo(state, sector, localSeatIndex)
+  const specials = getSpecialStratagems(state, sector, localSeatIndex)
   const quests = useMemo(() => resolveMissionQuests(state, sector), [state, sector])
   const affordableUpgrades = FIELD_UPGRADES.filter((u) => !state.upgrades[u.id] && state.salvage >= u.cost).length
   const ended = state.phase === 'victory' || state.phase === 'defeat'
@@ -833,6 +835,7 @@ export function HudOverlay({
         {ended && !bridgeOpen && (
           <MissionDebrief
             state={state}
+            localSeatIndex={localSeatIndex}
             quests={quests}
             career={career}
             lastPayout={lastPayout}
@@ -1154,6 +1157,7 @@ export function HudOverlay({
         <TerminalOverlay
           session={activeTerminal}
           state={state}
+          localSeatIndex={localSeatIndex}
           onComplete={onCompleteTerminal}
           onExit={onCloseTerminal}
         />

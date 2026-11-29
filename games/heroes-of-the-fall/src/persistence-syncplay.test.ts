@@ -15,6 +15,9 @@ import {
   SKYCALL_UNLOCK_RECIPE_BY_ID,
 } from './persist'
 import { buildAiCompanionSeats, HotfSquadCoordinator } from './squadRoom'
+import { decodeHotfInput, encodeHotfInput, encodeHotfSessionConfig } from './sim/runtime'
+import { generateSectorMap } from './sim/sectorGen'
+import { createInitialGameState, EMPTY_INPUT, stepHeroesFall, type HeroesFallInput, type SeatSpawnConfig } from './sim/step'
 import { CHASSIS_BY_ID, CRUISER_MODULES, LOADOUT_SKYCALL_IDS, STARTER_SKYCALL_IDS } from './sim/stratagems'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -204,5 +207,89 @@ describe('HotfSquadCoordinator (local fallback & roster assembly)', () => {
     await coord.returnToBridgeWithSquad()
     expect(coord.getSnapshot().phase).toBe('bridge')
     coord.dispose()
+  })
+
+  it('round-trips wire inputs cleanly and simulates 2 independent human seats deterministically', () => {
+    expect(encodeHotfInput(EMPTY_INPUT)).toBeNull()
+    expect(decodeHotfInput(null)).toEqual(EMPTY_INPUT)
+
+    const sample: HeroesFallInput = {
+      playCardSlot: 2,
+      playSpecialId: '',
+      targetX: 144,
+      targetY: 220,
+      moveX: -1,
+      moveY: -1,
+      moveDirX: 127,
+      moveDirY: -64,
+    }
+    expect(decodeHotfInput(encodeHotfInput(sample))).toEqual(sample)
+
+    const sector = generateSectorMap('temperate', 17, [])
+    const seatConfigs: readonly SeatSpawnConfig[] = [
+      {
+        isHuman: true,
+        chassis: 'marshal',
+        passive: 'command-aura',
+        deck: ['cluster-airburst', 'marine-pod', 'autocannon-pod', 'nano-repair'],
+        cruiserModules: { 'hull-plating': 2 },
+      },
+      {
+        isHuman: true,
+        chassis: 'templar',
+        passive: 'fast-uplink',
+        deck: ['micro-nova', 'emp-dome', 'tesla-spire', 'nano-repair'],
+        cruiserModules: { 'beacon-relay': 2 },
+      },
+      {
+        isHuman: false,
+        chassis: 'brood-alpha',
+        passive: 'command-aura',
+        deck: ['cluster-airburst', 'marine-pod', 'autocannon-pod', 'nano-repair'],
+      },
+      {
+        isHuman: false,
+        chassis: 'marshal',
+        passive: 'command-aura',
+        deck: ['cluster-airburst', 'marine-pod', 'autocannon-pod', 'nano-repair'],
+      },
+    ]
+
+    const { bytes, digest } = encodeHotfSessionConfig({
+      seed: 17,
+      theme: 'temperate',
+      friendlyFireEnabled: true,
+      seats: seatConfigs,
+    })
+    expect(bytes.byteLength).toBeGreaterThan(20)
+    expect(digest).toMatch(/^[a-f0-9]{64}$/)
+
+    let st = createInitialGameState(sector, 'marshal', 3, 'command-aura', true, false, undefined, undefined, seatConfigs)
+    expect(st.seats[0]!.isBot).toBe(false)
+    expect(st.seats[1]!.isBot).toBe(false)
+    expect(st.seats[2]!.isBot).toBe(true)
+    expect(st.seats[1]!.chassis).toBe('templar')
+    expect(st.seats[1]!.loadout[0]).toBe('micro-nova')
+    expect(st.seats[1]!.cruiserThrowBonusPx).toBe(36)
+
+    const h0Start = st.units.find((u) => u.id === st.seats[0]!.heroUnitId)!
+    const h1Start = st.units.find((u) => u.id === st.seats[1]!.heroUnitId)!
+    // Move P1 East (+X) and P2 South (+Y) simultaneously for 15 ticks
+    for (let t = 0; t < 15; t++) {
+      st = stepHeroesFall(
+        st,
+        [
+          { ...EMPTY_INPUT, moveDirX: 127, moveDirY: 0 },
+          { ...EMPTY_INPUT, moveDirX: 0, moveDirY: 127 },
+          EMPTY_INPUT,
+          EMPTY_INPUT,
+        ],
+        sector,
+      )
+    }
+    const h0End = st.units.find((u) => u.id === st.seats[0]!.heroUnitId)!
+    const h1End = st.units.find((u) => u.id === st.seats[1]!.heroUnitId)!
+    expect(h0End.xFx).toBeGreaterThan(h0Start.xFx)
+    expect(h1End.yFx).toBeGreaterThan(h1Start.yFx)
   })
 })

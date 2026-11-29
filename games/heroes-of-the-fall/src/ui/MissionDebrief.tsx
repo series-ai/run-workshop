@@ -9,6 +9,7 @@ import './bridge.css'
 
 export interface MissionDebriefProps {
   readonly state: HeroesFallState
+  readonly localSeatIndex?: number
   readonly quests: MissionQuests
   readonly career: CareerStats
   readonly lastPayout: MissionPayoutBreakdown | null
@@ -46,6 +47,7 @@ const GRADE_COPY: Record<'S' | 'A' | 'B' | 'C', string> = {
  */
 export function MissionDebrief({
   state,
+  localSeatIndex = 0,
   quests,
   career,
   lastPayout,
@@ -56,7 +58,7 @@ export function MissionDebrief({
   onShareChallenge,
 }: MissionDebriefProps) {
   const victory = state.phase === 'victory'
-  const seat0 = state.seats[0]!
+  const seat0 = state.seats[localSeatIndex] ?? state.seats[0]!
   const elapsedSec = Math.floor(state.frame / SIM_TICK_RATE)
   const [shareFeedback, setShareFeedback] = useState<string | null>(null)
 
