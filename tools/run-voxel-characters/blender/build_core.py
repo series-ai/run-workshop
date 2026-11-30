@@ -356,6 +356,8 @@ def collider_probe(part, rig):
     """
     positions, joints = [], []
     for segment in part.segments:
+        if not segment.include_in_collider:
+            continue
         filled = np.pad(segment.data != 0, 1)
         sx, sy, sz = segment.data.shape
         neighbours = sum(
@@ -476,7 +478,7 @@ SNEAKER = Shoe(
 )
 
 
-def shoes(part, shoe, *, tag=None, pad=PAD_SHOE, wide=False):
+def shoes(part, shoe, *, tag=None, pad=PAD_SHOE, wide=False, ankle_collar=False):
     """Add chunky shoes: 2 rows, 3 long flush at the calf back (+1 in front), and a sole toe tip."""
     x_range = TROUSER_CALF_X if wide else FOOT_X
     half_x = not wide
@@ -498,6 +500,13 @@ def shoes(part, shoe, *, tag=None, pad=PAD_SHOE, wide=False):
     if shoe.tread is not None:
         foot.fill(x0, sole_row, z0 + 1, x1, sole_row, z0 + 1, shoe.tread)    # Work-boot sole tread
     add_twin(part, foot)
+
+    if ankle_collar:
+        # The inset collar reaches the ankle pivot inside the calf.
+        collar = hat_seg(part, (3, 4), (4, 8), (-2, -1), bone='foot_l', tag=tag, pad=0)
+        collar.include_in_collider = False
+        collar.fill(3, 4, -2, 4, 8, -1, shoe.collar)
+        add_twin(part, collar)
 
     toe = seg(part, TOE_BONE, x_range, (sole_row, sole_row), TOE_Z, tag=tag, pad=pad, half_x=half_x)
     toe.fill(x0, sole_row, TOE_Z[0], x1, sole_row, TOE_Z[1], shoe.toe)
@@ -1081,20 +1090,23 @@ def torso_core_tee(*, fitted=False):
     shirt = vox('primary', 0.0)
     shade = vox('primary', -0.25)
     ringer = vox('primary', 0.26 if fitted else -0.24)
-    hem_y = TAIL_Y[1] if fitted else TORSO_Y[0]
+    hem_y = TAIL_Y[1] if fitted else WAIST_Y[1]
     torso = shirt_torso(part, shirt, hem=shade, y=(hem_y, SHOULDER_Y))
     torso.fill(-1, SHOULDER_Y - 1, TORSO_FRONT, 1, SHOULDER_Y - 1, TORSO_FRONT, ringer)   # Neck band below the neckline
     for side in (-CHEST_HALF_X, CHEST_HALF_X):
         torso.fill(side, hem_y + 1, TORSO_BACK + 1, side, TRUNK_Y[1], TORSO_FRONT - 1, shade)   # Side panel
+    # The inset hem follows the pelvis as the torso turns above the shorts.
+    band_front = TORSO_FRONT if fitted else 0
+    band = seg(part, 'pelvis', (-2, 2), (TORSO_Y[0], hem_y - 1), (TORSO_BACK, band_front), pad=PAD_GARMENT_OUTER)
+    band.fill(-2, TORSO_Y[0], TORSO_BACK, 2, hem_y - 1, band_front, shade)
     if fitted:
         for side in (-CHEST_HALF_X, CHEST_HALF_X):
             torso.clear(side, 22, TORSO_BACK, side, 24, TORSO_FRONT)
         shape_chest_front(torso, shirt, shade)
-        band = seg(part, 'pelvis', (-2, 2), (TORSO_Y[0], hem_y - 1), TORSO_Z, pad=PAD_GARMENT_OUTER)
-        band.fill(-2, TORSO_Y[0], TORSO_BACK, 2, hem_y - 1, TORSO_FRONT, shade)
         lower_shoulder_line(torso, from_column=2)
         runner_sleeves(part, shirt, ringer)
     else:
+        torso.clear(-CHEST_HALF_X, hem_y, TORSO_FRONT, CHEST_HALF_X, hem_y, TORSO_FRONT)
         short_sleeves(part, shirt, ringer)
     mark_z = TORSO_FRONT + 1 if fitted else TORSO_FRONT
     torso.set(2, SHOULDER_Y - 3, mark_z, vox('accent', 0.0, mottle=False))
@@ -1147,7 +1159,11 @@ def legs_core_shorts():
     calf.fill(cx0, CALF_Y[0], CALF_BACK, cx1, sock_y, CALF_FRONT, vox('trim', 0.45))
     calf.fill(cx0, sock_y, CALF_BACK, cx1, sock_y, CALF_FRONT, vox('detail', 0.0))                  # Sock stripe
     add_twin(part, calf)
-    shoes(part, SNEAKER)
+    sock = hat_seg(part, (2, 5), (3, 4), (-2, -1), bone='calf_l', pad=0)
+    sock.include_in_collider = False
+    sock.fill(2, 3, -2, 5, 4, -1, vox('trim', 0.45))
+    add_twin(part, sock)
+    shoes(part, SNEAKER, ankle_collar=True)
     return part
 
 

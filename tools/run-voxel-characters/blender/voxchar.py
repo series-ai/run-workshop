@@ -187,6 +187,32 @@ class RigData:
                 raise ValueError(f'Missing clips: {missing}')
 
 
+def edit_clip_channels(builder, clip_name, edit):
+    """Replace selected LINEAR samples in an exported clip."""
+    clip = next(clip for clip in builder.doc['animations'] if clip['name'] == clip_name)
+    for channel in clip['channels']:
+        target = channel['target']
+        name = builder.doc['nodes'][target['node']]['name']
+        sampler = clip['samplers'][channel['sampler']]
+        source = builder.doc['accessors'][sampler['output']]
+        times = accessor_array(builder.doc, builder.bin, sampler['input'])
+        values = accessor_array(builder.doc, builder.bin, sampler['output'])
+        replacement = edit(name, target['path'], times, values)
+        if replacement is None:
+            continue
+        new_times, new_values = replacement
+        if new_values is not values and sampler.get('interpolation', 'LINEAR') != 'LINEAR':
+            raise ValueError(f'{clip_name} / {name}: expected LINEAR samples')
+        output = sampler['output']
+        if new_values is not values:
+            output = builder._accessor(np.asarray(new_values, dtype=np.float32), source['type'])
+        input_index = sampler['input']
+        if new_times is not times:
+            input_index = builder._accessor(np.asarray(new_times, dtype=np.float32), 'SCALAR', bounds=True)
+        channel['sampler'] = len(clip['samplers'])
+        clip['samplers'].append({**sampler, 'input': input_index, 'output': output})
+
+
 class SculptPose:
     """Pose of a rig at the default proportions of its characters, and the map back to the bind pose.
 
@@ -795,6 +821,7 @@ class VoxelGrid:
         # Optional: row index -> bone that owns that row for the ragdoll collider fit. A rigid garment
         # that covers more than one body segment uses it (see build_core.collider_probe).
         self.collider_bone_for_row = None
+        self.include_in_collider = True
 
     def _idx(self, x: int, y: int, z: int):
         return x - self.min_c[0], y - self.min_c[1], z - self.min_c[2]
@@ -887,6 +914,7 @@ class VoxelGrid:
             center_z=self.center_z,
         )
         out.data = self.data[::-1, :, :].copy()
+        out.include_in_collider = self.include_in_collider
         return out
 
     def build_geometry(self):
