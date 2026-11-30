@@ -671,6 +671,26 @@ class CreatureSculptor:
         self.position[bone] = self.to_creature @ self.rest[idx][:3, 3]
         self._ibm_dirty = True
 
+    def offset_rest_chain(self, bone, offset):
+        """Move a chain in creature space before sculpting its segments."""
+        idx = self.rig.index[bone]
+        parent = self.rig.parent[idx]
+        world_offset = self.to_creature.T @ np.asarray(offset)
+        parent_basis = np.eye(3) if parent is None else self.rest[parent][:3, :3]
+        delta = np.linalg.solve(parent_basis, world_offset)
+        node = self.rig.doc['nodes'][self.rig.joint_nodes[idx]]
+        node['translation'] = (np.asarray(node['translation']) + delta / self.rig_scale).tolist()
+        self.rest = rest_world_matrices(self.rig, rig_scale=self.rig_scale)
+
+        pending = [idx]
+        while pending:
+            joint = pending.pop()
+            self.rig_world[joint, :3, 3] += world_offset
+            name = self.rig.names[joint]
+            self.position[name] = self.to_creature @ self.rest[joint][:3, 3]
+            pending.extend(self.rig.children[joint])
+        self._ibm_dirty = True
+
     def _centred(self, position):
         """Joint position with a joint near x = 0 moved onto x = 0."""
         position = np.array(position, dtype=np.float64)

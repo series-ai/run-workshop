@@ -1090,20 +1090,23 @@ def torso_core_tee(*, fitted=False):
     shirt = vox('primary', 0.0)
     shade = vox('primary', -0.25)
     ringer = vox('primary', 0.26 if fitted else -0.24)
-    hem_y = TAIL_Y[1] if fitted else TORSO_Y[0]
+    hem_y = TAIL_Y[1] if fitted else WAIST_Y[1]
     torso = shirt_torso(part, shirt, hem=shade, y=(hem_y, SHOULDER_Y))
     torso.fill(-1, SHOULDER_Y - 1, TORSO_FRONT, 1, SHOULDER_Y - 1, TORSO_FRONT, ringer)   # Neck band below the neckline
     for side in (-CHEST_HALF_X, CHEST_HALF_X):
         torso.fill(side, hem_y + 1, TORSO_BACK + 1, side, TRUNK_Y[1], TORSO_FRONT - 1, shade)   # Side panel
+    # The inset hem follows the pelvis as the torso turns above the shorts.
+    band_front = TORSO_FRONT if fitted else 0
+    band = seg(part, 'pelvis', (-2, 2), (TORSO_Y[0], hem_y - 1), (TORSO_BACK, band_front), pad=PAD_GARMENT_OUTER)
+    band.fill(-2, TORSO_Y[0], TORSO_BACK, 2, hem_y - 1, band_front, shade)
     if fitted:
         for side in (-CHEST_HALF_X, CHEST_HALF_X):
             torso.clear(side, 22, TORSO_BACK, side, 24, TORSO_FRONT)
         shape_chest_front(torso, shirt, shade)
-        band = seg(part, 'pelvis', (-2, 2), (TORSO_Y[0], hem_y - 1), TORSO_Z, pad=PAD_GARMENT_OUTER)
-        band.fill(-2, TORSO_Y[0], TORSO_BACK, 2, hem_y - 1, TORSO_FRONT, shade)
         lower_shoulder_line(torso, from_column=2)
         runner_sleeves(part, shirt, ringer)
     else:
+        torso.clear(-CHEST_HALF_X, hem_y, TORSO_FRONT, CHEST_HALF_X, hem_y, TORSO_FRONT)
         short_sleeves(part, shirt, ringer)
     mark_z = TORSO_FRONT + 1 if fitted else TORSO_FRONT
     torso.set(2, SHOULDER_Y - 3, mark_z, vox('accent', 0.0, mottle=False))

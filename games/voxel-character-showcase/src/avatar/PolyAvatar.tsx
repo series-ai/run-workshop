@@ -35,7 +35,7 @@ import {
   releaseMergedGeometry,
 } from './polyRig'
 import { applyProportionsToSkeleton, computeHeldSocketPosition, scaleAnimatedPelvis, unscaleAnimatedPelvis } from './proportionRig'
-import { createCarbineSupportGrip } from './supportGrip'
+import { createSupportGrip, supportGripProfile } from './supportGrip'
 
 export interface PolyAvatarStats {
   /** Triangles that the avatar draws (covered body regions are not drawn). */
@@ -315,7 +315,7 @@ function LoadedAvatar({
   }, [rig, skin_, plan.rigId, height, legRatio, buildQuant, shoulderWidth, torsoBulk, waistScale, headScale, neckScale, limbThickness, armLength, handScale, footScale, bodyLength])
 
   // Held items: rigid meshes on the hand sockets of the rig contract (rule M3).
-  const supportGrip = useRef<ReturnType<typeof createCarbineSupportGrip> | null>(null)
+  const supportGrip = useRef<ReturnType<typeof createSupportGrip> | null>(null)
   useLayoutEffect(() => {
     let armFactor: number
     if (selection.body === 'body_scrap_bot') {
@@ -341,11 +341,12 @@ function LoadedAvatar({
       mesh.castShadow = castShadow
       bone.add(mesh)
       added.push(mesh)
-      if (entry.id === 'held_apoc_assault_rifle' && hand === 'hand_r' && rig.handL && plan.held.length === 1) {
+      const gripProfile = supportGripProfile(entry.id)
+      if (gripProfile && hand === 'hand_r' && rig.handL && plan.held.length === 1) {
         const leftOffset = computeHeldSocketPosition(
           UAL1_RIG.heldSockets.hand_l.palmOffset, armFactor, limbThickness, new Vector3(), handScale,
         )
-        supportGrip.current = createCarbineSupportGrip(mesh, bone, rig.handL, leftOffset)
+        supportGrip.current = createSupportGrip(mesh, bone, rig.handL, leftOffset, gripProfile)
       }
     }
     return () => {

@@ -1,6 +1,20 @@
 import { MathUtils, Quaternion, Vector3, type Object3D } from 'three'
 
-const CARBINE_HANDGUARD = new Vector3(-0.014, 0.039, 0.222)
+interface SupportGripProfile {
+  point: readonly [number, number, number]
+  forward: number
+  lift: number
+}
+
+const SUPPORT_GRIPS: Readonly<Record<string, SupportGripProfile | undefined>> = {
+  held_apoc_assault_rifle: { point: [-0.014, 0.039, 0.222], forward: 0.18, lift: 0.07 },
+  held_apoc_pump_shotgun: { point: [-0.014, 0.040, 0.286], forward: 0.11, lift: 0.20 },
+  held_apoc_hunting_rifle: { point: [-0.014, 0.040, 0.235], forward: 0.15, lift: 0.22 },
+}
+
+export function supportGripProfile(itemId: string): SupportGripProfile | undefined {
+  return SUPPORT_GRIPS[itemId]
+}
 
 function armFor(hand: Object3D) {
   const forearm = hand.parent
@@ -42,7 +56,10 @@ function moveWrist(arm: ReturnType<typeof armFor>, goal: Vector3): void {
   arm.hand.quaternion.copy(arm.forearm.getWorldQuaternion(new Quaternion()).invert().multiply(handRotation))
 }
 
-export function createCarbineSupportGrip(item: Object3D, rightHand: Object3D, leftHand: Object3D, palmOffset: Vector3) {
+export function createSupportGrip(
+  item: Object3D, rightHand: Object3D, leftHand: Object3D, palmOffset: Vector3, profile: SupportGripProfile,
+) {
+  const supportPoint = new Vector3(...profile.point)
   const right = armFor(rightHand)
   const left = armFor(leftHand)
   const bones = [right.upper, right.forearm, right.hand, left.upper, left.forearm, left.hand]
@@ -75,8 +92,8 @@ export function createCarbineSupportGrip(item: Object3D, rightHand: Object3D, le
       const up = forward.clone().cross(across).normalize()
       // Clear the arm before the support hand moves across the body.
       const lift = weight * MathUtils.smoothstep(time, 0.18, 0.265)
-      const clearance = forward.multiplyScalar(0.18 * lift).addScaledVector(up, 0.07 * lift)
-      const wristGoal = item.localToWorld(CARBINE_HANDGUARD.clone()).sub(leftPalmDelta).add(clearance)
+      const clearance = forward.multiplyScalar(profile.forward * lift).addScaledVector(up, profile.lift * lift)
+      const wristGoal = item.localToWorld(supportPoint.clone()).sub(leftPalmDelta).add(clearance)
       const towardShoulder = leftShoulder.clone().sub(wristGoal)
       const lateral = towardShoulder.dot(across)
       const otherAxesSq = towardShoulder.lengthSq() - lateral ** 2
@@ -84,7 +101,7 @@ export function createCarbineSupportGrip(item: Object3D, rightHand: Object3D, le
       const shift = Math.max(0, lateral - Math.sqrt(Math.max(0, reach ** 2 - otherAxesSq)))
 
       moveWrist(right, rightWrist.add(clearance).addScaledVector(across, shift * blend))
-      const target = item.localToWorld(CARBINE_HANDGUARD.clone()).sub(leftPalmDelta)
+      const target = item.localToWorld(supportPoint.clone()).sub(leftPalmDelta)
       moveWrist(left, leftWrist.lerp(target, blend))
     },
   }

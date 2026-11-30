@@ -8,13 +8,12 @@ ragdoll capsules measured directly from its sculpted voxel segments.
 from __future__ import annotations
 
 import copy
-from math import radians
 from pathlib import Path
 
 import numpy as np
-from mathutils import Matrix, Quaternion, Vector
+from mathutils import Quaternion, Vector
 
-from creature_kit import CreatureSculptor, Sculpt, clip_floor_heights
+from creature_kit import CreatureSculptor, Sculpt, _node_matrix, clip_floor_heights
 import voxchar as vk
 from voxchar import vox
 
@@ -680,6 +679,9 @@ def _build_pug():
     s = CreatureSculptor(
         RIG_DIR / 'run_chonky_pug_unpacked.glb', 'body_chonky_pug', 0.020, ANIMAL_PALETTES['pug'], rig_scale=0.53
     )
+    for side, direction in (('L', 1), ('R', -1)):
+        s.offset_rest_chain(f'upperarm.{side}', (direction * 2 * s.voxel, 0, 2 * s.voxel))
+        s.offset_rest_chain(f'thigh.{side}', (direction * s.voxel, 0, -2 * s.voxel))
     fawn, pale, wrinkle, mask, shade = (
         vox('primary'),
         vox('skin'),
@@ -713,16 +715,17 @@ def _build_pug():
     skull.both(4, (18, 19), (11, 12), vox('detail')).both(1, 22, 13, wrinkle)
     s.seg('head', skull, pad=2, role='head', bake_ao=True)
     s.seg('jaw', Sculpt().box((-2, 2), 16, (11, 14), mask).box(1, 16, 15, tongue), bake_ao=False)
-    for bone, right, z, role in [
-        ('upperarm.L', 'upperarm.R', 5, 'front'),
-        ('thigh.L', 'thigh.R', -9, 'back'),
+    for bone, right, z, outside, role in [
+        ('upperarm.L', 'upperarm.R', 7, 2, 'front'),
+        ('thigh.L', 'thigh.R', -11, 1, 'back'),
     ]:
-        ham = Sculpt().box((3, 5), (5, 15), (z - 1, z + 1), fawn)
-        ham.box((4, 6), (10, 15), (z - 2, z + 2), fawn).box((4, 5), (6, 9), (z - 1, z + 1), shade)
+        ham = Sculpt().box((3 + outside, 5 + outside), (5, 16), (z - 1, z + 1), fawn)
+        ham.box((4 + outside, 6 + outside), (10, 15), (z - 2, z + 2), fawn)
+        ham.box((4 + outside, 5 + outside), (6, 9), (z - 1, z + 1), shade)
         s.seg(bone, ham, mirror_bone=right, pad=1, role=role + '_upper', bake_ao=False)
     s.seg(
         'forearm.L',
-        Sculpt().box((4, 5), (1, 7), (4, 5), fawn),
+        Sculpt().box((6, 7), (1, 7), (6, 7), fawn),
         mirror_bone='forearm.R',
         pad=2,
         role='front_lower',
@@ -730,14 +733,14 @@ def _build_pug():
     )
     s.seg(
         'hand.L',
-        Sculpt().box((4, 5), 0, (4, 7), pad_c).box((4, 5), 1, (6, 7), pale),
+        Sculpt().box((6, 7), 0, (6, 9), pad_c).box((6, 7), 1, (8, 9), pale),
         mirror_bone='hand.R',
         role='front_paw',
         bake_ao=False,
     )
     s.seg(
         'shin.L',
-        Sculpt().box((4, 5), (1, 7), (-9, -8), fawn),
+        Sculpt().box((5, 6), (1, 7), (-11, -10), fawn),
         mirror_bone='shin.R',
         pad=2,
         role='back_lower',
@@ -745,7 +748,7 @@ def _build_pug():
     )
     s.seg(
         'foot.L',
-        Sculpt().box((4, 5), 0, (-9, -6), pad_c).box((4, 5), 1, (-7, -6), pale),
+        Sculpt().box((5, 6), 0, (-11, -8), pad_c).box((5, 6), 1, (-9, -8), pale),
         mirror_bone='foot.R',
         role='back_paw',
         bake_ao=False,
@@ -767,6 +770,9 @@ def _build_gsd():
         forward='+X',
         rig_scale=1.00,
     )
+    for side, direction in (('L', 1), ('R', -1)):
+        s.offset_rest_chain(f'upperarm.{side}', (direction * s.voxel, 0, s.voxel))
+        s.offset_rest_chain(f'thigh.{side}', (direction * s.voxel, 0, -s.voxel))
     tan, light, black, brow = vox('primary'), vox('skin'), vox('hair'), vox('detail')
     leather = vox('leather')
     badge = vox('trim', mottle=False)
@@ -816,7 +822,7 @@ def _build_gsd():
     s.seg('jaw', Sculpt().box((-1, 1), (20, 21), (11, 14), brow).box(0, 21, 15, leather), bake_ao=False)
     s.seg(
         'upperarm.L',
-        Sculpt().box((1, 3), (11, 16), (2, 5), tan).box((2, 3), (9, 11), (2, 4), light),
+        Sculpt().box((2, 4), (11, 17), (3, 6), tan).box((3, 4), (9, 11), (3, 5), light),
         mirror_bone='upperarm.R',
         pad=2,
         role='front_upper',
@@ -824,14 +830,14 @@ def _build_gsd():
     )
     s.seg(
         'forearm.L',
-        Sculpt().box((2, 3), (2, 10), (3, 4), light),
+        Sculpt().box((3, 4), (2, 10), (4, 5), light),
         mirror_bone='forearm.R',
         role='front_lower',
         bake_ao=False,
     )
     s.seg(
         'wrist.L',
-        Sculpt().box((2, 3), (1, 2), (3, 4), light),
+        Sculpt().box((3, 4), (1, 2), (4, 5), light),
         mirror_bone='wrist.R',
         pad=1,
         role='front_lower',
@@ -839,14 +845,15 @@ def _build_gsd():
     )
     s.seg(
         'paw.L',
-        Sculpt().box((2, 3), 0, (3, 6), leather).box((2, 3), 1, (5, 6), light),
+        Sculpt().box((3, 4), 0, (4, 7), leather).box((3, 4), 1, (6, 7), light),
         mirror_bone='paw.R',
         role='front_paw',
         bake_ao=False,
     )
     s.seg(
         'thigh.L',
-        Sculpt().box((2, 4), (10, 16), (-10, -6), tan).box((2, 3), (7, 9), (-8, -6), tan),
+        Sculpt().box((3, 5), (10, 17), (-11, -7), tan).box((3, 4), (7, 9), (-9, -7), tan)
+        .box((3, 4), 18, (-10, -8), tan),
         mirror_bone='thigh.R',
         pad=2,
         role='back_upper',
@@ -854,14 +861,14 @@ def _build_gsd():
     )
     s.seg(
         'shin.L',
-        Sculpt().box((2, 3), (3, 8), (-8, -7), light),
+        Sculpt().box((3, 4), (3, 8), (-9, -8), light),
         mirror_bone='shin.R',
         role='back_lower',
         bake_ao=False,
     )
     s.seg(
         'hock.L',
-        Sculpt().box((2, 3), (1, 3), (-8, -7), light),
+        Sculpt().box((3, 4), (1, 3), (-9, -8), light),
         mirror_bone='hock.R',
         pad=1,
         role='back_lower',
@@ -869,7 +876,7 @@ def _build_gsd():
     )
     s.seg(
         'hind_paw.L',
-        Sculpt().box((2, 3), 0, (-8, -5), leather).box((2, 3), 1, (-6, -5), light),
+        Sculpt().box((3, 4), 0, (-9, -6), leather).box((3, 4), 1, (-7, -6), light),
         mirror_bone='hind_paw.R',
         role='back_paw',
         bake_ao=False,
@@ -1064,46 +1071,113 @@ def close_horse_loops(builder, _rig, _mesh):
         vk.edit_clip_channels(builder, clip, close)
 
 
-def widen_shepherd_trot(builder, rig, mesh):
-    """Keep the hind paws outside the forepaws during the passing step."""
-    turns = {}
-    for side, angle in (('L', 17), ('R', -17)):
-        name = f'thigh.{side}'
-        parent = rig.parent[rig.index[name]]
-        rest = Matrix(rig.world[parent][:3, :3].tolist()).to_quaternion()
-        turns[name] = Quaternion(rest.inverted() @ Vector((1, 0, 0)), radians(angle))
-    limbs = ('upperarm', 'forearm', 'thigh', 'shin')
-    bind = {node['name']: rotation(node['rotation']) for node in builder.doc['nodes']
-            if node.get('name', '').split('.')[0] in limbs}
-
-    def widen(name, path, times, values):
-        if path == 'rotation' and name in bind:
-            turn = turns.get(name, Quaternion())
-            return times, [xyzw(turn @ bind[name].slerp(rotation(value), 0.70)) for value in values]
-        return None
-
-    clip = next(clip for clip in builder.doc['animations'] if clip['name'] == 'trot')
-    root_channel = next(channel for channel in clip['channels']
-                        if channel['target']['path'] == 'translation'
-                        and builder.doc['nodes'][channel['target']['node']]['name'] == 'root')
-    sampler = clip['samplers'][root_channel['sampler']]
+def gait_translation(builder, clip_name, root_name):
+    clip = next(clip for clip in builder.doc['animations'] if clip['name'] == clip_name)
+    nodes = builder.doc['nodes']
+    channel = next(channel for channel in clip['channels']
+                   if channel['target']['path'] == 'translation'
+                   and nodes[channel['target']['node']]['name'] == root_name)
+    sampler = clip['samplers'][channel['sampler']]
     keys = vk.accessor_array(builder.doc, builder.bin, sampler['input'])
-    times = np.unique(np.r_[np.linspace(0, keys[-1], 241, dtype=np.float32), keys])
-    original_floor = clip_floor_heights(builder, clip, mesh, times)
-    vk.edit_clip_channels(builder, 'trot', widen)
-    widened_floor = clip_floor_heights(builder, clip, mesh, times)
+    return clip, np.linspace(0, keys[-1], 121, dtype=np.float32)
+
+
+def retime_stride(builder, clip_name, times, rear_phase, swing, front, hind):
+    """Reduce extreme reach and separate the passing steps in time."""
+    phases = np.linspace(0, 1, len(times))
+    bind = {node['name']: rotation(node.get('rotation', (0, 0, 0, 1)))
+            for node in builder.doc['nodes'] if 'name' in node}
+
+    def retime(name, path, keys, values):
+        rear = name.startswith(hind)
+        if path != 'rotation' or len(keys) < 2 or not (rear or name.startswith(front)):
+            return None
+        if not rear and swing == 1:
+            return None
+        track = [rotation(q) for q in values]
+        samples = ((phases + (rear_phase if rear else 0)) % 1) * times[-1]
+        hi = np.clip(np.searchsorted(keys, samples, side='right'), 1, len(keys) - 1)
+        lo = hi - 1
+        weights = np.clip((samples - keys[lo]) / (keys[hi] - keys[lo]), 0, 1)
+        return times, [xyzw(bind[name].slerp(track[a].slerp(track[b], float(weight)), swing))
+                       for a, b, weight in zip(lo, hi, weights)]
+
+    vk.edit_clip_channels(builder, clip_name, retime)
+
+
+def ground_gait(builder, mesh, clip, times, root_name, local_up=(0, 1, 0), contact=None):
+    floor = clip_floor_heights(builder, clip, mesh, times)[:-1]
+    # Ease the height adjustment around each point of contact.
+    lift = np.maximum(-0.003 - floor, 0) if contact is None else contact(floor)
+    radius = max(1, round(0.018 * (len(times) - 1) / times[-1]))
+    window = np.r_[np.arange(1, radius + 2), np.arange(radius, 0, -1)]
+    smoothed = sum(weight * np.roll(lift, offset)
+                   for offset, weight in zip(range(-radius, radius + 1), window)) / window.sum()
+    corrected = np.r_[smoothed, smoothed[0]]
 
     def ground(name, path, keys, values):
-        if name != 'root' or path != 'translation':
+        if name != root_name or path != 'translation':
             return None
         root = np.column_stack([np.interp(times, keys, axis) for axis in values.T])
-        root[:, 1] += original_floor - widened_floor
-        return times, root
+        return times, root + corrected[:, None] * local_up
 
-    vk.edit_clip_channels(builder, 'trot', ground)
+    vk.edit_clip_channels(builder, clip['name'], ground)
 
 
-CLIP_ADJUSTMENTS = {'horse': close_horse_loops, 'gsd': widen_shepherd_trot}
+def local_vertical(rig, bone):
+    """Express one metre of world lift in the translation track's coordinate frame."""
+    node = rig.joint_nodes[rig.index[bone]]
+    parents = {child: parent for parent, entry in enumerate(rig.doc['nodes']) for child in entry.get('children', ())}
+    basis = np.eye(3)
+    while node in parents:
+        node = parents[node]
+        basis = _node_matrix(rig.doc['nodes'][node])[:3, :3] @ basis
+    return np.linalg.solve(basis, (0, 1, 0))
+
+
+def domestic_gait(builder, mesh, name, phase, swing, local_up=(0, 1, 0)):
+    clip, times = gait_translation(builder, name, 'root')
+    retime_stride(builder, name, times, phase, swing,
+                  ('upperarm.', 'forearm.', 'wrist.', 'hand.'),
+                  ('thigh.', 'shin.', 'hock.', 'foot.'))
+    ground_gait(builder, mesh, clip, times, 'root', local_up)
+
+
+def adjust_shepherd_gaits(builder, _rig, mesh):
+    for name, phase, swing in (('walk', -0.17, 1.0), ('trot', 0.15, 0.58), ('run', 0.46, 0.75)):
+        domestic_gait(builder, mesh, name, phase, swing)
+
+
+def adjust_pug_gaits(builder, rig, mesh):
+    domestic_gait(builder, mesh, 'gallop', -0.15, 0.9, local_vertical(rig, 'root'))
+
+
+def adjust_cat_run(builder, rig, mesh):
+    domestic_gait(builder, mesh, 'run', 0, 0.8, local_vertical(rig, 'root'))
+
+
+def adjust_wolf_gallop(builder, rig, mesh):
+    name = 'AnimalArmature|Gallop'
+    clip, times = gait_translation(builder, name, 'Body')
+    retime_stride(builder, name, times, 0, 0.8,
+                  ('FrontShoulder.', 'FrontUpperLeg.', 'FrontLowerLeg.'),
+                  ('BackShoulder.', 'BackLeg.', 'BackUpperLeg.', 'BackLowerLeg.'))
+    ground_gait(builder, mesh, clip, times, 'Body', local_vertical(rig, 'Body'))
+
+
+def adjust_horse_gaits(builder, rig, mesh):
+    close_horse_loops(builder, rig, mesh)
+    clip, times = gait_translation(builder, 'Trot', 'hips')
+    ground_gait(builder, mesh, clip, times, 'hips', local_vertical(rig, 'hips'))
+
+
+CLIP_ADJUSTMENTS = {
+    'horse': adjust_horse_gaits,
+    'wolf': adjust_wolf_gallop,
+    'pug': adjust_pug_gaits,
+    'gsd': adjust_shepherd_gaits,
+    'cat': adjust_cat_run,
+}
 
 
 ANIMAL_SPECS = (

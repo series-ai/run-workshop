@@ -77,6 +77,34 @@ describe.skipIf(!HAS_BUILT_MANIFEST)('geometry-accurate animation audit engine',
     }
   })
 
+  it('sets the Shepherd paws under the sides of the chest and hips in the bind pose', async () => {
+    const packs = loadBuiltPacks()
+    const preset = findPreset(packs, 'creature_k9_gsd')
+    const { root } = await loadPresetForAudit(preset, packs, STAGE_DIR, cache)
+    for (const [leftName, rightName] of [['pawL', 'pawR'], ['hind_pawL', 'hind_pawR']] as const) {
+      const left = root.getObjectByName(leftName)!.getWorldPosition(new Vector3())
+      const right = root.getObjectByName(rightName)!.getWorldPosition(new Vector3())
+      expect(Math.abs(left.z - right.z)).toBeGreaterThan(0.20)
+    }
+  })
+
+  it.each(['walk', 'trot', 'run'])('keeps a narrow hind-paw stance in the Shepherd %s', async (name) => {
+    const packs = loadBuiltPacks()
+    const preset = findPreset(packs, 'creature_k9_gsd')
+    const loaded = await loadPresetForAudit(preset, packs, STAGE_DIR, cache)
+    const clip = loaded.clips.find((entry) => entry.name === name)!
+    const root = clone(loaded.root)
+    const left = root.getObjectByName('hind_pawL')!
+    const right = root.getObjectByName('hind_pawR')!
+    const mixer = new AnimationMixer(root)
+    mixer.clipAction(clip).play()
+    for (let i = 0; i < 60; i++) {
+      mixer.setTime(i * clip.duration / 60)
+      const width = Math.abs(left.getWorldPosition(new Vector3()).z - right.getWorldPosition(new Vector3()).z)
+      expect(width).toBeLessThan(0.24)
+    }
+  })
+
   it.each(['creature_k9_gsd', 'apoc_infected_hound'])('keeps %s grounded and its legs clear in trot', async (id) => {
     const packs = loadBuiltPacks()
     const preset = findPreset(packs, id)
@@ -96,6 +124,96 @@ describe.skipIf(!HAS_BUILT_MANIFEST)('geometry-accurate animation audit engine',
     expect(report!.minVertexY).toBeGreaterThan(-0.025)
     expect(report!.airborneSamples / report!.samples).toBeLessThan(0.46)
     expect(crossing).toEqual([])
+  })
+
+  it.each(['creature_k9_gsd', 'apoc_infected_hound'])('keeps %s grounded with clear legs in walk and run', async (id) => {
+    const packs = loadBuiltPacks()
+    const preset = findPreset(packs, id)
+    const loaded = await loadPresetForAudit(preset, packs, STAGE_DIR, cache)
+    const reports = auditRigClips(loaded.root, loaded.meshes,
+      loaded.clips.filter((clip) => clip.name === 'walk' || clip.name === 'run'), {
+        rigId: loaded.rigId, ragdoll: loaded.ragdoll, proportions: preset.proportions, sampleHz: 240,
+      })
+    expect(reports).toHaveLength(2)
+    const front = /^(upperarm|forearm|wrist|paw)[.]/
+    const rear = /^(thigh|shin|hock|hind_paw)[.]/
+    for (const report of reports) {
+      expect(report.minVertexY, report.clip).toBeGreaterThan(-0.025)
+      expect(report.findings.filter((finding) => finding.kind === 'self_collision' &&
+        finding.pair.some((bone) => front.test(bone)) &&
+        finding.pair.some((bone) => rear.test(bone))), report.clip).toEqual([])
+    }
+  })
+
+  it.each(['core_rookie', 'core_veteran'])('keeps the thighs clear of the torso when %s crouches', async (id) => {
+    const packs = loadBuiltPacks()
+    const preset = findPreset(packs, id)
+    const loaded = await loadPresetForAudit(preset, packs, STAGE_DIR, cache)
+    const clip = loaded.clips.find((entry) => entry.name === 'Crouch_Idle_Loop')!
+    const [report] = auditRigClips(loaded.root, loaded.meshes, [clip], {
+      rigId: loaded.rigId, ragdoll: loaded.ragdoll, proportions: preset.proportions, sampleHz: 240,
+    })
+    expect(report!.findings.filter((finding) => finding.kind === 'self_collision' &&
+      finding.pair.includes('spine_03') && finding.pair.some((bone) => bone.startsWith('thigh_')))).toEqual([])
+    expect(report!.minVertexY).toBeGreaterThan(-0.025)
+    for (const time of [0.221, 0.345, 0.591, 0.778]) {
+      for (const thigh of ['thigh_l', 'thigh_r']) {
+        expect(jointSurfacesIntersect(loaded.root, loaded.meshes, clip, time,
+          ['spine_02', thigh], preset.proportions, 'ual1'), `${thigh} at ${time}s`).toBe(false)
+      }
+    }
+  })
+
+  it('places the Pug paws toward the sides of the chest and hips', async () => {
+    const packs = loadBuiltPacks()
+    const preset = findPreset(packs, 'creature_chonky_pug')
+    const { root } = await loadPresetForAudit(preset, packs, STAGE_DIR, cache)
+    for (const [leftName, rightName, width] of [['handL', 'handR', 0.22], ['footL', 'footR', 0.20]] as const) {
+      const left = root.getObjectByName(leftName)!.getWorldPosition(new Vector3())
+      const right = root.getObjectByName(rightName)!.getWorldPosition(new Vector3())
+      expect(Math.abs(left.x - right.x)).toBeGreaterThan(width)
+    }
+  })
+
+  it.each([
+    { id: 'creature_chonky_pug', names: ['walk', 'trot', 'run', 'gallop'], front: /^(upperarm|forearm|hand)[.]/, hind: /^(thigh|shin|foot)[.]/ },
+    { id: 'creature_ginger_cat', names: ['run'], front: /^(upperarm|forearm|wrist|paw)[.]/, hind: /^(thigh|shin|hock|hind_paw)[.]/ },
+    { id: 'creature_timber_wolf', names: ['AnimalArmature|Gallop'], front: /^Front/, hind: /^Back(Leg|UpperLeg|LowerLeg|Shoulder)/ },
+  ].flatMap(({ names, ...check }) => names.map((name) => ({ ...check, name }))))(
+    'keeps $id clear in $name', async ({ id, name, front, hind }) => {
+      const packs = loadBuiltPacks()
+      const preset = findPreset(packs, id)
+      const loaded = await loadPresetForAudit(preset, packs, STAGE_DIR, cache)
+      const clip = loaded.clips.find((entry) => entry.name === name)!
+      const [report] = auditRigClips(loaded.root, loaded.meshes, [clip], {
+        rigId: loaded.rigId, ragdoll: loaded.ragdoll, proportions: preset.proportions, sampleHz: 240,
+      })
+      expect(report!.findings.filter((finding) => finding.kind === 'self_collision' &&
+        finding.pair.some((bone) => front.test(bone)) &&
+        finding.pair.some((bone) => hind.test(bone)))).toEqual([])
+      expect(report!.minVertexY).toBeGreaterThan(-0.025)
+    },
+  )
+
+  it.each([
+    ['creature_chestnut_horse', ['Trot'], -0.018, 0],
+    ['creature_guard_hound', ['Walk', 'Run'], -0.018, 0.008],
+  ] as const)('keeps %s in contact with the floor', async (id, names, minimum, maximum) => {
+    const packs = loadBuiltPacks()
+    const preset = findPreset(packs, id)
+    const loaded = await loadPresetForAudit(preset, packs, STAGE_DIR, cache)
+    const reports = auditRigClips(loaded.root, loaded.meshes,
+      loaded.clips.filter((clip) => names.some((name) => name === clip.name)), {
+        rigId: loaded.rigId, ragdoll: loaded.ragdoll, proportions: preset.proportions, sampleHz: 240,
+      })
+    expect(reports).toHaveLength(names.length)
+    for (const report of reports) {
+      expect(report.minVertexY, report.clip).toBeGreaterThan(minimum)
+      expect(report.minVertexY, report.clip).toBeLessThan(maximum)
+      if (id === 'creature_guard_hound') {
+        expect(report.airborneSamples / report.samples, report.clip).toBeLessThan(report.clip === 'Walk' ? 0.1 : 0.8)
+      }
+    }
   })
 
   it.each(['Walk', 'Run'])('keeps the horse %s continuous across its loop seam', async (name) => {
