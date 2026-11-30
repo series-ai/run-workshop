@@ -402,6 +402,8 @@ export interface ClipAuditReport {
   clip: string
   durationSec: number
   samples: number
+  /** Frames where every skinned vertex is more than 1 cm above the floor. */
+  airborneSamples: number
   minVertexY: number
   minCapsuleY: number
   worstSelfCollision: SelfCollisionFinding | null
@@ -660,6 +662,51 @@ export function restPoseVertices(
     }
     return { name: mesh.name, positions }
   })
+}
+
+/** Check the actual triangle surfaces of two rigid joints at one clip time. */
+export function jointSurfacesIntersect(
+  root: Object3D,
+  meshes: SkinnedMesh[],
+  clip: AnimationClip,
+  time: number,
+  joints: readonly [string, string],
+  proportions: AvatarProportions,
+  rigId: RigId,
+): boolean {
+  const { clonedRoot, clonedMeshes } = cloneRigWithMeshes(root, meshes)
+  const bones = clonedMeshes[0]!.skeleton.bones
+  const animated = optimizeClipForAudit(clip, new Map(bones.map((bone) => [bone.name, bone])))
+  const bind = applyProportionsToMeshes(clonedRoot, clonedMeshes, proportions, rigId)
+  const mixer = new AnimationMixer(clonedRoot)
+  const action = mixer.clipAction(animated).play()
+  action.time = time
+  mixer.update(0)
+  const pelvis = bones.find((bone) => bone.name === 'pelvis' || bone.name === 'body') ?? null
+  scalePelvisDisplacement(pelvis, bind.restPelvis, proportions, rigId, new Vector3(1, 1, 1))
+  clonedRoot.updateMatrixWorld(true)
+  const triangles = (name: string): [Vec3, Vec3, Vec3][] => {
+    const surfaces: [Vec3, Vec3, Vec3][] = []
+    for (const mesh of clonedMeshes) {
+      mesh.skeleton.update()
+      const owner = mesh.skeleton.bones.findIndex((bone) => bone.name === name)
+      const skin = mesh.geometry.getAttribute('skinIndex')
+      const index = mesh.geometry.index
+      const point = new Vector3()
+      for (let i = 0; i < (index?.count ?? skin.count); i += 3) {
+        const a = index?.getX(i) ?? i
+        const b = index?.getX(i + 1) ?? i + 1
+        const c = index?.getX(i + 2) ?? i + 2
+        if (skin.getX(a) !== owner || skin.getX(b) !== owner || skin.getX(c) !== owner) continue
+        const posed = (vertex: number): Vec3 => mesh.getVertexPosition(vertex, point).applyMatrix4(mesh.matrixWorld).toArray()
+        surfaces.push([posed(a), posed(b), posed(c)])
+      }
+    }
+    return surfaces
+  }
+  const left = triangles(joints[0])
+  const right = triangles(joints[1])
+  return left.some((a) => right.some((b) => triTriIntersect(...a, ...b)))
 }
 
 export function auditRigClips(
@@ -926,6 +973,7 @@ export function auditRigClips(
     const isCyclic = clip.name.endsWith('_Loop') || (rigId !== 'ual1' && ['Idle', 'Walk', 'Run'].includes(clip.name))
 
     let clipMinY = Infinity
+    let airborneSamples = 0
     let clipMinCapY = Infinity
     let floorWorstTime = 0
     const bestPerPair = new Map<string, SelfCollisionFinding>()
@@ -966,6 +1014,7 @@ export function auditRigClips(
         clipMinY = frameMinY
         floorWorstTime = t
       }
+      if (frameMinY > 0.01) airborneSamples++
       if (frameMinCapY < clipMinCapY) {
         clipMinCapY = frameMinCapY
       }
@@ -1082,6 +1131,7 @@ export function auditRigClips(
       clip: clip.name,
       durationSec: Math.round(clip.duration * 1000) / 1000,
       samples: steps + 1,
+      airborneSamples,
       minVertexY: Math.round(clipMinY * 10000) / 10000,
       minCapsuleY: Math.round(clipMinCapY * 10000) / 10000,
       worstSelfCollision: worstSelf,

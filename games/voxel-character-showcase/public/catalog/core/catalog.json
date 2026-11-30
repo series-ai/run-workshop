@@ -1411,7 +1411,7 @@
       "nodeName": "legs_core_shorts",
       "slot": "legs",
       "label": "Core Shorts",
-      "triangles": 308,
+      "triangles": 356,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,

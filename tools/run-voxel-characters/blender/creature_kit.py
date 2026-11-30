@@ -29,6 +29,7 @@ import re
 from pathlib import Path
 
 import numpy as np
+from mathutils import Quaternion
 
 import voxchar as vk
 
@@ -519,6 +520,52 @@ def _accessor_float_array(rig, index):
     return array
 
 
+def clip_floor_heights(builder, clip, mesh, times):
+    """Read the lowest skinned point at each time in a rigid voxel clip."""
+    nodes = builder.doc['nodes']
+    local = [_node_matrix(node) for node in nodes]
+    parents = {child: parent for parent, node in enumerate(nodes) for child in node.get('children', ())}
+    skin = builder.doc['skins'][0]
+    bind = vk.accessor_array(builder.doc, builder.bin, skin['inverseBindMatrices']).reshape(-1, 4, 4)
+    positions = np.column_stack((mesh['positions'], np.ones(len(mesh['positions']))))
+    points = {node: positions[mesh['joints'] == i] @ bind[i]
+              for i, node in enumerate(skin['joints']) if np.any(mesh['joints'] == i)}
+    tracks = []
+    for channel in clip['channels']:
+        node = channel['target']['node']
+        path = channel['target']['path']
+        if path not in ('translation', 'rotation'):
+            continue
+        sampler = clip['samplers'][channel['sampler']]
+        keys = vk.accessor_array(builder.doc, builder.bin, sampler['input'])
+        values = vk.accessor_array(builder.doc, builder.bin, sampler['output'])
+        tracks.append((node, path, keys, values))
+
+    heights = []
+    for time in times:
+        pose = [matrix.copy() for matrix in local]
+        for node, path, keys, values in tracks:
+            hi = min(len(keys) - 1, int(np.searchsorted(keys, time, side='right')))
+            lo = max(0, hi - 1)
+            alpha = float(np.clip((time - keys[lo]) / (keys[hi] - keys[lo]), 0, 1)) if hi != lo else 0
+            if path == 'translation':
+                pose[node][:3, 3] = (1 - alpha) * values[lo] + alpha * values[hi]
+            else:
+                a, b = (Quaternion((row[3], row[0], row[1], row[2])).normalized()
+                        for row in (values[lo], values[hi]))
+                pose[node][:3, :3] = np.asarray(a.slerp(b, alpha).to_matrix()) * np.linalg.norm(local[node][:3, :3], axis=0)
+
+        world = {}
+
+        def matrix(node):
+            if node not in world:
+                world[node] = matrix(parents[node]) @ pose[node] if node in parents else pose[node]
+            return world[node]
+
+        heights.append(min(np.min(vertices @ matrix(node)[1]) for node, vertices in points.items()))
+    return np.asarray(heights)
+
+
 def animated_joints(rig, voxel, *, rig_scale=1.0):
     """Joints that a clip of the rig turns by `minAnimatedDegrees` or more, or moves by a quarter of a voxel."""
     nodes = rig.doc['nodes']
@@ -682,7 +729,7 @@ class CreatureSculptor:
             offset += len(positions)
         return {key: np.concatenate(value) for key, value in arrays.items()}
 
-    def export_glb(self, path):
+    def export_glb(self, path, *, adjust_clips=None):
         """Run the checks, then write the rig, its clips and the voxel mesh. Return the mesh statistics."""
         self.audit.check(self.palette, quadruped=self.quadruped)
         mesh = self._bind_geometry()
@@ -763,6 +810,8 @@ class CreatureSculptor:
             clips.append({'name': clip.get('name', f'Clip_{number}'), 'samplers': samplers, 'channels': channels})
         if clips:
             builder.doc['animations'] = clips
+        if adjust_clips is not None:
+            adjust_clips(builder, self.rig, mesh)
 
         count = len(mesh['positions'])
         joints = np.zeros((count, 4), dtype=np.uint8)

@@ -35,6 +35,7 @@ import {
   releaseMergedGeometry,
 } from './polyRig'
 import { applyProportionsToSkeleton, computeHeldSocketPosition, scaleAnimatedPelvis, unscaleAnimatedPelvis } from './proportionRig'
+import { createCarbineSupportGrip } from './supportGrip'
 
 export interface PolyAvatarStats {
   /** Triangles that the avatar draws (covered body regions are not drawn). */
@@ -90,6 +91,8 @@ export interface PolyAvatarProps extends Placement {
 const IDENTITY = new Matrix4()
 const EMPTY_GEOMETRY = new BufferGeometry()
 const CROSS_FADE_SECONDS = 0.2
+const SUPPORT_AIM_CLIP = 'Ranged_2H_Aiming'
+const SUPPORT_AIM_EXIT_SECONDS = 0.32
 const BLOB_Y = 0.012
 
 const fileKey = (ref: AssetRef) => `${ref.leafId}/${ref.path}`
@@ -312,6 +315,7 @@ function LoadedAvatar({
   }, [rig, skin_, plan.rigId, height, legRatio, buildQuant, shoulderWidth, torsoBulk, waistScale, headScale, neckScale, limbThickness, armLength, handScale, footScale, bodyLength])
 
   // Held items: rigid meshes on the hand sockets of the rig contract (rule M3).
+  const supportGrip = useRef<ReturnType<typeof createCarbineSupportGrip> | null>(null)
   useLayoutEffect(() => {
     let armFactor: number
     if (selection.body === 'body_scrap_bot') {
@@ -337,14 +341,25 @@ function LoadedAvatar({
       mesh.castShadow = castShadow
       bone.add(mesh)
       added.push(mesh)
+      if (entry.id === 'held_apoc_assault_rifle' && hand === 'hand_r' && rig.handL && plan.held.length === 1) {
+        const leftOffset = computeHeldSocketPosition(
+          UAL1_RIG.heldSockets.hand_l.palmOffset, armFactor, limbThickness, new Vector3(), handScale,
+        )
+        supportGrip.current = createCarbineSupportGrip(mesh, bone, rig.handL, leftOffset)
+      }
     }
-    return () => added.forEach((mesh) => mesh.removeFromParent())
+    return () => {
+      supportGrip.current?.restore()
+      supportGrip.current = null
+      added.forEach((mesh) => mesh.removeFromParent())
+    }
   }, [rig, material, castShadow, plan.heldKey, selection.body, buildQuant, limbThickness, handScale]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Animation: shared clips, one mixer for each avatar.
   const mixer = useMemo(() => new AnimationMixer(rig.root), [rig])
   const invalidate = useThree((state) => state.invalidate)
   const action = useRef<AnimationAction | null>(null)
+  const outgoingAim = useRef<{ action: AnimationAction; time: number } | null>(null)
   const lastSetup = useRef<{ clipName: string; replayKey: number; loopMode: 'auto' | 'repeat' | 'once' } | null>(null)
   const onProgressRef = useRef(onProgress)
   onProgressRef.current = onProgress
@@ -378,6 +393,10 @@ function LoadedAvatar({
       return
     }
 
+    if (previous && previous !== next && previous.getClip().name === SUPPORT_AIM_CLIP) {
+      outgoingAim.current = { action: previous, time: previous.time }
+    }
+    if (clip.name === SUPPORT_AIM_CLIP) outgoingAim.current = null
     next.reset()
     if (shouldLoop) {
       next.setLoop(LoopRepeat, Infinity)
@@ -389,7 +408,12 @@ function LoadedAvatar({
       if (clip.duration > 0) next.time = Math.min(clip.duration, timeOffset % clip.duration)
     }
     next.play()
-    if (previous && previous !== next) next.crossFadeFrom(previous, CROSS_FADE_SECONDS, false)
+    if (previous && previous !== next) {
+      const fadeSeconds = supportGrip.current && outgoingAim.current?.action === previous
+        ? SUPPORT_AIM_EXIT_SECONDS
+        : CROSS_FADE_SECONDS
+      next.crossFadeFrom(previous, fadeSeconds, false)
+    }
     action.current = next
     lastSetup.current = { clipName: clip.name, replayKey, loopMode }
     lastProgressEmit.current.time = -1
@@ -401,6 +425,7 @@ function LoadedAvatar({
       mixer.stopAllAction()
       mixer.uncacheRoot(rig.root)
       action.current = null
+      outgoingAim.current = null
       lastSetup.current = null
     },
     [mixer, rig],
@@ -420,6 +445,7 @@ function LoadedAvatar({
     }
 
     if (holdPhase !== null) {
+      supportGrip.current?.restore()
       // A paused action keeps its time. The mixer still advances, so a cross-fade to this clip completes.
       if (current) {
         current.paused = true
@@ -430,6 +456,7 @@ function LoadedAvatar({
       scaleAnimatedPelvis(rig.pelvis, rig.restPelvis, proportionsRef.current, plan.rigId, pelvisScaleRef.current)
       pending.current = 0
     } else if (paused) {
+      supportGrip.current?.restore()
       if (current) {
         current.paused = true
       }
@@ -445,6 +472,7 @@ function LoadedAvatar({
       pending.current += delta
       const hz = lod ? lod.mixerHz : 0
       if (hz > 0 && pending.current < 1 / hz && !seekApplied) return
+      supportGrip.current?.restore()
       unscaleAnimatedPelvis(rig.pelvis, rig.restPelvis, pelvisScaleRef.current)
       if (perfSink) {
         const start = performance.now()
@@ -456,6 +484,15 @@ function LoadedAvatar({
         scaleAnimatedPelvis(rig.pelvis, rig.restPelvis, proportionsRef.current, plan.rigId, pelvisScaleRef.current)
       }
       pending.current = 0
+    }
+
+    if (current?.getClip().name === SUPPORT_AIM_CLIP) {
+      supportGrip.current?.apply(current.time, current.getEffectiveWeight())
+    } else if (outgoingAim.current) {
+      const aim = outgoingAim.current
+      const weight = aim.action.getEffectiveWeight()
+      if (weight > 0) supportGrip.current?.apply(aim.time, weight)
+      else outgoingAim.current = null
     }
 
     if (current && onProgressRef.current) {

@@ -8,11 +8,13 @@ ragdoll capsules measured directly from its sculpted voxel segments.
 from __future__ import annotations
 
 import copy
+from math import radians
 from pathlib import Path
 
 import numpy as np
+from mathutils import Matrix, Quaternion, Vector
 
-from creature_kit import CreatureSculptor, Sculpt
+from creature_kit import CreatureSculptor, Sculpt, clip_floor_heights
 import voxchar as vk
 from voxchar import vox
 
@@ -1005,6 +1007,105 @@ def _build_cat():
     return s
 
 
+def rotation(xyzw):
+    x, y, z, w = xyzw
+    return Quaternion((w, x, y, z)).normalized()
+
+
+def xyzw(quaternion):
+    return (quaternion.x, quaternion.y, quaternion.z, quaternion.w)
+
+
+def close_horse_loops(builder, _rig, _mesh):
+    """Match each loop's start pose and speed at its last key."""
+    def rotation_offset(source, target):
+        delta = source.inverted() @ target
+        if delta.w < 0:
+            delta.negate()
+        return np.asarray(delta.to_exponential_map())
+
+    def close(_name, path, times, values):
+        period = times[-1] - times[0]
+        loop_times = (times - times[0]) * (times[-1] / period) if period > 0 else times - times[0]
+        if len(times) < 3:
+            return loop_times, values
+        phase = (times - times[0]) / period
+        window = min(0.65, float(phase[-2]) * 0.9)
+        s = np.clip((phase - window) / (1 - window), 0, 1)
+        ease = s * s * (3 - 2 * s)
+        tangent = s * s * (s - 1)
+        start_window = max(0.35, float(phase[1]) * 1.1)
+        start_s = np.clip(phase / start_window, 0, 1)
+        rise = start_s * (1 - start_s) ** 2
+        ratio = float((times[-1] - times[-2]) / (times[1] - times[0]))
+        if path == 'rotation':
+            keys = [rotation(value) for value in values]
+            start = keys[0]
+            step = (rotation_offset(start, keys[1]) - rotation_offset(keys[-1], keys[-2]) / ratio) / 2
+            next_error = rotation_offset(keys[1], start @ Quaternion(Vector(step)))
+            prev = start @ Quaternion(Vector(-ratio * step))
+            end_error = rotation_offset(keys[-1], start)
+            prev_error = rotation_offset(keys[-2], prev)
+        else:
+            step = (values[1] - values[0] + (values[-1] - values[-2]) / ratio) / 2
+            next_error = values[0] + step - values[1]
+            prev = values[0] - ratio * step
+            end_error = values[0] - values[-1]
+            prev_error = prev - values[-2]
+
+        # Fit the correction at both final keys. Preserve the first part of the motion.
+        slope = (prev_error - ease[-2] * end_error) / tangent[-2]
+        offsets = rise[:, None] / rise[1] * next_error + ease[:, None] * end_error + tangent[:, None] * slope
+        if path == 'rotation':
+            return loop_times, [xyzw(key @ Quaternion(Vector(offset))) for key, offset in zip(keys, offsets)]
+        return loop_times, values + offsets
+
+    for clip in ('Walk', 'Run'):
+        vk.edit_clip_channels(builder, clip, close)
+
+
+def widen_shepherd_trot(builder, rig, mesh):
+    """Keep the hind paws outside the forepaws during the passing step."""
+    turns = {}
+    for side, angle in (('L', 17), ('R', -17)):
+        name = f'thigh.{side}'
+        parent = rig.parent[rig.index[name]]
+        rest = Matrix(rig.world[parent][:3, :3].tolist()).to_quaternion()
+        turns[name] = Quaternion(rest.inverted() @ Vector((1, 0, 0)), radians(angle))
+    limbs = ('upperarm', 'forearm', 'thigh', 'shin')
+    bind = {node['name']: rotation(node['rotation']) for node in builder.doc['nodes']
+            if node.get('name', '').split('.')[0] in limbs}
+
+    def widen(name, path, times, values):
+        if path == 'rotation' and name in bind:
+            turn = turns.get(name, Quaternion())
+            return times, [xyzw(turn @ bind[name].slerp(rotation(value), 0.70)) for value in values]
+        return None
+
+    clip = next(clip for clip in builder.doc['animations'] if clip['name'] == 'trot')
+    root_channel = next(channel for channel in clip['channels']
+                        if channel['target']['path'] == 'translation'
+                        and builder.doc['nodes'][channel['target']['node']]['name'] == 'root')
+    sampler = clip['samplers'][root_channel['sampler']]
+    keys = vk.accessor_array(builder.doc, builder.bin, sampler['input'])
+    times = np.unique(np.r_[np.linspace(0, keys[-1], 241, dtype=np.float32), keys])
+    original_floor = clip_floor_heights(builder, clip, mesh, times)
+    vk.edit_clip_channels(builder, 'trot', widen)
+    widened_floor = clip_floor_heights(builder, clip, mesh, times)
+
+    def ground(name, path, keys, values):
+        if name != 'root' or path != 'translation':
+            return None
+        root = np.column_stack([np.interp(times, keys, axis) for axis in values.T])
+        root[:, 1] += original_floor - widened_floor
+        return times, root
+
+    vk.edit_clip_channels(builder, 'trot', ground)
+
+
+CLIP_ADJUSTMENTS = {'horse': close_horse_loops, 'gsd': widen_shepherd_trot}
+
+
 ANIMAL_SPECS = (
     ('fox', 'Red Fox', 'creature_red_fox', 'trot', _build_fox),
     ('horse', 'Chestnut Horse', 'creature_chestnut_horse', 'Walk', _build_horse),
@@ -1025,7 +1126,7 @@ def build_all_animals(characters_dir: Path):
     for rig_id, label, preset_id, default_clip, builder_fn in ANIMAL_SPECS:
         sculptor = builder_fn()
         rel_file = f'{rig_id}-rig.glb'
-        stats = sculptor.export_glb(characters_dir / rel_file)
+        stats = sculptor.export_glb(characters_dir / rel_file, adjust_clips=CLIP_ADJUSTMENTS.get(rig_id))
         colliders = _measure_world_colliders(sculptor)
         contract = vk.load_json(f'{rig_id}-rig.json')
 

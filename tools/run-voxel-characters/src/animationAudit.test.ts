@@ -5,17 +5,22 @@ import {
   AnimationClip,
   AnimationMixer,
   Euler,
+  LoopOnce,
   Matrix4,
   Quaternion,
   QuaternionKeyframeTrack,
+  Skeleton,
+  SkinnedMesh,
   Vector3,
   VectorKeyframeTrack,
   type Bone,
 } from 'three'
 import { type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { packCatalogSchema, type CharacterPreset, type PackCatalog } from '../contracts/catalog'
 import { UAL1_RIG } from '../contracts/rig'
-import { auditRigClips, loadPresetForAudit } from './animationAudit'
+import { auditRigClips, jointSurfacesIntersect, loadPresetForAudit, mergeSkinnedGeometriesForAudit } from './animationAudit'
+import { auditClipMotion } from './creatureAudit'
 import { META_DIR, STAGE_DIR } from './paths'
 
 const MANIFEST_PATH = join(META_DIR, 'manifest.json')
@@ -45,6 +50,84 @@ function localQuatFromWorldDelta(bone: Bone, worldAxis: Vector3, angleRad: numbe
 
 describe.skipIf(!HAS_BUILT_MANIFEST)('geometry-accurate animation audit engine', () => {
   const cache = new Map<string, GLTF>()
+
+  it('keeps the Runner shoe connected in the kneeling repair clip', async () => {
+    const packs = loadBuiltPacks()
+    const runner = findPreset(packs, 'core_runner')
+    const { root, meshes, clips, ragdoll } = await loadPresetForAudit(runner, packs, STAGE_DIR, cache)
+    const rig = clone(root)
+    const merged = mergeSkinnedGeometriesForAudit(meshes, runner.body, 0, runner.head ?? null)
+    const mesh = new SkinnedMesh(merged.geometry, merged.material)
+    const bones = merged.skeleton.bones.map((bone) => rig.getObjectByName(bone.name) as Bone)
+    mesh.bind(new Skeleton(bones, merged.skeleton.boneInverses), new Matrix4())
+    rig.add(mesh)
+    const clip = clips.find((entry) => entry.name === 'Fixing_Kneeling')!
+    const [motion] = auditClipMotion(rig, mesh, [clip], 1, 24).clips
+    const [report] = auditRigClips(root, meshes, [clip], {
+      rigId: 'ual1',
+      ragdoll,
+      proportions: runner.proportions,
+      sampleHz: 24,
+    })
+    expect(report!.minVertexY).toBeGreaterThan(-0.04)
+    expect(motion!.gap, motion!.gapPair).toBeLessThan(0.015)
+    for (const time of [4.44, 4.4408, 4.451]) {
+      expect(jointSurfacesIntersect(root, meshes, clip, time, ['foot_r', 'calf_r'], runner.proportions, 'ual1'),
+        `Runner right ankle at ${time}s`).toBe(true)
+    }
+  })
+
+  it.each(['creature_k9_gsd', 'apoc_infected_hound'])('keeps %s grounded and its legs clear in trot', async (id) => {
+    const packs = loadBuiltPacks()
+    const preset = findPreset(packs, id)
+    const loaded = await loadPresetForAudit(preset, packs, STAGE_DIR, cache)
+    const clip = loaded.clips.find((entry) => entry.name === 'trot')!
+    const [report] = auditRigClips(loaded.root, loaded.meshes, [clip], {
+      rigId: loaded.rigId,
+      ragdoll: loaded.ragdoll,
+      proportions: preset.proportions,
+      sampleHz: 240,
+    })
+    const front = /^(upperarm|forearm|wrist|paw)\./
+    const rear = /^(thigh|shin|hock|hind_paw)\./
+    const crossing = report!.findings.filter((finding) => finding.kind === 'self_collision' &&
+      finding.pair.some((bone) => front.test(bone)) &&
+      finding.pair.some((bone) => rear.test(bone)))
+    expect(report!.minVertexY).toBeGreaterThan(-0.025)
+    expect(report!.airborneSamples / report!.samples).toBeLessThan(0.46)
+    expect(crossing).toEqual([])
+  })
+
+  it.each(['Walk', 'Run'])('keeps the horse %s continuous across its loop seam', async (name) => {
+    const packs = loadBuiltPacks()
+    const preset = findPreset(packs, 'creature_chestnut_horse')
+    const loaded = await loadPresetForAudit(preset, packs, STAGE_DIR, cache)
+    const clip = loaded.clips.find((entry) => entry.name === name)!
+    const [report] = auditRigClips(loaded.root, loaded.meshes, [clip], {
+      rigId: loaded.rigId,
+      ragdoll: loaded.ragdoll,
+      proportions: preset.proportions,
+      sampleHz: 48,
+    })
+    expect(report!.findings.filter((finding) => finding.kind === 'loop_seam_break')).toEqual([])
+    expect(Math.max(...clip.tracks.map((track) => track.times[0]!))).toBe(0)
+    const mixer = new AnimationMixer(loaded.root)
+    const action = mixer.clipAction(clip).setLoop(LoopOnce, 1).play()
+    const hooves = ['front_leg_foot_r', 'front_leg_foot_l', 'back_leg_toe_r', 'back_leg_toe_l']
+      .map((bone) => loaded.root.getObjectByName(bone)!)
+    const frame = 1 / 60
+    const [start, next, previous, end] = [0, frame, clip.duration - frame, clip.duration - 1e-7].map((time) => {
+      action.time = time
+      mixer.update(0)
+      return hooves.map((hoof) => hoof.getWorldPosition(new Vector3()))
+    })
+    hooves.forEach((hoof, index) => {
+      const before = end![index]!.clone().sub(previous![index]!).divideScalar(frame)
+      const after = next![index]!.clone().sub(start![index]!).divideScalar(frame)
+      expect(before.distanceTo(after), `${hoof.name} velocity change at wrap`).toBeLessThan(1)
+    })
+    mixer.stopAllAction()
+  })
 
   it('detects synthetic bad animations: arm-through-torso, arm-through-arm, floor plunge, loop seam break, and velocity pop', async () => {
     const packs = loadBuiltPacks()
