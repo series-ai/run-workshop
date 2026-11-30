@@ -29,6 +29,7 @@ import {
   type KinetixRuntimeIdentity,
 } from '@series-inc/rundot-syncplay/core/runtime'
 import type { PlanetThemeId } from '../catalog'
+import { decodeHotfPlatformCommand, type HotfPlatformCommand } from './platformCommands'
 import type { GeneratedSector } from './sectorGen'
 import {
   createInitialGameState,
@@ -231,10 +232,12 @@ export function createHeroesFallRuntime(
       }),
     )
 
-  return createInstalledRuntimeAdapter<HeroesFallState, HeroesFallInput, never, HeroesFallState>({
+  return createInstalledRuntimeAdapter<HeroesFallState, HeroesFallInput, HotfPlatformCommand, HeroesFallState>({
     identity: HOTF_RUNTIME_IDENTITY,
     sessionConfigBytes: configBytes,
     stateStorage: { kind: 'detached' },
+    // The authority injects `profile-snapshot` commands. The sim ignores them (see platformCommands.ts).
+    decodeCommand: decodeHotfPlatformCommand,
     step(inputs) {
       current = stepHeroesFall(current, inputs, sector)
     },

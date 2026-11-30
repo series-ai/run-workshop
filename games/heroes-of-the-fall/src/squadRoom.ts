@@ -35,6 +35,7 @@ import {
   HOTF_RUNTIME_IDENTITY,
   type HotfSessionConfig,
 } from './sim/runtime'
+import { decodeHotfPlatformCommand, type HotfPlatformCommand } from './sim/platformCommands'
 import type { SeatSpawnConfig } from './sim/step'
 import {
   CHASSIS_BY_ID,
@@ -701,8 +702,10 @@ export class HotfSquadCoordinator {
       checksumCadenceTicks: 50,
       maxPredictionTicks: 4,
       runtimeFactory: (_identity, sessionConfigBytes) =>
-        createInstalledRuntimeAdapter<BridgeSimState, BridgeWireMessage | null, never, BridgeSimState>({
+        createInstalledRuntimeAdapter<BridgeSimState, BridgeWireMessage | null, HotfPlatformCommand, BridgeSimState>({
           identity: BRIDGE_RUNTIME_IDENTITY,
+          // The authority injects `profile-snapshot` commands. The Bridge sim ignores them (see platformCommands.ts).
+          decodeCommand: decodeHotfPlatformCommand,
           sessionConfigBytes:
             sessionConfigBytes && sessionConfigBytes.byteLength > 0
               ? sessionConfigBytes
