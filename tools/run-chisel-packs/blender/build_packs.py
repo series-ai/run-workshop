@@ -508,7 +508,7 @@ def held_broadsword(part):
 
 def held_heater_shield(part):
     # Bold beveled Synty knight heater shield with layered steel frame, gold cross, and central boss.
-    offset, centre = 0.140, 0.045
+    offset, centre = 0.100, 0.045
     outline = [(-0.24, 0.28), (0.24, 0.28), (0.25, 0.03), (0.15, -0.21), (0.0, -0.36), (-0.15, -0.21), (-0.25, 0.03)]
     part.slab([V(offset, y, centre + z) for z, y in outline], 0.026, 'metal', normal=X, shrink=0.90, back=True, ao=0.04)
     part.slab([V(offset + 0.026, y * 0.85 - 0.005, centre + z * 0.85) for z, y in outline], 0.014, 'primary', normal=X,

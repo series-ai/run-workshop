@@ -226,10 +226,10 @@ def held_powder_keg(part):
 
 def held_smoke_pot(part):
     """Throwable ceramic alchemist smoke pot with pronounced clay shoulder & pinched neck (hand_l)."""
-    part.tube([V(0.004, -0.042, 0), V(0.004, 0.0, 0), V(0.004, 0.042, 0)], [0.012, 0.012, 0.012], 4, 'metal',
+    part.tube([V(0.008, -0.042, 0), V(0.008, 0.0, 0), V(0.008, 0.042, 0)], [0.012, 0.012, 0.012], 4, 'metal',
               up=Z, cap_start=True, cap_end=True)
-    cx, cz = 0.062, 0.118
-    part.prism(V(0.004, 0.036, 0.0), V(0.014, 0.056, 0.042), 0.007, 0.007, 4, 'metal', up=X)
+    cx, cz = 0.062, 0.134
+    part.prism(V(0.008, 0.036, 0.0), V(0.014, 0.056, 0.042), 0.007, 0.007, 4, 'metal', up=X)
     part.prism(V(0.014, 0.056, 0.042), V(cx, 0.072, cz), 0.007, 0.007, 4, 'metal', up=X)
     with part.placed(Matrix.Translation(V(cx, -0.014, cz))):
         # Pronounced ceramic belly -> stepped shoulder -> narrow pinched bottle neck -> flared lip
@@ -245,10 +245,10 @@ def held_smoke_pot(part):
 
 def held_flash_pot(part):
     """Throwable open-framed bronze diamond sunfire flash pot (hand_l, crisp diamond cage silhouette)."""
-    part.tube([V(0.004, -0.042, 0), V(0.004, 0.0, 0), V(0.004, 0.042, 0)], [0.012, 0.012, 0.012], 4, 'metal',
+    part.tube([V(0.008, -0.042, 0), V(0.008, 0.0, 0), V(0.008, 0.042, 0)], [0.012, 0.012, 0.012], 4, 'metal',
               up=Z, cap_start=True, cap_end=True)
     cx, cz = 0.064, 0.118
-    part.prism(V(0.004, 0.036, 0.0), V(0.014, 0.056, 0.042), 0.007, 0.007, 4, 'accent', up=X)
+    part.prism(V(0.008, 0.036, 0.0), V(0.014, 0.056, 0.042), 0.007, 0.007, 4, 'accent', up=X)
     part.prism(V(0.014, 0.056, 0.042), V(cx, 0.084, cz), 0.007, 0.007, 4, 'accent', up=X)
     with part.placed(Matrix.Translation(V(cx, -0.012, cz))):
         # Prominent glowing 4-sided diamond crystal core (unobscured by flat crossing slabs!)
