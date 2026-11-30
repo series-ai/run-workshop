@@ -6,6 +6,7 @@ import { BUDGETS, propTierForBounds } from '../contracts/budgets'
 import { buildManifestSchema, type AvatarPartEntry, type AvatarProportions, type CharacterPreset, type HeldItemEntry, type PackCatalog, type WorldPropEntry } from '../contracts/catalog'
 import { propPaletteFor } from '../contracts/colorDirection'
 import { fragmentedStructureDefSchema } from '../contracts/destructible'
+import { heldCarryClip } from '../contracts/heldCarry'
 import { leavesFor, POLY_PACK_KEYS } from '../contracts/packs'
 import { PALETTE_REGION_U } from '../contracts/palette'
 import { armThicknessFactorFor, heldSocketOffsetFor, isArmShieldHeldItem } from '../contracts/proportions'
@@ -1590,6 +1591,44 @@ async function assertAnimatedShoulderSleeveIntegrity(
   }
 }
 
+function heldComparisonPresets(packs: PackCatalog[], presets: CharacterPreset[]): CharacterPreset[] {
+  const equipped = new Set(presets.flatMap(({ heldLeft, heldRight }) => [heldLeft, heldRight]))
+  const packReferences: Readonly<Record<string, string>> = {
+    medieval: 'medieval_guard',
+    ww2: 'ww2_officer',
+    sim: 'sim_firefighter',
+    cyberpunk: 'cyber_heavy_trooper',
+    monsters: 'monster_orc_warlord',
+  }
+  const clips: Readonly<Record<string, string>> = {
+    held_repeating_crossbow: 'Ranged_2H_Aiming',
+    held_blunderbuss: 'Ranged_2H_Aiming',
+    held_siege_hand_mortar: 'Ranged_2H_Aiming',
+    held_pistol_crossbow: 'Pistol_Idle_Loop',
+    held_medieval_crown_mace: 'Sword_Idle',
+    held_wrench_tool: 'Sword_Idle',
+  }
+  const core = presets.find((preset) => preset.id === 'core_athletic')!
+  const comparisons: CharacterPreset[] = []
+  for (const pack of packs) {
+    const reference = presets.find((preset) => preset.id === packReferences[pack.pack])
+    const bodies = reference ? [reference, core] : [core]
+    for (const held of pack.heldItems) {
+      if (equipped.has(held.id)) continue
+      for (const base of bodies) {
+        comparisons.push({
+          ...base,
+          id: `${base.id}_with_${held.id}`,
+          heldLeft: held.hand === 'hand_l' ? held.id : null,
+          heldRight: held.hand === 'hand_r' ? held.id : null,
+          clip: clips[held.id] ?? 'Idle_Loop',
+        })
+      }
+    }
+  }
+  return comparisons
+}
+
 async function assertHeldBodyCollisionFree(
   presets: CharacterPreset[],
   packs: PackCatalog[],
@@ -1625,6 +1664,7 @@ async function assertHeldBodyCollisionFree(
 
   for (const preset of ual1HeldPresets) {
     const loaded = await loadPresetForAudit(preset, packs, STAGE_DIR, auditCache)
+    const restRig = loaded.root.clone()
     const propCtrl = createAuditProportionController(loaded.root, loaded.meshes, loaded.rigId, preset.proportions)
     const handR = loaded.root.getObjectByName('hand_r')
     const handL = loaded.root.getObjectByName('hand_l')
@@ -1720,13 +1760,14 @@ async function assertHeldBodyCollisionFree(
       for (const clipName of clipNames) {
         const rawClip = loaded.clips.find((c) => c.name === clipName)
         if (!rawClip) continue
-        const clip = optimizeClipForAudit(rawClip, restBones)
+        const clip = heldCarryClip(optimizeClipForAudit(rawClip, restBones), restRig, preset.heldLeft, preset.heldRight)
         propCtrl.restoreRest()
-        for (let step = 0; step < 8; step++) {
+        const samples = 32
+        for (let step = 0; step < samples; step++) {
           propCtrl.unscalePelvis()
           mixer.stopAllAction()
           mixer.clipAction(clip).reset().play()
-          const t = (clip.duration * step) / 8
+          const t = (clip.duration * step) / samples
           mixer.setTime(t)
           propCtrl.scalePelvis()
           loaded.root.updateMatrixWorld(true)
@@ -3377,7 +3418,11 @@ async function main(): Promise<void> {
   if (!coreAthletic) throw new Error(`Missing adult reference preset ${HUMAN_SCALE.referencePreset}`)
   await assertAdultReferenceScale(coreAthletic, manifest.packs, auditCache)
   await assertHeldPresetClips(allPresets, auditCache)
-  await assertHeldBodyCollisionFree(allPresets, manifest.packs, auditCache)
+  await assertHeldBodyCollisionFree(
+    [...allPresets, ...heldComparisonPresets(manifest.packs, allPresets)],
+    manifest.packs,
+    auditCache,
+  )
   await assertAnimatedShoulderSleeveIntegrity(allPresets, manifest.packs, auditCache)
   await assertGarmentLegClearance(allPresets, manifest.packs, auditCache)
   await assertNeckHeadAlignment(allPresets, manifest.packs, auditCache)

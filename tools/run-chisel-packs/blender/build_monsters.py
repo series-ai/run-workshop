@@ -557,7 +557,7 @@ def held_troll_club(part):
 
 def held_spiked_buckler(part):
     # Left hand: +X is outward from the back of the hand. Hug forearm/knuckles cleanly like held_heater_shield.
-    offset, centre = 0.092, 0.040
+    offset, centre = 0.070, 0.040
     turn = Matrix(((0, 1, 0, offset), (0, 0, 1, 0), (1, 0, 0, centre), (0, 0, 0, 1)))
     with part.placed(turn):
         # Wooden disc, forged iron rim (offset +1mm to avoid coplanar shared rim edges), iron boss with spike.
