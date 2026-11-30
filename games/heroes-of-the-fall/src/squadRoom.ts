@@ -1021,7 +1021,12 @@ export class HotfSquadCoordinator {
     this.emit()
 
     // Path A: Hosted RUN Cloud Run Staged Airlock (atomic squad admission + admissionSnapshot)
-    if (mp.createStagedLobby && mp.commitStagedLobby && mp.joinRoomWithAirlockTicket) {
+    // SDK 5.42 gates the staged-lobby methods as 'authenticated', even when the game allows
+    // guest multiplayer. For a guest, the call opens the RUN sign-in prompt and waits there, so
+    // the squad never launches. Guests use Path B: `createRoom` is exempt for guest-enabled games.
+    const sdk = await getSdk()
+    const isGuest = sdk.accessGate.isAnonymous()
+    if (!isGuest && mp.createStagedLobby && mp.commitStagedLobby && mp.joinRoomWithAirlockTicket) {
       let lobbyId: string | null = null
       try {
         const expectedSeats = Math.max(1, Math.min(4, bridge.players.length))
