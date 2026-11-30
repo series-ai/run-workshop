@@ -1059,9 +1059,12 @@ export class HotfSquadCoordinator {
           ticket: committed.ticket,
           stampedPlan: plan,
         }
-      } catch {
+      } catch (err) {
+        console.error('[HOTF] Staged airlock launch failed. Trying a direct sector_mission room.', err)
         if (lobbyId && mp.cancelStagedLobby) {
-          void mp.cancelStagedLobby({ lobbyId }).catch(() => {})
+          void mp.cancelStagedLobby({ lobbyId }).catch((cancelErr: unknown) => {
+            console.error('[HOTF] cancelStagedLobby failed', cancelErr)
+          })
         }
         // Fall through to Path B (direct `sector_mission` room — works on local Vite dev server!)
       }
@@ -1096,9 +1099,11 @@ export class HotfSquadCoordinator {
         ticket: null,
         stampedPlan: plan,
       }
-    } catch {
+    } catch (err) {
+      // The squad cannot follow the host. Say so loudly, then run the drop solo.
+      console.error('[HOTF] Direct sector_mission room launch failed. The drop runs solo.', err)
       this.phase = 'in-mission'
-      this.statusText = null
+      this.statusText = `Squad launch failed: ${err instanceof Error ? err.message : String(err)}`
       this.emit()
       return {
         usedLiveRoom: false,
