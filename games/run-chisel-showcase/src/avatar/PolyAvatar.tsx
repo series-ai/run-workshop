@@ -18,6 +18,7 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { AvatarPartEntry, HeldItemEntry, WorldPropEntry } from '@chisel/contracts/catalog'
 import { updateBowStringMorphs } from '@chisel/contracts/bowDraw'
+import { heldCarryClip } from '@chisel/contracts/heldCarry'
 import type { PaletteColors } from '@chisel/contracts/palette'
 import { armThicknessFactorFor, isArmShieldHeldItem } from '@chisel/contracts/proportions'
 import { UAL1_RIG } from '@chisel/contracts/rig'
@@ -383,8 +384,11 @@ function LoadedAvatar({
   const mixer = useMemo(() => new AnimationMixer(rig.root), [rig])
   const action = useRef<AnimationAction | null>(null)
   useEffect(() => {
-    const clip = core.clips.get(selection.clip) ?? core.clips.values().next().value
-    if (!clip) throw new Error(`The ${plan.rigId} rig has no clip "${selection.clip}".`)
+    const baseClip = core.clips.get(selection.clip) ?? core.clips.values().next().value
+    if (!baseClip) throw new Error(`The ${plan.rigId} rig has no clip "${selection.clip}".`)
+    const clip = plan.rigId === 'ual1'
+      ? heldCarryClip(baseClip, core.template, selection.heldLeft, selection.heldRight)
+      : baseClip
     const next = mixer.clipAction(clip)
     const previous = action.current
     if (previous === next) return
@@ -396,7 +400,9 @@ function LoadedAvatar({
     } else {
       next.setLoop(LoopRepeat, Infinity)
       next.clampWhenFinished = false
-      if (clip.duration > 0) next.time = timeOffset % clip.duration
+      if (clip.duration > 0) {
+        next.time = previous?.getClip().name === clip.name ? previous.time : timeOffset % clip.duration
+      }
     }
     next.play()
     if (previous) {
@@ -412,7 +418,7 @@ function LoadedAvatar({
       scaleAnimatedPelvis(rig.pelvis, rig.restPelvis, proportionsRef.current, plan.rigId, pelvisScaleRef.current)
     }
     action.current = next
-  }, [mixer, core, plan.rigId, selection.clip, timeOffset, holdPhase, rig])
+  }, [mixer, core, plan.rigId, selection.clip, selection.heldLeft, selection.heldRight, timeOffset, holdPhase, rig])
   useEffect(
     () => () => {
       mixer.stopAllAction()

@@ -319,7 +319,8 @@ def torso_medieval_tunic(part, body):
         {'y': 0.985, 'clearance': 0.014, 'back_x': 0.006, 'front_x': 0.006, 'front_pad': 0.018, 'back_pad': 0.032},
         {'y': 0.875, 'clearance': 0.012, 'back_x': 0.008, 'front_x': 0.010, 'front_pad': 0.012, 'back_pad': 0.022},
     ], two_sided_margin=0.0045)
-    skirt_cells = pk.skirt_cell_skins([1.0, 0.22, 0.04, 0.0], [1.0, 0.92, 0.95, 0.0], [1.0, 0.18, 0.04, 0.0])
+    skirt_cells = pk.skirt_cell_skins(
+        [1.0, 0.42, 0.12, 0.0], [1.0, 0.92, 0.95, 0.0], [1.0, 0.18, 0.04, 0.0])
     with part.mirrored():
         part.loft(skirt_rings, 'primary', cell_skins=skirt_cells, closed=False,
                   band_regions=['primary', 'primary', 'accent'], band_ao=[0.0, 0.02, 0.06],
@@ -340,9 +341,9 @@ def torso_medieval_tunic(part, body):
     # Thick leather belt + brass buckle + sculpted hip belt pouch.
     belt(part, body, 1.160, 0.015, 0.044, 'secondary', bulge=0.007, flat=False, ao=-0.06)
     torso_plate(part, body, 1.160, 2, 0.029, 0.048, 0.044, 0.013, 'accent', ao=0.06)
-    center, normal, _ = pk.facet(pk.torso_ring(body, 1.160, 0.026), 3)
-    with part.skinned(pk.SKIN_TORSO), part.anchored(pk.facet(pk.torso_ring(body, 1.160), 3)[0]):
-        part.box(center + normal * 0.026, (0.050, 0.040, 0.028), 'secondary', right=Y.cross(normal), taper=0.84,
+    center, normal, _ = pk.facet(pk.torso_ring(body, 1.178, 0.026), 3)
+    with part.skinned(pk.SKIN_TORSO), part.anchored(pk.facet(pk.torso_ring(body, 1.178), 3)[0]):
+        part.box(center + normal * 0.026, (0.050, 0.032, 0.028), 'secondary', right=Y.cross(normal), taper=0.84,
                  ao=-0.06)
     with part.mirrored():
         arm_stack(part, body, [(0, 0.011), (1, 0.022), (2, 0.018), (2.9, 0.016), (3.0, 0.008), (4, 0.008), (5, 0.008),
