@@ -945,7 +945,7 @@ def back_cyber_cat_tail(part, body):
 
 def held_cyber_riot_shield(part):
     """Synty 'CEASE' Glowing Energy Riot Shield (hand_l arm-mounted): bold wide steel bezel + blazing energy barrier."""
-    offset, centre = 0.145, 0.045
+    offset, centre = 0.115, 0.045
     outline = [(-0.24, 0.40), (0.24, 0.40), (0.27, 0.33), (0.27, -0.33),
                (0.24, -0.40), (-0.24, -0.40), (-0.27, -0.33), (-0.27, 0.33)]
     part.slab([V(offset, y, centre + z) for z, y in outline], 0.018, 'accent', normal=X, shrink=0.96, back=True, ao=0.28)

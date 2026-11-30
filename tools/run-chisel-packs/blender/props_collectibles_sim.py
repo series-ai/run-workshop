@@ -1,23 +1,24 @@
 """Small rewards and tools for the market street and park."""
 
-from math import cos, pi, sin, tau
+from math import cos, pi, radians, sin, tau
 
 from mathutils import Matrix
 from polykit import V, X, Y, Z
 
 
-def _loyalty_stamp(p):
-    p.box((0, -0.058, 0), (0.091, 0.016, 0.060), 'secondary', corner=0.005)
-    p.box((0, -0.044, 0), (0.094, 0.014, 0.063), 'primary', corner=0.006)
+def _loyalty_stamp(p, depth=0.060):
+    p.box((0, -0.058, 0), (0.091, 0.016, depth), 'secondary', corner=0.005)
+    p.box((0, -0.044, 0), (0.094, 0.014, depth + 0.003), 'primary', corner=0.006)
     p.lathe([(0.024, -0.037), (0.015, -0.021), (0.016, 0.012),
              (0.031, 0.029), (0.031, 0.044), (0.017, 0.050)],
             8, 'primary', cap_end=True, band_regions=['metal', 'primary', 'primary', 'accent', 'accent'])
 
 
 def held_sim_loyalty_stamp(p):
-    pose = Matrix.Translation(Y * 0.010) @ Matrix.Scale(0.80, 4) @ Matrix.Rotation(pi / 2, 4, 'Y')
+    pose = (Matrix.Rotation(radians(-24), 4, 'Z') @ Matrix.Translation(Y * 0.010)
+            @ Matrix.Scale(0.80, 4) @ Matrix.Rotation(pi / 2, 4, 'Y'))
     with p.placed(pose):
-        _loyalty_stamp(p)
+        _loyalty_stamp(p, depth=0.035)
 
 
 def prop_pickup_sim_loyalty_stamp(p):

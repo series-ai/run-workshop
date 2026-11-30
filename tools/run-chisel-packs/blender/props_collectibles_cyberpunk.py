@@ -1,6 +1,6 @@
 """Pocket goods from Lantern Court and service tools from East Coil. Units are metres."""
 
-from math import cos, pi, sin
+from math import cos, pi, radians, sin
 
 from mathutils import Matrix
 
@@ -95,12 +95,17 @@ def grip(p, collar_top=.070):
            ['metal', 'accent', 'secondary', 'skin', 'metal'], 'secondary', 6)
 
 
-def held_cyberpunk_pocket_beacon(p):
-    grip(p)
+def pocket_beacon_head(p):
     turned(p, [(.023, .070), (.049, .088), (.042, .098), (.039, .151),
                (.047, .156), (.038, .167)], ['primary', 'hair', 'skin', 'accent', 'metal'],
            'primary', 6)
     p.box((0, .124, .036), (.030, .035, .013), 'eye')
+
+
+def held_cyberpunk_pocket_beacon(p):
+    grip(p, collar_top=.095)
+    with p.placed(Matrix.Translation(Y * .025) @ Matrix.Rotation(radians(-12), 4, 'Z')):
+        pocket_beacon_head(p)
 
 
 def flux_fork(p, head_y):
@@ -138,7 +143,8 @@ def prop_pickup_cyberpunk_flux_fork(p):
 
 def prop_pickup_cyberpunk_pocket_beacon(p):
     with p.placed(Matrix.Translation((0, .072, 0))):
-        held_cyberpunk_pocket_beacon(p)
+        grip(p)
+        pocket_beacon_head(p)
 
 
 def prop_pickup_cyberpunk_receipt_roller(p):

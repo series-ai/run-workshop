@@ -763,7 +763,7 @@ def held_tankard(part):
     # Vertical grip bar centered in right palm (-X outward) with compact curved C-handle straight into the mug body.
     part.tube([V(-0.006, -0.052, 0.0), V(-0.006, 0.0, 0.0), V(-0.006, 0.052, 0.0)],
               [0.012, 0.012, 0.012], 4, 'secondary', up=Z, cap_start=True, cap_end=True)
-    cx, cz = -0.046, 0.088
+    cx, cz = -0.046, 0.113
     for hy in (-0.048, 0.048):
         part.prism(V(-0.006, hy, 0.0), V(cx + 0.020, hy, cz - 0.016), 0.010, 0.010, 4, 'secondary', up=X, ao=-0.04)
     # Barrel-stave oak mug body tucked cleanly ahead of the knuckles (z > 0.025), clearing palm and thigh_r!
