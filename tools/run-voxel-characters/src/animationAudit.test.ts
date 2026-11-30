@@ -175,6 +175,20 @@ describe.skipIf(!HAS_BUILT_MANIFEST)('geometry-accurate animation audit engine',
     }
   })
 
+  it('keeps cat paw rotations on the same timeline as the wrists and hocks in run', async () => {
+    const packs = loadBuiltPacks()
+    const preset = findPreset(packs, 'creature_ginger_cat')
+    const { clips } = await loadPresetForAudit(preset, packs, STAGE_DIR, cache)
+    const clip = clips.find((entry) => entry.name === 'run')!
+    for (const [paw, parent] of [['paw', 'wrist'], ['hind_paw', 'hock']]) {
+      for (const side of ['L', 'R']) {
+        const pawTrack = clip.tracks.find((track) => track.name === `${paw}${side}.quaternion`)!
+        const parentTrack = clip.tracks.find((track) => track.name === `${parent}${side}.quaternion`)!
+        expect(pawTrack.times, pawTrack.name).toEqual(parentTrack.times)
+      }
+    }
+  })
+
   it.each([
     { id: 'creature_chonky_pug', names: ['walk', 'trot', 'run', 'gallop'], front: /^(upperarm|forearm|hand)[.]/, hind: /^(thigh|shin|foot)[.]/ },
     { id: 'creature_ginger_cat', names: ['run'], front: /^(upperarm|forearm|wrist|paw)[.]/, hind: /^(thigh|shin|hock|hind_paw)[.]/ },

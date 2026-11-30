@@ -1138,8 +1138,8 @@ def local_vertical(rig, bone):
 def domestic_gait(builder, mesh, name, phase, swing, local_up=(0, 1, 0)):
     clip, times = gait_translation(builder, name, 'root')
     retime_stride(builder, name, times, phase, swing,
-                  ('upperarm.', 'forearm.', 'wrist.', 'hand.'),
-                  ('thigh.', 'shin.', 'hock.', 'foot.'))
+                  ('upperarm.', 'forearm.', 'wrist.', 'hand.', 'paw.'),
+                  ('thigh.', 'shin.', 'hock.', 'foot.', 'hind_paw.'))
     ground_gait(builder, mesh, clip, times, 'root', local_up)
 
 

@@ -13,7 +13,7 @@ export const PINS: Readonly<Record<string, string>> = {
   'run-cubix-industrial/3D/industrial': '720a2069cd3b',
   'run-cubix-security/3D/characters': 'c6b7eb421d92',
   'run-cubix-security/3D/security': 'c2f55bb45167',
-  'run-cubix-creatures/3D/characters': 'ae240ca4cfd5',
+  'run-cubix-creatures/3D/characters': '3f872fd1d4f2',
   'run-cubix-creatures/3D/creatures': '5399765ab968',
   'run-cubix-fantasy/3D/characters': 'edfd7be8401c',
   'run-cubix-fantasy/3D/fantasy': '8f869a247dd3',
