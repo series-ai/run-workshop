@@ -3,6 +3,7 @@ import { perfRecorder } from '../perf/recorder';
 import { NEUTRAL_INPUT } from './input';
 import { createYardRuntime } from './session';
 import { yardRoomOptions } from './session-config';
+import { fusedStorageCrateCount, STORAGE_STACK_ID } from './storageStack';
 
 it('reads the full physics view only when the runtime projects a checkpoint', async () => {
   const { runtimeIdentity, sessionConfigBytes } = yardRoomOptions(1);
@@ -14,7 +15,8 @@ it('reads the full physics view only when the runtime projects a checkpoint', as
 
     perfRecorder.start();
     const projection = lease.runtime.project!(result!.checkpoint);
-    expect(projection.world.bodies.length).toBeGreaterThan(400);
+    expect(projection.world.bodies.filter((body) => body.id === STORAGE_STACK_ID)).toHaveLength(1);
+    expect(fusedStorageCrateCount(projection.attractions.storageHeights)).toBe(400);
     expect(perfRecorder.export().phaseSummary['sim.worldRead']?.count).toBe(1);
   } finally {
     perfRecorder.clear();

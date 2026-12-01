@@ -219,7 +219,7 @@ function hasExitBlock(world: PhysicsWorld3D, position: Vec3, travel: Vec3): bool
   return cast.some((hit) => !isFloorContact(hit, position));
 }
 
-function applyPortalTransform(point: Vec3, entry: PortalRenderEnd3D, exit: PortalRenderEnd3D): Vec3 {
+export function applyPortalTransform(point: Vec3, entry: PortalRenderEnd3D, exit: PortalRenderEnd3D): Vec3 {
   // These two ends use inverse 180-degree Y rotations. Their linked transform
   // has no rotation, so player heading and velocity stay fixed.
   return [

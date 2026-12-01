@@ -474,6 +474,8 @@ const CrateBatch = memo(function CrateBatch({ crates, renderRef, bodyGeometry, f
     const hasReturnsStraddlers = Boolean(straddlers?.length && straddlers.some((entry) => entry.pairId === RETURNS_PAIR.id));
     const renderIntactIds = render ? cachedIntactCrateIds(render.bodies) : null;
     const storageHeights = render?.attractions.storageHeights;
+    const pending = render?.attractions.pendingStorageCrates;
+    const pendingIndices = pending?.length ? new Set(pending) : undefined;
     let writes = 0;
     let firstChanged = crates.length;
     let lastChanged = -1;
@@ -481,6 +483,7 @@ const CrateBatch = memo(function CrateBatch({ crates, renderRef, bodyGeometry, f
       const crate = crates[index]!;
       const crateId = crate.id;
       const pose = isStorageCrateFused(storageHeights, crateId)
+        || pendingIndices?.has(STORAGE_CRATE_INDEX_BY_ID.get(crateId) ?? -1)
         ? FUSED_STORAGE_POSES.get(crateId)
         : (renderIntactIds?.has(crateId) ? render?.poses.get(crateId) : undefined);
       if (pose?.dims && (pose.dims.x !== crate.dims.x || pose.dims.y !== crate.dims.y || pose.dims.z !== crate.dims.z)) continue;
@@ -806,6 +809,13 @@ function CratePieces({ bodies, renderRef, material }: {
   material: THREE.MeshToonMaterial;
 }) {
   const pieces = useMemo(() => bodies.filter(isCrateArtPiece), [bodies]);
+  const reducedMotion = useReducedMotionRef();
+  const frameRegistry = useMemo(() => new Set<(elapsed: number) => void>(), []);
+  useFrame(({ clock }) => {
+    if (frameRegistry.size === 0) return;
+    const elapsed = clock.elapsedTime;
+    for (const tick of frameRegistry) tick(elapsed);
+  });
   const portalPieces = useMemo(() => new Map((['A', 'B'] as const).map((end) => {
     const entry = portalEndClipPlane(end);
     const exit = portalExitClipPlane3D(RETURNS_PAIR, end);
@@ -829,41 +839,65 @@ function CratePieces({ bodies, renderRef, material }: {
   return (
     <group name="CratePieces">
       <mesh name="crate-piece-shader-warmup" geometry={warmup.geometry} material={warmup.material} visible={false} castShadow receiveShadow raycast={noRaycast} />
-      {pieces.map((body) => <CratePiece key={body.id} body={body} renderRef={renderRef} baseMaterial={material} portalPieces={portalPieces} />)}
+      {pieces.map((body) => (
+        <CratePiece
+          key={body.id}
+          body={body}
+          renderRef={renderRef}
+          baseMaterial={material}
+          portalPieces={portalPieces}
+          reducedMotion={reducedMotion}
+          frameRegistry={frameRegistry}
+        />
+      ))}
     </group>
   );
 }
 
-const CratePiece = memo(function CratePiece({ body, renderRef, baseMaterial, portalPieces }: {
+const CratePiece = memo(function CratePiece({ body, renderRef, baseMaterial, portalPieces, reducedMotion, frameRegistry }: {
   body: YardBody;
   renderRef: MutableRefObject<YardRender | null>;
   baseMaterial: THREE.MeshToonMaterial;
   portalPieces: ReadonlyMap<PortalRenderEndName, { readonly entry: THREE.Plane; readonly exit: THREE.Plane; readonly transform: THREE.Matrix4 }>;
+  reducedMotion: { readonly current: boolean };
+  frameRegistry: Set<(elapsed: number) => void>;
 }) {
-  const reducedMotion = useReducedMotionRef();
   const geometry = useMemo(
     () => crateArtGeometry(body.dims, body.voxels, body.crateOrigin!, VOXEL_SIZE, pieceCells(body)),
     [body.dims.x, body.dims.y, body.dims.z, body.voxels, body.crateOrigin, body.crateFaces],
   );
   const gravity = useMemo(createGravitySurfaceUniforms, []);
   const heatUniforms = useMemo(createCrateHeatUniforms, []);
-  // The second material draws the copy past a portal, with its own clip plane.
-  const [material, copyMaterial] = useMemo(() => {
-    const tint = crateTint(body);
-    const make = () => {
-      const made = createCratePieceMaterial(baseMaterial, gravity, heatUniforms);
-      made.color.multiply(tint);
-      made.clipShadows = true;
-      return made;
-    };
-    return [make(), make()] as const;
-  }, [baseMaterial, gravity, heatUniforms, body.id]);
+  const tint = useMemo(() => crateTint(body), [body.id]);
+  const material = useMemo(() => {
+    const made = createCratePieceMaterial(baseMaterial, gravity, heatUniforms);
+    made.color.multiply(tint);
+    made.clipShadows = true;
+    return made;
+  }, [baseMaterial, gravity, heatUniforms, tint]);
   const planes = useMemo(() => ({ entry: new THREE.Plane(), exit: new THREE.Plane() }), []);
-  useEffect(() => () => geometry.dispose(), [geometry]);
-  useEffect(() => () => { material.dispose(); copyMaterial.dispose(); }, [material, copyMaterial]);
   const group = useRef<THREE.Group>(null);
-  const copy = useRef<THREE.Mesh>(null);
+  const copyHost = useRef<THREE.Group>(null);
+  // Lazily allocated only while this piece actually straddles a portal (halves material count in rubble piles).
+  const portalCopyRef = useRef<{ mesh: THREE.Mesh; material: THREE.MeshToonMaterial } | null>(null);
   const lastPoseRef = useRef<RenderPose | undefined>(undefined);
+
+  const disposePortalCopy = () => {
+    const existing = portalCopyRef.current;
+    if (!existing) return;
+    existing.mesh.removeFromParent();
+    existing.material.dispose();
+    portalCopyRef.current = null;
+  };
+
+  useEffect(() => {
+    if (portalCopyRef.current) portalCopyRef.current.mesh.geometry = geometry;
+    return () => geometry.dispose();
+  }, [geometry]);
+  useEffect(() => () => {
+    material.dispose();
+    disposePortalCopy();
+  }, [material]);
 
   const syncPiecePose = () => {
     const pose = renderRef.current?.poses.get(body.id);
@@ -871,7 +905,7 @@ const CratePiece = memo(function CratePiece({ body, renderRef, baseMaterial, por
     if (!pose) {
       group.current.visible = false;
       lastPoseRef.current = undefined;
-      if (copy.current) copy.current.visible = false;
+      if (portalCopyRef.current) portalCopyRef.current.mesh.visible = false;
       return false;
     }
     if (pose.dims && (pose.dims.x !== body.dims.x || pose.dims.y !== body.dims.y || pose.dims.z !== body.dims.z)) {
@@ -891,16 +925,16 @@ const CratePiece = memo(function CratePiece({ body, renderRef, baseMaterial, por
     syncPiecePose();
   }, [body.id, body.dims.x, body.dims.y, body.dims.z]);
 
-  useFrame(({ clock }) => {
+  const tickPiece = (elapsed: number) => {
     const render = renderRef.current;
-    if (!render || !group.current || !copy.current) return;
+    if (!render || !group.current) return;
     if (!syncPiecePose()) return;
     let held = false;
     for (let i = 0; i < render.players.length; i += 1) {
       if (render.players[i]!.grabbing === body.id) { held = true; break; }
     }
     gravity.uGravityHeld.value = held ? 1 : 0;
-    gravity.uGravityTime.value = held && !reducedMotion.current ? clock.elapsedTime : 0;
+    gravity.uGravityTime.value = held && !reducedMotion.current ? elapsed : 0;
     const heat = heatOfBody(render.bodies, body.id);
     heatUniforms.uHeatAge.value = heatAge(render.frame, heat);
     if (heat) heatUniforms.uHeatAt.value.set(heat.at[0], heat.at[1], heat.at[2]);
@@ -909,26 +943,47 @@ const CratePiece = memo(function CratePiece({ body, renderRef, baseMaterial, por
       ? straddlers.find((entry) => entry.bodyId === body.id && entry.pairId === RETURNS_PAIR.id)
       : undefined;
     const portal = straddler ? portalPieces.get(straddler.end) : undefined;
-    if (portal) {
+    if (portal && copyHost.current) {
       planes.entry.copy(portal.entry);
       planes.exit.copy(portal.exit);
       if (material.clippingPlanes?.length !== 1) material.clippingPlanes = [planes.entry];
-      if (copyMaterial.clippingPlanes?.length !== 1) copyMaterial.clippingPlanes = [planes.exit];
-      copy.current.matrix.copy(portal.transform).multiply(group.current.matrix);
-      copy.current.matrixWorldNeedsUpdate = true;
-      copy.current.visible = true;
+      let copy = portalCopyRef.current;
+      if (!copy) {
+        const copyMaterial = createCratePieceMaterial(baseMaterial, gravity, heatUniforms);
+        copyMaterial.color.multiply(tint);
+        copyMaterial.clipShadows = true;
+        copyMaterial.clippingPlanes = [planes.exit];
+        const copyMesh = new THREE.Mesh(geometry, copyMaterial);
+        copyMesh.matrixAutoUpdate = false;
+        copyMesh.castShadow = true;
+        copyMesh.raycast = noRaycast;
+        copyHost.current.add(copyMesh);
+        copy = { mesh: copyMesh, material: copyMaterial };
+        portalCopyRef.current = copy;
+      }
+      copy.mesh.matrix.copy(portal.transform).multiply(group.current.matrix);
+      copy.mesh.matrixWorldNeedsUpdate = true;
+      copy.mesh.visible = true;
     } else {
       if (material.clippingPlanes?.length) material.clippingPlanes = [];
-      copy.current.visible = false;
+      if (portalCopyRef.current) disposePortalCopy();
     }
-  });
+  };
+  const tickPieceRef = useRef(tickPiece);
+  tickPieceRef.current = tickPiece;
+
+  useLayoutEffect(() => {
+    const runner = (elapsed: number) => tickPieceRef.current(elapsed);
+    frameRegistry.add(runner);
+    return () => { frameRegistry.delete(runner); };
+  }, [frameRegistry]);
 
   return (
     <>
       <group ref={group} name={`crate-piece-${body.id}`}>
         <mesh geometry={geometry} material={material} castShadow receiveShadow raycast={noRaycast} />
       </group>
-      <mesh ref={copy} geometry={geometry} material={copyMaterial} matrixAutoUpdate={false} visible={false} castShadow raycast={noRaycast} />
+      <group ref={copyHost} />
     </>
   );
 }, (prev, next) =>
@@ -941,5 +996,7 @@ const CratePiece = memo(function CratePiece({ body, renderRef, baseMaterial, por
   && prev.body.crateFaces === next.body.crateFaces
   && prev.baseMaterial === next.baseMaterial
   && prev.renderRef === next.renderRef
-  && prev.portalPieces === next.portalPieces,
+  && prev.portalPieces === next.portalPieces
+  && prev.reducedMotion === next.reducedMotion
+  && prev.frameRegistry === next.frameRegistry,
 );

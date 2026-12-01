@@ -1,3 +1,4 @@
+import { usePortalViewGroup } from './portalScene';
 import { PerfFrame } from '../perf/render';
 import type { AttractionRequest } from '../sim/attractions';
 import { ShippingCrates } from './ShippingCrates';
@@ -119,6 +120,7 @@ function SceneRoot({ onAudioFrame, controller, tool, quality, onQualityFallback,
   gate: PlayGateApi;
 }) {
   const worldOcclusion = useWorldOcclusion();
+  const { ref: portalGroupRef } = usePortalViewGroup();
   return (
     <>
       <PerfFrame renderRef={renderRef} />
@@ -141,7 +143,7 @@ function SceneRoot({ onAudioFrame, controller, tool, quality, onQualityFallback,
       <DynamicBodies channel={bodiesChannel} renderRef={renderRef} worldOcclusion={worldOcclusion} useOutlinesEnabled={inputLive(gate.state)} />
       <PaintMarks renderRef={renderRef} />
       <PlayerAvatars renderRef={renderRef} tool={tool} />
-      <group userData={{ portalViewHidden: true }}>
+      <group ref={portalGroupRef} userData={{ portalViewHidden: true }}>
       <FirstPersonTool tool={tool} renderRef={renderRef} />
       <TorchSparks tool={tool} renderRef={renderRef} />
       <ToolFeedbackBeams tool={tool} renderRef={renderRef} />

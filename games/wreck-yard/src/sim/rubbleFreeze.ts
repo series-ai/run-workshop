@@ -2,14 +2,26 @@ import { metersPerSecond, vec3, type PhysicsBodyId3D, type PhysicsContactData3D 
 import { ELEVATOR } from './attractions';
 import { FLOOR_Y, TANK } from './constants';
 import { type Vec3 } from './math';
-import { readBodyMotionSnapshots, type OpenYardPhysicsWorld } from './physics';
+import { readBodyMotionSnapshots, type BodyMotionSnapshot, type OpenYardPhysicsWorld } from './physics';
 import type { PlayerState, YardBody } from './state';
 
 /** Only freeze settled storage rubble once enough detached storage bodies exist to form a heavy pile. */
 export const RUBBLE_FREEZE = {
   minStorageBodies: 40,
   /** Uses `setBodyType('static')`, which keeps neighbors asleep and preserves exact mass/shape/damping. */
-  freezePerTick: 6,
+  freezePerTick: 10,
+  /** Start freezing still, supported rubble when enough of the pile is quiet. */
+  minAwakeForQuiescentFreeze: 12,
+  quiescentMinShare: 0.2,
+  /** Maximum linear speed (m/s) for a supported storage body to qualify as dead-still quiescent rubble. */
+  quiescentLinearMps: 0.04,
+  /** Maximum angular speed (rad/s) for a supported storage body to qualify as dead-still quiescent rubble. */
+  quiescentAngularRadPerSec: 0.12,
+  /** Awake storage bodies faster than this (m/s) keep quiescent neighbors within `fastNeighborRadius` dynamic. */
+  fastNeighborSpeedMps: 0.35,
+  fastNeighborRadius: 1.5,
+  /** Minimum upward component of a support contact normal. */
+  supportNormalY: 0.2,
   /** Minimum speed (m/s) of a dynamic storage body before overhead frozen crates unfreeze pre-step. */
   movingSupportSpeedMps: 0.6,
   /** Horizontal half-width (m) and vertical reach (m) for overhead support cascading. */
@@ -42,19 +54,19 @@ function inExcludedZone(x: number, y: number, z: number): boolean {
   return false;
 }
 
-function collectFrozenStorage(physics: OpenYardPhysicsWorld, bodies: readonly YardBody[]): FrozenEntry[] {
+function readFrozenStorage(physics: OpenYardPhysicsWorld, bodies: readonly YardBody[]) {
   const storageDynamic = new Set<string>();
   for (const body of bodies) {
     if (body.storageBay === 'storage' && body.motion === 'dynamic') storageDynamic.add(body.id);
   }
-  if (storageDynamic.size === 0) return [];
+  if (storageDynamic.size === 0) return null;
   const snapshots = readBodyMotionSnapshots(physics);
   const frozen: FrozenEntry[] = [];
   for (const row of snapshots) {
     if (row.kind !== 'static' || !storageDynamic.has(row.id)) continue;
-    frozen.push({ id: row.id, nativeId: row.nativeId, x: row.x, y: row.y, z: row.z });
+    frozen.push(row);
   }
-  return frozen;
+  return frozen.length ? { frozen, snapshots } : null;
 }
 
 function cascadeUpwardSupport(
@@ -88,44 +100,83 @@ function applyUnfreeze(physics: OpenYardPhysicsWorld, entries: Map<string, Froze
   return ordered;
 }
 
-/**
- * Amortized sleep-freeze for knocked-over storage rubble: converts sleeping detached storage crates
- * into static colliders (up to `freezePerTick` per tick) via `setBodyType('static')`, which keeps
- * neighboring sleeping crates asleep and preserves exact mass, inertia, shape, and hit events.
- */
+function compareBodyIds(a: { readonly id: string }, b: { readonly id: string }): number {
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/** Freeze sleeping rubble and supported rubble that stays awake in a large physics island. */
 export function freezeSettledStorageRubble(
   physics: OpenYardPhysicsWorld,
   bodies: readonly YardBody[],
   players: readonly PlayerState[],
 ): number {
+  const storage = new Set<string>();
   const eligible = new Set<string>();
-  let storageCount = 0;
   for (const body of bodies) {
     if (body.storageBay !== 'storage' || body.motion !== 'dynamic') continue;
-    storageCount += 1;
+    storage.add(body.id);
     if (body.heat === null) eligible.add(body.id);
   }
-  if (storageCount < RUBBLE_FREEZE.minStorageBodies || eligible.size === 0) return 0;
-
+  if (storage.size < RUBBLE_FREEZE.minStorageBodies) return 0;
   for (const player of players) {
     if (player.grab) eligible.delete(player.grab.bodyId);
     if (player.torch) eligible.delete(player.torch.bodyId);
   }
+  if (eligible.size === 0) return 0;
 
-  const snapshots = readBodyMotionSnapshots(physics);
-  const candidates: { readonly id: string; readonly nativeId: PhysicsBodyId3D }[] = [];
-  for (const row of snapshots) {
-    if (row.kind !== 'dynamic' || !row.sleeping || !eligible.has(row.id)) continue;
-    if (inExcludedZone(row.x, row.y, row.z)) continue;
-    candidates.push({ id: row.id, nativeId: row.nativeId });
+  const sleeping: BodyMotionSnapshot[] = [];
+  const quiescent: BodyMotionSnapshot[] = [];
+  const fastMovers: BodyMotionSnapshot[] = [];
+  const supports = new Set<PhysicsBodyId3D>();
+  let awakeStorageCount = 0;
+  let quiescentStorageCount = 0;
+
+  for (const row of readBodyMotionSnapshots(physics)) {
+    if (row.kind === 'static') supports.add(row.nativeId);
+    if (row.kind !== 'dynamic') continue;
+    const inStorage = storage.has(row.id);
+    const canFreeze = eligible.has(row.id) && !inExcludedZone(row.x, row.y, row.z);
+    if (row.sleeping) {
+      supports.add(row.nativeId);
+      if (canFreeze) sleeping.push(row);
+      continue;
+    }
+    if (inStorage) awakeStorageCount += 1;
+    const speedSq = row.vx ** 2 + row.vy ** 2 + row.vz ** 2;
+    const spinSq = row.wx ** 2 + row.wy ** 2 + row.wz ** 2;
+    if (speedSq >= RUBBLE_FREEZE.fastNeighborSpeedMps ** 2) {
+      fastMovers.push(row);
+    } else if (inStorage && speedSq < RUBBLE_FREEZE.quiescentLinearMps ** 2
+      && spinSq < RUBBLE_FREEZE.quiescentAngularRadPerSec ** 2) {
+      quiescentStorageCount += 1;
+      if (canFreeze) quiescent.push(row);
+    }
   }
-  if (candidates.length === 0) return 0;
-  candidates.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  const count = Math.min(candidates.length, RUBBLE_FREEZE.freezePerTick);
-  for (let i = 0; i < count; i += 1) {
-    physics.world.setBodyType(candidates[i]!.nativeId, 'static');
+
+  sleeping.sort(compareBodyIds);
+  const selected = sleeping.slice(0, RUBBLE_FREEZE.freezePerTick);
+  if (selected.length < RUBBLE_FREEZE.freezePerTick
+    && awakeStorageCount >= RUBBLE_FREEZE.minAwakeForQuiescentFreeze
+    && quiescentStorageCount >= awakeStorageCount * RUBBLE_FREEZE.quiescentMinShare) {
+    // Freeze from the bottom up so each new static body has support.
+    quiescent.sort((a, b) => a.y - b.y || compareBodyIds(a, b));
+    for (const candidate of quiescent) {
+      const nearFastMover = fastMovers.some((mover) => (candidate.x - mover.x) ** 2
+        + (candidate.y - mover.y) ** 2 + (candidate.z - mover.z) ** 2 <= RUBBLE_FREEZE.fastNeighborRadius ** 2);
+      if (nearFastMover) continue;
+      const supported = physics.world.bodyContactData(candidate.nativeId).some((contact) =>
+        contact.bodyA === candidate.nativeId
+          ? contact.normal.y < -RUBBLE_FREEZE.supportNormalY && supports.has(contact.bodyB)
+          : contact.normal.y > RUBBLE_FREEZE.supportNormalY && supports.has(contact.bodyA));
+      if (!supported) continue;
+      selected.push(candidate);
+      supports.add(candidate.nativeId);
+      if (selected.length >= RUBBLE_FREEZE.freezePerTick) break;
+    }
   }
-  return count;
+
+  for (const candidate of selected) physics.world.setBodyType(candidate.nativeId, 'static');
+  return selected.length;
 }
 
 /**
@@ -139,8 +190,9 @@ export function unfreezeStorageBodies(
   options: { readonly radius?: number } = {},
 ): number {
   if (seedIds.length === 0) return 0;
-  const frozen = collectFrozenStorage(physics, bodies);
-  if (frozen.length === 0) return 0;
+  const motion = readFrozenStorage(physics, bodies);
+  if (!motion) return 0;
+  const { frozen, snapshots } = motion;
   const radius = options.radius ?? 0;
   const seedSet = new Set(seedIds);
   const unfreeze = new Map<string, FrozenEntry>();
@@ -153,7 +205,6 @@ export function unfreezeStorageBodies(
     }
   }
   if (seeds.length < seedSet.size) {
-    const snapshots = readBodyMotionSnapshots(physics);
     for (const row of snapshots) {
       if (seedSet.has(row.id) && !unfreeze.has(row.id)) {
         seeds.push({ x: row.x, y: row.y, z: row.z });
@@ -188,8 +239,9 @@ export function unfreezeStorageInRadius(
   center: Vec3,
   radius: number,
 ): number {
-  const frozen = collectFrozenStorage(physics, bodies);
-  if (frozen.length === 0) return 0;
+  const motion = readFrozenStorage(physics, bodies);
+  if (!motion) return 0;
+  const { frozen } = motion;
   const unfreeze = new Map<string, FrozenEntry>();
   const seeds: { x: number; y: number; z: number }[] = [];
   for (const candidate of frozen) {
@@ -225,7 +277,7 @@ export function unfreezeSupportedByMovingStorage(
   for (const row of snapshots) {
     if (!storageDynamic.has(row.id)) continue;
     if (row.kind === 'static') {
-      frozen.push({ id: row.id, nativeId: row.nativeId, x: row.x, y: row.y, z: row.z });
+      frozen.push(row);
     } else if (!row.sleeping) {
       const speedMps = Math.hypot(row.vx, row.vy, row.vz);
       if (speedMps >= RUBBLE_FREEZE.movingSupportSpeedMps) {
@@ -251,8 +303,9 @@ export function unfreezeStorageFromContacts(
   contacts: readonly PhysicsContactData3D[],
 ): number {
   if (contacts.length === 0) return 0;
-  const frozen = collectFrozenStorage(physics, bodies);
-  if (frozen.length === 0) return 0;
+  const motion = readFrozenStorage(physics, bodies);
+  if (!motion) return 0;
+  const { frozen } = motion;
   const frozenById = new Map<string, FrozenEntry>();
   for (const entry of frozen) frozenById.set(entry.id, entry);
 

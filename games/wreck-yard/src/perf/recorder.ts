@@ -58,7 +58,12 @@ export const COUNTER_LABELS = [
   'sim.contacts',
   'sim.broadphasePairs',
   'sim.contactPoints',
+  'sim.contactManifolds',
+  'sim.substeps',
+  'sim.awakeBodies',
   'sim.awakeIslands',
+  'sim.solverOverflow',
+  'sim.splintersRetired',
   'sim.ccdSweeps',
   'sim.impacts',
   'torch.pendingCuts',
@@ -86,6 +91,8 @@ export const COUNTER_LABELS = [
   'syncplay.projectionMs',
   'syncplay.predictedTicks',
   'syncplay.replayedTicks',
+  'syncplay.queuedConfirmedFrames',
+  'syncplay.ownInputSubstitutions',
 ] as const;
 
 export const INPUT_STAGES = ['event', 'sample', 'apply', 'renderSubmission'] as const;

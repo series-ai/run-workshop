@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { createReturnsPortalHooks, createReturnsPortalSurfaces } from './portalScene';
+import { createReturnsPortalHooks, createReturnsPortalSurfaces, renderReturnsPortalViews } from './portalScene';
 
 function makeMockRenderer(onRender: () => void): THREE.WebGLRenderer {
   const noop = () => {};
@@ -20,6 +20,10 @@ function makeMockRenderer(onRender: () => void): THREE.WebGLRenderer {
     render: () => onRender(),
     getScissor: () => new THREE.Vector4(),
     getScissorTest: () => false,
+    getRenderTarget: () => null,
+    setRenderTarget: noop,
+    getViewport: (target: THREE.Vector4) => target.set(0, 0, 1280, 720),
+    setViewport: noop,
     setScissor: noop,
     setScissorTest: noop,
     getDrawingBufferSize: (target: THREE.Vector2) => target.set(1280, 720),
@@ -28,6 +32,29 @@ function makeMockRenderer(onRender: () => void): THREE.WebGLRenderer {
 }
 
 describe('createReturnsPortalHooks portal culling', () => {
+  it('draws the eye view without changing transparent materials when the portals are off screen', () => {
+    const scene = new THREE.Scene();
+    const material = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending });
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(), material);
+    scene.add(mesh);
+    const eyeCamera = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 100);
+    eyeCamera.position.set(0, 1, 0);
+    eyeCamera.lookAt(1, 1, 0);
+    const blending: THREE.Blending[] = [];
+    const views = renderReturnsPortalViews({
+      renderer: makeMockRenderer(() => {}), scene, eyeCamera, maxDepth: 1,
+      hooks: {
+        clear() {},
+        drawPortalSurface() { throw new Error('Unexpected portal surface'); },
+        drawScene() { blending.push(material.blending); },
+      },
+    });
+    expect(views).toHaveLength(0);
+    expect(blending).toEqual([THREE.AdditiveBlending]);
+    mesh.geometry.dispose();
+    material.dispose();
+  });
+
   it('never culls dynamic instanced meshes with frustumCulled=false even if boundingSphere is stale', () => {
     const scene = new THREE.Scene();
 

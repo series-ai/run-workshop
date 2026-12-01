@@ -3,6 +3,7 @@ import { TANK, TICK_RATE, VOXEL_SIZE } from './constants';
 import { NEUTRAL_INPUT, TOOL } from './input';
 import { physicsStateBodyById, setPhysicsBodyVelocity } from './physics';
 import type { YardState } from './state';
+import { STORAGE_CRATE_SPAWNS } from './storageStack';
 import { replacePhysicsPose, aimFrom, testSim, type FixtureInput, type YardFixture } from './testSim';
 
 function run(sim: YardFixture, inputs: readonly FixtureInput[], frames: number): YardState {
@@ -145,13 +146,14 @@ describe('stepYard', () => {
     // Tier 9, centre column, front row. The lower tiers hold this crate with real friction, so the gun pulls it from above.
     const id = 'shipping-storage-396';
     const sim = testSim(1);
-    const start = physicsStateBodyById(run(sim, [NEUTRAL_INPUT], 60).world, id)!;
-    const pull: FixtureInput = { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true, ...aimFrom([start.x, start.y, start.z + 9], [0, 0, -1]) };
+    const { position: [x, y, z] } = STORAGE_CRATE_SPAWNS.find(({ body }) => body.id === id)!;
+    run(sim, [NEUTRAL_INPUT], 60);
+    const pull: FixtureInput = { ...NEUTRAL_INPUT, tool: TOOL.hand, pressed: true, ...aimFrom([x, y, z + 9], [0, 0, -1]) };
     const state = run(sim, [pull], 150);
     expect(state.players[0]!.grab?.bodyId).toBe(id);
     const end = physicsStateBodyById(state.world, id)!;
     // One crate depth is 12 voxels. The crate must move more than that toward the gun.
-    expect(end.z - start.z).toBeGreaterThan(12 * VOXEL_SIZE);
+    expect(end.z - z).toBeGreaterThan(12 * VOXEL_SIZE);
   });
 
   it('drops a still-held box on release and lands it without a bounce', () => {

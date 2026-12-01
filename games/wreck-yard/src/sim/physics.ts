@@ -41,6 +41,7 @@ import {
   LINEAR_DAMPING,
   PHYSICS_SUBSTEPS,
   SHELL_PREFIX,
+  SHIPPING_CRATE_EDGE_VOXELS,
   TANK,
   TICK_RATE,
   VOXEL_SIZE,
@@ -287,8 +288,16 @@ export function bodyAngularDamping(body: YardBody): number {
   return body.collider === 'cylinder' ? TIRE_DAMPING.angular : ANGULAR_DAMPING;
 }
 
-/** The collision filter of a yard body: it collides with every body. Aim rays see its category. */
+/** The default collision filter keeps yard bodies in the tool ray mask. */
 export const WORLD_FILTER = { categoryBits: WORLD_CATEGORY } as const;
+/** A shared negative group prevents contact between crate splinters. */
+const CRATE_SPLINTER_FILTER = { ...WORLD_FILTER, groupIndex: -1 } as const;
+const MAX_SPLINTER_VOXELS = SHIPPING_CRATE_EDGE_VOXELS ** 3 / 2;
+
+export function isCrateSplinter(body: YardBody, occupiedCount?: number): boolean {
+  return body.crateOrigin !== undefined && !body.crateShell
+    && (occupiedCount ?? voxelStats(body.voxels).occupiedCount) <= MAX_SPLINTER_VOXELS;
+}
 
 /** Hole radius (m) of a loose tire (props.ts looseTirePreset). Its inertia is a thick ring, not a solid disc. */
 const TIRE_HOLE_RADIUS = 0.2;
@@ -379,9 +388,9 @@ export function makePhysicsBody(body: YardBody, pose: BodyPose): YardPhysicsBody
       // A whole loose tire keeps rolling: it has less damping than other bodies.
       linearDamping: perSecond(bodyLinearDamping(body)),
       angularDamping: perSecond(bodyAngularDamping(body)),
-      // Storage and returns crates and their fragments grip each other harder than wood (sim/materials.ts).
+      // Storage and returns crates and their fragments have more friction than ordinary wood.
       material: body.storageBay ? STACK_CRATE_MATERIAL : body.material,
-      filter: WORLD_FILTER,
+      filter: isCrateSplinter(body, occupiedCount) ? CRATE_SPLINTER_FILTER : WORLD_FILTER,
       // Impacts, drum dents, lamp hits and crate breaks read hit events (impacts.ts stepContacts).
       // Begin events stay off: a settling pile fires one for every resting contact.
       enableContactEvents: false,
@@ -617,16 +626,20 @@ export interface BodyMotionSnapshot {
   readonly vx: number;
   readonly vy: number;
   readonly vz: number;
+  /** Angular velocity in radians per second. */
+  readonly wx: number;
+  readonly wy: number;
+  readonly wz: number;
 }
 
-/** Reads every keyed body's kind, sleep state, position, and linear velocity (m/s) in one batch call. */
-export function readBodyMotionSnapshots(open: OpenYardPhysicsWorld): readonly BodyMotionSnapshot[] {
+/** Reads every keyed body's kind, sleep state, position, and linear/angular velocity in one batch call. */
+export function readBodyMotionSnapshots(open: OpenYardPhysicsWorld, include?: Pick<ReadonlySet<string>, 'has'>): readonly BodyMotionSnapshot[] {
   const { poses, velocities, ids, status, teleports, keys } = MOTION_BATCH;
   const { count } = open.world.writeBodyMotionInto(poses, velocities, ids, status, teleports, keys);
   const out: BodyMotionSnapshot[] = [];
   for (let row = 0; row < count; row += 1) {
     const id = keys[row];
-    if (id === undefined) continue;
+    if (id === undefined || (include && !include.has(id))) continue;
     const flags = status[row]!;
     const kind = BATCH_KINDS[flags & 0b11];
     if (kind === undefined) continue;
@@ -643,6 +656,9 @@ export function readBodyMotionSnapshots(open: OpenYardPhysicsWorld): readonly Bo
       vx: velocities[v]!,
       vy: velocities[v + 1]!,
       vz: velocities[v + 2]!,
+      wx: velocities[v + 3]!,
+      wy: velocities[v + 4]!,
+      wz: velocities[v + 5]!,
     });
   }
   return out;
@@ -824,15 +840,22 @@ function toPhysicsFragmentInput({ physics: { id, body }, inheritMotion }: YardFr
 export function fragmentizePhysicsBodies(
   open: OpenYardPhysicsWorld,
   requests: readonly YardFragmentizeRequest[],
+  removeIds: readonly string[] = [],
 ): void {
   if (requests.length === 0) return;
-  const created = open.world.fragmentizeBodies(
-    requests.map((request) => ({
-      body: physicsBodyHandle(open, request.parentId),
-      fragments: request.fragments.map(toPhysicsFragmentInput),
-      ...(request.options ? { options: request.options } : {}),
-    })),
-  );
+  const nativeRequests = requests.map((request) => ({
+    body: physicsBodyHandle(open, request.parentId),
+    fragments: request.fragments.map(toPhysicsFragmentInput),
+    ...(request.options ? { options: request.options } : {}),
+  }));
+  const created = removeIds.length === 0
+    ? open.world.fragmentizeBodies(nativeRequests)
+    : open.world.edit((edit) => {
+      const fragments = nativeRequests.map((request) => edit.fragmentizeBody(request.body, request.fragments, request.options));
+      for (const id of removeIds) edit.removeBody(physicsBodyHandle(open, id));
+      return fragments;
+    }).created;
+  for (const id of removeIds) open.bodyIds.delete(id);
   bodyTopologies.delete(open);
   for (let i = 0; i < requests.length; i += 1) {
     const request = requests[i]!;

@@ -6,6 +6,7 @@ import {
   removePhysicsBody,
 } from '../sim/physics';
 import { readWorldState, replacePhysicsPose, aimFrom, testSim, type YardFixture } from '../sim/testSim';
+import { fusedStorageCrateCount } from '../sim/storageStack';
 import { MatchController, type MatchDeps } from './match';
 
 const offlineDeps: MatchDeps = {
@@ -80,7 +81,12 @@ describe('native performance regressions', () => {
       expect(checksum(measured), `tick ${tick + 1}`).toEqual(expected[tick]);
       const report = perfRecorder.export();
       nativeSamples += report.phaseSummary['sim.nativeStep']?.count ?? 0;
-      expect(report.counterSummary['sim.bodyCount']?.min).toBeGreaterThan(400);
+      expect(report.counterSummary['sim.bodyCount']?.min).toBe(measured.state.world.bodies.length);
+      for (const label of ['sim.broadphasePairs', 'sim.contactManifolds', 'sim.contactPoints', 'sim.substeps',
+        'sim.awakeBodies', 'sim.awakeIslands', 'sim.solverOverflow'] as const) {
+        expect(report.counterSummary[label]?.count, label).toBe(1);
+      }
+      expect(fusedStorageCrateCount(measured.state.attractions.storageHeights)).toBe(400);
     }
     expect(nativeSamples).toBe(trace.length);
   });

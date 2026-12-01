@@ -287,6 +287,8 @@ export interface YardState {
   readonly impacts: readonly Impact[];
   /** Wall paint in the order that players applied it. */
   readonly paint?: readonly PaintMark[];
+  /** First settled and hidden sample frames for debris that can expire. */
+  readonly splinterTimers?: Readonly<Record<string, readonly [settledSince: number, hiddenSince: number | null]>>;
   readonly nextSerial: number;
 }
 

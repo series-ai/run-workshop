@@ -1,12 +1,12 @@
-import { DT, FLOOR_Y, VOXEL_SIZE } from './constants';
+import { DT, FLOOR_Y, SHIPPING_CRATE_EDGE_VOXELS, VOXEL_SIZE } from './constants';
 import { ELEVATOR, STORAGE, STORAGE_BOUNDS, type AttractionState } from './attractions';
 import type { Vec3 } from './math';
 import type { YardBody } from './state';
 import { LIGHT_FACES, storageCrateFaces } from './crateArt';
 
 export interface CrateSpawn { readonly body: YardBody; readonly position: Vec3; readonly rotation: readonly [number, number, number, number] }
-const CRATE_DIMS = { x: 12, y: 12, z: 12 };
-const CRATE_VOXELS = new Uint8Array(12 ** 3).fill(2);
+const CRATE_DIMS = { x: SHIPPING_CRATE_EDGE_VOXELS, y: SHIPPING_CRATE_EDGE_VOXELS, z: SHIPPING_CRATE_EDGE_VOXELS };
+const CRATE_VOXELS = new Uint8Array(SHIPPING_CRATE_EDGE_VOXELS ** 3).fill(2);
 export function createCrateSpawns(bay: 'storage' | 'returns'): CrateSpawn[] {
   const [columns, rows, tiers, cx, cz] = bay === 'storage'
     ? [STORAGE.columns, STORAGE.rows, STORAGE.tiers, STORAGE.center[0], STORAGE.center[2]]

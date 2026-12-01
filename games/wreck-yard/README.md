@@ -72,6 +72,26 @@ The browser tests need Chrome. They start the local game and check
 multiplayer and controls.
 Generated test results stay out of Git.
 
+## Mobile Syncplay test
+
+Each client applies up to 8 confirmed frames per update and predicts up to 8 ticks.
+Open the game with `?syncplayProfile=dense-rubble` to test a 2-frame confirmed budget
+and a 4-tick prediction cap. Use `&syncplayProfile=dense-rubble` if the URL already
+has a room code. Both profiles use a 2-tick target lead, up to 2 paced steps per
+update, and an input delay of 1 to 3 ticks. Clients can use either profile in the
+same room.
+
+Compare both profiles on an S23 Ultra during a stack collapse and after a
+reconnect. Save a performance capture for each profile. Compare frame intervals,
+replayed ticks, queued confirmed frames, and own-input substitutions. Check that
+the queue drains and the confirmed checksums agree at the same tick.
+
+Native sleep uses the default 0.05 m/s threshold. For a separate physics test,
+turn off game-side rubble freezing in both runs. Compare the default threshold
+with 0.10 m/s on debris only. Keep continuous collision enabled with the default
+safety factor of 0.5. Keep CCD enabled for thin fragments that can hit moving
+bodies. Use the same physics settings and checksum cadence across peers.
+
 ## Build and deploy
 
 ```sh

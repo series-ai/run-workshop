@@ -116,12 +116,6 @@ function toChunk(voxels: Uint8Array, dims: VoxelDims) {
   return chunk;
 }
 
-function toUint8(materials: Uint32Array): Uint8Array {
-  const out = new Uint8Array(materials.length);
-  for (let i = 0; i < materials.length; i += 1) out[i] = materials[i]!;
-  return out;
-}
-
 /**
  * A dent at `center` (voxel space, on the drum's surface): takes away the
  * voxels within the dent radius and darkens a ring around it. A drum that has
@@ -137,7 +131,7 @@ export function dentVoxels(dims: VoxelDims, voxels: Uint8Array, center: Vec3): U
     PROP_COLOR.ink,
   );
   if (painted.status !== VoxelStatus.Success) throw new Error(`WRECK_YARD_VOXEL_PAINT_FAILED: ${painted.status}`);
-  const tinted = painted.changed ? toUint8(painted.materials) : new Uint8Array(voxels);
+  const tinted = new Uint8Array(painted.changed ? painted.materials : voxels);
   const carve = countVoxels(voxels) > newDrumVoxelCount() * FUEL_DRUM.minVoxelShare;
   if (!carve) return tinted;
   const carved = carveVoxelChunk(
@@ -158,5 +152,5 @@ export function scorchVoxels(dims: VoxelDims, voxels: Uint8Array, center: Vec3, 
     SCORCH_MATERIAL,
   );
   if (painted.status !== VoxelStatus.Success) throw new Error(`WRECK_YARD_VOXEL_PAINT_FAILED: ${painted.status}`);
-  return painted.changed ? toUint8(painted.materials) : new Uint8Array(voxels);
+  return new Uint8Array(painted.changed ? painted.materials : voxels);
 }

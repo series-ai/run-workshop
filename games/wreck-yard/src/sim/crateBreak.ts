@@ -1,4 +1,4 @@
-import { DT, IMPACT_COOLDOWN_TICKS, VOXEL_SIZE } from './constants';
+import { DT, IMPACT_COOLDOWN_TICKS, SHIPPING_CRATE_EDGE_VOXELS, VOXEL_SIZE } from './constants';
 import { add, dot, normalize, rotate, scale, type Vec3 } from './math';
 import { makePhysicsBody, voxelStats, type BodyPose, type YardPhysicsBodyInput3D } from './physics';
 import type { YardBody } from './state';
@@ -31,12 +31,6 @@ export const CRATE_BREAK = {
   mediumAwakeBodies: 160,
   /** Awake body count at which new crate breaks switch to chunky LOD (2-piece cave-in / 2-piece burst). */
   chunkyAwakeBodies: 280,
-  /** Maximum non-shell broken crate splinters kept once total body count exceeds `debrisRetireMinBodies`. */
-  maxSplinters: 120,
-  /** Total physics body count above which excess non-shell crate splinters are retired oldest-first. */
-  debrisRetireMinBodies: 620,
-  /** Maximum splinters retired in a single tick. */
-  debrisRetirePerTick: 6,
 } as const;
 
 export type CrateBreakLod = 'full' | 'medium' | 'chunky';
@@ -219,10 +213,9 @@ function burst(source: YardBody, lod: CrateBreakLod): Piece[] {
   if (lod === 'medium') return burstBands(source, 3);
   const origin = source.crateOrigin ?? [0, 0, 0];
   const size = sizeOf(source.dims);
-  const crateSize = 12;
   const wallOf = (cell: Cell): Face | undefined => WALL_ORDER.find((face) => {
     const crateCell = cell[face.axis]! + origin[face.axis]!;
-    return crateCell === (face.side > 0 ? crateSize - 1 : 0);
+    return crateCell === (face.side > 0 ? SHIPPING_CRATE_EDGE_VOXELS - 1 : 0);
   });
   const pieces: Piece[] = [];
   for (const face of WALL_ORDER) {
@@ -262,16 +255,21 @@ export function breakCrate(
   frame: number,
   impact?: CrateBreakImpact,
   lod: CrateBreakLod = 'full',
+  keepPhysicalSplinters = true,
 ): CrateBreakResult {
   const whole = source.renderModel === 'shipping-crate' && voxelStats(source.voxels).occupiedCount === source.voxels.length;
   if (!source.storageBay || (!whole && !source.crateShell)) throw new Error(`WRECK_YARD_CRATE_NOT_BREAKABLE: ${source.id}`);
   const pieces = whole ? caveIn(source, caveInFace(hitVoxel, source.dims, pose.rotation), lod) : burst(source, lod);
+  // The crate break cue still draws splinters when they have no physics bodies.
+  const physical = keepPhysicalSplinters ? pieces : whole
+    ? pieces.filter((piece) => piece.shell)
+    : [pieces.reduce((largest, piece) => voxelStats(piece.voxels).occupiedCount > voxelStats(largest.voxels).occupiedCount ? piece : largest)];
   const origin = source.crateOrigin ?? [0, 0, 0];
   const size = sizeOf(source.dims);
   const away = impact ? normalize(impact.away) : null;
   const clearance = away ? scale(away, Math.min(Math.max(0, impact!.penetration) + 0.02, 0.14)) : [0, 0, 0] as Vec3;
   let nextSerial = serial;
-  const fragments = pieces.map((piece, index) => {
+  const fragments = physical.map((piece, index) => {
     const pieceSize = sizeOf(piece.dims);
     const localCenter: Vec3 = [0, 1, 2].map((axis) => (piece.min[axis]! + pieceSize[axis]! / 2 - size[axis]! / 2) * VOXEL_SIZE) as unknown as Vec3;
     let out = rotate(piece.out, pose.rotation);

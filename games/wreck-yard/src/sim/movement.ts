@@ -129,10 +129,17 @@ function toCollisionPlanes(hits: readonly PhysicsPlaneResult3D[]): PhysicsCollis
   }));
 }
 
+type CachedCollideFn = (cx: number, cy: number, cz: number) => readonly PhysicsPlaneResult3D[];
+
 /** Resolve any overlap caused by dynamic bodies moving into the capsule during physics step. */
-function depenetrate(world: PhysicsWorld3D, x: number, centerY: number, z: number): { x: number; centerY: number; z: number } {
+function depenetrate(
+  collideAt: CachedCollideFn,
+  x: number,
+  centerY: number,
+  z: number,
+): { x: number; centerY: number; z: number } {
   for (let pass = 0; pass < 3; pass += 1) {
-    const hits = world.collideMover({ origin: vec3(meters, x, centerY, z), mover: COLLIDE_MOVER, ...MOVER_FILTER });
+    const hits = collideAt(x, centerY, z);
     if (!hits.some((hit) => hit.plane.offset > SKIN_WIDTH + 1e-4)) break;
     const solved = solvePlanes3D(vec3(meters, 0, 0, 0), toCollisionPlanes(hits));
     const len = Math.hypot(solved.delta.x, solved.delta.y, solved.delta.z);
@@ -166,6 +173,7 @@ function dynamicCarryVelocity(world: PhysicsWorld3D, x: number, centerY: number,
 /** Smooth 3D move-and-slide for falling or sliding down steep unwalkable surfaces. */
 function slideVertical(
   world: PhysicsWorld3D,
+  collideAt: CachedCollideFn,
   x: number,
   centerY: number,
   z: number,
@@ -183,7 +191,7 @@ function slideVertical(
 
   for (let iter = 0; iter < 3; iter += 1) {
     if (Math.hypot(remX, remY, remZ) < 1e-5) break;
-    const hits = world.collideMover({ origin: vec3(meters, x, centerY, z), mover: COLLIDE_MOVER, ...MOVER_FILTER });
+    const hits = collideAt(x, centerY, z);
     const planes = toCollisionPlanes(hits);
     const solved = solvePlanes3D(vec3(meters, remX, remY, remZ), planes);
     const dx = solved.delta.x;
@@ -223,13 +231,13 @@ function slideVertical(
     remZ = dz * remain;
   }
 
-  const endHits = world.collideMover({ origin: vec3(meters, x, centerY, z), mover: COLLIDE_MOVER, ...MOVER_FILTER });
+  const endHits = collideAt(x, centerY, z);
   if (endHits.some((hit) => isWalkableContact(world, x, centerY, z, hit))) {
     return { x, centerY, z, vx, vy: 0, vz, grounded: true };
   }
   // Wedged stably in a V-notch between opposing tilted surfaces: settle instead of jittering.
   const hasUpwardSupport = endHits.some((hit) => hit.plane.normal.y > 0.15);
-  if (hasUpwardSupport && Math.hypot(totalX, totalY, totalZ) < 0.003 && totalY > dy * 0.1) {
+  if (hasUpwardSupport && dy < -0.005 && Math.hypot(totalX, totalY, totalZ) < 0.003) {
     return { x, centerY, z, vx: 0, vy: 0, vz: 0, grounded: true };
   }
   return { x, centerY, z, vx, vy, vz, grounded: false };
@@ -238,7 +246,20 @@ function slideVertical(
 /** Move with Box3D's native collideMover / castMover / solvePlanes3D against exact oriented shapes. */
 function moveWithMover(physics: OpenYardPhysicsWorld, player: PlayerPose, velocity: Vec3) {
   const world = physics.world;
-  let { x, centerY, z } = depenetrate(world, player.x, player.y + HALF_HEIGHT, player.z);
+  let lastCx = NaN;
+  let lastCy = NaN;
+  let lastCz = NaN;
+  let lastHits: readonly PhysicsPlaneResult3D[] = [];
+  const collideAt: CachedCollideFn = (cx, cy, cz) => {
+    if (cx === lastCx && cy === lastCy && cz === lastCz) return lastHits;
+    lastHits = world.collideMover({ origin: vec3(meters, cx, cy, cz), mover: COLLIDE_MOVER, ...MOVER_FILTER });
+    lastCx = cx;
+    lastCy = cy;
+    lastCz = cz;
+    return lastHits;
+  };
+
+  let { x, centerY, z } = depenetrate(collideAt, player.x, player.y + HALF_HEIGHT, player.z);
   let vx = velocity[0];
   let vy = velocity[1];
   let vz = velocity[2];
@@ -257,7 +278,7 @@ function moveWithMover(physics: OpenYardPhysicsWorld, player: PlayerPose, veloci
     const remLen = Math.hypot(remX, remZ);
     const dirX = remX / remLen;
     const dirZ = remZ / remLen;
-    const hits = world.collideMover({ origin: vec3(meters, x, centerY, z), mover: COLLIDE_MOVER, ...MOVER_FILTER });
+    const hits = collideAt(x, centerY, z);
     const planes: PhysicsCollisionPlane3D[] = hits.map((hit) => {
       const n = hit.plane.normal;
       // Only climb true walkable slopes horizontally; vertical edges & steep faces act as walls
@@ -348,13 +369,13 @@ function moveWithMover(physics: OpenYardPhysicsWorld, player: PlayerPose, veloci
     centerY += dy * moveFrac;
     if (fraction < 1) vy = 0;
   } else {
-    const startHits = world.collideMover({ origin: vec3(meters, x, centerY, z), mover: COLLIDE_MOVER, ...MOVER_FILTER });
+    const startHits = collideAt(x, centerY, z);
     const startWalkable = startHits.some((hit) => isWalkableContact(world, x, centerY, z, hit));
     if (startWalkable) {
       grounded = true;
       vy = 0;
     } else if (startHits.some((hit) => hit.plane.normal.y > 0.05)) {
-      const slid = slideVertical(world, x, centerY, z, dy, vx, vy, vz);
+      const slid = slideVertical(world, collideAt, x, centerY, z, dy, vx, vy, vz);
       ({ x, centerY, z, vx, vy, vz, grounded } = slid);
     } else {
       const sweepDist = Math.max(-dy, player.grounded ? GROUND_SNAP_DOWN : 0.015);
@@ -367,7 +388,7 @@ function moveWithMover(physics: OpenYardPhysicsWorld, player: PlayerPose, veloci
       if (fraction < 1) {
         const drop = sweepDist * fraction;
         const hitY = centerY - drop;
-        const landHits = world.collideMover({ origin: vec3(meters, x, hitY, z), mover: COLLIDE_MOVER, ...MOVER_FILTER });
+        const landHits = collideAt(x, hitY, z);
         const landWalkable = landHits.some((hit) => isWalkableContact(world, x, hitY, z, hit));
         if (landWalkable && (player.grounded || drop <= -dy + 0.015)) {
           centerY = hitY;
@@ -378,7 +399,7 @@ function moveWithMover(physics: OpenYardPhysicsWorld, player: PlayerPose, veloci
           centerY = hitY;
           const remDy = dy + drop;
           if (remDy < -1e-5) {
-            const slid = slideVertical(world, x, centerY, z, remDy, vx, vy, vz);
+            const slid = slideVertical(world, collideAt, x, centerY, z, remDy, vx, vy, vz);
             ({ x, centerY, z, vx, vy, vz, grounded } = slid);
           }
         } else {
@@ -390,7 +411,7 @@ function moveWithMover(physics: OpenYardPhysicsWorld, player: PlayerPose, veloci
     }
   }
 
-  ({ x, centerY, z } = depenetrate(world, x, centerY, z));
+  ({ x, centerY, z } = depenetrate(collideAt, x, centerY, z));
 
   // Keep riding the elevator deck cleanly when it rises or descends under the player.
   const elevator = physicsBodyById(physics, ELEVATOR.id);

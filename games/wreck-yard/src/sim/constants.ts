@@ -4,6 +4,7 @@ export const TICK_RATE = 30;
 export const DT = 1 / TICK_RATE;
 export const DT2 = DT * DT;
 export const VOXEL_SIZE = 0.08;
+export const SHIPPING_CRATE_EDGE_VOXELS = 12;
 export const FLOOR_Y = -0.86;
 export const GRAVITY = 13.5;
 /**

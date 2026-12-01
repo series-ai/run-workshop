@@ -69,12 +69,6 @@ function metersPoint(v: Vec3) {
   return vec3(meters, v[0] * VOXEL_SIZE, v[1] * VOXEL_SIZE, v[2] * VOXEL_SIZE);
 }
 
-function toUint8(materials: Uint32Array): Uint8Array {
-  const out = new Uint8Array(materials.length);
-  for (let i = 0; i < materials.length; i += 1) out[i] = materials[i]!;
-  return out;
-}
-
 /**
  * Builds a canonical Syncplay `VoxelCarveRegion` (`sphere`, `capsule`, or `swept_quad`) for a
  * fracture contact. Non-degenerate through-cuts use `swept_quad` (in meters); degenerate
@@ -129,7 +123,7 @@ function scorchContact(voxels: Uint8Array, dims: YardBody['dims'], contact: Frac
     SCORCH_MATERIAL,
   );
   if (result.status !== VoxelStatus.Success) throw new Error(`WRECK_YARD_VOXEL_PAINT_FAILED: ${result.status}`);
-  return result.changed ? toUint8(result.materials) : voxels;
+  return result.changed ? new Uint8Array(result.materials) : voxels;
 }
 
 function orderSubChunks(a: VoxelSubChunk, b: VoxelSubChunk): number {

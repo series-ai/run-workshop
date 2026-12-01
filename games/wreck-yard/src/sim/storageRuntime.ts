@@ -13,11 +13,13 @@ import {
   type OpenYardPhysicsWorld,
 } from './physics';
 import type { PlayerState, YardBody } from './state';
-import { elevatorMotion } from './storage';
+import { elevatorMotion, type CrateSpawn } from './storage';
 import {
   buildStorageStackBody,
   INITIAL_STORAGE_HEIGHTS,
   planStorageDetachment,
+  STORAGE_CRATE_INDEX_BY_ID,
+  STORAGE_CRATE_SPAWNS,
   STORAGE_STACK_ID,
   type StorageCell,
 } from './storageStack';
@@ -41,11 +43,38 @@ export interface StorageDetachOptions {
   readonly wake?: boolean;
   /** Optional knockback velocity (m/s) applied with distance falloff around `origin` on impact detach. */
   readonly kick?: { readonly origin: Vec3; readonly velocityMps: Vec3; readonly radius?: number };
+  /** Extra body IDs removed in the same atomic physics edit (e.g. a detonating fuel drum). */
+  readonly extraRemoveIds?: readonly string[];
+  /** Only crates inside this test get a physics body on the blast tick. */
+  readonly blastReaches?: (position: Vec3) => boolean;
+}
+
+const STORAGE_RELEASE_PER_TICK = 48;
+
+function detachedCratePhysics(spawn: CrateSpawn, options: StorageDetachOptions) {
+  const kick = options.kick;
+  const kickRadius = kick?.radius ?? 2.2;
+  let linearVelocity: Vec3 = [0, 0, 0];
+  if (kick) {
+    const dist = Math.hypot(
+      spawn.position[0] - kick.origin[0],
+      spawn.position[1] - kick.origin[1],
+      spawn.position[2] - kick.origin[2],
+    );
+    const falloff = Math.max(0, 1 - dist / kickRadius);
+    if (falloff > 0) linearVelocity = scale(kick.velocityMps, falloff * DT);
+  }
+  return makePhysicsBody(spawn.body, {
+    position: spawn.position,
+    rotation: spawn.rotation,
+    linearVelocity,
+    angularVelocity: [0, 0, 0],
+    sleeping: options.wake === false,
+  });
 }
 
 /**
- * Detaches the specified storage cells and every fused crate stacked directly above them
- * into real dynamic shipping crates in a single atomic physics edit.
+ * Detach the selected cells and the crates above them. A blast queues crates outside its reach.
  */
 export function detachStorageCells(
   physics: OpenYardPhysicsWorld,
@@ -55,43 +84,62 @@ export function detachStorageCells(
   options: StorageDetachOptions = {},
 ): { readonly attractions: AttractionState; readonly bodies: YardBody[]; readonly detached: readonly YardBody[] } {
   const { nextHeights, detachedSpawns } = planStorageDetachment(attractions.storageHeights, cells);
-  if (detachedSpawns.length === 0) return { attractions, bodies, detached: [] };
-  const sleeping = options.wake === false;
-  const kick = options.kick;
-  const kickRadius = kick?.radius ?? 2.2;
-  const addedPhysics = detachedSpawns.map((spawn) => {
-    let linearVelocity: Vec3 = [0, 0, 0];
-    if (kick) {
-      const dist = Math.hypot(
-        spawn.position[0] - kick.origin[0],
-        spawn.position[1] - kick.origin[1],
-        spawn.position[2] - kick.origin[2],
-      );
-      const falloff = Math.max(0, 1 - dist / kickRadius);
-      if (falloff > 0) linearVelocity = scale(kick.velocityMps, falloff * DT);
-    }
-    return makePhysicsBody(spawn.body, {
-      position: spawn.position,
-      rotation: spawn.rotation,
-      linearVelocity,
-      angularVelocity: [0, 0, 0],
-      sleeping,
-    });
-  });
-  const nextCompound = buildStorageStackBody(nextHeights);
-  if (nextCompound) {
-    if (physics.bodyIds.has(STORAGE_STACK_ID)) replacePhysicsBody(physics, nextCompound, addedPhysics);
-    else addPhysicsBodies(physics, [nextCompound, ...addedPhysics]);
-  } else if (physics.bodyIds.has(STORAGE_STACK_ID)) {
-    swapPhysicsBodies(physics, [STORAGE_STACK_ID], addedPhysics);
-  } else {
-    addPhysicsBodies(physics, addedPhysics);
+  if (detachedSpawns.length === 0 && !options.extraRemoveIds?.length && !options.blastReaches) {
+    return { attractions, bodies, detached: [] };
   }
-  const detached = detachedSpawns.map((spawn) => spawn.body);
+  const pending = attractions.pendingStorageCrates ?? [];
+  const deferred: number[] = [];
+  const released: CrateSpawn[] = [];
+  const blastReaches = options.blastReaches;
+  if (blastReaches) {
+    for (const index of pending) {
+      const spawn = STORAGE_CRATE_SPAWNS[index]!;
+      if (blastReaches(spawn.position)) released.push(spawn);
+      else deferred.push(index);
+    }
+    for (const spawn of detachedSpawns) {
+      if (blastReaches(spawn.position)) released.push(spawn);
+      else deferred.push(STORAGE_CRATE_INDEX_BY_ID.get(spawn.body.id)!);
+    }
+    deferred.sort((a, b) => a - b);
+  } else {
+    released.push(...detachedSpawns);
+  }
+
+  const extraRemoveIds = options.extraRemoveIds ?? [];
+  const addedPhysics = released.map((spawn) => detachedCratePhysics(spawn, options));
+  if (detachedSpawns.length === 0) {
+    swapPhysicsBodies(physics, extraRemoveIds, addedPhysics);
+  } else {
+    const nextCompound = buildStorageStackBody(nextHeights);
+    if (extraRemoveIds.length > 0) {
+      const removeIds = physics.bodyIds.has(STORAGE_STACK_ID) ? [STORAGE_STACK_ID, ...extraRemoveIds] : [...extraRemoveIds];
+      swapPhysicsBodies(physics, removeIds, nextCompound ? [nextCompound, ...addedPhysics] : addedPhysics);
+    } else if (nextCompound) {
+      if (physics.bodyIds.has(STORAGE_STACK_ID)) replacePhysicsBody(physics, nextCompound, addedPhysics);
+      else addPhysicsBodies(physics, [nextCompound, ...addedPhysics]);
+    } else if (physics.bodyIds.has(STORAGE_STACK_ID)) {
+      swapPhysicsBodies(physics, [STORAGE_STACK_ID], addedPhysics);
+    } else {
+      addPhysicsBodies(physics, addedPhysics);
+    }
+  }
+  const detached = released.map((spawn) => spawn.body);
   return {
-    attractions: { ...attractions, storageHeights: nextHeights },
+    attractions: { ...attractions, storageHeights: nextHeights, ...(blastReaches ? { pendingStorageCrates: deferred } : {}) },
     bodies: [...bodies, ...detached],
     detached,
+  };
+}
+
+export function releasePendingStorage(physics: OpenYardPhysicsWorld, attractions: AttractionState, bodies: YardBody[]) {
+  const pending = attractions.pendingStorageCrates;
+  if (!pending?.length) return { attractions, bodies };
+  const released = pending.slice(0, STORAGE_RELEASE_PER_TICK).map((index) => STORAGE_CRATE_SPAWNS[index]!);
+  addPhysicsBodies(physics, released.map((spawn) => detachedCratePhysics(spawn, {})));
+  return {
+    attractions: { ...attractions, pendingStorageCrates: pending.slice(released.length) },
+    bodies: [...bodies, ...released.map((spawn) => spawn.body)],
   };
 }
 
@@ -108,7 +156,7 @@ export function restackStorage(physics: OpenYardPhysicsWorld, attractions: Attra
     players[i] = { ...p, grab: p.grab && owned.has(p.grab.bodyId) ? null : p.grab, torch: p.torch && owned.has(p.torch.bodyId) ? null : p.torch };
   }
   return {
-    attractions: { ...attractions, resetFrame: frame, resetStatus: 'ready' as const, storageHeights: INITIAL_STORAGE_HEIGHTS },
+    attractions: { ...attractions, resetFrame: frame, resetStatus: 'ready' as const, storageHeights: INITIAL_STORAGE_HEIGHTS, pendingStorageCrates: [] },
     bodies: bodies.filter((body) => !owned.has(body.id)),
   };
 }

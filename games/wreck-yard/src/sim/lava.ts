@@ -16,6 +16,26 @@ export interface LavaErosion extends ErodedVoxels {
   readonly pose: BodyPose;
 }
 
+/** Reusable scratch buffers for `erodeVoxels` to avoid per-pulse full-grid typed-array allocations. */
+let scratchCapacity = 0;
+let scratchInside = new Uint8Array(0);
+let scratchExterior = new Uint8Array(0);
+let scratchWorldY = new Float64Array(0);
+let scratchQueue = new Int32Array(0);
+
+function ensureLavaScratch(length: number) {
+  if (length > scratchCapacity) {
+    scratchCapacity = Math.max(length, scratchCapacity * 2, 4096);
+    scratchInside = new Uint8Array(scratchCapacity);
+    scratchExterior = new Uint8Array(scratchCapacity);
+    scratchWorldY = new Float64Array(scratchCapacity);
+    scratchQueue = new Int32Array(scratchCapacity);
+  }
+  scratchInside.fill(0, 0, length);
+  scratchExterior.fill(0, 0, length);
+  return { inside: scratchInside, exterior: scratchExterior, worldY: scratchWorldY, queue: scratchQueue };
+}
+
 /** Find exposed cell centers inside the lava. Sealed air cells stay dry. */
 function erodeVoxels(body: YardBody, pose: BodyPose): ErodedVoxels | null {
   const { dims, voxels } = body;
@@ -23,9 +43,7 @@ function erodeVoxels(body: YardBody, pose: BodyPose): ErodedVoxels | null {
   const dy = dims.y;
   const dz = dims.z;
   const layer = dx * dy;
-  const inside = new Uint8Array(voxels.length);
-  const exterior = new Uint8Array(voxels.length);
-  const worldY = new Float64Array(voxels.length);
+  const { inside, exterior, worldY, queue } = ensureLavaScratch(voxels.length);
   const basisX = rotate([VOXEL_SIZE, 0, 0], pose.rotation);
   const basisY = rotate([0, VOXEL_SIZE, 0], pose.rotation);
   const basisZ = rotate([0, 0, VOXEL_SIZE], pose.rotation);
@@ -52,7 +70,6 @@ function erodeVoxels(body: YardBody, pose: BodyPose): ErodedVoxels | null {
     || (z === 0 && pointInLava(wx - bzx, wy - bzy, wz - bzz))
     || (z === dz - 1 && pointInLava(wx + bzx, wy + bzy, wz + bzz));
 
-  const queue = new Int32Array(voxels.length);
   let head = 0;
   let tail = 0;
   let anyInside = false;

@@ -20,8 +20,8 @@
   },
   "dependencies": {
     "@react-three/fiber": "^8.18.0",
-    "@series-inc/rundot-game-sdk": "5.41.0",
-    "@series-inc/rundot-syncplay": "6.0.0-rc.147",
+    "@series-inc/rundot-game-sdk": "5.43.0",
+    "@series-inc/rundot-syncplay": "6.0.0-rc.156",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "three": "~0.170.0",

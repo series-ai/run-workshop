@@ -1,3 +1,4 @@
+import { usePortalViewGroup } from './portalScene';
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef, useState, type MutableRefObject } from 'react';
 import * as THREE from 'three';
@@ -8,7 +9,7 @@ import { ROBOT_DESIGNS, type RobotPose } from './avatars/robots';
 import { TICK_RATE } from '../sim/constants';
 
 function PlayerAvatar({ player, renderRef, tool }: { player: PlayerRenderPose; renderRef: MutableRefObject<YardRender | null>; tool: UiTool }) {
-  const root = useRef<THREE.Group>(null);
+  const { group: root, ref: portalGroupRef } = usePortalViewGroup();
   const seat = useRef<THREE.Group>(null);
   const travel = useRef(0);
   const lastPosition = useRef(new THREE.Vector3(...player.position));
@@ -62,7 +63,7 @@ function PlayerAvatar({ player, renderRef, tool }: { player: PlayerRenderPose; r
   });
 
   return (
-    <group ref={root} visible={false} position={player.position} name={`player-robot-${player.slot}`} userData={{ slot: player.slot, robot: design.id }}>
+    <group ref={portalGroupRef} visible={false} position={player.position} name={`player-robot-${player.slot}`} userData={{ slot: player.slot, robot: design.id }}>
       <group ref={seat} name="robot-seat">
         <design.Component colors={design.colors} pose={pose} number={player.slot + 1} />
       </group>

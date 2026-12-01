@@ -1,3 +1,4 @@
+import { usePortalViewGroup } from './portalScene';
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
@@ -84,8 +85,9 @@ export function UseOutlines({ renderRef, enabled, chassis }: {
     },
   });
   const { size, capHeight, capRadius } = BUTTON_PEDESTAL;
+  const { ref: portalGroupRef } = usePortalViewGroup();
   return (
-    <group userData={{ portalViewHidden: true }}>
+    <group ref={portalGroupRef} userData={{ portalViewHidden: true }}>
       {BUTTONS.map(({ id, base }) => (
         <mesh key={id} {...meshProps(`button-${id}`)} position={[base[0], base[1] + size[1] + capHeight / 2, base[2]]}>
           <cylinderGeometry args={[capRadius + WIDTH, capRadius + WIDTH, capHeight + 2 * WIDTH, 20]} />

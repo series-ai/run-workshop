@@ -107,5 +107,21 @@ describe('fused lazy-detach storage stack', () => {
     expect(after.stats.explosions).toBe(1);
     expect(fusedStorageCrateCount(after.attractions.storageHeights)).toBeLessThan(350);
     expect(after.contraptions.crateBreaks.length).toBeGreaterThan(0);
+
+    const top = STORAGE_CRATE_SPAWNS[storageCrateIndex(3, STORAGE.rows - 1, STORAGE.tiers - 1)]!;
+    expect(physicsStateBodyById(after.world, top.body.id)).toBeUndefined();
+    const save = sim.save();
+    try {
+      const restored = testSim();
+      restored.restoreSnapshot(sim.snapshot(save));
+      for (let tick = 0; tick < 8; tick += 1) {
+        sim.step([NEUTRAL_INPUT]);
+        restored.step([NEUTRAL_INPUT]);
+      }
+      expect(physicsStateBodyById(sim.state.world, top.body.id)).toBeDefined();
+      expect(restored.state).toEqual(sim.state);
+    } finally {
+      sim.release(save);
+    }
   });
 });

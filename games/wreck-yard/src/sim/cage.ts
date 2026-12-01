@@ -14,7 +14,7 @@ type Vec3Tuple = [number, number, number];
 export const CAGE_TOP = FLOOR_Y + 25;
 /**
  * Collision categories (Box3D 64-bit filter bits). Aim rays hit only WORLD_CATEGORY,
- * so the cage and buggy wheel guards never block a tool. Every body collides with every category.
+ * so the cage and buggy wheel guards never block a tool.
  */
 export const WORLD_CATEGORY = 1n;
 export const CAGE_CATEGORY = 2n;

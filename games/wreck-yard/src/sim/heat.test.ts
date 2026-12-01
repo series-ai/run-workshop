@@ -55,12 +55,12 @@ describe('torch heat', () => {
   it('stays hot while the flame plays on the floor right beside it (a torch through a hole)', () => {
     const sim = testSim(1);
     const half = halfExtents(sim.state.bodies.find((body) => body.id === 'timber-pallet')!.dims);
-    // Open floor east of the player spawns, clear of props.
-    sim.edit((physics) => replacePhysicsPose(physics, 'timber-pallet', { x: 6, y: FLOOR_Y + half[1] + 0.05, z: 11, vx: 0, vy: 0, vz: 0 }));
+    // Use open floor away from station walls.
+    sim.edit((physics) => replacePhysicsPose(physics, 'timber-pallet', { x: 0, y: FLOOR_Y + half[1] + 0.05, z: 10, vx: 0, vy: 0, vz: 0 }));
     for (let i = 0; i < 30; i += 1) sim.step([NEUTRAL_INPUT]);
     const pallet = physicsStateBodyById(sim.state.world, 'timber-pallet')!;
     const torchAt = ([x, y, z]: readonly [number, number, number]): FixtureInput => {
-      return { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...aimFrom([x, y + 1.2, z + 0.17], [0, -1.2, -0.17]) };
+      return { ...NEUTRAL_INPUT, tool: TOOL.torch, pressed: true, ...aimFrom([x, y + 2, z + 0.28], [0, -2, -0.28]) };
     };
     // Heat the top face near the +x edge, then play the flame on the floor just past that edge.
     for (let i = 0; i < 6; i += 1) sim.step([torchAt([pallet.x + half[0] - 0.1, pallet.y + half[1], pallet.z])]);

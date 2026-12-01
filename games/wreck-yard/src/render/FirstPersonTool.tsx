@@ -1,3 +1,4 @@
+import { usePortalViewGroup } from './portalScene';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
@@ -170,7 +171,7 @@ export function FirstPersonTool({
   renderRef: React.MutableRefObject<YardRender | null>;
 }) {
   const { camera } = useThree();
-  const root = useRef<THREE.Group>(null);
+  const { group: root, ref: portalGroupRef } = usePortalViewGroup();
   const toolGeom = useMemo(getToolGeometries, []);
 
   // Gravity Gun Refs
@@ -353,7 +354,7 @@ export function FirstPersonTool({
   if (tool === 'orbit') return null;
   if (tool === 'hammer' || tool === 'spray') {
     return (
-      <group ref={root} name="first-person-tool" userData={{ portalViewHidden: true }}>
+      <group ref={portalGroupRef} name="first-person-tool" userData={{ portalViewHidden: true }}>
         {tool === 'hammer' ? (
           <group name="first-person-hammer" ref={hammer} rotation={[-0.2, 0.12, -0.26]}>
             <HammerModel />
@@ -371,7 +372,7 @@ export function FirstPersonTool({
   }
 
   return (
-    <group ref={root} name="first-person-tool" userData={{ portalViewHidden: true }}>
+    <group ref={portalGroupRef} name="first-person-tool" userData={{ portalViewHidden: true }}>
       {tool === 'hand' ? (
         // =========================================================================
         // AAA TEARDOWN HEAVY INDUSTRIAL GRAVITY TRACTOR (GRAVITY GUN)

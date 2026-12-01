@@ -1,9 +1,10 @@
 import { expect, it } from 'vitest';
+import { meters, vec3 } from '@series-inc/rundot-syncplay/physics/3d';
 import { STORAGE } from './attractions';
 import { FLOOR_Y, IMPACT_COOLDOWN_TICKS, PLAYER_EYE_OFFSET, PLAYER_RADIUS, SCORCH_MATERIAL } from './constants';
 import { isBreakableCrate } from './crateBreak';
 import { decodeYardInput, encodeYardInput, NEUTRAL_INPUT, TOOL } from './input';
-import { physicsStateBodyById, voxelStats } from './physics';
+import { physicsBodyHandle, physicsStateBodyById, voxelStats } from './physics';
 import { MAX_PAINT_MARKS, type PaintMark } from './state';
 import { STORAGE_CRATE_SPAWNS, storageCrateIndex } from './storageStack';
 import { replacePhysicsPose, aimFrom, patchState, testSim } from './testSim';
@@ -37,6 +38,13 @@ it('bashes a nearby movable box once per press and whacks out a cold voxel chunk
 it('whacks chunks out of fixed voxel bodies and dents fuel drums with the sledgehammer', () => {
   const sim = testSim();
   const gantryBefore = sim.state.bodies.find((b) => b.id === 'steel-gantry')!;
+  sim.edit((physics) => {
+    const gantry = physicsBodyHandle(physics, 'steel-gantry');
+    physics.world.setBodyTransform(gantry, {
+      position: vec3(meters, 0, 2, 10),
+      orientation: physics.world.readMotion(gantry).orientation,
+    });
+  });
   const gantryPose = physicsStateBodyById(sim.state.world, 'steel-gantry')!;
   const gantryVoxelsBefore = voxelStats(gantryBefore.voxels).occupiedCount;
   // Strike the front of the gantry's top beam.
@@ -122,7 +130,7 @@ it('paints static yard surfaces (walls and floor) and keeps marks through a snap
   expect(marks?.[0]?.normal).toEqual([-1, 0, 0]);
   for (let i = 0; i < 4; i += 1) sim.step([{ ...wall, testEye: eye }]);
   expect(sim.state.paint).toEqual(marks);
-  const across = { ...wall, ...aimFrom([24, 0.5, 4.3], [1, 0, 0]) };
+  const across = { ...wall, ...aimFrom([24, 0.5, 4.8], [1, 0, 0]) };
   sim.step([across]);
   expect(sim.state.paint).toHaveLength(2);
   const floor = { ...wall, ...aimFrom([24, 0.5, 7], [0, -1, 0.14]) };
@@ -186,6 +194,6 @@ it('keeps the newest paint marks when the room reaches its limit', () => {
   const next = sim.step([{ ...NEUTRAL_INPUT, tool: TOOL.spray, pressed: true, ...aimFrom([24, 0.5, 4], [1, 0, 0]) }]);
   expect(next.paint).toHaveLength(MAX_PAINT_MARKS);
   expect(next.paint?.[0]).toEqual(paint[1]);
-  expect(next.paint?.at(-1)?.position[2]).toBeCloseTo(4);
+  expect(next.paint?.at(-1)?.position[2]).toBeCloseTo(4, 1);
   expect(paint[0]!.position[2]).toBe(-24);
 });

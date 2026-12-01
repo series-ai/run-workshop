@@ -5,6 +5,7 @@ import { NEUTRAL_INPUT } from './input';
 import { rotate, type Quat, type Vec3 } from './math';
 import { addPhysicsBodies, physicsBodyHandle } from './physics';
 import { PLAYER_SPAWN_POINTS } from './state';
+import { fusedStorageCrateCount } from './storageStack';
 import { testSim, type YardFixture } from './testSim';
 
 const BELT = {
@@ -78,7 +79,8 @@ describe('Lost Property belt', () => {
     expect(belt!.shape).toEqual({ type: 'box', halfX: 2.3, halfY: 0.22, halfZ: 0.75 });
     expect(belt!.linearVelocity).toEqual({ x: 0, y: 0, z: 0 });
     expect(sim.physics.world.readEffectiveSurfaceVelocity(belt!.id)).toEqual({ x: 1.35, y: 0, z: 0 });
-    expect(sim.state.bodies.filter((body) => body.id.startsWith('shipping-storage-'))).toHaveLength(400);
+    expect(fusedStorageCrateCount(sim.state.attractions.storageHeights)).toBe(400);
+    expect(sim.state.bodies.filter((body) => body.storageBay === 'storage')).toHaveLength(0);
     expect(sim.state.bodies.filter((body) => body.id.startsWith('shipping-returns-'))).toHaveLength(36);
     const before = sim.physics.world.info();
     for (let frame = 0; frame < 10; frame++) sim.step([NEUTRAL_INPUT]);

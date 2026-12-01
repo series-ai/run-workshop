@@ -1,6 +1,7 @@
 import { createSyncplayRunner, type SyncplayRunnerTransport } from '@series-inc/rundot-syncplay/browser';
 import { createSimulatedSyncplayMatch } from '@series-inc/rundot-syncplay/testing';
 import { describe, expect, it } from 'vitest';
+import { perfRecorder } from '../perf/recorder';
 import { interpolateYard, projectYard, type YardRender } from '../render/presentation';
 import { TICK_RATE } from '../sim/constants';
 import { decodeYardInput, encodeYardInput, NEUTRAL_INPUT, TOOL, type YardInput } from '../sim/input';
@@ -64,6 +65,42 @@ async function startRoom(delay: number) {
 }
 
 describe('touch actions in a real room', () => {
+  it.each([[false, 8], [true, 2]])('applies a confirmed-frame budget with dense rubble profile %s', async (denseRubbleProfile, budget) => {
+    const match = room();
+    const transport = async (): Promise<SyncplayRunnerTransport> => match.openTransport('budget');
+    const controller = new MatchController({
+      createRoomTransport: transport, quickMatchTransport: transport, joinRoomTransport: transport,
+      denseRubbleProfile,
+    });
+    let now = 0;
+    const pending = controller.start({ kind: 'create' });
+    try {
+      for (let tick = 0; tick < 40 && controller.snapshot().status !== 'live'; tick++) {
+        match.advance(1);
+        controller.pump(now += FRAME_MS);
+        await drain();
+      }
+      await pending;
+      expect(controller.snapshot().status).toBe('live');
+      perfRecorder.start();
+      controller.pump(now += FRAME_MS);
+      match.advance(32);
+      match.settle(1);
+      for (let tick = 0; tick < 24; tick++) {
+        controller.pump(now += FRAME_MS);
+        await drain();
+      }
+      const queue = perfRecorder.export().records.flatMap((record) =>
+        record.kind === 'counter' && record.label === 'syncplay.queuedConfirmedFrames' ? [record.value] : []);
+      expect(queue[0]).toBeGreaterThan(budget);
+      expect(queue[1]).toBe(queue[0]! - budget);
+      expect(queue.at(-1)).toBe(0);
+    } finally {
+      perfRecorder.clear();
+      controller.stop();
+    }
+  });
+
   it('reports no current sample when the controller advances an already scheduled frame', async () => {
     const match = room();
     const transport = async (): Promise<SyncplayRunnerTransport> => ({

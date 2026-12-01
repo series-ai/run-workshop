@@ -1,3 +1,5 @@
+import { useThree } from '@react-three/fiber';
+import { useCallback, useRef } from 'react';
 import { beginPhase, endPhase, perfCount } from '../perf/recorder';
 import { beginGpu, endGpu } from '../perf/render';
 import {
@@ -94,6 +96,7 @@ export function createReturnsPortalSurfaces(): ReturnsPortalSurfaces {
 
 const registeredClipMaterials = new WeakSet<THREE.Material>();
 const clipMaterialRefs = new Set<WeakRef<THREE.Material>>();
+const activeClipMaterials = new Set<THREE.Material>();
 
 export function markPortalViewClipMaterial(
   material: THREE.Material,
@@ -107,25 +110,46 @@ export function markPortalViewClipMaterial(
   }
 }
 
-export function setPortalViewClipOnScene(scene: THREE.Scene, plane: PortalPlane4 | null): void {
-  // Marked materials can move between scenes without a new registration.
-  // Weak references do not retain resources from an abandoned React render.
-  // A disposed material can be used again during React effect setup.
-  void scene;
+function setPortalViewClip(plane: PortalPlane4 | null): void {
+  if (plane === null) {
+    for (const material of activeClipMaterials) {
+      const uniforms = material.userData[PORTAL_VIEW_CLIP_UNIFORMS] as PortalViewClipUniforms;
+      uniforms.enabled.value = 0;
+      if (material instanceof THREE.ShaderMaterial) material.uniformsNeedUpdate = true;
+    }
+    activeClipMaterials.clear();
+    return;
+  }
   for (const reference of clipMaterialRefs) {
     const material = reference.deref();
-    if (!material) { clipMaterialRefs.delete(reference); continue; }
-    const uniforms = material.userData[PORTAL_VIEW_CLIP_UNIFORMS] as PortalViewClipUniforms;
-    const enabled = plane ? 1 : 0;
-    const vector = uniforms.plane.value;
-    let changed = uniforms.enabled.value !== enabled;
-    uniforms.enabled.value = enabled;
-    if (plane) {
-      changed ||= vector.x !== plane[0] || vector.y !== plane[1] || vector.z !== plane[2] || vector.w !== plane[3];
-      vector.set(plane[0], plane[1], plane[2], plane[3]);
+    if (!material) {
+      clipMaterialRefs.delete(reference);
+      continue;
     }
-    if (changed && material instanceof THREE.ShaderMaterial) material.uniformsNeedUpdate = true;
+    const uniforms = material.userData[PORTAL_VIEW_CLIP_UNIFORMS] as PortalViewClipUniforms;
+    uniforms.enabled.value = 1;
+    uniforms.plane.value.set(...plane);
+    activeClipMaterials.add(material);
+    if (material instanceof THREE.ShaderMaterial) material.uniformsNeedUpdate = true;
   }
+}
+
+const portalGroups = new WeakMap<THREE.Scene, Set<THREE.Group>>();
+
+export function usePortalViewGroup() {
+  const scene = useThree((state) => state.scene);
+  const group = useRef<THREE.Group | null>(null);
+  const ref = useCallback((next: THREE.Group | null) => {
+    let groups = portalGroups.get(scene);
+    if (!groups) {
+      groups = new Set();
+      portalGroups.set(scene, groups);
+    }
+    if (group.current) groups.delete(group.current);
+    group.current = next;
+    if (next) groups.add(next);
+  }, [scene]);
+  return { group, ref };
 }
 
 function applyPortalViewObjects(objects: readonly THREE.Object3D[], saved: boolean[]): void {
@@ -226,17 +250,13 @@ function preserveMaterialAlpha(material: THREE.Material): void {
 }
 
 /**
- * Single scene walk per frame: collects portal-toggled objects and preserves destination alpha on
- * visible transparent materials (including hidden local avatars shown inside portal views) without
- * per-frame heap allocations.
+ * Preserve alpha on transparent materials when the scene has a visible portal.
+ * Include the local avatar when it is hidden in the eye view.
  */
 function preparePortalScene(object: THREE.Object3D, parentVisible: boolean, inPortalAvatar: boolean): void {
   const isPortalAvatar = inPortalAvatar || object.userData.portalLocalAvatar === true;
   const visible = parentVisible && object.visible;
   if (!visible && !isPortalAvatar) return;
-  if (object.userData.portalViewHidden === true || object.userData.portalLocalAvatar === true) {
-    scratchPortalObjects.push(object);
-  }
   if (object instanceof THREE.Mesh || object instanceof THREE.Sprite || object instanceof THREE.Points || object instanceof THREE.Line) {
     const mat = object.material;
     if (Array.isArray(mat)) {
@@ -399,7 +419,7 @@ export function createReturnsPortalHooks({
         camera.layers.mask = eyeCamera.layers.mask;
         renderer.localClippingEnabled = true;
         renderer.clippingPlanes = viewPlane ? [asThreePlane(viewPlane)] : [];
-        setPortalViewClipOnScene(scene, viewPlane);
+        if (isPortalView) setPortalViewClip(viewPlane);
         const phase = isPortalView ? 'portal.render' : 'render.main';
         const timing = beginPhase(phase);
         const gpu = beginGpu(renderer, phase);
@@ -413,7 +433,7 @@ export function createReturnsPortalHooks({
         }
         finally { endGpu(renderer, gpu); endPhase(phase, timing); }
       } finally {
-        setPortalViewClipOnScene(scene, null);
+        setPortalViewClip(null);
         renderer.shadowMap.autoUpdate = shadowAutoUpdate;
         renderer.shadowMap.needsUpdate = shadowNeedsUpdate;
         if (isPortalView) {
@@ -468,9 +488,23 @@ export function renderReturnsPortalViews({
       // All views in this frame use the same scene transforms.
       scene.updateMatrixWorld(false);
       scene.matrixWorldAutoUpdate = false;
-      scratchPortalObjects.length = 0;
-      preparePortalScene(scene, true, false);
-      return renderPortalViews3D(options);
+      let prepared = false;
+      return renderPortalViews3D({
+        ...options,
+        hooks: {
+          ...hooks,
+          drawPortalSurface(draw) {
+            if (!prepared) {
+              prepared = true;
+              for (const group of portalGroups.get(scene) ?? []) {
+                if (group.userData.portalViewHidden || group.userData.portalLocalAvatar) scratchPortalObjects.push(group);
+              }
+              preparePortalScene(scene, true, false);
+            }
+            hooks.drawPortalSurface(draw);
+          },
+        },
+      });
     }
     finally { endPhase('portal.plan', timing); }
   } finally {
@@ -478,7 +512,7 @@ export function renderReturnsPortalViews({
     scratchPortalObjects.length = 0;
     scratchPortalVisibility.length = 0;
     scene.matrixWorldAutoUpdate = previousMatrixWorldAutoUpdate;
-    setPortalViewClipOnScene(scene, null);
+    setPortalViewClip(null);
     renderer.setRenderTarget(previousTarget);
     renderer.setViewport(previousViewport);
     renderer.setScissor(previousScissor);

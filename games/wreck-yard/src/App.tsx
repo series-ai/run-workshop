@@ -33,7 +33,10 @@ export default function App({ capture, onFirstPaint }: {
   onFirstPaint: () => void;
 }) {
   const controller = useMemo(
-    () => new MatchController({ createRoomTransport, quickMatchTransport, joinRoomTransport }),
+    () => new MatchController({
+      createRoomTransport, quickMatchTransport, joinRoomTransport,
+      denseRubbleProfile: new URLSearchParams(window.location.search).get('syncplayProfile') === 'dense-rubble',
+    }),
     [],
   );
   const [snapshot, setSnapshot] = useState<MatchSnapshot>(() => controller.snapshot());

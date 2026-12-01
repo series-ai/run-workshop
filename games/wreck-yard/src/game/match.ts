@@ -94,6 +94,7 @@ export interface MatchDeps {
   readonly createRoomTransport: () => Promise<SyncplayRunnerTransport>;
   readonly quickMatchTransport: () => Promise<SyncplayRunnerTransport>;
   readonly joinRoomTransport: (code: string) => Promise<SyncplayRunnerTransport>;
+  readonly denseRubbleProfile?: boolean;
   /** Override visibility check for tests; defaults to document.visibilityState !== "hidden". */
   readonly isDocumentVisible?: () => boolean;
 }
@@ -244,6 +245,12 @@ function recordNetworkWork(stats: NetStats, previous: NetStats): void {
   if (confirmationMs > 0) perfCount("syncplay.confirmationMs", confirmationMs);
   if (resimulationMs > 0) perfCount("syncplay.resimulationMs", resimulationMs);
   if (rollbacks > 0) perfCount("syncplay.rollbacks", rollbacks);
+  const substitutions = stats.ownInputSubstitutions - previous.ownInputSubstitutions;
+  if (substitutions > 0) perfCount("syncplay.ownInputSubstitutions", substitutions);
+  const queued = stats.queuedConfirmedFrames;
+  if (queued !== undefined && queued !== previous.queuedConfirmedFrames) {
+    perfCount("syncplay.queuedConfirmedFrames", queued);
+  }
   const backlog = stats.recoveryBacklogTicks;
   if (backlog !== undefined && (backlog !== previous.recoveryBacklogTicks || confirmationMs > 0)) {
     perfCount("syncplay.backlogTicks", backlog);
@@ -296,6 +303,8 @@ export class MatchController {
         ? () => new Worker(new URL("./checkpointArchive.worker.ts", import.meta.url), { type: "module" })
         : undefined,
       maxOfflineStepsPerUpdate: 2,
+      maxConfirmedFramesPerTurn: deps.denseRubbleProfile ? 2 : 8,
+      maxPredictionTicks: deps.denseRubbleProfile ? 4 : 8,
       pacing: { targetLeadTicks: 2, maxStepsPerPump: 2 },
       inputDelay: { minTicks: 1, maxTicks: 3 },
       performanceDiagnostics: {

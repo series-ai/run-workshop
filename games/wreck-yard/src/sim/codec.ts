@@ -13,7 +13,7 @@ import { ROAD, ROAD_WORKER_FSM } from './roadCourse';
 import { isYardMaterial } from './materials';
 import { assertShowcase } from './showcase';
 import { CRATE_ARROWS, MAX_PAINT_MARKS, type CrateFace, type CrateFaces, type YardBody, type YardGameState } from './state';
-import { assertStorageHeights } from './storageStack';
+import { assertStorageHeights, isStorageCrateFused, STORAGE_CRATE_SPAWNS } from './storageStack';
 
 
 const utf8 = new TextEncoder();
@@ -276,6 +276,13 @@ export const yardGameCodec = {
     if (headerBytes === undefined || idsBytes === undefined) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: sections');
     const header = canonicalParse<GameHeader>(text.decode(headerBytes.copyBytes()));
     if (header.frame !== frame) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: frame');
+    const timers = header.splinterTimers;
+    if (timers !== undefined && (typeof timers !== 'object' || timers === null || Array.isArray(timers)
+      || Object.keys(timers).length > PHYSICS_CAPACITY.bodies || !Object.values(timers).every((timer) =>
+        Array.isArray(timer) && timer.length === 2 && Number.isSafeInteger(timer[0]) && timer[0] >= 0 && timer[0] <= frame
+        && (timer[1] === null || (Number.isSafeInteger(timer[1]) && timer[1] >= timer[0] && timer[1] <= frame))))) {
+      throw new Error('WRECK_YARD_STATE_BYTES_INVALID: splinter timers');
+    }
     assertPlayerSeatFields(header.players);
     assertPaintMarks(header.paint, header.players.length);
     assertShowcase(header.showcase);
@@ -289,6 +296,17 @@ export const yardGameCodec = {
       && /^[1-9][0-9]{0,19}$/.test(entry[1]) && BigInt(entry[1]) <= 0xffffffffffffffffn
       && (index === 0 || bodyIds[index - 1]![0] < entry[0]))) {
       throw new Error('WRECK_YARD_STATE_BYTES_INVALID: body names');
+    }
+    const pending = header.attractions.pendingStorageCrates;
+    if (pending !== undefined) {
+      const liveIds = new Set(bodyIds.map(([name]) => name));
+      if (!Array.isArray(pending) || pending.length > STORAGE_CRATE_SPAWNS.length
+        || !pending.every((index, position) => {
+          if (!Number.isSafeInteger(index) || index < 0 || index >= STORAGE_CRATE_SPAWNS.length
+            || (position > 0 && index <= pending[position - 1]!)) return false;
+          const id = STORAGE_CRATE_SPAWNS[index]!.body.id;
+          return !liveIds.has(id) && !isStorageCrateFused(header.attractions.storageHeights, id);
+        })) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: pending storage crates');
     }
     const bodies = parts.map((section) => {
       const bytes = section.copyBytes();

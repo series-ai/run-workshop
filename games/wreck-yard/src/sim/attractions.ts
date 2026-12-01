@@ -1,4 +1,4 @@
-import { FLOOR_Y, VOXEL_SIZE } from './constants';
+import { FLOOR_Y, SHIPPING_CRATE_EDGE_VOXELS, VOXEL_SIZE } from './constants';
 import type { Vec3Tuple } from 'voxel-kit';
 import type { Vec3 } from './math';
 import { ofMaterial, type ShellBox } from './setPieces';
@@ -12,11 +12,13 @@ export interface AttractionState {
   readonly resetStatus: 'ready' | 'blocked';
   /** Remaining fused crate count (0..STORAGE.tiers) in each of the 40 storage columns (row * columns + col). */
   readonly storageHeights: readonly number[];
+  /** Crates above the blast that get a physics body in a later tick. */
+  readonly pendingStorageCrates?: readonly number[];
 }
 export const STORAGE = {
   center: [-13.1, FLOOR_Y, -20.7] as Vec3,
   columns: 8, rows: 5, tiers: 10,
-  size: 12 * VOXEL_SIZE, spacing: 12 * VOXEL_SIZE,
+  size: SHIPPING_CRATE_EDGE_VOXELS * VOXEL_SIZE, spacing: SHIPPING_CRATE_EDGE_VOXELS * VOXEL_SIZE,
   count: 400,
 } as const;
 export const ELEVATOR = {
