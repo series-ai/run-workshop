@@ -8,7 +8,7 @@ import type { PlayerState, YardBody } from './state';
 /** Only freeze settled storage rubble once enough detached storage bodies exist to form a heavy pile. */
 export const RUBBLE_FREEZE = {
   minStorageBodies: 40,
-  /** Uses `setBodyType('static')`, which keeps neighbors asleep and preserves exact mass/shape/damping. */
+  /** Uses `setBodyTypes(..., 'static')`, which keeps neighbors asleep and preserves exact mass/shape/damping. */
   freezePerTick: 10,
   /** Start freezing still, supported rubble when enough of the pile is quiet. */
   minAwakeForQuiescentFreeze: 12,
@@ -94,9 +94,7 @@ function cascadeUpwardSupport(
 function applyUnfreeze(physics: OpenYardPhysicsWorld, entries: Map<string, FrozenEntry>): FrozenEntry[] {
   if (entries.size === 0) return [];
   const ordered = [...entries.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  for (const entry of ordered) {
-    physics.world.setBodyType(entry.nativeId, 'dynamic');
-  }
+  physics.world.setBodyTypes(ordered.map((entry) => entry.nativeId), 'dynamic');
   return ordered;
 }
 
@@ -175,7 +173,7 @@ export function freezeSettledStorageRubble(
     }
   }
 
-  for (const candidate of selected) physics.world.setBodyType(candidate.nativeId, 'static');
+  if (selected.length > 0) physics.world.setBodyTypes(selected.map((candidate) => candidate.nativeId), 'static');
   return selected.length;
 }
 
