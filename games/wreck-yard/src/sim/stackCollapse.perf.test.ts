@@ -95,6 +95,8 @@ interface ProfileWindow { readonly label: string; readonly from: number; readonl
 const profiles: { label: string; top: string[] }[] = [];
 
 function summarizeProfile(profile: Profiler.Profile, label: string): void {
+  const out = process.env.WRECK_YARD_PERF_OUT;
+  if (out) writeFileSync(`${out}/${label.replace(/[^a-z0-9]+/gi, '-')}.cpuprofile`, JSON.stringify(profile));
   const self = new Map<string, number>();
   const byId = new Map(profile.nodes.map((node) => [node.id, node]));
   const dt = profile.timeDeltas ?? [];
