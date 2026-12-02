@@ -1,4 +1,5 @@
 import type {
+  GatedCall,
   InstanceAirlockTicket,
   MultiplayerApi,
   Protocol,
@@ -51,6 +52,14 @@ import {
 
 export const BRIDGE_ROOM_TYPE = 'orbital_bridge' as const
 export const MISSION_ROOM_TYPE = 'sector_mission' as const
+
+/** Every gated call that the staged airlock launch (Path A) makes. */
+const STAGED_LOBBY_CALLS: readonly GatedCall[] = [
+  'multiplayer.createStagedLobby',
+  'multiplayer.commitStagedLobby',
+  'multiplayer.joinRoomWithAirlockTicket',
+  'multiplayer.cancelStagedLobby',
+]
 
 const SESSION_MSG_TYPE = 'rdm'
 const BINARY_SESSION_MSG_TYPE = 'rdm-bin'
@@ -1021,12 +1030,12 @@ export class HotfSquadCoordinator {
     this.emit()
 
     // Path A: Hosted RUN Cloud Run Staged Airlock (atomic squad admission + admissionSnapshot)
-    // SDK 5.42 gates the staged-lobby methods as 'authenticated', even when the game allows
-    // guest multiplayer. For a guest, the call opens the RUN sign-in prompt and waits there, so
-    // the squad never launches. Guests use Path B: `createRoom` is exempt for guest-enabled games.
+    // A gated call opens the RUN sign-in prompt and waits there, so the squad never launches.
+    // Since SDK 5.44 the staged-lobby calls follow the per-game guest opt-in. Ask the gate
+    // first, and use Path B when any staged call needs a sign-in.
     const sdk = await getSdk()
-    const isGuest = sdk.accessGate.isAnonymous()
-    if (!isGuest && mp.createStagedLobby && mp.commitStagedLobby && mp.joinRoomWithAirlockTicket) {
+    const stagedNeedsSignIn = STAGED_LOBBY_CALLS.some((call) => sdk.accessGate.requiresSignIn(call))
+    if (!stagedNeedsSignIn && mp.createStagedLobby && mp.commitStagedLobby && mp.joinRoomWithAirlockTicket) {
       let lobbyId: string | null = null
       try {
         const expectedSeats = Math.max(1, Math.min(4, bridge.players.length))
@@ -1169,9 +1178,12 @@ export class HotfSquadCoordinator {
         },
         friendlyFire,
       )
-    } catch {
+    } catch (err) {
+      console.error('[HOTF] Staged airlock join failed. Waiting for the host to send a direct room code.', err)
+      // The host may already have sent a direct room code, and this client may be in that room.
+      if (this.phase !== 'airlock-launching') return
       this.phase = 'bridge'
-      this.statusText = null
+      this.statusText = `Squad join failed: ${err instanceof Error ? err.message : String(err)}`
       this.emit()
     }
   }
@@ -1203,9 +1215,10 @@ export class HotfSquadCoordinator {
         },
         friendlyFire,
       )
-    } catch {
+    } catch (err) {
+      console.error('[HOTF] Direct sector_mission join failed', err)
       this.phase = 'bridge'
-      this.statusText = null
+      this.statusText = `Squad join failed: ${err instanceof Error ? err.message : String(err)}`
       this.emit()
     }
   }

@@ -49,6 +49,7 @@
         }
       },
       "fillPolicy": {
+        "directory": "public",
         "queue": "off",
         "admission": "both",
         "teams": { "count": 1, "size": 4, "assign": "party" },
