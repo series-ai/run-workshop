@@ -33,11 +33,16 @@ describe('MatchController', () => {
   it('keeps simulation time when display frames take 50 milliseconds', async () => {
     const controller = new MatchController(deps());
     await controller.start({ kind: 'solo' });
+    // A fixed clock makes every step read as light, so a slow test machine does not turn on the heavy-step limit.
+    const lightClock = vi.spyOn(performance, 'now').mockReturnValue(0);
     try {
       controller.setInput(NEUTRAL_INPUT);
       for (let i = 0; i <= 20; i++) controller.pump(i * 50);
       expect(controller.snapshot().render?.frame ?? 0).toBeGreaterThanOrEqual(28);
-    } finally { controller.stop(); }
+    } finally {
+      lightClock.mockRestore();
+      controller.stop();
+    }
   });
 
   it('runs one solo step per pump while steps are heavy, and two again when they are light', async () => {
@@ -60,7 +65,8 @@ describe('MatchController', () => {
       expect(heavy[0]).toBe(2);
       expect(heavy.slice(-6)).toEqual([1, 1, 1, 1, 1, 1]);
 
-      heavyClock.mockRestore();
+      // A fixed clock makes every step read as light (0 ms).
+      heavyClock.mockReturnValue(0);
       const light: number[] = [];
       for (let i = 13; i <= 30; i++) light.push(advance(i * 100));
       expect(light.slice(-4)).toEqual([2, 2, 2, 2]);
