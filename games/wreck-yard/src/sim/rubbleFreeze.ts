@@ -5,6 +5,15 @@ import { type Vec3 } from './math';
 import { readBodyMotionSnapshots, type BodyMotionSnapshot, type OpenYardPhysicsWorld } from './physics';
 import type { PlayerState, YardBody } from './state';
 
+/*
+ * TEMPORARY (Syncplay optimization item 2): this file does the job of Syncplay's
+ * `updateSettledBodyFreeze3D`. The game cannot use the helper yet:
+ * - a large pile sleeps only as one island, and late. With the helper, 422 storage bodies were
+ *   still awake 300 ticks after the three-drum blast (this file: 16);
+ * - a hit on a frozen body loses its energy, so this file sets a velocity on the struck crate.
+ * When Syncplay closes these gaps, replace this file with the helper.
+ */
+
 /** Only freeze settled storage rubble once enough detached storage bodies exist to form a heavy pile. */
 export const RUBBLE_FREEZE = {
   minStorageBodies: 40,

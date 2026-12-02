@@ -308,21 +308,31 @@ export class MatchController {
         return this.input;
       },
       presentation: { project: projectYard, interpolate: interpolateYard },
+      // Runner settings. Each one that is not a Syncplay default has a reason. TEMPORARY marks a
+      // setting that Syncplay will replace with a better default; the number is the item in the
+      // Syncplay optimization thread. Remove the setting when that item ships.
+      //
+      // The game reads only the newest render state, not the confirmed frame queue.
       retainConfirmedPresentation: false,
+      // Donor snapshots for late joiners encode in a worker, not on the game thread.
       checkpointArchiveWorker: typeof Worker === "function"
         ? () => new Worker(new URL("./checkpointArchive.worker.ts", import.meta.url), { type: "module" })
         : undefined,
+      // TEMPORARY (item 3, a solo step time budget): at most 2 solo steps per frame (default 8).
+      // pump() also limits a frame to 1 step while steps are heavy.
       maxOfflineStepsPerUpdate: 2,
-      // Catch-up steps per frame in a room: a turn applies at most this many confirmed frames,
-      // and the rest wait for the next turn. So a frame in a heavy collapse does not run many
-      // sim steps at once. Dense rubble (a slow device) takes 2.
+      // TEMPORARY (item 4, limited room defaults): a turn applies at most this many confirmed
+      // frames (default: all), and the rest wait for the next turn. So a frame in a heavy collapse
+      // does not run many sim steps at once. Dense rubble (a slow device) takes 2.
       maxConfirmedFramesPerTurn: deps.denseRubbleProfile ? 2 : ROOM_CONFIRMED_FRAMES_PER_TURN,
-      maxPredictionTicks: deps.denseRubbleProfile ? 4 : 8,
-      // Keep 128 frames of input history, not all of it (about 1.4 KiB per tick, 76 MiB in a
-      // 30-minute match). The game does not call exportReplay(), which needs the full history.
+      // TEMPORARY (item 4): a slow device predicts at most 4 ticks (default 8).
+      ...(deps.denseRubbleProfile ? { maxPredictionTicks: 4 } : {}),
+      // TEMPORARY (item 5, limited input history): keep 128 frames of input history (default:
+      // all, about 1.4 KiB per tick, 76 MiB in a 30-minute match). The game does not call
+      // exportReplay(), which needs the full history.
       maxInputRetentionFrames: 128,
-      pacing: { targetLeadTicks: 2, maxStepsPerPump: 2 },
-      inputDelay: { minTicks: 1, maxTicks: 3 },
+      // TEMPORARY (item 4): at most 2 paced prediction steps per pump (default 4).
+      pacing: { maxStepsPerPump: 2 },
       performanceDiagnostics: {
         onUpdate(sample) {
           if (!perfActive()) return;
@@ -522,9 +532,10 @@ export class MatchController {
     const elapsedMs =
       this.lastPumpMs === null ? 0 : Math.max(0, nowMs - this.lastPumpMs);
     this.lastPumpMs = nowMs;
-    // Solo only: while sim steps are heavy, one pump runs at most one step. The sim then runs a
-    // little slower than the wall clock, and a heavy tick does not make the next frame two ticks
-    // long. Rooms keep the full delta, because it drives the network clock.
+    // TEMPORARY (Syncplay item 3, a solo step time budget in the runner): while sim steps are
+    // heavy, one solo pump runs at most one step. The sim then runs a little slower than the wall
+    // clock, and a heavy tick does not make the next frame two ticks long. Rooms keep the full
+    // delta, because it drives the network clock.
     const lifecycle = this.runner.lifecycle;
     const solo = "mode" in lifecycle && lifecycle.mode === "offline";
     const deltaMs = solo && this.soloStepMs > HEAVY_SOLO_STEP_MS ? Math.min(elapsedMs, TICK_MS) : elapsedMs;
