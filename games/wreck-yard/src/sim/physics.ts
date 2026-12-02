@@ -38,6 +38,7 @@ import {
   ANGULAR_DAMPING,
   BUGGY_WHEEL_LAYOUT,
   GRAVITY,
+  HIT_EVENT_THRESHOLD_MPS,
   LINEAR_DAMPING,
   PHYSICS_SUBSTEPS,
   SHELL_PREFIX,
@@ -436,6 +437,7 @@ export function makeWorld(): PhysicsWorld3D {
     // The yard sets its own gravity (13.5 m/s^2), so the Box3D default (-10) does not apply.
     initialGravity: vec3(metersPerSecondSquared, 0, -GRAVITY, 0),
     substeps: PHYSICS_SUBSTEPS,
+    hitEventThreshold: metersPerSecond(HIT_EVENT_THRESHOLD_MPS),
     capacity: PHYSICS_CAPACITY,
     portalProxyCapacity: 256,
     materials: PHYSICS_MATERIALS,

@@ -37,6 +37,7 @@ import {
   TORCH_RADIUS,
   TORCH_MAX_STROKE,
   VOXEL_SIZE,
+  HIT_EVENT_THRESHOLD_MPS,
 } from './constants';
 import { WORLD_CATEGORY } from './cage';
 import { fractureBody, fragmentVoxelBody, type FractureContact } from './fracture';
@@ -249,6 +250,12 @@ function worldToVoxel(body: YardBody, physics: YardPhysicsBody3D, worldPoint: Ve
     local[1] / VOXEL_SIZE + (body.dims.y - 1) * 0.5,
     local[2] / VOXEL_SIZE + (body.dims.z - 1) * 0.5,
   ];
+}
+
+/** Lowest approach speed (m/s) of a hit that the game reads. */
+const MIN_HIT_SPEED = Math.min(IMPACT_MIN_SPEED, FUEL_DRUM.minHitSpeed, FLOODLIGHT.minHitSpeed, CRATE_BREAK.speed);
+if (!(MIN_HIT_SPEED > HIT_EVENT_THRESHOLD_MPS)) {
+  throw new Error(`WRECK_YARD_HIT_EVENT_THRESHOLD: world threshold ${HIT_EVENT_THRESHOLD_MPS} must be below the lowest read speed ${MIN_HIT_SPEED}`);
 }
 
 /** Index of each body id to its first position, per body list. A step replaces `w.bodies` instead of editing it. */
@@ -1629,12 +1636,11 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardGameState, in
     perfCount('sim.ccdSweeps', profile.continuousSweepCount);
   }
   const latestStart = beginPhase('sim.physicsLatest');
-  const minHitSpeed = Math.min(IMPACT_MIN_SPEED, FUEL_DRUM.minHitSpeed, FLOODLIGHT.minHitSpeed, CRATE_BREAK.speed);
   const contactEvents = w.physics.world.readContactEvents({
     begin: false,
     end: false,
     hit: true,
-    minApproachSpeed: metersPerSecond(minHitSpeed),
+    minApproachSpeed: metersPerSecond(MIN_HIT_SPEED),
     includeManifolds: false,
   });
   endPhase('sim.physicsLatest', latestStart);

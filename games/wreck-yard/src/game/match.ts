@@ -318,6 +318,9 @@ export class MatchController {
       // sim steps at once. Dense rubble (a slow device) takes 2.
       maxConfirmedFramesPerTurn: deps.denseRubbleProfile ? 2 : ROOM_CONFIRMED_FRAMES_PER_TURN,
       maxPredictionTicks: deps.denseRubbleProfile ? 4 : 8,
+      // Keep 128 frames of input history, not all of it (about 1.4 KiB per tick, 76 MiB in a
+      // 30-minute match). The game does not call exportReplay(), which needs the full history.
+      maxInputRetentionFrames: 128,
       pacing: { targetLeadTicks: 2, maxStepsPerPump: 2 },
       inputDelay: { minTicks: 1, maxTicks: 3 },
       performanceDiagnostics: {

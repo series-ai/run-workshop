@@ -13,6 +13,12 @@ export const GRAVITY = 13.5;
  */
 export const PHYSICS_SUBSTEPS = 4;
 /**
+ * World hit-event threshold (m/s). The engine makes a hit event only above this approach speed.
+ * The lowest speed the game reads is 2 m/s (src/sim/step.ts minHitSpeed), so events below it were
+ * made and then dropped. The value is a little below 2 m/s, so no event that the game reads is lost.
+ */
+export const HIT_EVENT_THRESHOLD_MPS = 1.9;
+/**
  * Box3D damping is a per-second rate (1/s): each substep of length h multiplies
  * velocity by 1 / (1 + h * rate), where 0 means no damping. The rate that retains
  * fraction k each tick is PHYSICS_SUBSTEPS * TICK_RATE * (k^(-1 / PHYSICS_SUBSTEPS) - 1).
