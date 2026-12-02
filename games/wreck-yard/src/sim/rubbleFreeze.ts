@@ -20,7 +20,7 @@ export const RUBBLE_FREEZE = {
   minAwakeForQuiescentFreeze: 12,
   quiescentMinShare: 0.2,
   /** Maximum linear speed (m/s) for a supported storage body to qualify as dead-still quiescent rubble. */
-  quiescentLinearMps: 0.04,
+  quiescentLinearMps: 0.08,
   /** Maximum angular speed (rad/s) for a supported storage body to qualify as dead-still quiescent rubble. */
   quiescentAngularRadPerSec: 0.12,
   /** Awake storage bodies faster than this (m/s) keep quiescent neighbors within `fastNeighborRadius` dynamic. */
@@ -337,6 +337,9 @@ export function unfreezeSupportedByMovingStorage(
   return applyUnfreeze(physics, unfreeze).length;
 }
 
+/** Lowest approach speed (m/s) at which a hit unfreezes a frozen crate (the buggy's limit; other bodies need 2.5). */
+const MIN_UNFREEZE_HIT_MPS = 1.5;
+
 /**
  * Post-step hit unfreeze: when a dynamic body (buggy, thrown prop, wrecking ball, fast debris)
  * strikes a frozen storage crate, unfreeze the struck crate + local impact zone + overhead column
@@ -348,6 +351,19 @@ export function unfreezeStorageFromContacts(
   contacts: readonly PhysicsContactData3D[],
 ): number {
   if (contacts.length === 0) return 0;
+  // Most ticks no hit reaches a frozen crate. Check the hit bodies one by one before the full motion read.
+  const hard = contacts.filter((contact) => contact.approachSpeed >= MIN_UNFREEZE_HIT_MPS);
+  if (hard.length === 0) return 0;
+  const storage = new Set<string>();
+  for (const body of bodies) {
+    if (body.storageBay === 'storage' && body.motion === 'dynamic') storage.add(body.id);
+  }
+  const frozenHit = (key: string | undefined) => {
+    if (key === undefined) return false;
+    const id = bodyNameOf(key);
+    return storage.has(id) && isStorageBodyFrozen(physics, id);
+  };
+  if (!hard.some((contact) => frozenHit(contact.bodyKeyA) || frozenHit(contact.bodyKeyB))) return 0;
   const motion = readFrozenStorage(physics, bodies);
   if (!motion) return 0;
   const { frozen } = motion;
@@ -367,7 +383,7 @@ export function unfreezeStorageFromContacts(
     const target = entryA ?? entryB!;
     const otherKey = entryA ? keyB : keyA;
     const isVehicle = otherKey === 'vehicle-chassis';
-    const minSpeed = isVehicle ? 1.5 : 2.5;
+    const minSpeed = isVehicle ? MIN_UNFREEZE_HIT_MPS : 2.5;
     if (contact.approachSpeed < minSpeed) continue;
 
     if (!unfreeze.has(target.id)) {

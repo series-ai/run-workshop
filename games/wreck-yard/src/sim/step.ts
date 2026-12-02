@@ -251,8 +251,26 @@ function worldToVoxel(body: YardBody, physics: YardPhysicsBody3D, worldPoint: Ve
   ];
 }
 
+/** Index of each body id to its first position, per body list. A step replaces `w.bodies` instead of editing it. */
+const BODY_INDEX = new WeakMap<readonly YardBody[], { readonly length: number; readonly rows: ReadonlyMap<string, number> }>();
+
+/** Same result as `bodies.find((body) => body.id === id)`, without a scan on each call. */
 function findBody(bodies: readonly YardBody[], id: string): YardBody | undefined {
-  return bodies.find((body) => body.id === id);
+  let index = BODY_INDEX.get(bodies);
+  if (!index || index.length !== bodies.length) {
+    const rows = new Map<string, number>();
+    for (let row = 0; row < bodies.length; row += 1) {
+      const key = bodies[row]!.id;
+      if (!rows.has(key)) rows.set(key, row);
+    }
+    index = { length: bodies.length, rows };
+    BODY_INDEX.set(bodies, index);
+  }
+  const row = index.rows.get(id);
+  if (row === undefined) return undefined;
+  const body = bodies[row]!;
+  if (body.id !== id) throw new Error(`WRECK_YARD_BODY_LIST_EDITED: ${id} moved after the list was indexed`);
+  return body;
 }
 
 function getPlayerRay(player: PlayerState): { origin: Vec3; direction: Vec3 } {
