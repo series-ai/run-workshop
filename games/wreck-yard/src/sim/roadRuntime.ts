@@ -112,7 +112,6 @@ function workerYaw(q: { readonly x: number; readonly y: number; readonly z: numb
 function driveWorker(w: RoadContext, target: Vec3, facingYaw?: number): void {
   const handle = physicsBodyHandle(w.physics, ROAD.workerId);
   const motion = w.physics.world.readMotion(handle);
-  if (!workerGrounded(w, motion.position)) return;
   const dx = target[0] - motion.position.x;
   const dz = target[2] - motion.position.z;
   const distance = Math.hypot(dx, dz);
@@ -142,6 +141,8 @@ function driveWorker(w: RoadContext, target: Vec3, facingYaw?: number): void {
     { x: 0, y: Math.sin(targetYaw / 2), z: 0, w: Math.cos(targetYaw / 2) },
     { stiffness: inertia * 1024, damping: perSecond(inertia * 48), maxTorque: newtonMeters(inertia * 320) });
   if (distance < 0.12 && Math.hypot(motion.linearVelocity.x, motion.linearVelocity.z) < 0.05 && hold.angle < 0.05 && Math.abs(yawError) < 0.05) return;
+  // The ground ray comes last: a worker at rest gets no force either way, and it rests most of the time.
+  if (!workerGrounded(w, motion.position)) return;
   w.physics.world.applyForce(handle, vec3(newtons, force[0]!, 0, force[1]!), hold.torque);
 }
 
