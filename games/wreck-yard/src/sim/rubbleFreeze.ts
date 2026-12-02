@@ -8,8 +8,14 @@ import type { PlayerState, YardBody } from './state';
 /** Only freeze settled storage rubble once enough detached storage bodies exist to form a heavy pile. */
 export const RUBBLE_FREEZE = {
   minStorageBodies: 40,
-  /** Uses `setBodyTypes(..., 'static')`, which keeps neighbors asleep and preserves exact mass/shape/damping. */
-  freezePerTick: 10,
+  /**
+   * Most bodies frozen per tick. One `setBodyTypes(..., 'static')` call freezes them, which keeps
+   * neighbors asleep and preserves exact mass/shape/damping. The batch call is cheap, so awake,
+   * dead-still rubble (which the solver still steps) goes static in a few ticks.
+   */
+  freezePerTick: 40,
+  /** Most sleeping bodies frozen per tick. A sleeping body costs no solver time, so these freeze slowly. */
+  freezeSleepingPerTick: 10,
   /** Start freezing still, supported rubble when enough of the pile is quiet. */
   minAwakeForQuiescentFreeze: 12,
   quiescentMinShare: 0.2,
@@ -69,16 +75,57 @@ function readFrozenStorage(physics: OpenYardPhysicsWorld, bodies: readonly YardB
   return frozen.length ? { frozen, snapshots } : null;
 }
 
+/** Grid cell size (m) of the support index. Equal to the support half span, so a query reads 3 x 3 cells. */
+const SUPPORT_CELL = RUBBLE_FREEZE.supportHalfSpan;
+
+function supportCellKey(ix: number, iz: number): number {
+  return (ix + 4096) * 8192 + (iz + 4096);
+}
+
+/**
+ * Indexes frozen entries by x/z cell. A query returns the indices of every entry within the
+ * support half span, in ascending array order, so the scan visits candidates in the same order
+ * as a full scan of `frozen`.
+ */
+function buildSupportIndex(frozen: readonly FrozenEntry[]): (x: number, z: number) => number[] {
+  const cells = new Map<number, number[]>();
+  for (let index = 0; index < frozen.length; index += 1) {
+    const entry = frozen[index]!;
+    const key = supportCellKey(Math.floor(entry.x / SUPPORT_CELL), Math.floor(entry.z / SUPPORT_CELL));
+    const cell = cells.get(key);
+    if (cell) cell.push(index);
+    else cells.set(key, [index]);
+  }
+  const span = RUBBLE_FREEZE.supportHalfSpan;
+  return (x, z) => {
+    const found: number[] = [];
+    const x0 = Math.floor((x - span) / SUPPORT_CELL);
+    const x1 = Math.floor((x + span) / SUPPORT_CELL);
+    const z0 = Math.floor((z - span) / SUPPORT_CELL);
+    const z1 = Math.floor((z + span) / SUPPORT_CELL);
+    for (let ix = x0; ix <= x1; ix += 1) {
+      for (let iz = z0; iz <= z1; iz += 1) {
+        const cell = cells.get(supportCellKey(ix, iz));
+        if (cell) for (const index of cell) found.push(index);
+      }
+    }
+    return found.sort((a, b) => a - b);
+  };
+}
+
 function cascadeUpwardSupport(
   frozen: readonly FrozenEntry[],
   seeds: readonly { readonly x: number; readonly y: number; readonly z: number }[],
   unfreeze: Map<string, FrozenEntry>,
   limit = Infinity,
 ): void {
+  if (seeds.length === 0 || frozen.length === 0) return;
+  const near = buildSupportIndex(frozen);
   const queue = seeds.map((s) => ({ x: s.x, y: s.y, z: s.z }));
   for (let head = 0; head < queue.length && unfreeze.size < limit; head += 1) {
     const cur = queue[head]!;
-    for (const candidate of frozen) {
+    for (const index of near(cur.x, cur.z)) {
+      const candidate = frozen[index]!;
       if (unfreeze.has(candidate.id)) continue;
       const dy = candidate.y - cur.y;
       if (dy <= RUBBLE_FREEZE.supportMinDy || dy > RUBBLE_FREEZE.supportMaxDy) continue;
@@ -152,7 +199,7 @@ export function freezeSettledStorageRubble(
   }
 
   sleeping.sort(compareBodyIds);
-  const selected = sleeping.slice(0, RUBBLE_FREEZE.freezePerTick);
+  const selected = sleeping.slice(0, RUBBLE_FREEZE.freezeSleepingPerTick);
   if (selected.length < RUBBLE_FREEZE.freezePerTick
     && awakeStorageCount >= RUBBLE_FREEZE.minAwakeForQuiescentFreeze
     && quiescentStorageCount >= awakeStorageCount * RUBBLE_FREEZE.quiescentMinShare) {
