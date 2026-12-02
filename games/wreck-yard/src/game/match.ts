@@ -13,7 +13,7 @@ import {
   NEUTRAL_INPUT,
   type YardInput,
 } from "../sim/input";
-import { MAX_PLAYERS } from "../sim/constants";
+import { MAX_PLAYERS, TICK_RATE } from "../sim/constants";
 import { createYardRuntime } from "../sim/session";
 import { yardRoomOptions, YARD_INPUT_OWNERSHIP } from "../sim/session-config";
 import type { YardGameState, YardState } from "../sim/state";
@@ -257,6 +257,14 @@ function recordNetworkWork(stats: NetStats, previous: NetStats): void {
   }
 }
 
+const TICK_MS = 1000 / TICK_RATE;
+/** Solo: a smoothed sim step longer than half a tick limits a pump to one step. */
+const HEAVY_SOLO_STEP_MS = TICK_MS / 2;
+/** Weight of the newest pump in the smoothed solo step time. */
+const SOLO_STEP_SMOOTHING = 0.25;
+/** Most confirmed frames a room applies in one turn (default profile). */
+const ROOM_CONFIRMED_FRAMES_PER_TURN = 4;
+
 export class MatchController {
   private readonly runner: SyncplayRunner<YardInput, YardRender, never>;
   private input: YardInput = NEUTRAL_INPUT;
@@ -266,6 +274,8 @@ export class MatchController {
     roomCode: null, crew: { occupied: null, capacity: MAX_PLAYERS },
   };
   private lastPumpMs: number | null = null;
+  /** Smoothed wall time (ms) of one sim step in solo play. See HEAVY_SOLO_STEP_MS. */
+  private soloStepMs = 0;
   /** Solo only: the pause menu holds the yard still (src/game/playGate.ts soloPaused). */
   private paused = false;
   private request: MatchRequest | null = null;
@@ -303,7 +313,10 @@ export class MatchController {
         ? () => new Worker(new URL("./checkpointArchive.worker.ts", import.meta.url), { type: "module" })
         : undefined,
       maxOfflineStepsPerUpdate: 2,
-      maxConfirmedFramesPerTurn: deps.denseRubbleProfile ? 2 : 8,
+      // Catch-up steps per frame in a room: a turn applies at most this many confirmed frames,
+      // and the rest wait for the next turn. So a frame in a heavy collapse does not run many
+      // sim steps at once. Dense rubble (a slow device) takes 2.
+      maxConfirmedFramesPerTurn: deps.denseRubbleProfile ? 2 : ROOM_CONFIRMED_FRAMES_PER_TURN,
       maxPredictionTicks: deps.denseRubbleProfile ? 4 : 8,
       pacing: { targetLeadTicks: 2, maxStepsPerPump: 2 },
       inputDelay: { minTicks: 1, maxTicks: 3 },
@@ -503,15 +516,27 @@ export class MatchController {
       return false;
     }
     const before = this.view.render?.frame ?? -1;
-    const deltaMs =
+    const elapsedMs =
       this.lastPumpMs === null ? 0 : Math.max(0, nowMs - this.lastPumpMs);
     this.lastPumpMs = nowMs;
+    // Solo only: while sim steps are heavy, one pump runs at most one step. The sim then runs a
+    // little slower than the wall clock, and a heavy tick does not make the next frame two ticks
+    // long. Rooms keep the full delta, because it drives the network clock.
+    const lifecycle = this.runner.lifecycle;
+    const solo = "mode" in lifecycle && lifecycle.mode === "offline";
+    const deltaMs = solo && this.soloStepMs > HEAVY_SOLO_STEP_MS ? Math.min(elapsedMs, TICK_MS) : elapsedMs;
     // A throwing step halts the runner, which publishes its "error" status
     // to the subscriber above, then rethrows here.
     const timing = beginPhase('frame.pump');
+    const startedMs = performance.now();
     try { this.runner.update(deltaMs); }
     finally { endPhase('frame.pump', timing); }
-    return (this.view.render?.frame ?? -1) > before;
+    const steps = (this.view.render?.frame ?? -1) - before;
+    if (solo && steps > 0) {
+      const stepMs = (performance.now() - startedMs) / steps;
+      this.soloStepMs += (stepMs - this.soloStepMs) * SOLO_STEP_SMOOTHING;
+    }
+    return steps > 0;
   }
 
   snapshot(): MatchSnapshot {
@@ -534,6 +559,7 @@ export class MatchController {
     resetPerfInput();
     this.sessionRevision += 1;
     this.lastPumpMs = null;
+    this.soloStepMs = 0;
     this.sampled = null;
     this.paused = false;
   }

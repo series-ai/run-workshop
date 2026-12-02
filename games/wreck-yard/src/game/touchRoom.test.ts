@@ -65,7 +65,7 @@ async function startRoom(delay: number) {
 }
 
 describe('touch actions in a real room', () => {
-  it.each([[false, 8], [true, 2]])('applies a confirmed-frame budget with dense rubble profile %s', async (denseRubbleProfile, budget) => {
+  it.each([[false, 4], [true, 2]])('applies a confirmed-frame budget with dense rubble profile %s', async (denseRubbleProfile, budget) => {
     const match = room();
     const transport = async (): Promise<SyncplayRunnerTransport> => match.openTransport('budget');
     const controller = new MatchController({

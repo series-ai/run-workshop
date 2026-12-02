@@ -40,6 +40,36 @@ describe('MatchController', () => {
     } finally { controller.stop(); }
   });
 
+  it('runs one solo step per pump while steps are heavy, and two again when they are light', async () => {
+    const controller = new MatchController(deps());
+    await controller.start({ kind: 'solo' });
+    let clock = 0;
+    // Each clock read moves the clock 40 ms, so every step reads as heavy (over half a tick).
+    const heavyClock = vi.spyOn(performance, 'now').mockImplementation(() => (clock += 40));
+    try {
+      controller.setInput(NEUTRAL_INPUT);
+      const advance = (now: number) => {
+        const before = controller.snapshot().render?.frame ?? 0;
+        controller.pump(now);
+        return (controller.snapshot().render?.frame ?? 0) - before;
+      };
+      advance(0);
+      const heavy: number[] = [];
+      for (let i = 1; i <= 12; i++) heavy.push(advance(i * 100));
+      // The first pump runs two steps. When the smoothed step time is heavy, a pump runs one.
+      expect(heavy[0]).toBe(2);
+      expect(heavy.slice(-6)).toEqual([1, 1, 1, 1, 1, 1]);
+
+      heavyClock.mockRestore();
+      const light: number[] = [];
+      for (let i = 13; i <= 30; i++) light.push(advance(i * 100));
+      expect(light.slice(-4)).toEqual([2, 2, 2, 2]);
+    } finally {
+      heavyClock.mockRestore();
+      controller.stop();
+    }
+  });
+
   it('shows a failed step as an error status, and rethrows it', async () => {
     const controller = new MatchController(deps());
     await controller.start({ kind: 'solo' });
@@ -252,7 +282,8 @@ describe('MatchController', () => {
     const unsubscribe = controller.subscribe(() => statuses.push(controller.snapshot().status));
     let now = 0;
     const pumpLive = async () => {
-      for (let i = 0; i < 20; i += 1) {
+      // Rooms apply at most 4 confirmed frames per turn, so a rejoin catches up over more pumps.
+      for (let i = 0; i < 30; i += 1) {
         match.advance(1);
         now += 1000 / TICK_RATE;
         controller.pump(now);
