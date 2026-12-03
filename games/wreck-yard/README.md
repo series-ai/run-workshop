@@ -74,17 +74,16 @@ Generated test results stay out of Git.
 
 ## Mobile Syncplay test
 
-Each client applies up to 8 confirmed frames per update and predicts up to 8 ticks.
-Open the game with `?syncplayProfile=dense-rubble` to test a 2-frame confirmed budget
-and a 4-tick prediction cap. Use `&syncplayProfile=dense-rubble` if the URL already
-has a room code. Both profiles use a 2-tick target lead, up to 2 paced steps per
-update, and an input delay of 1 to 3 ticks. Clients can use either profile in the
-same room.
+Rooms use the Syncplay runner defaults (6.0.0-rc.173). In a browser, confirmed
+frames run in the frame update under a 20 ms budget, and solo steps get a
+budget of one tick per frame. Do not set `maxConfirmedFramesPerTurn`: it turns
+off the confirmed frame budget.
 
-Compare both profiles on an S23 Ultra during a stack collapse and after a
-reconnect. Save a performance capture for each profile. Compare frame intervals,
-replayed ticks, queued confirmed frames, and own-input substitutions. Check that
-the queue drains and the confirmed checksums agree at the same tick.
+Test on an S23 Ultra during a stack collapse and after a reconnect. Save a
+performance capture. Compare frame intervals, replayed ticks, queued confirmed
+frames, and own-input substitutions. Own-input substitutions must stay at 0
+with the default room input tolerance (6 ticks). Check that the queue drains
+and the confirmed checksums agree at the same tick.
 
 Native sleep uses the default 0.05 m/s threshold. For a separate physics test,
 turn off game-side rubble freezing in both runs. Compare the default threshold

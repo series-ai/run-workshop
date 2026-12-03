@@ -60,6 +60,14 @@ export function PointerInput({
 }) {
   const gateRef = useRef(gate);
   gateRef.current = gate;
+  const toolRef = useRef<UiTool>(tool);
+  toolRef.current = tool;
+  const controllerInputRef = useRef(controllerInput);
+  controllerInputRef.current = controllerInput;
+  const touchInputRef = useRef(touchInput);
+  touchInputRef.current = touchInput;
+  const attractionInputRef = useRef(attractionInput);
+  attractionInputRef.current = attractionInput;
   const { camera, gl } = useThree();
   const defaultNear = useMemo(() => camera instanceof THREE.PerspectiveCamera ? camera.near : 0.1, [camera]);
   const lastBodies = useRef<readonly YardBody[] | null>(null);
@@ -368,6 +376,53 @@ export function PointerInput({
 
   };
 
+  const buildTickInput = (): YardInput => {
+    const frameTool = toolRef.current;
+    const pad = controllerInputRef.current?.state.frame;
+    const touch = touchInputRef.current?.current;
+    const attraction = attractionInputRef.current?.current;
+    const shot = frameTool === 'hand' && touch && !touch.secondaryRearm && !touch.dropQueued ? touch.shots[0] : undefined;
+    const aim = shot?.aim ?? { yaw: yaw.current, pitch: pitch.current };
+    const moveX = THREE.MathUtils.clamp((pad?.moveX ?? 0) + (touch?.moveX ?? 0) + (keys.current.has('KeyD') || keys.current.has('ArrowRight') ? 1 : 0) -
+                  (keys.current.has('KeyA') || keys.current.has('ArrowLeft') ? 1 : 0), -1, 1);
+    const moveZ = THREE.MathUtils.clamp((pad?.moveZ ?? 0) + (touch?.moveZ ?? 0) + (keys.current.has('KeyW') || keys.current.has('ArrowUp') ? 1 : 0) -
+                  (keys.current.has('KeyS') || keys.current.has('ArrowDown') ? 1 : 0), -1, 1);
+    const jetpack = isThrusterHeld(keys.current) || Boolean(touch?.jetpack) || Boolean(pad?.jetpack);
+    const simTool = toSimTool(frameTool);
+    const playInput: YardInput = {
+      attraction: attraction?.command ?? 0,
+      attractionRequest: attraction?.sequence ?? 0,
+      tool: simTool,
+      pressed: frameTool !== 'orbit' && (buttons.current.primary || Boolean(pad?.primary) || Boolean(touch && touchPrimary(touch, simTool))),
+      secondary: frameTool === 'hand' && (buttons.current.punt || Boolean(pad?.secondary) || Boolean(shot)),
+      drop: Boolean(touch?.dropQueued || pad?.drop),
+      use: keyUse.current || keyUseQueued.current || Boolean(touch?.use || touch?.useQueued || pad?.use),
+      jetpack: frameTool !== 'orbit' && jetpack,
+      moveX: frameTool !== 'orbit' ? moveX : 0,
+      moveZ: frameTool !== 'orbit' ? moveZ : 0,
+      yaw: Math.round(wrapYaw(aim.yaw) * ANGLE_SCALE),
+      pitch: Math.round(aim.pitch * ANGLE_SCALE) || 0,
+    };
+    // Behind the gate or the pause menu: keep the view and tool, stop the rest.
+    return inputLive(gateRef.current.state) ? playInput : pausedInput(playInput);
+  };
+
+  const sampleInputForTick = (frame: number): YardInput => {
+    const input = buildTickInput();
+    keyUseQueued.current = false;
+    controllerInputRef.current?.state.consume();
+    const touch = touchInputRef.current?.current;
+    if (touch) consumeTouchSample(touch, input, frame);
+    return input;
+  };
+  const sampleInputRef = useRef(sampleInputForTick);
+  sampleInputRef.current = sampleInputForTick;
+
+  useEffect(() => {
+    controller.setInputSampler((frame) => sampleInputRef.current(frame));
+    return () => { controller.setInputSampler(null); };
+  }, [controller]);
+
   useFrame((_, deltaSeconds) => {
     controllerInput?.poll(performance.now());
     const pad = controllerInput?.state.frame;
@@ -379,6 +434,7 @@ export function PointerInput({
         : cyclePlayTool(tool === 'orbit' ? lastPlayTool.current : tool, pad.tool === 'next' ? 1 : -1);
       onToolChange?.(frameTool);
     }
+    toolRef.current = frameTool;
     if (pad && playing) {
       const dt = Math.min(Math.max(deltaSeconds, 0), 0.05);
       if (pad.lookX || pad.lookY) lastLookMs.current = performance.now();
@@ -404,54 +460,22 @@ export function PointerInput({
       }
     }
     const touch = touchInput?.current;
-    if (touch && inputLive(gateRef.current.state) && tool !== 'orbit') {
+    if (touch && inputLive(gateRef.current.state) && frameTool !== 'orbit') {
       if (touch.lookX !== 0 || touch.lookY !== 0) lastLookMs.current = performance.now();
       const view = applyLook({ yaw: yaw.current, pitch: pitch.current }, touch.lookX, touch.lookY, TOUCH_LOOK_SENSITIVITY);
       yaw.current = view.yaw;
       pitch.current = view.pitch;
     }
     if (touch) { touch.lookX = 0; touch.lookY = 0; touch.view = { yaw: yaw.current, pitch: pitch.current }; }
-    const shot = frameTool === 'hand' && touch && !touch.secondaryRearm && !touch.dropQueued ? touch.shots[0] : undefined;
-    const aim = shot?.aim ?? { yaw: yaw.current, pitch: pitch.current };
-    const moveX = THREE.MathUtils.clamp((pad?.moveX ?? 0) + (touch?.moveX ?? 0) + (keys.current.has('KeyD') || keys.current.has('ArrowRight') ? 1 : 0) -
-                  (keys.current.has('KeyA') || keys.current.has('ArrowLeft') ? 1 : 0), -1, 1);
-    const moveZ = THREE.MathUtils.clamp((pad?.moveZ ?? 0) + (touch?.moveZ ?? 0) + (keys.current.has('KeyW') || keys.current.has('ArrowUp') ? 1 : 0) -
-                  (keys.current.has('KeyS') || keys.current.has('ArrowDown') ? 1 : 0), -1, 1);
-    const jetpack = isThrusterHeld(keys.current) || Boolean(touch?.jetpack) || Boolean(pad?.jetpack);
 
-    const simTool = toSimTool(frameTool);
-    const playInput: YardInput = {
-      attraction: attractionInput?.current.command ?? 0,
-      attractionRequest: attractionInput?.current.sequence ?? 0,
-      tool: simTool,
-      pressed: frameTool !== 'orbit' && (buttons.current.primary || Boolean(pad?.primary) || Boolean(touch && touchPrimary(touch, simTool))),
-      secondary: frameTool === 'hand' && (buttons.current.punt || Boolean(pad?.secondary) || Boolean(shot)),
-      drop: Boolean(touch?.dropQueued || pad?.drop),
-      use: keyUse.current || keyUseQueued.current || Boolean(touch?.use || touch?.useQueued || pad?.use),
-      jetpack: frameTool !== 'orbit' && jetpack,
-      moveX: frameTool !== 'orbit' ? moveX : 0,
-      moveZ: frameTool !== 'orbit' ? moveZ : 0,
-      yaw: Math.round(wrapYaw(aim.yaw) * ANGLE_SCALE),
-      pitch: Math.round(aim.pitch * ANGLE_SCALE) || 0,
-    };
-
-    // Behind the gate or the pause menu: keep the view and tool, stop the rest.
-    const input = inputLive(gateRef.current.state) ? playInput : pausedInput(playInput);
-    if (perfActive()) {
-      perfCount('input.primary', Number(input.pressed));
-      perfCount('input.moveX', Math.abs(input.moveX));
-      perfCount('input.moveZ', Math.abs(input.moveZ));
-    }
-    controller.setInput(input);
     controller.pump(frameClockMs());
     const nextRender = controller.getRender();
-    // A network pump can schedule input without advancing the render frame.
-    const sampled = controller.sampledInput;
-    if (sampled?.input === input) {
-      keyUseQueued.current = false;
-      controllerInput?.state.consume();
+    if (perfActive()) {
+      const recorded = controller.sampledInput?.input ?? buildTickInput();
+      perfCount('input.primary', Number(recorded.pressed));
+      perfCount('input.moveX', Math.abs(recorded.moveX));
+      perfCount('input.moveZ', Math.abs(recorded.moveZ));
     }
-    if (touch && sampled?.input === input) consumeTouchSample(touch, input, sampled.frame);
     if (touch && nextRender) syncTouchWeapon(touch, nextRender.frame,
       nextRender.players.find((player) => player.slot === nextRender.localSlot));
     renderRef.current = nextRender;

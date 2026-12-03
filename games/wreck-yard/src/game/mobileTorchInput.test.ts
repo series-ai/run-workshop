@@ -15,15 +15,24 @@ async function game() {
   try {
     await controller.start({ kind: 'solo' });
     const aim = () => aimAtBody(controller.getRender()!, 'bowling-pin-1');
+    let currentTool: Tool = TOOL.torch;
+    let currentMoveZ = 0;
+    let lastPressed = false;
+    controller.setInputSampler((frame) => {
+      const input = { ...NEUTRAL_INPUT, ...aim(), tool: currentTool, moveZ: currentMoveZ, pressed: touchPrimary(touch, currentTool) };
+      lastPressed = input.pressed;
+      consumeTouchSample(touch, input, frame);
+      return input;
+    });
     const pump = (deltaMs: number, tool: Tool = TOOL.torch, moveZ = 0) => {
-      const input = { ...NEUTRAL_INPUT, ...aim(), tool, moveZ, pressed: touchPrimary(touch, tool) };
-      controller.setInput(input);
+      currentTool = tool;
+      currentMoveZ = moveZ;
+      lastPressed = false;
       clockMs += deltaMs;
       controller.pump(clockMs);
       const sample = controller.sampledInput;
-      if (sample?.input === input) consumeTouchSample(touch, input, sample.frame);
       expect(controller.snapshot().status).toBe('live');
-      return { pressed: input.pressed, sampledFrame: sample?.frame };
+      return { pressed: sample ? lastPressed : touchPrimary(touch, tool), sampledFrame: sample?.frame };
     };
     pump(0);
     for (let tick = 0; tick < 9; tick++) pump(34, TOOL.none, 1);

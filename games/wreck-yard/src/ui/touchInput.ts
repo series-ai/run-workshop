@@ -18,7 +18,6 @@ export interface TouchInput {
   primary: boolean;
   primaryQueued: boolean;
   cutUntilFrame: number | null;
-  sampledFrame: number | null;
   primaryRearm: boolean;
   secondaryRearm: boolean;
   shots: TouchShot[];
@@ -35,7 +34,7 @@ export interface TouchInput {
   lookY: number;
 }
 export function neutralTouchInput(): TouchInput {
-  return { moveX: 0, moveZ: 0, primary: false, primaryQueued: false, cutUntilFrame: null, sampledFrame: null, primaryRearm: false,
+  return { moveX: 0, moveZ: 0, primary: false, primaryQueued: false, cutUntilFrame: null, primaryRearm: false,
     secondaryRearm: false, shots: [], dropQueued: false, dropUntilFrame: null, weapon: { kind: 'idle' },
     feedbackFrame: -1, onWeaponChange: null, view: { yaw: 0, pitch: 0 },
     jetpack: false, use: false, useQueued: false, lookX: 0, lookY: 0 };
@@ -83,17 +82,13 @@ export function consumeTouchSample(input: TouchInput, sent: YardInput, frame: nu
   if (!sent.pressed) input.primaryRearm = false;
   if (sent.pressed && input.primaryQueued) {
     if (input.cutUntilFrame === null) {
-      const before = input.sampledFrame;
-      input.cutUntilFrame = sent.tool !== TOOL.torch ? frame : before !== null && before < frame
-        ? before + TORCH_PULSE_TICKS
-        : frame + TORCH_PULSE_TICKS - 1;
+      input.cutUntilFrame = sent.tool !== TOOL.torch ? frame : frame + TORCH_PULSE_TICKS - 1;
     }
     if (frame >= input.cutUntilFrame) {
       input.primaryQueued = false;
       input.cutUntilFrame = null;
     }
   }
-  input.sampledFrame = frame;
   if (sent.secondary) { input.shots.shift(); input.secondaryRearm = true; }
   else input.secondaryRearm = false;
   input.useQueued = false;

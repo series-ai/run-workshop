@@ -20,3 +20,17 @@ it('cycles tools on bumper presses and toggles Orbit with Select', () => {
   input.update(sample('select'));
   expect(input.frame.tool).toBe('orbit');
 });
+
+it('clears short pending taps from frame on consume while keeping held buttons', () => {
+  const input = new ControllerInputState();
+  input.update(sample());
+  // Tap X (use) and hold RT (primary), then release X before the next poll.
+  input.update(sample('x', 'rightTrigger'));
+  input.update(sample('rightTrigger'));
+  expect(input.frame.use).toBe(true);
+  expect(input.frame.primary).toBe(true);
+  // Consuming on tick 1 of a multi-tick catch-up clears the short tap, not the held trigger.
+  input.consume();
+  expect(input.frame.use).toBe(false);
+  expect(input.frame.primary).toBe(true);
+});

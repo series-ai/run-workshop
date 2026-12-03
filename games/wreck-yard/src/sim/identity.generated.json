@@ -5,8 +5,8 @@
     "tickRate": 30,
     "inputSchemaId": "a87d8e9ebd8357560302a02a77e6ef2a0b247d9cbe0ef592c605c68d3cd6b646",
     "stateSchemaId": "c6baf3ab085abea9fd8e92f6d225653754f95f51b061ac6494398877dc8116be",
-    "deterministicVersion": "wreck-yard@1+syncplay@6.0.0-rc.168",
-    "engineIdentityHash": "7db73b5fc5a6cfbce7afcb9a968aa6e3ab2c2d5813ef9e60481541860a205f4a",
+    "deterministicVersion": "wreck-yard@1+syncplay@6.0.0-rc.174",
+    "engineIdentityHash": "2be4d696b5b288871a39d034a873ed3daf33b795f41bfc49efee0f6b9d1da63b",
     "stateDigestDomain": "syncplay.state-report/2"
   }
 }
