@@ -133,6 +133,8 @@ type BridgeWireMessage =
       readonly deck: readonly StratagemId[]
       readonly ready: boolean
       readonly cruiserModules?: Readonly<Record<CruiserModuleId, number>>
+      /** True when this member's access gate requires sign-in for Path A staged-lobby calls. */
+      readonly stagedNeedsSignIn?: boolean
     }
   | {
       readonly type: 'hotf:drop_plan'
@@ -160,6 +162,7 @@ interface PeerKitState {
   deck: readonly StratagemId[]
   ready: boolean
   cruiserModules: Readonly<Record<CruiserModuleId, number>>
+  stagedNeedsSignIn?: boolean
 }
 
 type SdkApi = typeof import('@series-inc/rundot-game-sdk/api').default
@@ -409,6 +412,7 @@ export class HotfSquadCoordinator {
   private localProfileId: string | null = null
   private localName = 'Commander'
   private localReady = true
+  private localStagedNeedsSignIn = false
   private localKit: PeerKitState = {
     chassis: 'marshal',
     passive: 'command-aura',
@@ -576,6 +580,7 @@ export class HotfSquadCoordinator {
         deck: this.localKit.deck,
         ready: this.localReady,
         cruiserModules: this.localKit.cruiserModules,
+        stagedNeedsSignIn: this.localStagedNeedsSignIn,
       })
       if (this.bridgeRoom.isCreator) {
         this.enqueueBridgeWire({ type: 'hotf:drop_plan', plan, friendlyFire })
@@ -596,6 +601,7 @@ export class HotfSquadCoordinator {
         deck: this.localKit.deck,
         ready: this.localReady,
         cruiserModules: this.localKit.cruiserModules,
+        stagedNeedsSignIn: this.localStagedNeedsSignIn,
       })
     }
     this.emit()
@@ -613,6 +619,7 @@ export class HotfSquadCoordinator {
             if (prof.id) this.localProfileId = prof.id
             if (prof.name || prof.username) this.localName = prof.name || prof.username || 'Commander'
           }
+          this.localStagedNeedsSignIn = STAGED_LOBBY_CALLS.some((call) => sdk.accessGate.requiresSignIn(call))
         }
       } catch {
         // Offline/local preview
@@ -631,6 +638,7 @@ export class HotfSquadCoordinator {
       const room = await mp.createRoom<Protocol>(BRIDGE_ROOM_TYPE, {
         criteria: { seed: initialPlan.seed, theme: initialPlan.theme },
         createOptions: {
+          isPrivate: true,
           maxPlayers: 4,
           metadata: buildSyncplayRuntimeMetadata(BRIDGE_RUNTIME_IDENTITY, bridgeCfgBytes),
         },
@@ -868,6 +876,7 @@ export class HotfSquadCoordinator {
       deck: this.localKit.deck,
       ready: this.localReady,
       cruiserModules: this.localKit.cruiserModules,
+      stagedNeedsSignIn: this.localStagedNeedsSignIn,
     })
   }
 
@@ -906,18 +915,22 @@ export class HotfSquadCoordinator {
     if (msg.type === 'hotf:member_kit' && msg.profileId && msg.chassis && msg.passive && Array.isArray(msg.deck)) {
       if (msg.profileId === this.localProfileId) return
       const existing = this.peerKits.get(msg.profileId)
+      const stagedNeedsSignIn =
+        typeof msg.stagedNeedsSignIn === 'boolean' ? msg.stagedNeedsSignIn : existing?.stagedNeedsSignIn
       const changed =
         !existing ||
         existing.chassis !== msg.chassis ||
         existing.passive !== msg.passive ||
         existing.ready !== Boolean(msg.ready) ||
-        existing.deck.join(',') !== msg.deck.join(',')
+        existing.deck.join(',') !== msg.deck.join(',') ||
+        existing.stagedNeedsSignIn !== stagedNeedsSignIn
       this.peerKits.set(msg.profileId, {
         chassis: msg.chassis,
         passive: msg.passive,
         deck: msg.deck,
         ready: Boolean(msg.ready),
         cruiserModules: msg.cruiserModules ?? existing?.cruiserModules ?? { ...DEFAULT_CRUISER_MODULES },
+        stagedNeedsSignIn,
       })
       if (changed) this.emit()
     } else if (msg.type === 'hotf:drop_plan' && msg.plan) {
@@ -1032,9 +1045,15 @@ export class HotfSquadCoordinator {
     // Path A: Hosted RUN Cloud Run Staged Airlock (atomic squad admission + admissionSnapshot)
     // A gated call opens the RUN sign-in prompt and waits there, so the squad never launches.
     // Since SDK 5.44 the staged-lobby calls follow the per-game guest opt-in. Ask the gate
-    // first, and use Path B when any staged call needs a sign-in.
+    // on the host AND check every connected teammate's synced gate status; use Path B whenever
+    // any squad member needs a sign-in (prevents mixed signed-in host + guest teammate stalls).
     const sdk = await getSdk()
-    const stagedNeedsSignIn = STAGED_LOBBY_CALLS.some((call) => sdk.accessGate.requiresSignIn(call))
+    const hostStagedNeedsSignIn = STAGED_LOBBY_CALLS.some((call) => sdk.accessGate.requiresSignIn(call))
+    this.localStagedNeedsSignIn = hostStagedNeedsSignIn
+    const anyTeammateNeedsSignIn = bridge.players.some(
+      (p) => p.id && p.id !== bridge.playerId && this.peerKits.get(p.id)?.stagedNeedsSignIn === true,
+    )
+    const stagedNeedsSignIn = hostStagedNeedsSignIn || anyTeammateNeedsSignIn
     if (!stagedNeedsSignIn && mp.createStagedLobby && mp.commitStagedLobby && mp.joinRoomWithAirlockTicket) {
       let lobbyId: string | null = null
       try {
@@ -1042,6 +1061,7 @@ export class HotfSquadCoordinator {
         const created = await mp.createStagedLobby({
           roomType: MISSION_ROOM_TYPE,
           expectedSeats,
+          joinExisting: false,
           criteria: { seed: plan.seed, theme: plan.theme },
           teamKey: bridge.roomId,
         })
@@ -1085,10 +1105,12 @@ export class HotfSquadCoordinator {
     }
 
     // Path B: Direct `sector_mission` deterministic room creation + Bridge roomCode handoff
+    // Marked `isPrivate: true` so direct squad rooms never appear in public directory listings.
     try {
       const missionRoom = await mp.createRoom<Protocol>(MISSION_ROOM_TYPE, {
         criteria: { seed: plan.seed, theme: plan.theme },
         createOptions: {
+          isPrivate: true,
           maxPlayers: 4,
           metadata: buildSyncplayRuntimeMetadata(HOTF_RUNTIME_IDENTITY, configBytes),
         },
@@ -1155,6 +1177,13 @@ export class HotfSquadCoordinator {
   ): Promise<void> {
     const mp = await getMultiplayerApi()
     if (!mp?.commitStagedLobby || !mp.joinRoomWithAirlockTicket) return
+    // Guard against a mixed-squad race where a guest receives `hotf:launch_lobby` before their
+    // `stagedNeedsSignIn` flag reached the host; avoid stalling on an unexpected sign-in modal.
+    const sdk = await getSdk()
+    if (STAGED_LOBBY_CALLS.some((call) => sdk.accessGate.requiresSignIn(call))) {
+      console.warn('[HOTF] Skipping staged airlock commit because local access gate requires sign-in; awaiting direct room code.')
+      return
+    }
     this.phase = 'airlock-launching'
     this.statusText = 'Squad launching — entering drop pod...'
     this.emit()

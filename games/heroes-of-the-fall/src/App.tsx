@@ -16,6 +16,7 @@ import {
   purchaseCruiserModule,
   purchaseSkycallUnlock,
   recordMissionOutcome,
+  refreshCareerStatsFromServer,
   resetAccountData,
   saveCustomDeckToServer,
   savePlayerPrefs,
@@ -119,6 +120,8 @@ export function App() {
   const pendingResumeStateRef = useRef<HeroesFallState | null>(null)
   const recordedOutcomeFrameRef = useRef<number>(-1)
   const settledRunRef = useRef<boolean>(false)
+  const settlementRefreshTokenRef = useRef<number>(0)
+  const careerMutationGenRef = useRef<number>(0)
   const localKitRef = useRef<{ readonly chassis: HeroChassisId; readonly passive: PassiveModId; readonly deck: readonly StratagemId[] | null }>({
     chassis,
     passive,
@@ -441,6 +444,7 @@ export function App() {
     pendingInputRef.current = EMPTY_INPUT
     recordedOutcomeFrameRef.current = -1
     settledRunRef.current = false
+    settlementRefreshTokenRef.current += 1
     setLastPayout(null)
     setPreMissionWallet(null)
     const hydrated = pendingResumeStateRef.current
@@ -723,7 +727,7 @@ export function App() {
             secondariesCompleted,
             bossesSlain: next.bossesSlain,
             settledByServerRoom: reportedToRoom,
-          }).then(({ career: updated, payout }) => {
+          }).then(({ career: updated, payout, settlementPending }) => {
             setCareer(updated)
             setLastPayout(payout)
             recordGameEvent('mission_payout', {
@@ -734,6 +738,30 @@ export function App() {
               bosses_slain: next.bossesSlain,
               server_settled: reportedToRoom,
             })
+            // Co-op unanimous quorum allows up to 15s for slower teammates to submit settlement.
+            // Keep refreshing career in the background across the full quorum window so the wallet never stays stale!
+            if (settlementPending) {
+              const token = ++settlementRefreshTokenRef.current
+              const baseline = updated
+              void (async () => {
+                for (let i = 0; i < 7; i++) {
+                  await new Promise((r) => setTimeout(r, 2500))
+                  if (settlementRefreshTokenRef.current !== token) return
+                  const genBefore = careerMutationGenRef.current
+                  const fresh = await refreshCareerStatsFromServer()
+                  if (settlementRefreshTokenRef.current !== token || careerMutationGenRef.current !== genBefore) return
+                  const progressed =
+                    fresh.marks !== baseline.marks ||
+                    fresh.shards !== baseline.shards ||
+                    fresh.totalKills !== baseline.totalKills ||
+                    fresh.missionsCompleted !== baseline.missionsCompleted
+                  if (progressed) {
+                    setCareer(fresh)
+                    return
+                  }
+                }
+              })()
+            }
           })
         }
       }
@@ -1509,6 +1537,11 @@ export function App() {
         sessionRef.current = null
         void squadCoordRef.current?.returnToBridgeWithSquad()
       }
+      // Re-hydrate career balances from server Simulation when opening the Bridge so late co-op settlements appear immediately.
+      const genBefore = careerMutationGenRef.current
+      void refreshCareerStatsFromServer().then((fresh) => {
+        if (careerMutationGenRef.current === genBefore) setCareer(fresh)
+      })
       if (stateRef.current) saveRunCheckpoint(stateRef.current, chassis, passive, squadCode)
       heldCastRef.current = null
       wasdHeldRef.current = { w: false, a: false, s: false, d: false }
@@ -1536,6 +1569,7 @@ export function App() {
   openBridgeRef.current = openBridge
 
   const handleUnlockSkycall = useCallback(async (id: StratagemId): Promise<boolean> => {
+    careerMutationGenRef.current += 1
     const res = await purchaseSkycallUnlock(id)
     setCareer(res.career)
     if (res.ok && res.cost > 0) {
@@ -1550,6 +1584,7 @@ export function App() {
   }, [])
 
   const handleUpgradeCruiserModule = useCallback(async (id: CruiserModuleId): Promise<boolean> => {
+    careerMutationGenRef.current += 1
     const res = await purchaseCruiserModule(id)
     setCareer(res.career)
     if (res.ok && res.cost > 0) {
@@ -1613,6 +1648,8 @@ export function App() {
   }, [])
 
   const handleResetAccount = useCallback(() => {
+    careerMutationGenRef.current += 1
+    settlementRefreshTokenRef.current += 1
     void resetAccountData().then(() => {
       resetFunnelTracking()
       recordGameEvent('account_reset')

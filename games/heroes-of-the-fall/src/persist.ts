@@ -520,6 +520,22 @@ export async function loadCareerStats(): Promise<CareerStats> {
   return server ?? local
 }
 
+/**
+ * Serialized server-to-cache career refresh used after co-op settlement or when opening
+ * the Orbital Bridge so it never races with in-flight Armory/Cruiser purchases.
+ */
+export function refreshCareerStatsFromServer(): Promise<CareerStats> {
+  return serializeCareerMutation(async () => {
+    const local = await loadLocalCareerStats()
+    const server = await readServerCareerStats(local.bestSecBySeed)
+    if (server) {
+      await writeStore(CAREER_KEY, JSON.stringify(server))
+      return server
+    }
+    return local
+  })
+}
+
 export interface MissionPayoutInput {
   readonly victory: boolean
   readonly primaryComplete: boolean
@@ -598,7 +614,7 @@ export function recordMissionOutcome(
     /** True when a live Syncplay room already settled `settle_mission_contract` server-side. */
     readonly settledByServerRoom?: boolean
   },
-): Promise<{ readonly career: CareerStats; readonly payout: MissionPayoutBreakdown }> {
+): Promise<{ readonly career: CareerStats; readonly payout: MissionPayoutBreakdown; readonly settlementPending?: boolean }> {
   return serializeCareerMutation(async () => {
     const prev = await loadCareerStats()
     const payout = computeMissionPayout({
@@ -618,11 +634,12 @@ export function recordMissionOutcome(
       // Poll briefly for server settlement quorum/soloPolicy to commit into Simulation state.
       // Trust the authoritative server snapshot verbatim once reachable (never fabricate phantom local payouts if voided).
       let refreshed: CareerStats | null = null
+      let progressed = false
       for (let attempt = 0; attempt < 6; attempt++) {
         if (attempt > 0) await new Promise((r) => setTimeout(r, 300))
         refreshed = await readServerCareerStats(nextBest)
         if (!refreshed) break
-        const progressed =
+        progressed =
           refreshed.marks > prev.marks ||
           refreshed.shards > prev.shards ||
           refreshed.totalKills > prev.totalKills ||
@@ -633,7 +650,7 @@ export function recordMissionOutcome(
       if (refreshed) {
         const resolvedCareer: CareerStats = { ...refreshed, bestSecBySeed: nextBest }
         await writeStore(CAREER_KEY, JSON.stringify(resolvedCareer))
-        return { career: resolvedCareer, payout }
+        return { career: resolvedCareer, payout, settlementPending: !progressed }
       }
     }
     const next: CareerStats = {
@@ -645,7 +662,7 @@ export function recordMissionOutcome(
       shards: prev.shards + payout.shardsEarned,
     }
     await writeStore(CAREER_KEY, JSON.stringify(next))
-    return { career: next, payout }
+    return { career: next, payout, settlementPending: false }
   })
 }
 
