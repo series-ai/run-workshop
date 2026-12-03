@@ -197,10 +197,6 @@ describe('MatchController', () => {
       expect(controller.snapshot().status).toBe('live');
 
       perfRecorder.start();
-      match.advance(1);
-      expect(perfRecorder.export().phaseSummary['sim.worldRead']).toBeUndefined();
-
-      perfRecorder.start();
       // Simulate a frame hiccup / transport reconnect catch-up where the runner enters 'syncing'.
       reconnectingHandler?.();
       expect(controller.snapshot().status).toBe('live');
@@ -210,6 +206,7 @@ describe('MatchController', () => {
       expect(controller.snapshot().status).toBe('live');
       const { counterSummary } = perfRecorder.export();
       expect(counterSummary['syncplay.confirmationMs']?.max).toBeGreaterThan(0);
+      expect(counterSummary['syncplay.rollbacks']).toBeUndefined();
       expect(counterSummary['syncplay.backlogTicks']).toBeDefined();
     } finally {
       perfRecorder.clear();

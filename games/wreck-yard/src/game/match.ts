@@ -1,3 +1,4 @@
+import type { LocalPredictionView3D } from "@series-inc/rundot-syncplay";
 import {
   createSyncplayRunner,
   type SyncplayRunner,
@@ -5,6 +6,11 @@ import {
   type SyncplayRunnerStartOptions,
   type SyncplayRunnerTransport,
 } from "@series-inc/rundot-syncplay/browser";
+import {
+  applyYardLocalPrediction,
+  createYardLocalPrediction,
+  type YardLocalPose,
+} from "./localPrediction";
 import { recordSampledInput, resetPerfInput } from "../perf/localInput";
 import { beginPhase, endPhase, perfActive, perfCount } from "../perf/recorder";
 import {
@@ -59,7 +65,7 @@ export interface CrewPresence {
   readonly capacity: number;
 }
 
-function crewPresence(snapshot: SyncplayRunnerSnapshot<YardRender>): CrewPresence {
+function crewPresence(snapshot: SyncplayRunnerSnapshot<YardRender, unknown>): CrewPresence {
   if (snapshot.status === "offline") return { occupied: 1, capacity: 1 };
   const capacity = snapshot.presence?.length || snapshot.occupancy?.maxPlayers || MAX_PLAYERS;
   if (snapshot.status === "stopped" || snapshot.status === "error") {
@@ -72,7 +78,7 @@ function crewPresence(snapshot: SyncplayRunnerSnapshot<YardRender>): CrewPresenc
   return { occupied, capacity };
 }
 
-function crewRender(render: YardRender, snapshot: SyncplayRunnerSnapshot<YardRender>): YardRender {
+function crewRender(render: YardRender, snapshot: SyncplayRunnerSnapshot<YardRender, unknown>): YardRender {
   if (snapshot.status === 'offline') return render;
   const players = render.players.filter((player) => {
     const presence = snapshot.presence?.[player.slot];
@@ -219,7 +225,7 @@ export function formatMatchError(
   };
 }
 
-function matchStatus(snapshot: SyncplayRunnerSnapshot<YardRender>, previous: MatchStatus): MatchStatus {
+function matchStatus(snapshot: SyncplayRunnerSnapshot<YardRender, unknown>, previous: MatchStatus): MatchStatus {
   switch (snapshot.lifecycle.state) {
     case "starting": return "connecting";
     case "running":
@@ -257,7 +263,7 @@ function recordNetworkWork(stats: NetStats, previous: NetStats): void {
 }
 
 export class MatchController {
-  private readonly runner: SyncplayRunner<YardInput, YardRender, never>;
+  private readonly runner: SyncplayRunner<YardInput, YardRender, never, LocalPredictionView3D<YardLocalPose>>;
   private input: YardInput = NEUTRAL_INPUT;
   private inputSampler: ((frame: number) => YardInput) | null = null;
   private sampled: { readonly input: YardInput; readonly frame: number } | null = null;
@@ -285,13 +291,17 @@ export class MatchController {
       unknown,
       YardState,
       YardRender,
-      never
+      never,
+      YardLocalPose,
+      LocalPredictionView3D<YardLocalPose>
     >({
       inputOwnership: YARD_INPUT_OWNERSHIP,
       runtimeFactory: createYardRuntime,
       defaultInput: NEUTRAL_INPUT,
       encodeInput: encodeYardInput,
       decodeInput: decodeYardInput,
+      predictionMode: "local-only",
+      localPrediction: createYardLocalPrediction(),
       localInputForTick: (slot, frame) => {
         const input = this.inputSampler ? this.inputSampler(frame) : this.input;
         this.sampled = { input, frame };
@@ -303,6 +313,10 @@ export class MatchController {
       // budgets and input history use the Syncplay defaults (6.0.0-rc.174): in a browser, solo
       // steps and confirmed frames each get a time budget per frame. Do not set
       // maxConfirmedFramesPerTurn: it turns off the confirmed frame time budget.
+      //
+      // Networked rooms run `predictionMode: "local-only"` so heavy 3D physics collapses advance
+      // strictly on confirmed frames (zero full-world rollbacks), while `createLocalPrediction3D`
+      // replays pending local movement/look against Syncplay's read-only PhysicsQueryView3D.
       //
       // The game reads only the newest render state, not the confirmed frame queue.
       retainConfirmedPresentation: false,
@@ -329,7 +343,10 @@ export class MatchController {
       const previous = this.view;
       const status = matchStatus(snapshot, previous.status);
       const selected = snapshot.interpolatedRenderState ?? snapshot.renderState;
-      const render = selected ? crewRender(selected, snapshot) : null;
+      const withLocal = selected && snapshot.localView
+        ? applyYardLocalPrediction(selected, snapshot.localSlot, snapshot.localView)
+        : selected;
+      const render = withLocal ? crewRender(withLocal, snapshot) : null;
       const roomCode = snapshot.roomCode ?? null;
       const crew = crewPresence(snapshot);
 

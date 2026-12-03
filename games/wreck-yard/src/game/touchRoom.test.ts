@@ -86,18 +86,26 @@ describe('touch actions in a real room', () => {
       await pending;
       expect(controller.snapshot().status).toBe('live');
       controller.setInput(NEUTRAL_INPUT);
+      for (let tick = 0; tick < 3; tick++) {
+        match.advance(1);
+        controller.pump(now += FRAME_MS);
+        await drain();
+      }
       controller.pump(now);
       const before = controller.getRender()!.frame;
       const tap = { ...NEUTRAL_INPUT, tool: TOOL.hand, secondary: true };
       controller.setInput(tap);
+      // In local-only mode, a pump with no new confirmed authority frame does not advance
+      // the authoritative render frame or re-sample an already scheduled frontier.
       controller.pump(now += FRAME_MS + 0.01);
-      expect(controller.getRender()!.frame).toBeGreaterThan(before);
+      expect(controller.getRender()!.frame).toBe(before);
       expect(controller.sampledInput).toBeNull();
       for (let tick = 0; tick < 5 && controller.sampledInput?.input !== tap; tick++) {
         match.advance(1);
         controller.pump(now += FRAME_MS);
       }
       expect(controller.sampledInput?.input).toBe(tap);
+      expect(controller.getRender()!.frame).toBeGreaterThan(before);
       const sampledFrame = controller.sampledInput!.frame;
       const renderedFrame = controller.getRender()!.frame;
       // A zero-time pump can sample the next input without a simulation step.

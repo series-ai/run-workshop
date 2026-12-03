@@ -1,10 +1,22 @@
 import { ELEVATOR } from './attractions';
-import { physicsBodyById } from './physics';
 import { returnsCrossing } from './returns';
 import { clipVector3D, meters, solvePlanes3D, vec3 } from '@series-inc/rundot-syncplay/physics/3d';
-import type { PhysicsCollisionPlane3D, PhysicsPlaneResult3D, PhysicsWorld3D } from '@series-inc/rundot-syncplay/physics/3d';
-import { ARENA_EXTENT, DT, FLOOR_Y, PLAYER_HEIGHT, PLAYER_RADIUS } from './constants';
-import type { Vec3 } from './math';
+import type { PhysicsCollisionPlane3D, PhysicsPlaneResult3D, PhysicsQueryView3D, PhysicsWorld3D } from '@series-inc/rundot-syncplay/physics/3d';
+import {
+  ARENA_EXTENT,
+  DT,
+  FLOOR_Y,
+  JETPACK_FUEL_DRAIN,
+  JETPACK_FUEL_RECHARGE,
+  JETPACK_THRUST_XZ,
+  JETPACK_THRUST_Y,
+  PLAYER_GRAVITY,
+  PLAYER_HEIGHT,
+  PLAYER_MOVE_SPEED,
+  PLAYER_RADIUS,
+} from './constants';
+import { clamp, lerp, type Vec3 } from './math';
+import { ANGLE_SCALE, LOOK_PITCH_LIMIT, type YardInput } from './input';
 import type { OpenYardPhysicsWorld } from './physics';
 import type { PlayerState } from './state';
 
@@ -42,16 +54,134 @@ const MOVEMENT_BOUNDS = {
 
 type PlayerPose = Pick<PlayerState, 'x' | 'y' | 'z' | 'grounded'>;
 
+export type MovementQueryWorld = PhysicsQueryView3D & { readonly portalPairs?: PhysicsWorld3D['portalPairs'] };
+
+export interface FootMotionState {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly vx: number;
+  readonly vy: number;
+  readonly vz: number;
+  readonly grounded: boolean;
+  readonly fuel: number;
+}
+
+export interface FootMotionResult extends FootMotionState {
+  readonly yaw: number;
+  readonly pitch: number;
+  readonly jetpackActive: boolean;
+  readonly portalCrossed: boolean;
+}
+
+/**
+ * Pure single-tick on-foot movement shared by authoritative simulation and `local-only` prediction.
+ * Uses only read-only spatial queries on `world` (`PhysicsQueryView3D`).
+ */
+export function stepPlayerFootMotion(
+  world: MovementQueryWorld,
+  player: FootMotionState,
+  input: Pick<YardInput, 'yaw' | 'pitch' | 'moveX' | 'moveZ' | 'jetpack'>,
+  returnsOpenWhenUnlisted = true,
+): FootMotionResult {
+  const yaw = input.yaw / ANGLE_SCALE;
+  const pitch = clamp(input.pitch / ANGLE_SCALE, -LOOK_PITCH_LIMIT, LOOK_PITCH_LIMIT);
+
+  const sinY = Math.sin(yaw);
+  const cosY = Math.cos(yaw);
+  const fwdX = -sinY;
+  const fwdZ = -cosY;
+  const rightX = cosY;
+  const rightZ = -sinY;
+
+  const inputLength = Math.max(1, Math.hypot(input.moveX, input.moveZ));
+  const moveX = clamp(input.moveX ?? 0, -1, 1) / inputLength;
+  const moveZ = clamp(input.moveZ ?? 0, -1, 1) / inputLength;
+
+  const targetVx = (fwdX * moveZ + rightX * moveX) * PLAYER_MOVE_SPEED;
+  const targetVz = (fwdZ * moveZ + rightZ * moveX) * PLAYER_MOVE_SPEED;
+
+  let vx = player.vx;
+  let vy = player.vy;
+  let vz = player.vz;
+  let fuel = player.fuel;
+  let jetpackActive = false;
+
+  if (input.jetpack && fuel > 0) {
+    jetpackActive = true;
+    vy = Math.min(vy + JETPACK_THRUST_Y * DT, 12.0);
+    vx += (fwdX * moveZ + rightX * moveX) * JETPACK_THRUST_XZ * DT;
+    vz += (fwdZ * moveZ + rightZ * moveX) * JETPACK_THRUST_XZ * DT;
+    fuel = Math.max(0, fuel - JETPACK_FUEL_DRAIN);
+  } else {
+    vy = Math.max(vy - PLAYER_GRAVITY * DT, -24.0);
+  }
+
+  if (player.grounded) {
+    if (moveX === 0 && moveZ === 0) {
+      // Ground static friction: instantaneous stop, eliminates ice-skating slide
+      vx *= 0.15;
+      vz *= 0.15;
+      if (Math.abs(vx) < 0.05) vx = 0;
+      if (Math.abs(vz) < 0.05) vz = 0;
+    } else {
+      // Responsive ground traction
+      vx = lerp(vx, targetVx, 0.6);
+      vz = lerp(vz, targetVz, 0.6);
+    }
+  } else {
+    // Air inertia
+    vx = lerp(vx, targetVx, 0.08);
+    vz = lerp(vz, targetVz, 0.08);
+  }
+
+  const moved = movePlayerInWorld(world, player, [vx, vy, vz], returnsOpenWhenUnlisted);
+  const { x, y, z, grounded } = moved;
+  [vx, vy, vz] = moved.velocity;
+  if (grounded) fuel = Math.min(100, fuel + JETPACK_FUEL_RECHARGE);
+
+  return {
+    x,
+    y,
+    z,
+    vx,
+    vy,
+    vz,
+    yaw,
+    pitch,
+    grounded,
+    fuel,
+    jetpackActive,
+    portalCrossed: moved.portalCrossed,
+  };
+}
+
 /** Move with Box3D's plane-solving mover. A blocked grounded move can climb a low edge. */
 export function movePlayer(physics: OpenYardPhysicsWorld, player: PlayerPose, velocity: Vec3) {
-  const moved = moveOnSurfaces(physics, player, velocity);
-  const crossing = returnsCrossing(physics.world, [player.x, player.y + HALF_HEIGHT, player.z], [moved.x, moved.y + HALF_HEIGHT, moved.z], moved.velocity);
+  return movePlayerInWorld(physics.world, player, velocity);
+}
+
+/** Move with Box3D's plane-solving mover using a read-only physics query view. */
+export function movePlayerInWorld(
+  world: MovementQueryWorld,
+  player: PlayerPose,
+  velocity: Vec3,
+  returnsOpenWhenUnlisted = true,
+) {
+  const moved = moveOnSurfaces(world, player, velocity);
+  const crossing = returnsCrossing(
+    world,
+    [player.x, player.y + HALF_HEIGHT, player.z],
+    [moved.x, moved.y + HALF_HEIGHT, moved.z],
+    moved.velocity,
+    returnsOpenWhenUnlisted,
+  );
   if (!crossing) return { ...moved, portalCrossed: false };
   return { x: crossing.position[0], y: crossing.position[1] - HALF_HEIGHT, z: crossing.position[2], grounded: false, velocity: crossing.velocity, portalCrossed: crossing.kind === 'crossed' };
 }
 
-function moveOnSurfaces(physics: OpenYardPhysicsWorld, player: PlayerPose, velocity: Vec3) {
-  const direct = moveWithMover(physics, player, velocity);
+function moveOnSurfaces(world: MovementQueryWorld, player: PlayerPose, velocity: Vec3) {
+  const direct = moveWithMover(world, player, velocity);
   const dx = velocity[0] * DT;
   const dz = velocity[2] * DT;
   const wanted = Math.hypot(dx, dz);
@@ -61,7 +191,6 @@ function moveOnSurfaces(physics: OpenYardPhysicsWorld, player: PlayerPose, veloc
   const x = player.x + dx;
   const z = player.z + dz;
   if (x < MOVEMENT_BOUNDS.minX || x > MOVEMENT_BOUNDS.maxX || z < MOVEMENT_BOUNDS.minZ || z > MOVEMENT_BOUNDS.maxZ) return direct;
-  const world = physics.world;
   const centerY = player.y + HALF_HEIGHT;
   const lift = STEP_HEIGHT + 2 * SKIN_WIDTH + 0.002;
   const up = world.shapeCast({
@@ -105,7 +234,7 @@ function moveOnSurfaces(physics: OpenYardPhysicsWorld, player: PlayerPose, veloc
 }
 
 /** True when a mover contact rests on a walkable surface, promoting flat ledges hit by the capsule bottom. */
-function isWalkableContact(world: PhysicsWorld3D, x: number, centerY: number, z: number, hit: PhysicsPlaneResult3D): boolean {
+function isWalkableContact(world: MovementQueryWorld, x: number, centerY: number, z: number, hit: PhysicsPlaneResult3D): boolean {
   const n = hit.plane.normal;
   if (n.y >= WALKABLE_NORMAL_Y) return true;
   if (n.y < 0.5 || hit.point.y >= -HALF_HEIGHT) return false;
@@ -152,7 +281,7 @@ function depenetrate(
 }
 
 /** Horizontal carry from a moving dynamic body directly beneath the player's feet. */
-function dynamicCarryVelocity(world: PhysicsWorld3D, x: number, centerY: number, z: number): { vx: number; vz: number } {
+function dynamicCarryVelocity(world: MovementQueryWorld, x: number, centerY: number, z: number): { vx: number; vz: number } {
   const probeY = centerY - CARRY_PROBE_DEPTH;
   const hits = world.collideMover({
     origin: vec3(meters, x, probeY, z),
@@ -172,7 +301,7 @@ function dynamicCarryVelocity(world: PhysicsWorld3D, x: number, centerY: number,
 
 /** Smooth 3D move-and-slide for falling or sliding down steep unwalkable surfaces. */
 function slideVertical(
-  world: PhysicsWorld3D,
+  world: MovementQueryWorld,
   collideAt: CachedCollideFn,
   x: number,
   centerY: number,
@@ -244,8 +373,7 @@ function slideVertical(
 }
 
 /** Move with Box3D's native collideMover / castMover / solvePlanes3D against exact oriented shapes. */
-function moveWithMover(physics: OpenYardPhysicsWorld, player: PlayerPose, velocity: Vec3) {
-  const world = physics.world;
+function moveWithMover(world: MovementQueryWorld, player: PlayerPose, velocity: Vec3) {
   let lastCx = NaN;
   let lastCy = NaN;
   let lastCz = NaN;
@@ -414,9 +542,10 @@ function moveWithMover(physics: OpenYardPhysicsWorld, player: PlayerPose, veloci
   ({ x, centerY, z } = depenetrate(collideAt, x, centerY, z));
 
   // Keep riding the elevator deck cleanly when it rises or descends under the player.
-  const elevator = physicsBodyById(physics, ELEVATOR.id);
-  if (elevator && vy <= 0) {
-    const top = elevator.y + ELEVATOR.size[1] / 2;
+  const elevatorId = world.resolveKeyId(ELEVATOR.id);
+  if (elevatorId !== undefined && vy <= 0) {
+    const elevator = world.readMotion(world.resolveBody(elevatorId));
+    const top = elevator.position.y + ELEVATOR.size[1] / 2;
     const overElevator = Math.abs(x - ELEVATOR.x) <= ELEVATOR.size[0] / 2
       && Math.abs(z - ELEVATOR.z) <= ELEVATOR.size[2] / 2;
     const feetY = centerY - HALF_HEIGHT - PLAYER_RADIUS;
