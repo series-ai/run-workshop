@@ -36,6 +36,8 @@ export interface RobotPose {
   readonly time: number;
   readonly pitch: number;
   readonly driving: boolean;
+  /** True while standing on a supporting surface (used to ground contact/hover effects). */
+  readonly grounded?: boolean;
   /** Signed distance travelled on the ground, in metres. */
   readonly travel: number;
 }
@@ -547,9 +549,9 @@ function Track({ side, pose, colors }: { side: number; pose: RobotPose; colors: 
   });
   return (
     <group position={[side * 0.26, 0, 0]}>
-      <Panel size={[0.17, 0.26, 0.6]} color={INK} radius={0.12} position={[0, 0.14, 0]} />
+      <Panel size={[0.17, 0.26, 0.6]} color={INK} radius={0.12} position={[0, 0.13, 0]} />
       {[-0.21, -0.07, 0.07, 0.21].map((z, i) => (
-        <group key={z} position={[side * 0.088, i === 0 || i === 3 ? 0.14 : 0.1, z]}>
+        <group key={z} position={[side * 0.088, i === 0 || i === 3 ? 0.13 : 0.09, z]}>
           <mesh rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[i === 0 || i === 3 ? 0.08 : 0.06, i === 0 || i === 3 ? 0.08 : 0.06, 0.02, 14]} /><Toon color={STEEL} /></mesh>
           <Bolt position={[side * 0.012, 0, 0]} rotation={[0, 0, Math.PI / 2]} size={0.015} />
         </group>
@@ -650,7 +652,9 @@ export function HoverBot({ colors, pose, number = 4 }: { colors: RobotColors; po
   const groundGlow = useRef<THREE.MeshBasicMaterial>(null);
   useFrame(() => {
     const t = pose.time;
-    if (groundGlow.current) groundGlow.current.opacity = pose.driving ? 0 : pose.jet ? 0.5 : 0.32;
+    if (groundGlow.current) {
+      groundGlow.current.opacity = pose.driving || pose.grounded === false ? 0 : pose.jet ? 0.5 : 0.32;
+    }
     if (body.current) {
       body.current.position.y = 0.86 + Math.sin(t * 2.1) * 0.05;
       body.current.rotation.z = robotBodyTilt('hover', t)[1];

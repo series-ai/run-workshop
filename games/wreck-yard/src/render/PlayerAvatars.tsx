@@ -6,11 +6,20 @@ import type { YardRender, PlayerRenderPose } from './presentation';
 import { showsLocalAvatar } from './chaseCamera';
 import type { UiTool } from './keyBindings';
 import { ROBOT_DESIGNS, type RobotPose } from './avatars/robots';
-import { TICK_RATE } from '../sim/constants';
+import { PLAYER_RADIUS, TICK_RATE } from '../sim/constants';
+
+/**
+ * Simulation stores `player.position[1]` at the bottom capsule sphere center (`feetY + PLAYER_RADIUS`),
+ * whereas every robot model in `avatars/robots.tsx` stands with its feet/wheel/tracks at local `y = 0`.
+ */
+export function avatarFootY(playerY: number): number {
+  return playerY - PLAYER_RADIUS;
+}
 
 function PlayerAvatar({ player, renderRef, tool }: { player: PlayerRenderPose; renderRef: MutableRefObject<YardRender | null>; tool: UiTool }) {
   const { group: root, ref: portalGroupRef } = usePortalViewGroup();
   const seat = useRef<THREE.Group>(null);
+  const contactShadow = useRef<THREE.Mesh>(null);
   const travel = useRef(0);
   const lastPosition = useRef(new THREE.Vector3(...player.position));
   const forwardCorrection = useMemo(() => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI), []);
@@ -27,6 +36,7 @@ function PlayerAvatar({ player, renderRef, tool }: { player: PlayerRenderPose; r
       },
       get pitch() { return current().pitch; },
       get driving() { return current().ridingVehicle; },
+      get grounded() { return current().grounded ?? true; },
       get travel() { return travel.current; },
     };
   }, [player, renderRef]);
@@ -54,16 +64,30 @@ function PlayerAvatar({ player, renderRef, tool }: { player: PlayerRenderPose; r
       root.current.quaternion.set(...chassis.rotation).multiply(forwardCorrection);
       seat.current.position.set(0, design.seatOffsetY, 0);
       seat.current.scale.setScalar(0.6);
+      if (contactShadow.current) contactShadow.current.visible = false;
     } else {
-      root.current.position.set(...current.position);
+      root.current.position.set(current.position[0], avatarFootY(current.position[1]), current.position[2]);
       root.current.rotation.set(0, current.yaw + Math.PI, 0);
       seat.current.position.set(0, 0, 0);
       seat.current.scale.setScalar(1);
+      if (contactShadow.current) contactShadow.current.visible = Boolean(current.grounded ?? true);
     }
   });
 
   return (
-    <group ref={portalGroupRef} visible={false} position={player.position} name={`player-robot-${player.slot}`} userData={{ slot: player.slot, robot: design.id }}>
+    <group
+      ref={portalGroupRef}
+      visible={false}
+      position={[player.position[0], avatarFootY(player.position[1]), player.position[2]]}
+      name={`player-robot-${player.slot}`}
+      userData={{ slot: player.slot, robot: design.id }}
+    >
+      {design.id !== 'hover' ? (
+        <mesh ref={contactShadow} position={[0, 0.008, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
+          <circleGeometry args={[0.42, 24]} />
+          <meshBasicMaterial color="#18212b" transparent opacity={0.26} depthWrite={false} />
+        </mesh>
+      ) : null}
       <group ref={seat} name="robot-seat">
         <design.Component colors={design.colors} pose={pose} number={player.slot + 1} />
       </group>
