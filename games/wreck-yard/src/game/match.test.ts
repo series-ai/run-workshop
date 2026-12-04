@@ -6,7 +6,15 @@ import { TICK_RATE } from '../sim/constants';
 import { encodeYardInput, NEUTRAL_INPUT, TOOL } from '../sim/input';
 import { yardRoomOptions } from '../sim/session-config';
 import * as yardStep from '../sim/step';
-import { formatMatchError, isRoomExpiredError, MatchController, type MatchDeps } from './match';
+import {
+  formatMatchError,
+  HIDDEN_SUSPEND_MULTIPLAYER_MS,
+  HIDDEN_SUSPEND_SOLO_ROOM_MS,
+  isIdleDisconnectError,
+  isRoomExpiredError,
+  MatchController,
+  type MatchDeps,
+} from './match';
 
 function deps(overrides: Partial<MatchDeps> = {}): MatchDeps {
   return {
@@ -514,11 +522,243 @@ describe('MatchController', () => {
     const exhausted = Object.assign(new Error('SYNCPLAY_TRANSPORT_DISCONNECTED'), { code: 'transport.reconnect-exhausted' });
     expect(formatMatchError(exhausted, { roomCode: 'ABC123' }).details.title).toBe('Session Expired While Idle');
 
+    const overflow = Object.assign(new Error('Confirmed frame queue exceeded 16384 unapplied frames'), {
+      code: 'client.confirmed-queue-overflow',
+    });
+    expect(isIdleDisconnectError(overflow)).toBe(true);
+    const formattedOverflow = formatMatchError(overflow, { roomCode: 'DVLZGA' });
+    expect(formattedOverflow.details.title).toBe('Session Expired While Idle');
+    expect(formattedOverflow.details.message).toContain('too far behind while idle');
+
     const nestedNotFound = Object.assign(new Error('Room not found'), {
       code: 'transport.room-refused',
       cause: Object.assign(new Error('Room not found'), { code: 'ROOM_NOT_FOUND' }),
     });
     expect(isRoomExpiredError(nestedNotFound)).toBe(true);
     expect(isRoomExpiredError(new Error('network offline'))).toBe(false);
+  });
+
+  it('proactively suspends a hidden multiplayer tab after 30s and rejoins cleanly on return', async () => {
+    vi.useFakeTimers();
+    const match = createSimulatedSyncplayMatch({
+      roomConfig: {
+        ...yardRoomOptions(4),
+        playerCount: 4,
+        seed: 101,
+        tickRateHz: TICK_RATE,
+        hardToleranceTicks: 2,
+        redundancyWindowTicks: 8,
+        neutralInput: encodeYardInput(NEUTRAL_INPUT),
+      },
+    });
+    let visible = true;
+    let seq = 0;
+    const open = (code: string): SyncplayRunnerTransport => {
+      const raw = match.openTransport(`mp-vis-${seq += 1}`);
+      return {
+        ...raw,
+        roomCode: code,
+        occupancy: { occupied: 2, maxPlayers: 4, full: false, locked: false },
+      };
+    };
+    const peerController = new MatchController(deps({
+      joinRoomTransport: async (code) => open(code),
+      isDocumentVisible: () => true,
+    }));
+    const joined = vi.fn(async (code: string) => open(code));
+    const controller = new MatchController(deps({
+      createRoomTransport: async () => open('CREW22'),
+      joinRoomTransport: joined,
+      isDocumentVisible: () => visible,
+    }));
+    let now = 0;
+    const pumpBoth = async (ticks = 25) => {
+      for (let i = 0; i < ticks; i += 1) {
+        match.advance(1);
+        now += 1000 / TICK_RATE;
+        controller.pump(now);
+        peerController.pump(now);
+        await Promise.resolve();
+      }
+    };
+    try {
+      const startA = controller.start({ kind: 'create' });
+      await pumpBoth();
+      await startA;
+      const startB = peerController.start({ kind: 'join', code: 'CREW22' });
+      await pumpBoth();
+      await startB;
+      expect(controller.snapshot().status).toBe('live');
+      expect(controller.snapshot().crew.occupied).toBe(2);
+      const frozenRender = controller.snapshot().render;
+
+      // Short Alt-Tab (< 30s) keeps the session live without suspending.
+      visible = false;
+      controller.onVisibilityChange(false);
+      vi.advanceTimersByTime(HIDDEN_SUSPEND_MULTIPLAYER_MS - 5_000);
+      expect(controller.snapshot().status).toBe('live');
+
+      // Crossing the 30s multiplayer hidden threshold suspends cleanly and holds the last frame.
+      vi.advanceTimersByTime(5_000);
+      expect(controller.snapshot().status).toBe('connecting');
+      expect(controller.snapshot().reconnecting).toBe(true);
+      expect(controller.snapshot().render).toBe(frozenRender);
+      expect(joined).not.toHaveBeenCalled();
+
+      // Returning to visible rejoins the same room from a fresh snapshot served by the active peer.
+      visible = true;
+      controller.onVisibilityChange(true);
+      await pumpBoth(40);
+      expect(joined).toHaveBeenCalledWith('CREW22');
+      expect(controller.snapshot().status).toBe('live');
+      expect(controller.snapshot().roomCode).toBe('CREW22');
+      expect(controller.snapshot().reconnecting).toBe(false);
+    } finally {
+      peerController.stop();
+      controller.stop();
+      vi.useRealTimers();
+    }
+  });
+
+  it('preserves a solo-occupied room across a 1-minute Alt-Tab and suspends after 3 minutes hidden', async () => {
+    vi.useFakeTimers();
+    const match = createSimulatedSyncplayMatch({
+      roomConfig: {
+        ...yardRoomOptions(4),
+        playerCount: 4,
+        seed: 102,
+        tickRateHz: TICK_RATE,
+        hardToleranceTicks: 2,
+        redundancyWindowTicks: 8,
+        neutralInput: encodeYardInput(NEUTRAL_INPUT),
+      },
+    });
+    let visible = true;
+    let seq = 0;
+    const open = (code: string): SyncplayRunnerTransport => {
+      const raw = match.openTransport(`solo-room-${seq += 1}`);
+      return {
+        ...raw,
+        roomCode: code,
+        occupancy: { occupied: 1, maxPlayers: 4, full: false, locked: false },
+      };
+    };
+    const joined = vi.fn(async (code: string) => open(code));
+    const controller = new MatchController(deps({
+      createRoomTransport: async () => open('ALONE1'),
+      joinRoomTransport: joined,
+      isDocumentVisible: () => visible,
+    }));
+    let now = 0;
+    const pump = async () => {
+      for (let i = 0; i < 20; i += 1) {
+        match.advance(1);
+        now += 1000 / TICK_RATE;
+        controller.pump(now);
+        await Promise.resolve();
+      }
+    };
+    try {
+      const start = controller.start({ kind: 'create' });
+      await pump();
+      await start;
+      expect(controller.snapshot().status).toBe('live');
+
+      // 60s hidden while alone keeps the room alive so the yard is preserved.
+      visible = false;
+      controller.onVisibilityChange(false);
+      vi.advanceTimersByTime(60_000);
+      expect(controller.snapshot().status).toBe('live');
+
+      // Reaching 3 minutes hidden suspends well before Syncplay's 9-minute queue overflow.
+      vi.advanceTimersByTime(HIDDEN_SUSPEND_SOLO_ROOM_MS - 60_000);
+      expect(controller.snapshot().status).toBe('connecting');
+      expect(controller.snapshot().reconnecting).toBe(true);
+
+      visible = true;
+      controller.onVisibilityChange(true);
+      await pump();
+      expect(joined).toHaveBeenCalledWith('ALONE1');
+      expect(controller.snapshot().status).toBe('live');
+    } finally {
+      controller.stop();
+      vi.useRealTimers();
+    }
+  });
+
+  it('triggers immediate fresh-snapshot resync on wake after OS sleep freezes timers', async () => {
+    vi.useFakeTimers();
+    const match = createSimulatedSyncplayMatch({
+      roomConfig: {
+        ...yardRoomOptions(4),
+        playerCount: 4,
+        seed: 103,
+        tickRateHz: TICK_RATE,
+        hardToleranceTicks: 2,
+        redundancyWindowTicks: 8,
+        neutralInput: encodeYardInput(NEUTRAL_INPUT),
+      },
+    });
+    let visible = true;
+    let seq = 0;
+    const open = (code: string): SyncplayRunnerTransport => {
+      const raw = match.openTransport(`sleep-${seq += 1}`);
+      return {
+        ...raw,
+        roomCode: code,
+        occupancy: { occupied: 1, maxPlayers: 4, full: false, locked: false },
+      };
+    };
+    const joined = vi.fn(async (code: string) => open(code));
+    const controller = new MatchController(deps({
+      createRoomTransport: async () => open('SLEEP1'),
+      joinRoomTransport: joined,
+      isDocumentVisible: () => visible,
+    }));
+    let now = 0;
+    const pump = async () => {
+      for (let i = 0; i < 20; i += 1) {
+        match.advance(1);
+        now += 1000 / TICK_RATE;
+        controller.pump(now);
+        await Promise.resolve();
+      }
+    };
+    try {
+      const start = controller.start({ kind: 'create' });
+      await pump();
+      await start;
+      expect(controller.snapshot().status).toBe('live');
+
+      // Simulate OS sleep: wall clock jumps 5 minutes without timers firing, then tab wakes visible.
+      visible = false;
+      controller.onVisibilityChange(false);
+      vi.setSystemTime(Date.now() + HIDDEN_SUSPEND_SOLO_ROOM_MS + 60_000);
+      visible = true;
+      controller.onVisibilityChange(true);
+      await pump();
+
+      expect(joined).toHaveBeenCalledWith('SLEEP1');
+      expect(controller.snapshot().status).toBe('live');
+      expect(controller.snapshot().reconnecting).toBe(false);
+    } finally {
+      controller.stop();
+      vi.useRealTimers();
+    }
+  });
+
+  it('never suspends offline solo sessions when hidden', async () => {
+    vi.useFakeTimers();
+    const controller = new MatchController(deps({ isDocumentVisible: () => false }));
+    try {
+      await controller.start({ kind: 'solo' });
+      controller.onVisibilityChange(false);
+      vi.advanceTimersByTime(HIDDEN_SUSPEND_SOLO_ROOM_MS * 2);
+      expect(controller.snapshot().status).toBe('live');
+      expect(controller.snapshot().reconnecting).toBe(false);
+    } finally {
+      controller.stop();
+      vi.useRealTimers();
+    }
   });
 });

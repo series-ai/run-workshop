@@ -108,7 +108,26 @@ export interface MatchDeps {
 const IDLE_DISCONNECT_CODES = new Set([
   "transport.room-closed",
   "transport.reconnect-exhausted",
+  "client.confirmed-queue-overflow",
 ]);
+
+/**
+ * How long a hidden networked tab stays connected before proactively suspending and rejoining
+ * from a fresh snapshot on return:
+ * - Multi-player rooms (>1 occupied seat): 30s — short Alt-Tabs stay seamless, while longer
+ *   absences avoid piling up hundreds of physics frames or stalling late-joiner donor snapshots.
+ * - Solo-occupied rooms (1 seat): 3 minutes — preserves the yard across normal Alt-Tabs while
+ *   still suspending well before Syncplay's 16,384-frame (~9.1 min) confirmed queue overflow.
+ */
+export const HIDDEN_SUSPEND_MULTIPLAYER_MS = 30_000;
+export const HIDDEN_SUSPEND_SOLO_ROOM_MS = 180_000;
+/**
+ * If OS sleep or background timer throttling prevented the hidden suspend timer from firing,
+ * returning to a visible tab with at least this many queued confirmed frames rejoins from a
+ * fresh snapshot immediately instead of fast-forwarding thousands of physics ticks.
+ */
+export const RETURN_RESYNC_MULTIPLAYER_TICKS = 600;
+export const RETURN_RESYNC_SOLO_ROOM_TICKS = 3_600;
 
 const ROOM_EXPIRED_CODES = new Set([
   "ROOM_NOT_FOUND",
@@ -163,11 +182,14 @@ export function formatMatchError(
   }
 
   if (isIdleDisconnectError(cause)) {
+    const message = code === "client.confirmed-queue-overflow"
+      ? "Your session fell too far behind while idle. Retry to rejoin or start a new room."
+      : "Your connection to the room closed while idle. Retry to rejoin or start a new room.";
     return {
       error: technical,
       details: {
         title: "Session Expired While Idle",
-        message: "Your connection to the room closed while idle. Retry to rejoin or start a new room.",
+        message,
         technical,
         code,
         isServerError: true,
@@ -284,6 +306,9 @@ export class MatchController {
     readonly revision: number;
   } | null = null;
   private rejoiningAfterIdle = false;
+  private suspendingForIdle = false;
+  private hiddenSinceMs: number | null = null;
+  private hiddenSuspendTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly deps: MatchDeps) {
@@ -340,6 +365,7 @@ export class MatchController {
     });
     let previousNetStats: NetStats = null;
     this.runner.subscribe((snapshot) => {
+      if (this.suspendingForIdle) return;
       if (perfActive()) recordNetworkWork(snapshot.netStats, previousNetStats);
       previousNetStats = snapshot.netStats;
       const previous = this.view;
@@ -357,14 +383,15 @@ export class MatchController {
       const roomCode = snapshot.roomCode ?? null;
       const crew = crewPresence(snapshot);
 
-      // A live networked room that drops while idle/backgrounded (transport.room-closed or
-      // transport.reconnect-exhausted) smoothly rejoins on return instead of showing a Game Error.
+      // A live networked room that drops or overflows its confirmed queue while idle/backgrounded
+      // smoothly rejoins from a fresh snapshot on return instead of showing a Game Error.
       if (
         snapshot.lifecycle.state === "failed"
         && previous.status === "live"
         && this.request?.kind !== "solo"
         && isIdleDisconnectError(snapshot.lifecycle.error)
       ) {
+        this.clearHiddenSuspendTimer();
         const target = {
           roomCode: roomCode ?? previous.roomCode ?? (this.request?.kind === "join" ? this.request.code : null),
           fallbackToCreate: this.request?.kind !== "join",
@@ -415,6 +442,15 @@ export class MatchController {
         || this.view.reconnecting !== previous.reconnecting
         || crew.occupied !== previous.crew.occupied || crew.capacity !== previous.crew.capacity
         || rosterChanged(previous.render, this.view.render)) this.publish();
+
+      if (
+        this.view.status === "live"
+        && this.request?.kind !== "solo"
+        && !this.isVisible()
+        && (previous.status !== "live" || crew.occupied !== previous.crew.occupied)
+      ) {
+        this.scheduleHiddenSuspend();
+      }
     });
   }
 
@@ -452,6 +488,8 @@ export class MatchController {
   }
 
   async start(request: MatchRequest): Promise<void> {
+    this.clearHiddenSuspendTimer();
+    this.hiddenSinceMs = null;
     this.pendingIdleRejoin = null;
     this.rejoiningAfterIdle = false;
     this.resetControls();
@@ -462,11 +500,106 @@ export class MatchController {
     });
   }
 
+  /**
+   * Notify the controller of document visibility changes so backgrounded networked tabs
+   * suspend before accumulating a huge confirmed backlog and rejoin from a fresh snapshot on return.
+   */
+  onVisibilityChange(visible: boolean): void {
+    if (!visible) {
+      if (this.hiddenSinceMs === null) this.hiddenSinceMs = Date.now();
+      this.scheduleHiddenSuspend();
+      return;
+    }
+
+    const hiddenMs = this.hiddenSinceMs !== null ? Math.max(0, Date.now() - this.hiddenSinceMs) : 0;
+    this.hiddenSinceMs = null;
+    this.clearHiddenSuspendTimer();
+
+    if (this.pendingIdleRejoin) {
+      void this.resumePendingRejoin(this.pendingIdleRejoin.revision);
+      return;
+    }
+
+    if (this.view.status === "live" && this.request?.kind !== "solo") {
+      const queued = this.runner.netStats?.queuedConfirmedFrames ?? 0;
+      if (hiddenMs >= this.hiddenSuspendLimitMs() || queued >= this.returnResyncThresholdTicks()) {
+        this.suspendForIdle(true);
+      }
+    }
+  }
+
   /** Called when the document returns to visible so a hidden-tab idle disconnect rejoins smoothly. */
   resumeIfDisconnected(): void {
-    const target = this.pendingIdleRejoin;
-    if (!target || !this.isVisible()) return;
-    void this.resumePendingRejoin(target.revision);
+    if (!this.isVisible()) return;
+    this.onVisibilityChange(true);
+  }
+
+  private isMultiplayerRoom(): boolean {
+    return (this.view.crew.occupied ?? 1) > 1;
+  }
+
+  private hiddenSuspendLimitMs(): number {
+    return this.isMultiplayerRoom() ? HIDDEN_SUSPEND_MULTIPLAYER_MS : HIDDEN_SUSPEND_SOLO_ROOM_MS;
+  }
+
+  private returnResyncThresholdTicks(): number {
+    return this.isMultiplayerRoom() ? RETURN_RESYNC_MULTIPLAYER_TICKS : RETURN_RESYNC_SOLO_ROOM_TICKS;
+  }
+
+  private clearHiddenSuspendTimer(): void {
+    if (this.hiddenSuspendTimer !== null) {
+      clearTimeout(this.hiddenSuspendTimer);
+      this.hiddenSuspendTimer = null;
+    }
+  }
+
+  private scheduleHiddenSuspend(): void {
+    this.clearHiddenSuspendTimer();
+    if (this.view.status !== "live" || this.request?.kind === "solo" || this.isVisible()) return;
+    const startedAt = this.hiddenSinceMs ?? Date.now();
+    this.hiddenSinceMs = startedAt;
+    const remainingMs = Math.max(0, this.hiddenSuspendLimitMs() - (Date.now() - startedAt));
+    const expectedRevision = this.sessionRevision;
+    this.hiddenSuspendTimer = setTimeout(() => {
+      this.hiddenSuspendTimer = null;
+      if (this.sessionRevision !== expectedRevision || this.isVisible()) return;
+      this.suspendForIdle(false);
+    }, remainingMs);
+  }
+
+  private suspendForIdle(immediateRejoin: boolean): void {
+    if (this.view.status !== "live" || this.request?.kind === "solo") return;
+    this.clearHiddenSuspendTimer();
+    const target = {
+      roomCode: this.view.roomCode ?? (this.request?.kind === "join" ? this.request.code : null),
+      fallbackToCreate: this.request?.kind !== "join",
+      revision: this.sessionRevision,
+    };
+    this.pendingIdleRejoin = target;
+    const previous = this.view;
+    this.suspendingForIdle = true;
+    try {
+      this.runner.stop();
+    } finally {
+      this.suspendingForIdle = false;
+    }
+    this.lastPumpMs = null;
+    this.localSmoother.reset();
+    this.sampled = null;
+    this.view = {
+      status: "connecting",
+      render: previous.render,
+      roomCode: target.roomCode,
+      crew: { occupied: null, capacity: previous.crew.capacity },
+      localSlot: previous.localSlot,
+      error: null,
+      errorDetails: null,
+      reconnecting: true,
+    };
+    this.publish();
+    if (immediateRejoin || this.isVisible()) {
+      queueMicrotask(() => { void this.resumePendingRejoin(target.revision); });
+    }
   }
 
   private isVisible(): boolean {
@@ -560,6 +693,8 @@ export class MatchController {
   }
 
   stop(): void {
+    this.clearHiddenSuspendTimer();
+    this.hiddenSinceMs = null;
     this.pendingIdleRejoin = null;
     this.rejoiningAfterIdle = false;
     this.resetControls();
