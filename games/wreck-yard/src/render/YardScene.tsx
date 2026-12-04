@@ -215,7 +215,9 @@ export function YardScene({ onAudioFrame, controller, tool, quality, onQualityFa
         antialias: !isMobile,
         alpha: false,
         powerPreference: 'high-performance',
-        precision: isMobile ? 'mediump' : 'highp',
+        // Keep highp on mobile: mediump vertex transforms and mediump sampler2D depth reads
+        // quantize depth to fp16 on Mali/PowerVR GPUs (Pixel), causing moving black ink bands.
+        precision: 'highp',
         stencil: true,
         depth: true,
       }}

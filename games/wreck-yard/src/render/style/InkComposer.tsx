@@ -48,6 +48,7 @@ function passMaterial(shader: { uniforms: Record<string, THREE.IUniform>; vertex
     vertexShader: shader.vertexShader,
     fragmentShader: shader.fragmentShader,
     uniforms: THREE.UniformsUtils.clone(shader.uniforms),
+    precision: 'highp',
     depthTest: false,
     depthWrite: false,
   });

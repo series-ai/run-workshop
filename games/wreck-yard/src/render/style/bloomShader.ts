@@ -9,6 +9,7 @@ export const BloomShader = {
   },
 
   vertexShader: /* glsl */ `
+    precision highp float;
     varying vec2 vUv;
     void main() {
       vUv = uv;

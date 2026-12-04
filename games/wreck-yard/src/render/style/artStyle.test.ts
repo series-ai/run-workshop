@@ -6,6 +6,8 @@ import {
   type PaletteKey,
 } from './artStyle';
 import { WORLD_SUN_DIRECTION } from '../viewConstants';
+import { InkShader } from './inkShader';
+import { AmbientOcclusionShader } from './postShaders';
 
 describe('ART_STYLE definitions & invariants', () => {
   it('enforces toon ramp invariants', () => {
@@ -84,5 +86,13 @@ describe('ART_STYLE definitions & invariants', () => {
     expect(KEY_LIGHT_POSITION[0] / 40).toBeCloseTo(ART_STYLE.keyDirection[0], 4);
     expect(KEY_LIGHT_POSITION[1] / 40).toBeCloseTo(ART_STYLE.keyDirection[1], 4);
     expect(KEY_LIGHT_POSITION[2] / 40).toBeCloseTo(ART_STYLE.keyDirection[2], 4);
+  });
+
+  it('keeps highp float and sampler2D precision in depth-sampling post shaders for mobile Mali/PowerVR GPUs', () => {
+    for (const shader of [InkShader, AmbientOcclusionShader]) {
+      expect(shader.vertexShader).toMatch(/\bprecision\s+highp\s+float\s*;/);
+      expect(shader.fragmentShader).toMatch(/\bprecision\s+highp\s+float\s*;/);
+      expect(shader.fragmentShader).toMatch(/\bprecision\s+highp\s+sampler2D\s*;/);
+    }
   });
 });

@@ -43,6 +43,7 @@ export const InkShader = {
   },
 
   vertexShader: /* glsl */ `
+    precision highp float;
     varying vec2 vUv;
     void main() {
       vUv = uv;
@@ -52,6 +53,7 @@ export const InkShader = {
 
   fragmentShader: /* glsl */ `
     precision highp float;
+    precision highp sampler2D;
     varying vec2 vUv;
 
     uniform sampler2D tDiffuse;

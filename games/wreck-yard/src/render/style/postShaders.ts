@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 const FULLSCREEN_VERTEX = /* glsl */ `
+  precision highp float;
   varying vec2 vUv;
   void main() {
     vUv = uv;
@@ -27,6 +28,7 @@ export const AmbientOcclusionShader = {
   vertexShader: FULLSCREEN_VERTEX,
   fragmentShader: /* glsl */ `
     precision highp float;
+    precision highp sampler2D;
     varying vec2 vUv;
     uniform sampler2D tDepth;
     uniform vec2 uResolution;
