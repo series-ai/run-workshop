@@ -12,6 +12,7 @@ import { stepPlayerFootMotion } from '../sim/movement';
 import type { PlayerTool, YardState } from '../sim/state';
 
 const TICK_MS = 1000 / TICK_RATE;
+const MAX_CATCHUP_SEGMENT_TICKS = 3;
 const LOCAL_SNAP_DISTANCE = 2.0;
 /** Exponential decay rate (1/s) for presentation-only reconciliation offsets (~55ms time constant). */
 const LOCAL_CORRECTION_DECAY_RATE = 18;
@@ -148,6 +149,7 @@ export class YardLocalSmoother {
   private lastPortalTeleports = 0;
   private lastRiding = false;
   private segmentStartMs = 0;
+  private segmentDurationMs = TICK_MS;
   private lastNowMs = 0;
   private fromX = 0;
   private fromY = 0;
@@ -168,6 +170,7 @@ export class YardLocalSmoother {
     this.lastPortalTeleports = 0;
     this.lastRiding = false;
     this.segmentStartMs = 0;
+    this.segmentDurationMs = TICK_MS;
     this.lastNowMs = 0;
     this.corrX = 0;
     this.corrY = 0;
@@ -200,7 +203,7 @@ export class YardLocalSmoother {
 
     // Evaluate the in-progress segment at the current frame timestamp before advancing so
     // back-to-back 60Hz/120Hz frames stay velocity-continuous without freezing or jumping back.
-    const prevAlpha = clamp((safeNow - this.segmentStartMs) / TICK_MS, 0, 1);
+    const prevAlpha = clamp((safeNow - this.segmentStartMs) / this.segmentDurationMs, 0, 1);
     const evalX = lerp(this.fromX, this.toX, prevAlpha);
     const evalY = lerp(this.fromY, this.toY, prevAlpha);
     const evalZ = lerp(this.fromZ, this.toZ, prevAlpha);
@@ -218,15 +221,20 @@ export class YardLocalSmoother {
       }
     }
 
-    const jumpDist = Math.hypot(target.x - (evalX + this.corrX), target.y - (evalY + this.corrY), target.z - (evalZ + this.corrZ));
+    const renderedX = evalX + this.corrX;
+    const renderedY = evalY + this.corrY;
+    const renderedZ = evalZ + this.corrZ;
+    const jumpDist = Math.hypot(target.x - renderedX, target.y - renderedY, target.z - renderedZ);
     if (jumpDist > LOCAL_SNAP_DISTANCE) {
       this.snapTo(localSlot, headTick, target, safeNow);
       return target;
     }
 
     if (headTick > this.lastHeadTick) {
+      const headDelta = headTick - this.lastHeadTick;
+      const nextDurationMs = Math.min(headDelta, MAX_CATCHUP_SEGMENT_TICKS) * TICK_MS;
       const prevStationary = this.fromX === this.toX && this.fromY === this.toY && this.fromZ === this.toZ;
-      const overdueMs = Math.max(0, safeNow - (this.segmentStartMs + TICK_MS));
+      const overdueMs = Math.max(0, safeNow - (this.segmentStartMs + this.segmentDurationMs));
       this.fromX = evalX;
       this.fromY = evalY;
       this.fromZ = evalZ;
@@ -235,13 +243,14 @@ export class YardLocalSmoother {
       this.toY = target.y;
       this.toZ = target.z;
       this.toFuel = target.fuel;
+      this.segmentDurationMs = nextDurationMs;
       // Credit elapsed frame time when starting from rest or when the previous segment already
       // finished (e.g. exact 60Hz/120Hz cadence, 30Hz pumps, or slight network jitter) so motion
       // responds immediately with zero extra stall frame.
-      const carryMs = prevStationary || dtMs >= TICK_MS
-        ? Math.min(dtMs, TICK_MS)
+      const carryMs = prevStationary || dtMs >= nextDurationMs
+        ? Math.min(dtMs, nextDurationMs)
         : overdueMs > 0
-          ? Math.min(overdueMs, dtMs, TICK_MS)
+          ? Math.min(overdueMs, dtMs, nextDurationMs)
           : 0;
       this.segmentStartMs = safeNow - carryMs;
       this.lastHeadTick = headTick;
@@ -250,11 +259,12 @@ export class YardLocalSmoother {
       || target.y !== this.toY
       || target.z !== this.toZ
     ) {
-      // Same-tick authoritative reconciliation changed the predicted target: absorb the delta
-      // into the presentation correction offset and decay it smoothly over wall time.
-      const nextCorrX = this.corrX + (this.toX - target.x) * prevAlpha;
-      const nextCorrY = this.corrY + (this.toY - target.y) * prevAlpha;
-      const nextCorrZ = this.corrZ + (this.toZ - target.z) * prevAlpha;
+      // Same-tick authoritative reconciliation changed the predicted target: anchor the segment
+      // directly at `target` and place the remaining gap (`rendered - target`) into `corr` so the
+      // camera glides monotonically to `target` with zero overshoot or bounce-back.
+      const nextCorrX = renderedX - target.x;
+      const nextCorrY = renderedY - target.y;
+      const nextCorrZ = renderedZ - target.z;
       if (Math.hypot(nextCorrX, nextCorrY, nextCorrZ) <= LOCAL_SNAP_DISTANCE) {
         this.corrX = nextCorrX;
         this.corrY = nextCorrY;
@@ -264,13 +274,19 @@ export class YardLocalSmoother {
         this.corrY = 0;
         this.corrZ = 0;
       }
+      this.fromX = target.x;
+      this.fromY = target.y;
+      this.fromZ = target.z;
       this.toX = target.x;
       this.toY = target.y;
       this.toZ = target.z;
+      this.fromFuel = evalFuel;
       this.toFuel = target.fuel;
+      this.segmentStartMs = safeNow;
+      this.segmentDurationMs = TICK_MS;
     }
 
-    const alpha = clamp((safeNow - this.segmentStartMs) / TICK_MS, 0, 1);
+    const alpha = clamp((safeNow - this.segmentStartMs) / this.segmentDurationMs, 0, 1);
     return {
       ...target,
       x: lerp(this.fromX, this.toX, alpha) + this.corrX,
@@ -287,6 +303,7 @@ export class YardLocalSmoother {
     this.lastPortalTeleports = target.portalTeleports;
     this.lastRiding = target.ridingVehicle;
     this.segmentStartMs = nowMs;
+    this.segmentDurationMs = TICK_MS;
     this.lastNowMs = nowMs;
     this.fromX = target.x;
     this.fromY = target.y;
@@ -317,6 +334,7 @@ export function applyYardLocalPrediction(
   const current = render.players[index]!;
   const display = smoothedDisplay ?? view.display;
 
+  const predictedPortalCrossed = display.portalTeleports !== (current.portalTeleports ?? 0);
   const updated = current.ridingVehicle
     ? {
         ...current,
@@ -334,6 +352,7 @@ export function applyYardLocalPrediction(
         fuel: display.fuel,
         jetpackActive: display.jetpackActive,
         activeTool: display.activeTool,
+        grabbing: predictedPortalCrossed ? null : current.grabbing,
         portalTeleports: display.portalTeleports,
       };
 

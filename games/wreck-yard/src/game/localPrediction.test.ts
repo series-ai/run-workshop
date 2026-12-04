@@ -283,15 +283,81 @@ describe('local-only 3D prediction', () => {
     smoother.sample(0, makeView(moved, 11), 33.33);
     const mid = smoother.sample(0, makeView(moved, 11), 50);
 
-    // Same-tick reconciliation shifts target by 0.2m: must blend smoothly rather than snapping.
+    // Same-tick reconciliation shifts target by 0.2m: must glide monotonically toward 4.95
+    // without snapping or overshooting past the corrected pose.
     const reconciled = { ...moved, z: 4.95 };
-    const immediatelyAfter = smoother.sample(0, makeView(reconciled, 11), 58);
-    expect(Math.abs(immediatelyAfter.z - mid.z)).toBeLessThan(0.15);
+    let prevZ = mid.z;
+    for (const t of [58, 66, 75, 90, 120, 200, 280]) {
+      const sample = smoother.sample(0, makeView(reconciled, 11), t);
+      expect(sample.z).toBeGreaterThanOrEqual(prevZ - 1e-6);
+      expect(sample.z).toBeLessThanOrEqual(reconciled.z + 1e-6);
+      prevZ = sample.z;
+    }
+    expect(prevZ).toBeCloseTo(reconciled.z, 2);
 
     // Portal crossing must snap immediately to the exit pose with zero interpolation trail.
     const teleported = { ...basePose, x: -12, z: -8, portalTeleports: 1 };
-    const afterPortal = smoother.sample(0, makeView(teleported, 12), 66.67);
+    const afterPortal = smoother.sample(0, makeView(teleported, 12), 296);
     expect(afterPortal.x).toBe(-12);
     expect(afterPortal.z).toBe(-8);
+  });
+
+  it('scales catch-up interpolation duration across multi-tick bursts instead of lurching in 33ms', () => {
+    const smoother = new YardLocalSmoother();
+    const makePose = (z: number): YardLocalPose => ({
+      x: 0, y: -0.46, z, vx: 0, vy: 0, vz: -7.5,
+      yaw: 0, pitch: 0, grounded: true, fuel: 100, jetpackActive: false,
+      activeTool: 'gravity', ridingVehicle: false, portalTeleports: 0,
+    });
+    const makeView = (z: number, headTick: number) => {
+      const pose = makePose(z);
+      return { predicted: pose, display: pose, confirmedThrough: headTick - 2, pendingCount: 2, correctionDistance: 0 };
+    };
+
+    smoother.sample(0, makeView(10.0, 10), 0);
+    // Normal 1-tick advance, then a 3-tick catch-up burst (0.75m total travel).
+    smoother.sample(0, makeView(9.75, 11), 16.67);
+    const burstStart = smoother.sample(0, makeView(9.0, 14), 33.33);
+    const afterOneTick = smoother.sample(0, makeView(9.0, 14), 66.67);
+    const afterThreeTicks = smoother.sample(0, makeView(9.0, 14), 135);
+
+    // After 1 tick (33ms), catch-up over a 3-tick burst must still be mid-flight, not collapsed to 9.0.
+    expect(burstStart.z).toBeGreaterThan(9.5);
+    expect(afterOneTick.z).toBeGreaterThan(9.2);
+    expect(afterOneTick.z).toBeLessThan(burstStart.z);
+    expect(afterThreeTicks.z).toBeCloseTo(9.0, 5);
+  });
+
+  it('clears confirmed grabbing immediately on a predicted portal crossing', () => {
+    const { physics, game: initial } = createInitialYard(1);
+    try {
+      const stepped = stepYard(physics, initial, [NEUTRAL_INPUT], []).game;
+      const grabbingState = {
+        ...stepped,
+        world: readWorldState(physics),
+        players: stepped.players.map((p) => (p.slot === 0 ? {
+          ...p,
+          grab: { bodyId: 'crate-0', distance: 3, target: [0, 0, 0] as const, targetVelocity: [0, 0, 0] as const },
+        } : p)),
+      };
+      const render = projectYard(grabbingState, { localSlot: 0, status: 'live' });
+      expect(render.players[0]!.grabbing).toBe('crate-0');
+
+      const base = extractYardLocalBase(grabbingState, 0);
+      const crossed: YardLocalPose = { ...base, x: -10, z: -10, portalTeleports: base.portalTeleports + 1 };
+      const overlaid = applyYardLocalPrediction(render, 0, {
+        predicted: crossed,
+        display: crossed,
+        confirmedThrough: 1,
+        pendingCount: 1,
+        correctionDistance: 0,
+      });
+
+      const local = overlaid.players.find((p) => p.slot === 0)!;
+      expect(local.grabbing).toBeNull();
+      expect(local.portalTeleports).toBe(base.portalTeleports + 1);
+    } finally {
+      physics.world.dispose();
+    }
   });
 });
