@@ -62,6 +62,15 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
     { presetId: 'ww2_radioman', position: [-13.1, 0.24, -1.8], rotationY: 0.65, clip: 'Idle_Loop', holdPhase: 0.4 },
     { presetId: 'ww2_pilot', position: [-5.1, 1.14, 11.4], rotationY: -2.4, clip: 'Idle_Loop', holdPhase: 0.3 },
   ],
+  'ww2/ordnance-proving-ground': [
+    // 1.80 m reference crew positioned at exact apron surface Y = 0.260 m, clear of lugs & with bright sky/apron hand contrast.
+    { presetId: 'ww2_officer', position: [-17.2, 0.26, 0.4], rotationY: 0.65, clip: 'Pistol_Idle_Loop', holdPhase: 0.25 },
+    { presetId: 'ww2_tommy', position: [6.6, 0.26, 1.4], rotationY: -0.35, clip: 'Idle_Loop', holdPhase: 0.35 },
+    { presetId: 'ww2_pilot', position: [10.2, 0.26, 0.2], rotationY: -0.45, clip: 'Idle_Loop', holdPhase: 0.3 },
+    { presetId: 'ww2_radioman', position: [-9.6, 0.26, 0.8], rotationY: 0.55, clip: 'Idle_Loop', holdPhase: 0.45 },
+    { presetId: 'ww2_medic', position: [-10.4, 0.26, -19.1], rotationY: 0.12, clip: 'Idle_Loop', holdPhase: 0.3 },
+    { presetId: 'ww2_paratrooper', position: [1.7, 0.26, -19.1], rotationY: -0.12, clip: 'Idle_Loop', holdPhase: 0.4 },
+  ],
   'sim/bellwater_cut': [
     // Repair quay morning: builder heading out, barista by the red parasol table, gardener tending flowers.
     { presetId: 'sim_builder', position: [-21.6, 0.158, 1.4], rotationY: 2.75, clip: 'Idle_Loop', holdPhase: 0.25 },
