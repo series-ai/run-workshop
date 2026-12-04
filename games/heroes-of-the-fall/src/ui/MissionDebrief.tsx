@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { playOutcomeFanfareSfx } from '../audio'
 import { computeMissionGrade, listAffordableUnlocks } from '../meta'
 import type { CareerStats, MissionPayoutBreakdown } from '../persist'
+import type { SquadRoomSnapshot } from '../squadRoom'
 import type { MissionQuests } from '../sim/quests'
 import type { HeroesFallState } from '../sim/step'
 import { SIM_TICK_RATE } from '../sim/stratagems'
@@ -14,6 +16,7 @@ export interface MissionDebriefProps {
   readonly career: CareerStats
   readonly lastPayout: MissionPayoutBreakdown | null
   readonly preMissionWallet?: { readonly marks: number; readonly shards: number } | null
+  readonly squad?: SquadRoomSnapshot
   readonly onNextSector: () => void
   readonly onRetrySector: () => void
   readonly onOpenBridge: () => void
@@ -32,6 +35,33 @@ function formatSec(totalSec: number): string {
   const m = Math.floor(totalSec / 60)
   const s = totalSec % 60
   return `${m}:${s < 10 ? '0' : ''}${s}`
+}
+
+/** Smooth ease-out cubic integer count-up for satisfying Debrief telemetry & payout roll-in. */
+function useCountUp(target: number, startValue = 0, durationMs = 640): number {
+  const [val, setVal] = useState(startValue)
+  useEffect(() => {
+    if (typeof window === 'undefined' || target === startValue) {
+      setVal(target)
+      return
+    }
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (reduced) {
+      setVal(target)
+      return
+    }
+    let raf = 0
+    const t0 = performance.now()
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - t0) / durationMs)
+      const eased = 1 - Math.pow(1 - p, 3)
+      setVal(Math.round(startValue + (target - startValue) * eased))
+      if (p < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [target, startValue, durationMs])
+  return val
 }
 
 const GRADE_COPY: Record<'S' | 'A' | 'B' | 'C', string> = {
@@ -53,6 +83,7 @@ export function MissionDebrief({
   career,
   lastPayout,
   preMissionWallet,
+  squad,
   onNextSector,
   onRetrySector,
   onOpenBridge,
@@ -61,8 +92,10 @@ export function MissionDebrief({
 }: MissionDebriefProps) {
   const victory = state.phase === 'victory'
   const seat0 = state.seats[localSeatIndex] ?? state.seats[0]!
-  const elapsedSec = Math.floor(state.frame / SIM_TICK_RATE)
+  const outcomeFrame = state.outcomeFrame ?? state.frame
+  const elapsedSec = Math.floor(outcomeFrame / SIM_TICK_RATE)
   const [shareFeedback, setShareFeedback] = useState<string | null>(null)
+  const guestBlockedRedeploy = Boolean(squad && squad.mode === 'live-room' && squad.humanCount > 1 && !squad.isHost)
 
   const grade = useMemo(
     () =>
@@ -95,6 +128,17 @@ export function MissionDebrief({
   const best = career.bestSecBySeed[String(state.seed)]
   const newBest = victory && best !== undefined && best === elapsedSec
 
+  useEffect(() => {
+    playOutcomeFanfareSfx(victory)
+  }, [victory])
+
+  const animPurged = useCountUp(state.totalEldritchSlain, 0, 620)
+  const animSkycalls = useCountUp(seat0.stratagemsDropped, 0, 540)
+  const animMarksEarned = useCountUp(lastPayout?.marksEarned ?? 0, 0, 680)
+  const animShardsEarned = useCountUp(lastPayout?.shardsEarned ?? 0, 0, 680)
+  const animTreasuryMarks = useCountUp(career.marks, prevMarks, 760)
+  const animTreasuryShards = useCountUp(career.shards, prevShards, 760)
+
   const share = async () => {
     const msg = await onShareChallenge()
     setShareFeedback(msg)
@@ -103,12 +147,12 @@ export function MissionDebrief({
 
   const purged = 3 - state.monolithsRemaining
   const stats: ReadonlyArray<{ readonly k: string; readonly v: string; readonly icon: Parameters<typeof HudIcon>[0]['name']; readonly warn?: boolean }> = [
-    { k: 'Purged', v: String(state.totalEldritchSlain), icon: 'kills' },
+    { k: 'Purged', v: String(animPurged), icon: 'kills' },
     { k: 'Monoliths', v: `${purged}/3`, icon: 'monolith-eye' },
     { k: 'Secondaries', v: `${quests.secondariesCompleted}/${quests.secondaries.length}`, icon: 'threat' },
-    { k: 'Skycalls', v: String(seat0.stratagemsDropped), icon: 'drop' },
+    { k: 'Skycalls', v: String(animSkycalls), icon: 'drop' },
     { k: 'Friendly Fire', v: String(seat0.friendlyFireHits), icon: 'hazard', warn: seat0.friendlyFireHits > 0 },
-    { k: 'Mission Time', v: formatClock(state.frame), icon: 'timer' },
+    { k: 'Mission Time', v: formatClock(outcomeFrame), icon: 'timer' },
   ]
 
   return (
@@ -220,19 +264,19 @@ export function MissionDebrief({
                 <div className="xd-total">
                   <span>TOTAL</span>
                   <span className="xd-total-vals tnum">
-                    <span className="mk">+{lastPayout.marksEarned} MK</span>
-                    <span className="sh">+{lastPayout.shardsEarned} SH</span>
+                    <span className="mk">+{animMarksEarned} MK</span>
+                    <span className="sh">+{animShardsEarned} SH</span>
                   </span>
                 </div>
                 <div className="xd-treasury">
                   <span className="xd-treasury-label">TREASURY</span>
                   <span className="xd-coin mk tnum">
                     <HudIcon name="star" size={10} />
-                    {prevMarks} <HudIcon name="arrow-right" size={8} /> <b>{career.marks}</b> MK
+                    {prevMarks} <HudIcon name="arrow-right" size={8} /> <b>{animTreasuryMarks}</b> MK
                   </span>
                   <span className="xd-coin sh tnum">
                     <HudIcon name="crystal" size={10} />
-                    {prevShards} <HudIcon name="arrow-right" size={8} /> <b>{career.shards}</b> SH
+                    {prevShards} <HudIcon name="arrow-right" size={8} /> <b>{animTreasuryShards}</b> SH
                   </span>
                 </div>
               </>
@@ -262,10 +306,16 @@ export function MissionDebrief({
           <div className="xd-actions">
             {victory ? (
               <>
-                <button type="button" className="xd-primary" onClick={onNextSector}>
+                <button
+                  type="button"
+                  className="xd-primary"
+                  disabled={guestBlockedRedeploy}
+                  title={guestBlockedRedeploy ? 'Only the squad Host can redeploy the squad' : undefined}
+                  onClick={onNextSector}
+                >
                   <HudIcon name="drop" size={14} />
                   Next Sector #{state.seed + 1}
-                  <span className="xd-primary-sub">Keep Squad</span>
+                  <span className="xd-primary-sub">{guestBlockedRedeploy ? 'Host Redeploys' : 'Keep Squad'}</span>
                 </button>
                 <button type="button" className="xd-bridge" onClick={onOpenBridge}>
                   <HudIcon name="bridge" size={13} />
@@ -280,10 +330,16 @@ export function MissionDebrief({
                   Return to Orbital Bridge
                   <span className="xd-primary-sub">With Squad</span>
                 </button>
-                <button type="button" className="xd-bridge" onClick={onRetrySector}>
+                <button
+                  type="button"
+                  className="xd-bridge"
+                  disabled={guestBlockedRedeploy}
+                  title={guestBlockedRedeploy ? 'Only the squad Host can redeploy the squad' : undefined}
+                  onClick={onRetrySector}
+                >
                   <HudIcon name="redeploy" size={13} />
                   Retry Sector #{state.seed}
-                  <span className="xd-primary-sub">Keep Squad</span>
+                  <span className="xd-primary-sub">{guestBlockedRedeploy ? 'Host Redeploys' : 'Keep Squad'}</span>
                 </button>
               </>
             )}
@@ -293,12 +349,12 @@ export function MissionDebrief({
                 Armory{affordable.length > 0 ? ` (${affordable.length} ready)` : ''}
               </button>
               {victory ? (
-                <button type="button" className="secondary-btn" onClick={onRetrySector}>
+                <button type="button" className="secondary-btn" disabled={guestBlockedRedeploy} onClick={onRetrySector}>
                   <HudIcon name="redeploy" size={12} />
                   Retry #{state.seed}
                 </button>
               ) : (
-                <button type="button" className="secondary-btn" onClick={onNextSector}>
+                <button type="button" className="secondary-btn" disabled={guestBlockedRedeploy} onClick={onNextSector}>
                   <HudIcon name="arrow-right" size={12} />
                   Skip to #{state.seed + 1}
                 </button>

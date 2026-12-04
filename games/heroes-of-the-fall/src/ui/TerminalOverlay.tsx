@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { playTerminalSfx } from '../audio'
 import type { HeroesFallState, RedeemActionId, TerminalMiniGameKind } from '../sim/step'
 import { SIM_TICK_RATE, type StratagemArrow } from '../sim/stratagems'
 import { recordGameEvent } from '../telemetry'
@@ -167,6 +168,21 @@ export function TerminalOverlay({ session, state, localSeatIndex = 0, onComplete
   const [faultFlash, setFaultFlash] = useState(false)
   const [faultCount, setFaultCount] = useState(0)
   const completedRef = useRef(false)
+  const completeTimerRef = useRef<number | null>(null)
+  const faultTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (completeTimerRef.current !== null) {
+        window.clearTimeout(completeTimerRef.current)
+        completeTimerRef.current = null
+      }
+      if (faultTimerRef.current !== null) {
+        window.clearTimeout(faultTimerRef.current)
+        faultTimerRef.current = null
+      }
+    }
+  }, [])
 
   // Live Battle Telemetry embedded directly into the physical metal console bezel!
   const seat0 = state.seats[localSeatIndex] ?? state.seats[0]
@@ -179,6 +195,7 @@ export function TerminalOverlay({ session, state, localSeatIndex = 0, onComplete
 
   // Any mistake in ANY mini-game wipes progress, triggers CRT static fault, and reshuffles the puzzle!
   const triggerFault = useCallback(() => {
+    playTerminalSfx('fault')
     progressCache.delete(session.key)
     setFaultCount((n) => {
       const next = n + 1
@@ -190,15 +207,37 @@ export function TerminalOverlay({ session, state, localSeatIndex = 0, onComplete
       return next
     })
     setFaultFlash(true)
-    window.setTimeout(() => setFaultFlash(false), 450)
+    if (faultTimerRef.current !== null) window.clearTimeout(faultTimerRef.current)
+    faultTimerRef.current = window.setTimeout(() => {
+      faultTimerRef.current = null
+      setFaultFlash(false)
+    }, 450)
   }, [session.key, session.kind, session.title])
+
+  const cancelPendingTimers = useCallback(() => {
+    if (completeTimerRef.current !== null) {
+      window.clearTimeout(completeTimerRef.current)
+      completeTimerRef.current = null
+    }
+    if (faultTimerRef.current !== null) {
+      window.clearTimeout(faultTimerRef.current)
+      faultTimerRef.current = null
+    }
+  }, [])
+
+  const handleExit = useCallback(() => {
+    cancelPendingTimers()
+    onExit()
+  }, [cancelPendingTimers, onExit])
 
   const finishSuccess = useCallback(() => {
     if (completedRef.current) return
     completedRef.current = true
+    playTerminalSfx('grant')
     progressCache.delete(session.key)
     setGranted(true)
-    window.setTimeout(() => {
+    completeTimerRef.current = window.setTimeout(() => {
+      completeTimerRef.current = null
       onComplete(session.redeemAction)
     }, 420)
   }, [onComplete, session.key, session.redeemAction])
@@ -208,12 +247,12 @@ export function TerminalOverlay({ session, state, localSeatIndex = 0, onComplete
       if (e.key === 'Escape') {
         e.preventDefault()
         e.stopPropagation()
-        onExit()
+        handleExit()
       }
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [onExit])
+  }, [handleExit])
 
   const stencil = CONSOLE_STENCIL[session.kind]
 
@@ -273,7 +312,7 @@ export function TerminalOverlay({ session, state, localSeatIndex = 0, onComplete
           <button
             type="button"
             className={`hw-abort-switch ${underFire ? 'urgent' : ''}`}
-            onClick={onExit}
+            onClick={handleExit}
             aria-label="Exit terminal"
           >
             <span className="hw-switch-guard" aria-hidden="true" />

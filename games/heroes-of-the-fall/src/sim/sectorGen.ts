@@ -602,9 +602,12 @@ function bfsReachable(walkable: readonly boolean[], startTx: number, startTy: nu
 
 export function generateSectorMap(
   theme: PlanetThemeId,
-  seed: number,
+  rawSeed: number,
   envObjects: readonly EnvObjectEntry[],
 ): GeneratedSector {
+  const seed = Number.isFinite(rawSeed) && Number.isSafeInteger(Math.floor(rawSeed))
+    ? Math.max(1, Math.min(999999, Math.floor(rawSeed)))
+    : 17
   const { sectors, usedFallback } = solveSectorWfc(seed)
   const gridW = MAP_TILES_W + 1
   const gridH = MAP_TILES_H + 1

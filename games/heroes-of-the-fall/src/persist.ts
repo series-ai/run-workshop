@@ -273,12 +273,29 @@ function getSdk(): Promise<SdkApi> {
   return sdkPromise
 }
 
-/** True when running inside a RUN host with server-authoritative `simulation` enabled. */
+/** Normalize any external/saved sector seed into a safe deterministic integer in [1, 999999]. */
+export function normalizeSectorSeed(raw: unknown, fallback = 17): number {
+  const n = typeof raw === 'number' ? raw : typeof raw === 'string' && /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : NaN
+  if (!Number.isFinite(n) || !Number.isSafeInteger(Math.floor(n)) || n < 1) return fallback
+  return Math.max(1, Math.min(999999, Math.floor(n)))
+}
+
+function canUseServerSimulation(sdk: SdkApi): boolean {
+  return Boolean(
+    !sdk.isMock() &&
+      sdk.isAvailable() &&
+      sdk.simulation &&
+      typeof sdk.simulation.isEnabled === 'function' &&
+      sdk.simulation.isEnabled(),
+  )
+}
+
+/** True when running inside a real RUN host with server-authoritative `simulation` enabled (never in mock/Vite dev). */
 export async function isServerSimulationActive(): Promise<boolean> {
   if (typeof window === 'undefined') return false
   try {
     const sdk = await getSdk()
-    return Boolean(sdk.simulation && typeof sdk.simulation.isEnabled === 'function' && sdk.simulation.isEnabled())
+    return canUseServerSimulation(sdk)
   } catch {
     return false
   }
@@ -287,7 +304,7 @@ export async function isServerSimulationActive(): Promise<boolean> {
 async function readServerCareerStats(fallbackBestSec: Readonly<Record<string, number>> = {}): Promise<CareerStats | null> {
   try {
     const sdk = await getSdk()
-    if (!sdk.simulation?.isEnabled?.()) return null
+    if (!canUseServerSimulation(sdk)) return null
     const st = await sdk.simulation.getStateAsync()
     if (!st || !('entities' in st) || !st.entities) return null
     return parseSimulationPersonalState(st.entities as Record<string, unknown>, fallbackBestSec)
@@ -296,22 +313,54 @@ async function readServerCareerStats(fallbackBestSec: Readonly<Record<string, nu
   }
 }
 
-/** Persist a custom 4-slot Skycall deck to server `active_deck` slot container when online. */
-export async function saveCustomDeckToServer(deck: readonly StratagemId[] | null): Promise<void> {
-  if (!deck || deck.length !== 4) return
-  try {
-    const sdk = await getSdk()
-    if (!sdk.simulation?.isEnabled?.()) return
-    for (let i = 0; i < 4; i++) {
-      const slotId = DECK_SLOT_IDS[i]!
-      const entId = SKYCALL_ENTITY_BY_ID[deck[i]!]
-      if (entId) {
-        await sdk.simulation.assignItemToSlotAsync(ACTIVE_DECK_CONTAINER_ID, slotId, entId).catch(() => {})
+let deckSyncQueue: Promise<void> = Promise.resolve()
+
+/** Persist (or reset to default) the 4-slot Skycall deck to server `active_deck` slots serially. */
+export function saveCustomDeckToServer(deck: readonly StratagemId[] | null): Promise<void> {
+  const run = async (): Promise<void> => {
+    try {
+      const sdk = await getSdk()
+      if (!canUseServerSimulation(sdk)) return
+      if (!deck || deck.length !== 4) {
+        const simAny = sdk.simulation as unknown as {
+          removeItemFromSlotAsync?: (containerId: string, slotId: string) => Promise<unknown>
+          unassignSlotAsync?: (containerId: string, slotId: string) => Promise<unknown>
+          clearSlotAsync?: (containerId: string, slotId: string) => Promise<unknown>
+        }
+        for (let i = 0; i < 4; i++) {
+          const slotId = DECK_SLOT_IDS[i]!
+          try {
+            if (typeof simAny.removeItemFromSlotAsync === 'function') {
+              await simAny.removeItemFromSlotAsync(ACTIVE_DECK_CONTAINER_ID, slotId)
+            } else if (typeof simAny.unassignSlotAsync === 'function') {
+              await simAny.unassignSlotAsync(ACTIVE_DECK_CONTAINER_ID, slotId)
+            } else if (typeof simAny.clearSlotAsync === 'function') {
+              await simAny.clearSlotAsync(ACTIVE_DECK_CONTAINER_ID, slotId)
+            }
+          } catch (err) {
+            console.warn(`[HOTF] Failed to clear active_deck slot ${slotId}:`, err)
+          }
+        }
+        return
       }
+      for (let i = 0; i < 4; i++) {
+        const slotId = DECK_SLOT_IDS[i]!
+        const entId = SKYCALL_ENTITY_BY_ID[deck[i]!]
+        if (entId) {
+          try {
+            await sdk.simulation.assignItemToSlotAsync(ACTIVE_DECK_CONTAINER_ID, slotId, entId)
+          } catch (err) {
+            console.warn(`[HOTF] Failed to assign active_deck slot ${slotId}:`, err)
+          }
+        }
+      }
+    } catch {
+      // Non-fatal in offline/local preview
     }
-  } catch {
-    // Non-fatal in offline/local preview
   }
+  const next = deckSyncQueue.then(run, run)
+  deckSyncQueue = next.catch(() => {})
+  return next
 }
 
 async function readStore(key: string, preferDevice = false): Promise<string | null> {
@@ -418,7 +467,7 @@ export async function loadPlayerPrefs(): Promise<PlayerPrefs> {
       if (parsed.theme && VALID_THEMES.includes(parsed.theme)) theme = parsed.theme
       if (typeof parsed.friendlyFire === 'boolean') friendlyFire = parsed.friendlyFire
       if (typeof parsed.lastSeed === 'number' && Number.isFinite(parsed.lastSeed) && parsed.lastSeed > 0) {
-        lastSeed = Math.floor(parsed.lastSeed)
+        lastSeed = normalizeSectorSeed(parsed.lastSeed, DEFAULT_PREFS.lastSeed)
       }
       if (Array.isArray(parsed.customDeck)) {
         const valid = parsed.customDeck.filter(
@@ -432,10 +481,10 @@ export async function loadPlayerPrefs(): Promise<PlayerPrefs> {
     }
   }
 
-  // Always hydrate server-stamped active_deck slot container when simulation backend is active (even on fresh device!)
+  // Always hydrate server-stamped active_deck slot container when real simulation backend is active (even on fresh device!)
   try {
     const sdk = await getSdk()
-    if (sdk.simulation?.isEnabled?.()) {
+    if (canUseServerSimulation(sdk)) {
       const slots = await sdk.simulation.getSlotAssignmentsAsync(ACTIVE_DECK_CONTAINER_ID)
       const serverDeck = parseServerDeckSlots(slots)
       if (serverDeck) customDeck = serverDeck
@@ -447,10 +496,7 @@ export async function loadPlayerPrefs(): Promise<PlayerPrefs> {
 }
 
 export function savePlayerPrefs(prefs: PlayerPrefs): void {
-  void writeStore(PREFS_KEY, JSON.stringify(prefs))
-  if (prefs.customDeck) {
-    void saveCustomDeckToServer(prefs.customDeck)
-  }
+  void writeStore(PREFS_KEY, JSON.stringify({ ...prefs, lastSeed: normalizeSectorSeed(prefs.lastSeed) }))
 }
 
 export async function loadTutorialProgress(): Promise<TutorialProgress> {
@@ -652,6 +698,13 @@ export function recordMissionOutcome(
         await writeStore(CAREER_KEY, JSON.stringify(resolvedCareer))
         return { career: resolvedCareer, payout, settlementPending: !progressed }
       }
+      // On hosted RUN where server simulation is authoritative, never fabricate a phantom local payout
+      // if the initial server state read transiently failed; return pending so background polling refreshes it!
+      if (await isServerSimulationActive()) {
+        const preserved: CareerStats = { ...prev, bestSecBySeed: nextBest }
+        await writeStore(CAREER_KEY, JSON.stringify(preserved))
+        return { career: preserved, payout, settlementPending: true }
+      }
     }
     const next: CareerStats = {
       ...prev,
@@ -673,7 +726,7 @@ export function claimBootcampGraduationBonus(): Promise<{ readonly career: Caree
     if (prev.bootcampRewardClaimed) return { career: prev, granted: 0 }
     try {
       const sdk = await getSdk()
-      if (sdk.simulation?.isEnabled?.()) {
+      if (canUseServerSimulation(sdk)) {
         const res = await sdk.simulation.executeRecipeAsync('claim_bootcamp_bonus')
         const refreshed = await readServerCareerStats(prev.bestSecBySeed)
         if (refreshed) {
@@ -707,7 +760,7 @@ export function purchaseSkycallUnlock(
     if (recipeId) {
       try {
         const sdk = await getSdk()
-        if (sdk.simulation?.isEnabled?.()) {
+        if (canUseServerSimulation(sdk)) {
           const res = await sdk.simulation.executeRecipeAsync(recipeId)
           const refreshed = await readServerCareerStats(prev.bestSecBySeed)
           const finalCareer = refreshed ?? prev
@@ -742,7 +795,7 @@ export function purchaseCruiserModule(
     const recipeId = CRUISER_UPGRADE_RECIPE_BY_ID[id]
     try {
       const sdk = await getSdk()
-      if (sdk.simulation?.isEnabled?.()) {
+      if (canUseServerSimulation(sdk)) {
         const res = await sdk.simulation.executeRecipeAsync(recipeId)
         const refreshed = await readServerCareerStats(prev.bestSecBySeed)
         const finalCareer = refreshed ?? prev
@@ -908,7 +961,7 @@ async function consumeLaunchInviteOnce(): Promise<SquadInviteParams | null> {
   if (!rawSquad && !rawSeed && !rawTheme && !rawFf) return null
 
   const fromCode = rawSquad ? parseSquadCode(rawSquad) : null
-  const seed = rawSeed && /^\d+$/.test(rawSeed) ? Math.max(1, Number(rawSeed)) : (fromCode?.seed ?? 17)
+  const seed = rawSeed ? normalizeSectorSeed(rawSeed, fromCode?.seed ?? 17) : (fromCode?.seed ?? 17)
   const theme: PlanetThemeId =
     rawTheme && VALID_THEMES.includes(rawTheme as PlanetThemeId)
       ? (rawTheme as PlanetThemeId)

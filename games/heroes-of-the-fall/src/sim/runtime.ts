@@ -30,7 +30,7 @@ import {
 } from '@series-inc/rundot-syncplay/core/runtime'
 import type { PlanetThemeId } from '../catalog'
 import { decodeHotfPlatformCommand, type HotfPlatformCommand } from './platformCommands'
-import type { GeneratedSector } from './sectorGen'
+import { MAP_TILES_H, MAP_TILES_W, type GeneratedSector } from './sectorGen'
 import {
   createInitialGameState,
   EMPTY_INPUT,
@@ -42,6 +42,7 @@ import {
 } from './step'
 import {
   SIM_TICK_RATE,
+  STRATAGEM_BY_ID,
   type CruiserModuleId,
   type HeroChassisId,
   type PassiveModId,
@@ -63,13 +64,168 @@ export function serializeGameState(state: HeroesFallState): Uint8Array {
   return encodeUtf8(JSON.stringify(wire))
 }
 
+const VALID_THEMES = new Set<string>(['temperate', 'tundra', 'volcanic', 'desert'])
+const VALID_PHASES = new Set<string>(['active', 'extracting', 'victory', 'defeat'])
+const VALID_UNIT_KINDS = new Set<string>([
+  'hero',
+  'trooper',
+  'harvester',
+  'turret',
+  'tesla',
+  'tank',
+  'E01',
+  'E02',
+  'E03',
+  'E04',
+  'E05',
+  'E06',
+  'E07',
+  'E08',
+  'E09',
+  'E10',
+  'K25',
+  'K26',
+  'S25',
+  'S26',
+  'V25',
+  'V26',
+])
+const VALID_STRUCTURE_KINDS = new Set<string>([
+  'monolith',
+  'obelisk',
+  'reliquary',
+  'watchtower',
+  'medpad',
+  'resource',
+  'refinery',
+  'seaf',
+])
+const EXPECTED_FOG_LIVE_LEN = MAP_TILES_W * MAP_TILES_H
+const EXPECTED_FOG_EXPLORED_LEN = EXPECTED_FOG_LIVE_LEN >> 3
+
 export function hydrateGameState(bytes: Uint8Array): HeroesFallState {
-  const wire = JSON.parse(decodeUtf8(bytes)) as SerializedHeroesFallState
-  const { fogExploredB64, fogLiveB64, ...rest } = wire
+  const raw = JSON.parse(decodeUtf8(bytes)) as unknown
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('HOTF_CHECKPOINT_INVALID: payload is not an object')
+  }
+  const wire = raw as Partial<SerializedHeroesFallState>
+  if (
+    typeof wire.frame !== 'number' ||
+    !Number.isInteger(wire.frame) ||
+    wire.frame < 0 ||
+    typeof wire.seed !== 'number' ||
+    !Number.isInteger(wire.seed) ||
+    wire.seed < 1 ||
+    typeof wire.theme !== 'string' ||
+    !VALID_THEMES.has(wire.theme) ||
+    typeof wire.phase !== 'string' ||
+    !VALID_PHASES.has(wire.phase) ||
+    !Array.isArray(wire.seats) ||
+    wire.seats.length === 0 ||
+    !Array.isArray(wire.units) ||
+    !Array.isArray(wire.structures) ||
+    typeof wire.fogExploredB64 !== 'string' ||
+    typeof wire.fogLiveB64 !== 'string'
+  ) {
+    throw new Error('HOTF_CHECKPOINT_INVALID: missing or invalid required state fields')
+  }
+  const isNumericMap = (v: unknown): boolean => {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return false
+    for (const val of Object.values(v as Record<string, unknown>)) {
+      if (typeof val !== 'number' || !Number.isFinite(val)) return false
+    }
+    return true
+  }
+  for (const s of wire.seats) {
+    if (
+      !s ||
+      typeof s !== 'object' ||
+      Array.isArray(s) ||
+      !Array.isArray(s.loadout) ||
+      s.loadout.length === 0 ||
+      s.loadout.some(
+        (sid: unknown) => typeof sid !== 'string' || !Object.prototype.hasOwnProperty.call(STRATAGEM_BY_ID, sid),
+      ) ||
+      !isNumericMap(s.cardCooldowns) ||
+      !isNumericMap(s.usesLeft) ||
+      !isNumericMap(s.wingCharges)
+    ) {
+      throw new Error('HOTF_CHECKPOINT_INVALID: malformed seat record')
+    }
+  }
+  for (const u of wire.units) {
+    if (
+      !u ||
+      typeof u !== 'object' ||
+      Array.isArray(u) ||
+      typeof u.id !== 'number' ||
+      !Number.isInteger(u.id) ||
+      typeof u.hp !== 'number' ||
+      !Number.isFinite(u.hp) ||
+      typeof u.maxHp !== 'number' ||
+      !Number.isFinite(u.maxHp) ||
+      typeof u.xFx !== 'number' ||
+      !Number.isFinite(u.xFx) ||
+      typeof u.yFx !== 'number' ||
+      !Number.isFinite(u.yFx) ||
+      typeof u.kind !== 'string' ||
+      !VALID_UNIT_KINDS.has(u.kind) ||
+      (u.team !== 'ally' && u.team !== 'eldritch')
+    ) {
+      throw new Error('HOTF_CHECKPOINT_INVALID: malformed unit record')
+    }
+  }
+  for (const st of wire.structures) {
+    if (
+      !st ||
+      typeof st !== 'object' ||
+      Array.isArray(st) ||
+      typeof st.id !== 'number' ||
+      !Number.isInteger(st.id) ||
+      typeof st.hp !== 'number' ||
+      !Number.isFinite(st.hp) ||
+      typeof st.maxHp !== 'number' ||
+      !Number.isFinite(st.maxHp) ||
+      typeof st.x !== 'number' ||
+      !Number.isFinite(st.x) ||
+      typeof st.y !== 'number' ||
+      !Number.isFinite(st.y) ||
+      typeof st.kind !== 'string' ||
+      !VALID_STRUCTURE_KINDS.has(st.kind) ||
+      typeof st.team !== 'string'
+    ) {
+      throw new Error('HOTF_CHECKPOINT_INVALID: malformed structure record')
+    }
+  }
+  const { fogExploredB64, fogLiveB64, ...rest } = wire as SerializedHeroesFallState
+  const fogExplored = base64ToBytes(fogExploredB64)
+  const fogLive = base64ToBytes(fogLiveB64)
+  if (fogExplored.length < EXPECTED_FOG_EXPLORED_LEN || fogLive.length < EXPECTED_FOG_LIVE_LEN) {
+    throw new Error('HOTF_CHECKPOINT_INVALID: truncated fog buffers')
+  }
   return {
     ...rest,
-    fogExplored: base64ToBytes(fogExploredB64),
-    fogLive: base64ToBytes(fogLiveB64),
+    outcomeFrame: typeof rest.outcomeFrame === 'number' && Number.isFinite(rest.outcomeFrame) ? rest.outcomeFrame : undefined,
+    bossesSlain: typeof rest.bossesSlain === 'number' && Number.isFinite(rest.bossesSlain) ? rest.bossesSlain : 0,
+    medpadCalibrated: Boolean(rest.medpadCalibrated),
+    breachesCountered: typeof rest.breachesCountered === 'number' && Number.isFinite(rest.breachesCountered) ? rest.breachesCountered : 0,
+    breachCooldownTicks: typeof rest.breachCooldownTicks === 'number' && Number.isFinite(rest.breachCooldownTicks) ? rest.breachCooldownTicks : 0,
+    nextPatrolFrame: typeof rest.nextPatrolFrame === 'number' && Number.isFinite(rest.nextPatrolFrame) ? rest.nextPatrolFrame : rest.frame + 600,
+    upgrades: {
+      'harvester-mk2': Boolean(rest.upgrades?.['harvester-mk2']),
+      'rearm-bay': Boolean(rest.upgrades?.['rearm-bay']),
+      'hero-overdrive': Boolean(rest.upgrades?.['hero-overdrive']),
+    },
+    husks: Array.isArray(rest.husks) ? rest.husks : [],
+    beacons: Array.isArray(rest.beacons) ? rest.beacons : [],
+    flares: Array.isArray(rest.flares) ? rest.flares : [],
+    breaches: Array.isArray(rest.breaches) ? rest.breaches : [],
+    bossHazards: Array.isArray(rest.bossHazards) ? rest.bossHazards : [],
+    projectiles: Array.isArray(rest.projectiles) ? rest.projectiles : [],
+    decals: Array.isArray(rest.decals) ? rest.decals : [],
+    events: Array.isArray(rest.events) ? rest.events : [],
+    fogExplored,
+    fogLive,
   }
 }
 
@@ -95,7 +251,7 @@ export interface HotfSyncplaySession {
   readonly sessionDigest: string
   stepWithLocalInput(localInput: HeroesFallInput, nowMs?: number): HeroesFallState
   getState(): HeroesFallState
-  getConfirmedSettlementAnchor(): ConfirmedSettlementAnchor | null
+  getConfirmedSettlementAnchor(targetTick?: number): ConfirmedSettlementAnchor | null
   dispose(): void
 }
 
@@ -200,6 +356,7 @@ export function createHeroesFallRuntime(
   cruiserModules?: Readonly<Partial<Record<CruiserModuleId, number>>>,
   seatConfigs?: readonly SeatSpawnConfig[],
   explicitConfigBytes?: Uint8Array,
+  onStepState?: (next: HeroesFallState) => void,
 ) {
   let current: HeroesFallState =
     initialState ??
@@ -236,10 +393,14 @@ export function createHeroesFallRuntime(
     identity: HOTF_RUNTIME_IDENTITY,
     sessionConfigBytes: configBytes,
     stateStorage: { kind: 'detached' },
-    // The authority injects `profile-snapshot` commands. The sim ignores them (see platformCommands.ts).
+    // Apply server-injected `profile-snapshot` commands and live SyncPlay seat-ownership changes deterministically!
     decodeCommand: decodeHotfPlatformCommand,
-    step(inputs) {
-      current = stepHeroesFall(current, inputs, sector)
+    step(inputs, commands, context) {
+      current = stepHeroesFall(current, inputs, sector, {
+        seats: context?.seats,
+        commands,
+      })
+      onStepState?.(current)
     },
     captureState() {
       return current
@@ -322,10 +483,11 @@ export function createHotfSyncplaySession(
     getState(): HeroesFallState {
       return session.getPresentationFrame()
     },
-    getConfirmedSettlementAnchor(): ConfirmedSettlementAnchor | null {
+    getConfirmedSettlementAnchor(targetTick?: number): ConfirmedSettlementAnchor | null {
       const st = session.getPresentationFrame()
+      const tick = targetTick ?? st.outcomeFrame ?? st.frame
       return {
-        confirmedTick: st.frame,
+        confirmedTick: tick,
         stateChecksum: (st.runningChecksum >>> 0).toString(16).padStart(8, '0'),
         sessionDigest: digest,
       }
@@ -352,9 +514,26 @@ export async function createNetworkedHotfSession(
 ): Promise<HotfSyncplaySession> {
   const { bytes: fallbackConfigBytes, digest: fallbackDigest } = encodeHotfSessionConfig(config)
   let queuedEdge: HeroesFallInput = EMPTY_INPUT
+  // Dedicated FIFO cast queue inside the networked session so delayed pumpPaced ticks never overwrite an unconsumed cast!
+  const queuedCasts: Array<{
+    readonly playCardSlot: HeroesFallInput['playCardSlot']
+    readonly playSpecialId?: StratagemId
+    readonly targetX: number
+    readonly targetY: number
+  }> = []
   let heldMoveDirX = 0
   let heldMoveDirY = 0
   let activeDigest = fallbackDigest
+  // Track delivered event multiplicities per frame so multi-tick pumps never drop intermediate VFX,
+  // rollbacks never duplicate already-played effects, AND rollback-added events on an already-delivered frame still fire!
+  const deliveredCountsByFrame = new Map<number, Map<string, number>>()
+  const pendingDeltaEvents: HeroesFallState['events'][number][] = []
+  let cachedOutcomeAnchor: ConfirmedSettlementAnchor | null = null
+
+  const eventSig = (ev: HeroesFallState['events'][number]): string =>
+    `${ev.kind}|${ev.stratagemId ?? ''}|${ev.x}|${ev.y}|${ev.fromX ?? ''}|${ev.fromY ?? ''}|${ev.text ?? ''}`
+
+  const CHECKSUM_CADENCE_TICKS = 30
 
   const client = createNetworkedSyncplayClient<HeroesFallState, HeroesFallInput, unknown, HeroesFallState>({
     transport,
@@ -364,8 +543,10 @@ export async function createNetworkedHotfSession(
     decodeInput: decodeHotfInput,
     // Neutral remote prediction ensures one-shot Skycalls / terminal actions are never double-predicted!
     remoteInputPrediction: 'neutral',
-    snapshotBufferSize: 64,
-    checksumCadenceTicks: 30,
+    // Retain every frame inside the buffer window so confirmed cadence checkpoints stay readable for rdm-settle!
+    snapshotRetention: 'window',
+    snapshotBufferSize: 120,
+    checksumCadenceTicks: CHECKSUM_CADENCE_TICKS,
     maxPredictionTicks: 10,
     pacing: {
       pingIntervalMs: 1000,
@@ -395,13 +576,45 @@ export async function createNetworkedHotfSession(
         p0?.cruiserModules,
         resolvedCfg.seats,
         sessionConfigBytes && sessionConfigBytes.byteLength > 0 ? sessionConfigBytes : fallbackConfigBytes,
+        (stepped) => {
+          if (stepped.events.length === 0) return
+          let delivered = deliveredCountsByFrame.get(stepped.frame)
+          if (!delivered) {
+            delivered = new Map<string, number>()
+            deliveredCountsByFrame.set(stepped.frame, delivered)
+            if (deliveredCountsByFrame.size > 96) {
+              const oldest = deliveredCountsByFrame.keys().next().value
+              if (oldest !== undefined) deliveredCountsByFrame.delete(oldest)
+            }
+          }
+          const seenThisStep = new Map<string, number>()
+          for (const ev of stepped.events) {
+            const sig = eventSig(ev)
+            const nextCount = (seenThisStep.get(sig) ?? 0) + 1
+            seenThisStep.set(sig, nextCount)
+            const already = delivered.get(sig) ?? 0
+            if (nextCount > already) {
+              delivered.set(sig, nextCount)
+              pendingDeltaEvents.push(ev)
+            }
+          }
+        },
       )
     },
     localInputForTick: () => {
       const edge = queuedEdge
       queuedEdge = EMPTY_INPUT
+      const nextCast = queuedCasts.shift()
       const merged: HeroesFallInput = {
         ...edge,
+        ...(nextCast
+          ? {
+              playCardSlot: nextCast.playCardSlot,
+              ...(nextCast.playSpecialId ? { playSpecialId: nextCast.playSpecialId } : {}),
+              targetX: nextCast.targetX,
+              targetY: nextCast.targetY,
+            }
+          : {}),
         ...(heldMoveDirX !== 0 ? { moveDirX: heldMoveDirX } : {}),
         ...(heldMoveDirY !== 0 ? { moveDirY: heldMoveDirY } : {}),
       }
@@ -411,6 +624,48 @@ export async function createNetworkedHotfSession(
 
   await client.whenReady()
   const localSeatIndex = client.slot >= 0 && client.slot < 4 ? client.slot : 0
+
+  /**
+   * Resolve a hosted SyncPlay settlement anchor matching the exact `checksum-report` wire contract:
+   *  - `confirmedTick` MUST be cadence-aligned (`tick % CHECKSUM_CADENCE_TICKS === 0`, >= outcome tick `outcomeFrame - 1`)
+   *  - `stateChecksum` MUST be `getConfirmedStateChecksum(confirmedTick + 1)`, which returns the exact
+   *    `session.getWireStateChecksum(confirmedTick + 1)` that `networked-client` reported for `tick: confirmedTick`.
+   */
+  const resolveConfirmedAnchor = (targetOutcomeFrame?: number): ConfirmedSettlementAnchor | null => {
+    const applied = client.appliedThrough
+    if (applied < 0) return null
+    const outcomeTick =
+      targetOutcomeFrame !== undefined ? Math.max(0, targetOutcomeFrame - 1) : applied
+    const cadenceTick =
+      targetOutcomeFrame !== undefined
+        ? Math.ceil(outcomeTick / CHECKSUM_CADENCE_TICKS) * CHECKSUM_CADENCE_TICKS
+        : Math.floor(applied / CHECKSUM_CADENCE_TICKS) * CHECKSUM_CADENCE_TICKS
+    if (cadenceTick > applied) return null
+    if (cachedOutcomeAnchor && (targetOutcomeFrame === undefined || cachedOutcomeAnchor.confirmedTick === cadenceTick)) {
+      return cachedOutcomeAnchor
+    }
+    try {
+      const stateChecksum = client.getConfirmedStateChecksum(cadenceTick + 1)
+      const anchor: ConfirmedSettlementAnchor = { confirmedTick: cadenceTick, stateChecksum, sessionDigest: activeDigest }
+      if (targetOutcomeFrame !== undefined) cachedOutcomeAnchor = anchor
+      return anchor
+    } catch {
+      // If `cadenceTick` somehow aged out before settlement read it, advance deterministically by cadence steps
+      // so every peer picks the same retained cadence tick & matching `getConfirmedStateChecksum(t + 1)` hash.
+      for (let t = cadenceTick + CHECKSUM_CADENCE_TICKS; t <= applied; t += CHECKSUM_CADENCE_TICKS) {
+        try {
+          const stateChecksum = client.getConfirmedStateChecksum(t + 1)
+          const anchor: ConfirmedSettlementAnchor = { confirmedTick: t, stateChecksum, sessionDigest: activeDigest }
+          if (targetOutcomeFrame !== undefined) cachedOutcomeAnchor = anchor
+          return anchor
+        } catch {
+          // Try next retained cadence tick
+        }
+      }
+      // Strictly refuse to substitute a presentation hash for a confirmed settlement tick.
+      return null
+    }
+  }
 
   return {
     session: null,
@@ -424,30 +679,28 @@ export async function createNetworkedHotfSession(
     stepWithLocalInput(localInput: HeroesFallInput, nowMs?: number): HeroesFallState {
       heldMoveDirX = localInput.moveDirX ?? 0
       heldMoveDirY = localInput.moveDirY ?? 0
-      const hasEdge =
-        localInput.playCardSlot !== 0 ||
-        (localInput.playSpecialId ?? '') !== '' ||
+      const hasCast = localInput.playCardSlot !== 0 || (localInput.playSpecialId ?? '') !== ''
+      if (hasCast && queuedCasts.length < 4) {
+        queuedCasts.push({
+          playCardSlot: localInput.playCardSlot,
+          ...(localInput.playSpecialId ? { playSpecialId: localInput.playSpecialId } : {}),
+          targetX: localInput.targetX,
+          targetY: localInput.targetY,
+        })
+      }
+      const hasNonCastEdge =
         localInput.moveX >= 0 ||
         localInput.moveY >= 0 ||
         Boolean(localInput.rearmWing) ||
         Boolean(localInput.redeemAction) ||
         Boolean(localInput.toggleFriendlyFire) ||
         Boolean(localInput.endTutorialMode)
-      if (hasEdge) {
-        // Merge overlapping 60Hz edge actions cleanly so click-move + rearm + Skycall never overwrite each other before 30Hz consumption!
+      if (hasNonCastEdge) {
+        // Merge overlapping 60Hz edge actions cleanly so click-move + rearm + terminal never overwrite each other before 30Hz consumption!
         queuedEdge = {
+          ...queuedEdge,
           moveX: localInput.moveX >= 0 ? localInput.moveX : queuedEdge.moveX,
           moveY: localInput.moveY >= 0 ? localInput.moveY : queuedEdge.moveY,
-          playCardSlot: localInput.playCardSlot !== 0 ? localInput.playCardSlot : queuedEdge.playCardSlot,
-          playSpecialId: (localInput.playSpecialId ?? '') !== '' ? localInput.playSpecialId : queuedEdge.playSpecialId,
-          targetX:
-            localInput.playCardSlot !== 0 || (localInput.playSpecialId ?? '') !== ''
-              ? localInput.targetX
-              : queuedEdge.targetX,
-          targetY:
-            localInput.playCardSlot !== 0 || (localInput.playSpecialId ?? '') !== ''
-              ? localInput.targetY
-              : queuedEdge.targetY,
           ...(localInput.rearmWing || queuedEdge.rearmWing ? { rearmWing: true } : {}),
           ...(localInput.redeemAction ? { redeemAction: localInput.redeemAction } : queuedEdge.redeemAction ? { redeemAction: queuedEdge.redeemAction } : {}),
           ...(localInput.toggleFriendlyFire || queuedEdge.toggleFriendlyFire ? { toggleFriendlyFire: true } : {}),
@@ -455,25 +708,23 @@ export async function createNetworkedHotfSession(
         }
       }
       client.pumpPaced(nowMs ?? (typeof performance !== 'undefined' ? performance.now() : Date.now()))
-      return client.getPresentationFrame()
+      const presented = client.getPresentationFrame()
+      // Eagerly capture & freeze the confirmed settlement anchor as soon as the outcome tick is confirmed!
+      if (!cachedOutcomeAnchor && (presented.phase === 'victory' || presented.phase === 'defeat')) {
+        const outcomeTick = presented.outcomeFrame ?? presented.frame
+        resolveConfirmedAnchor(outcomeTick)
+      }
+      if (pendingDeltaEvents.length > 0) {
+        const out = pendingDeltaEvents.splice(0, pendingDeltaEvents.length)
+        return { ...presented, events: out }
+      }
+      return presented.events.length > 0 ? { ...presented, events: [] } : presented
     },
     getState(): HeroesFallState {
       return client.getPresentationFrame()
     },
-    getConfirmedSettlementAnchor(): ConfirmedSettlementAnchor | null {
-      const tick = client.appliedThrough
-      if (tick < 0) return null
-      try {
-        const stateChecksum = client.getConfirmedStateChecksum(tick)
-        return { confirmedTick: tick, stateChecksum, sessionDigest: activeDigest }
-      } catch {
-        const st = client.getPresentationFrame()
-        return {
-          confirmedTick: Math.max(0, tick),
-          stateChecksum: (st.runningChecksum >>> 0).toString(16).padStart(8, '0'),
-          sessionDigest: activeDigest,
-        }
-      }
+    getConfirmedSettlementAnchor(targetTick?: number): ConfirmedSettlementAnchor | null {
+      return resolveConfirmedAnchor(targetTick)
     },
     dispose(): void {
       void client.dispose()

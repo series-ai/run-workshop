@@ -111,6 +111,24 @@ function bundleLocalJamAssets(): Plugin {
   }
 }
 
+function ensureRoomsConfigInOutDir(): Plugin {
+  let outDir = 'dist'
+  return {
+    name: 'hotf-ensure-rooms-config-outdir',
+    configResolved(config) {
+      outDir = config.build.outDir
+    },
+    closeBundle() {
+      const src = join(process.cwd(), 'rundot/rooms.config.json')
+      const dst = join(outDir, 'rooms.config.json')
+      if (existsSync(src) && !existsSync(dst)) {
+        mkdirSync(dirname(dst), { recursive: true })
+        cpSync(src, dst)
+      }
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const bundleFallback = mode === 'production' && process.env.VITE_BUNDLE_LOCAL_JAM === '1'
   return {
@@ -122,6 +140,7 @@ export default defineConfig(({ mode }) => {
         devPort: 9027,
         deterministicRoomClass: DevSyncplayAuthorityRoom,
       }),
+      ensureRoomsConfigInOutDir(),
       ...(mode === 'production' ? [requirePins(), ...(bundleFallback ? [bundleLocalJamAssets()] : [])] : [localJamAssets()]),
     ],
     base: './',

@@ -49,18 +49,25 @@ describe('server platform commands', () => {
     expect(() => decodeHotfPlatformCommand({ ...PROD_PROFILE_SNAPSHOT_COMMAND, profileSnapshot: null })).toThrow(/HOTF_COMMAND_INVALID/)
   })
 
-  it('steps a mission session through a frame that carries a profile-snapshot command', () => {
+  it('applies a profile-snapshot command deterministically to the target seat across peers', () => {
     const sector = generateSectorMap('temperate', 17, MOCK_OBJECTS)
-    const withCommand = createHotfSyncplaySession(sector, 'marshal', 3, 'command-aura')
-    const without = createHotfSyncplaySession(sector, 'marshal', 3, 'command-aura')
+    const peerA = createHotfSyncplaySession(sector, 'marshal', 3, 'command-aura')
+    const peerB = createHotfSyncplaySession(sector, 'marshal', 3, 'command-aura')
 
-    if (!withCommand.session) throw new Error('local session must expose its SyncplaySession')
-    withCommand.session.recordCommands([PROD_PROFILE_SNAPSHOT_COMMAND])
-    const a = withCommand.stepWithLocalInput(EMPTY_INPUT)
-    const b = without.stepWithLocalInput(EMPTY_INPUT)
+    if (!peerA.session || !peerB.session) throw new Error('local session must expose its SyncplaySession')
+    peerA.session.recordCommands([PROD_PROFILE_SNAPSHOT_COMMAND])
+    peerB.session.recordCommands([PROD_PROFILE_SNAPSHOT_COMMAND])
+    const a = peerA.stepWithLocalInput(EMPTY_INPUT)
+    const b = peerB.stepWithLocalInput(EMPTY_INPUT)
 
     expect(a.frame).toBe(b.frame)
-    // The snapshot is consumed outside the sim, so it must not change the deterministic state.
+    expect(a.seats[0]?.loadout).toEqual([
+      'cluster-airburst',
+      'marine-pod',
+      'autocannon-pod',
+      'nano-repair',
+    ])
+    // Identical authoritative profile-snapshot commands must produce identical deterministic checksums on all peers.
     expect(a.runningChecksum).toBe(b.runningChecksum)
   })
 })

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { playUiClickSfx } from '../audio'
 import { LEAF_2D, type HotfCatalog, type PlanetThemeId } from '../catalog'
 import {
   cheapestLockedSkycall,
@@ -174,6 +175,7 @@ export function OrbitalBridge({
   // Hover previews a card without losing the tapped/spotlighted selection.
   const [hoverSkycall, setHoverSkycall] = useState<StratagemId | null>(null)
   const [justUnlocked, setJustUnlocked] = useState<StratagemId | null>(null)
+  const [justSlotted, setJustSlotted] = useState<number | null>(null)
   const [justUpgraded, setJustUpgraded] = useState<CruiserModuleId | null>(null)
   const [notice, setNotice] = useState<{ readonly text: string; readonly tone: 'good' | 'warn' | 'info' } | null>(null)
   const [joinOpen, setJoinOpen] = useState(false)
@@ -272,19 +274,23 @@ export function OrbitalBridge({
   }
 
   const equip = (sid: StratagemId, extraUnlocked?: StratagemId) => {
+    const targetSlot = activeSlot
     const pool = extraUnlocked ? [...career.unlockedSkycalls, extraUnlocked] : career.unlockedSkycalls
     const cur = [...resolveEffectiveDeck(staged.chassis, pool, staged.deck, false)]
     const existing = cur.indexOf(sid)
     if (existing >= 0) {
-      if (existing !== activeSlot) {
-        const tmp = cur[activeSlot]!
-        cur[activeSlot] = sid
+      if (existing !== targetSlot) {
+        const tmp = cur[targetSlot]!
+        cur[targetSlot] = sid
         cur[existing] = tmp
       }
     } else {
-      cur[activeSlot] = sid
+      cur[targetSlot] = sid
     }
     setStaged({ deck: cur })
+    setJustSlotted(targetSlot)
+    window.setTimeout(() => setJustSlotted((curIdx) => (curIdx === targetSlot ? null : curIdx)), 620)
+    playUiClickSfx('equip')
     setActiveSlot((s) => (s + 1) % 4)
   }
 
@@ -295,6 +301,8 @@ export function OrbitalBridge({
     if (career.unlockedSkycalls.includes(sid)) {
       equip(sid)
       flash(`${def.shortName} slotted into ${SLOT_KEYS[activeSlot]}`, 'info')
+    } else {
+      playUiClickSfx('tick')
     }
   }
 
@@ -303,6 +311,7 @@ export function OrbitalBridge({
     const def = STRATAGEM_BY_ID[sid]
     const cost = SKYCALL_UNLOCK_COST[sid] ?? 0
     if (career.marks < cost) {
+      playUiClickSfx('error')
       flash(`Need ${cost - career.marks} more Bounty Marks. Clear Secondaries and extract to earn them.`, 'warn')
       return
     }
@@ -310,9 +319,13 @@ export function OrbitalBridge({
     const ok = await onUnlockSkycall(sid)
     if (ok) {
       equip(sid, sid)
+      playUiClickSfx('unlock')
       setJustUnlocked(sid)
       window.setTimeout(() => setJustUnlocked((cur) => (cur === sid ? null : cur)), 1600)
       flash(`UNLOCKED · ${def.name} equipped in ${slotKey}`, 'good')
+    } else {
+      playUiClickSfx('error')
+      flash(`Could not unlock ${def.name} right now — check connection and retry.`, 'warn')
     }
   }
 
@@ -323,14 +336,19 @@ export function OrbitalBridge({
     if (tier >= mod.maxTier) return
     const cost = mod.costs[tier] ?? 999
     if (career.shards < cost) {
+      playUiClickSfx('error')
       flash(`Need ${cost - career.shards} more Rift Shards. Slay Colossal Walkers and extract.`, 'warn')
       return
     }
     const ok = await onUpgradeCruiserModule(id)
     if (ok) {
+      playUiClickSfx('upgrade')
       setJustUpgraded(id)
       window.setTimeout(() => setJustUpgraded((cur) => (cur === id ? null : cur)), 1600)
       flash(`${mod.name} online at ${MODULE_ICON_TIER[tier + 1] ?? `T${tier + 1}`}`, 'good')
+    } else {
+      playUiClickSfx('error')
+      flash(`Could not upgrade ${mod.name} right now — check connection and retry.`, 'warn')
     }
   }
 
@@ -435,6 +453,61 @@ export function OrbitalBridge({
   const closeRef = useRef(handleCloseButton)
   closeRef.current = handleCloseButton
 
+  const shellRef = useRef<HTMLDivElement | null>(null)
+
+  // Move focus into the Orbital Bridge dialog on open, trap Tab focus inside, and restore focus on close.
+  useEffect(() => {
+    const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const shell = shellRef.current
+    if (shell) {
+      const initial =
+        shell.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]') ??
+        shell.querySelector<HTMLElement>('button:not([disabled]), [tabindex]:not([tabindex="-1"])') ??
+        shell
+      initial.focus({ preventScroll: true })
+    }
+    const onTrapKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || !shellRef.current) return
+      const focusables = Array.from(
+        shellRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null)
+      if (focusables.length === 0) return
+      const first = focusables[0]!
+      const last = focusables[focusables.length - 1]!
+      const active = document.activeElement as HTMLElement | null
+      if (e.shiftKey) {
+        if (!active || active === first || !shellRef.current.contains(active)) {
+          e.preventDefault()
+          last.focus()
+        }
+      } else if (!active || active === last || !shellRef.current.contains(active)) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+    window.addEventListener('keydown', onTrapKey, true)
+    return () => {
+      window.removeEventListener('keydown', onTrapKey, true)
+      if (prevFocus && document.contains(prevFocus)) {
+        // Parent HudOverlay clears `inert` in its effect right after child unmount; clear any inert ancestor
+        // immediately and focus in a microtask fallback so Escape always restores focus cleanly!
+        let node: HTMLElement | null = prevFocus
+        while (node) {
+          if (node.inert) node.inert = false
+          node = node.parentElement
+        }
+        prevFocus.focus({ preventScroll: true })
+        queueMicrotask(() => {
+          if (document.contains(prevFocus) && document.activeElement === document.body) {
+            prevFocus.focus({ preventScroll: true })
+          }
+        })
+      }
+    }
+  }, [])
+
   // Esc mirrors the close button. App routes no other keys to the sim while the Bridge is open.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -465,7 +538,7 @@ export function OrbitalBridge({
 
   return (
     <div className="br-backdrop" role="presentation">
-      <div className={`br-shell mode-${mode}`} role="dialog" aria-modal="true" aria-label="Orbital Bridge">
+      <div ref={shellRef} tabIndex={-1} className={`br-shell mode-${mode}`} role="dialog" aria-modal="true" aria-label="Orbital Bridge">
         {/* Header */}
         <header className="br-head">
           <span className="br-brand">
@@ -579,7 +652,10 @@ export function OrbitalBridge({
                         <button
                           type="button"
                           className={`br-seat-pill you clickable ${isReady ? '' : 'waiting'}`}
-                          onClick={onToggleSquadReady}
+                          onClick={() => {
+                            playUiClickSfx('ready')
+                            onToggleSquadReady()
+                          }}
                           title="Toggle Ready status for squad launch"
                         >
                           {pill}
@@ -668,7 +744,27 @@ export function OrbitalBridge({
         </section>
 
         {/* Tabs */}
-        <nav className="br-tabs" role="tablist" aria-label="Bridge sections">
+        <nav
+          className="br-tabs"
+          role="tablist"
+          aria-label="Bridge sections"
+          onKeyDown={(e) => {
+            const idx = TABS.findIndex((t) => t.id === tab)
+            if (idx < 0) return
+            let nextIdx = -1
+            if (e.key === 'ArrowRight') nextIdx = (idx + 1) % TABS.length
+            else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + TABS.length) % TABS.length
+            else if (e.key === 'Home') nextIdx = 0
+            else if (e.key === 'End') nextIdx = TABS.length - 1
+            if (nextIdx >= 0) {
+              e.preventDefault()
+              const nextTab = TABS[nextIdx]!
+              onTabChange(nextTab.id)
+              const el = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIdx]
+              el?.focus()
+            }
+          }}
+        >
           {TABS.map((t) => {
             const badge = t.id === 'armory' ? affordableMk : t.id === 'cruiser' ? affordableSh : 0
             return (
@@ -676,9 +772,13 @@ export function OrbitalBridge({
                 key={t.id}
                 type="button"
                 role="tab"
+                tabIndex={tab === t.id ? 0 : -1}
                 aria-selected={tab === t.id}
                 className={`br-tab ${tab === t.id ? 'active' : ''}`}
-                onClick={() => onTabChange(t.id)}
+                onClick={() => {
+                  if (tab !== t.id) playUiClickSfx('tab')
+                  onTabChange(t.id)
+                }}
               >
                 <HudIcon name={t.icon} size={13} />
                 <span className="br-tab-label">{t.label}</span>
@@ -842,7 +942,7 @@ export function OrbitalBridge({
                       <button
                         key={`${idx}-${sid}`}
                         type="button"
-                        className={`br-deck-slot ${activeSlot === idx ? 'targeted' : ''} ${justUnlocked === sid ? 'pop' : ''}`}
+                        className={`br-deck-slot ${activeSlot === idx ? 'targeted' : ''} ${justUnlocked === sid || justSlotted === idx ? 'pop' : ''}`}
                         style={{ '--card-accent': def.accentColor } as React.CSSProperties}
                         onClick={() => {
                           setActiveSlot(idx)

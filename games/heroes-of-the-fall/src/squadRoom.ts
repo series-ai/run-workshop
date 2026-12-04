@@ -454,6 +454,42 @@ export class HotfSquadCoordinator {
     for (const fn of this.listeners) fn(snap)
   }
 
+  /** Single canonical ordered human ID list (seat 0 = Host) shared by UI, DropPlan sync, and launch admission. */
+  private resolveOrderedHumanIds(room: ServerRoom<Protocol>): string[] {
+    const orderedIds: string[] = []
+    const confirmedSeats = this.bridgeClient?.ready ? this.bridgeClient.confirmedSeats : []
+    for (const cs of confirmedSeats) {
+      if (cs.kind === 'human' && cs.owner && !orderedIds.includes(cs.owner)) {
+        orderedIds.push(cs.owner)
+      }
+    }
+    for (const p of room.players) {
+      if (p.id && !orderedIds.includes(p.id)) orderedIds.push(p.id)
+    }
+    for (const pid of this.peerKits.keys()) {
+      if (pid && !orderedIds.includes(pid)) orderedIds.push(pid)
+    }
+    if (room.playerId && !orderedIds.includes(room.playerId)) {
+      orderedIds.push(room.playerId)
+    }
+    return orderedIds
+  }
+
+  /** Single canonical host check (seat 0 owner from confirmed seats, matching roster UI and launch guards). */
+  private isLocalHost(): boolean {
+    const room = this.bridgeRoom
+    if (!room) return true
+    const hasConfirmedHuman =
+      this.bridgeClient?.confirmedSeats.some((cs) => cs.kind === 'human' && Boolean(cs.owner)) ?? false
+    if (!hasConfirmedHuman) {
+      // Before confirmed seats arrive on join, trust room.isCreator so a joining guest never mistakes itself for Host!
+      return Boolean(room.isCreator)
+    }
+    const orderedIds = this.resolveOrderedHumanIds(room)
+    if (orderedIds.length > 0) return orderedIds[0] === room.playerId
+    return Boolean(room.isCreator)
+  }
+
   getSnapshot(): SquadRoomSnapshot {
     const room = this.bridgeRoom
     const mode: 'live-room' | 'local-squad' = room ? 'live-room' : 'local-squad'
@@ -462,25 +498,7 @@ export class HotfSquadCoordinator {
     if (room) {
       const playersById = new Map<string, ServerPlayer>()
       for (const p of room.players) playersById.set(p.id, p)
-
-      // Prefer authoritative Syncplay confirmedSeats order (works identically on host AND joiners!),
-      // merging room.players and peerKits so no connected human is ever missed.
-      const orderedIds: string[] = []
-      const confirmedSeats = this.bridgeClient?.ready ? this.bridgeClient.confirmedSeats : []
-      for (const cs of confirmedSeats) {
-        if (cs.kind === 'human' && cs.owner && !orderedIds.includes(cs.owner)) {
-          orderedIds.push(cs.owner)
-        }
-      }
-      for (const p of room.players) {
-        if (p.id && !orderedIds.includes(p.id)) orderedIds.push(p.id)
-      }
-      for (const pid of this.peerKits.keys()) {
-        if (pid && !orderedIds.includes(pid)) orderedIds.push(pid)
-      }
-      if (room.playerId && !orderedIds.includes(room.playerId)) {
-        orderedIds.push(room.playerId)
-      }
+      const orderedIds = this.resolveOrderedHumanIds(room)
 
       orderedIds.slice(0, 4).forEach((pid, idx) => {
         const isSelf = pid === room.playerId
@@ -518,7 +536,7 @@ export class HotfSquadCoordinator {
       })
     }
 
-    const isHost = room ? (room.isCreator || (humans[0]?.isSelf ?? false)) : true
+    const isHost = this.isLocalHost()
     const aiBackfill = buildAiCompanionSeats(this.localKit.chassis, this.currentPlan.seed, humans.length)
     const members = [...humans, ...aiBackfill].slice(0, 4)
     const humanCount = humans.length
@@ -582,7 +600,7 @@ export class HotfSquadCoordinator {
         cruiserModules: this.localKit.cruiserModules,
         stagedNeedsSignIn: this.localStagedNeedsSignIn,
       })
-      if (this.bridgeRoom.isCreator) {
+      if (this.isLocalHost()) {
         this.enqueueBridgeWire({ type: 'hotf:drop_plan', plan, friendlyFire })
       }
     }
@@ -805,6 +823,10 @@ export class HotfSquadCoordinator {
           this.handleBridgeWire(cur.latestLaunch)
         }
       }
+      // Always reconcile confirmed host dropPlan on non-host peers even if seq did not change (e.g. right after confirmedSeats settles).
+      if (cur.dropPlan && !this.isLocalHost()) {
+        this.handleBridgeWire(cur.dropPlan)
+      }
     }
 
     // Also accept ephemeral broadcasts as a fast low-latency hint for kits/plans
@@ -828,7 +850,7 @@ export class HotfSquadCoordinator {
       .whenReady()
       .then(() => {
         this.broadcastLocalKit()
-        if (room.isCreator) {
+        if (this.isLocalHost()) {
           this.enqueueBridgeWire({
             type: 'hotf:drop_plan',
             plan: this.currentPlan,
@@ -842,7 +864,7 @@ export class HotfSquadCoordinator {
     room.on({
       onPlayerJoined: () => {
         this.broadcastLocalKit()
-        if (room.isCreator) {
+        if (this.isLocalHost()) {
           this.enqueueBridgeWire({
             type: 'hotf:drop_plan',
             plan: this.currentPlan,
@@ -934,7 +956,7 @@ export class HotfSquadCoordinator {
       })
       if (changed) this.emit()
     } else if (msg.type === 'hotf:drop_plan' && msg.plan) {
-      if (this.bridgeRoom?.isCreator) return
+      if (this.isLocalHost()) return
       const same =
         this.currentPlan.seed === msg.plan.seed &&
         this.currentPlan.theme === msg.plan.theme &&
@@ -947,13 +969,13 @@ export class HotfSquadCoordinator {
     } else if (msg.type === 'hotf:launch_lobby' && msg.launchId && msg.lobbyId && msg.plan) {
       if (this.seenLaunchIds.has(msg.launchId)) return
       this.seenLaunchIds.add(msg.launchId)
-      if (this.bridgeRoom?.isCreator) return
+      if (this.isLocalHost()) return
       const cfg = this.buildSessionConfig(msg.plan, Boolean(msg.friendlyFire))
       void this.commitAndJoinMissionLobby(msg.lobbyId, msg.plan, Boolean(msg.friendlyFire), cfg)
     } else if (msg.type === 'hotf:launch_room_code' && msg.launchId && msg.roomCode && msg.plan) {
       if (this.seenLaunchIds.has(msg.launchId)) return
       this.seenLaunchIds.add(msg.launchId)
-      if (this.bridgeRoom?.isCreator) return
+      if (this.isLocalHost()) return
       const cfg = this.buildSessionConfig(msg.plan, Boolean(msg.friendlyFire))
       void this.joinMissionRoomByCode(msg.roomCode, msg.plan, Boolean(msg.friendlyFire), cfg)
     }
@@ -965,8 +987,16 @@ export class HotfSquadCoordinator {
     const rec = raw as {
       profileSnapshot?: { entities?: Record<string, string | number>; slots?: Record<string, Record<string, string>> }
       profileId?: string
+      playerId?: string
+      commands?: ReadonlyArray<{
+        kind?: string
+        playerId?: string
+        profileId?: string
+        profileSnapshot?: { entities?: Record<string, string | number>; slots?: Record<string, Record<string, string>> }
+      }>
       members?: ReadonlyArray<{
         profileId?: string
+        playerId?: string
         profileSnapshot?: { entities?: Record<string, string | number>; slots?: Record<string, Record<string, string>> }
       }>
     }
@@ -989,23 +1019,36 @@ export class HotfSquadCoordinator {
           deck: parsed.deck ?? cur?.deck ?? [...STARTER_SKYCALL_IDS],
           ready: cur?.ready ?? true,
           cruiserModules: parsed.cruiserModules,
+          // Preserve teammate staged-lobby capability flag so admission snapshots never erase it!
+          stagedNeedsSignIn: cur?.stagedNeedsSignIn,
         })
       }
     }
-    if (rec.profileId && rec.profileSnapshot) {
-      applyOne(rec.profileId, rec.profileSnapshot)
-      this.emit()
+    const directPid = rec.profileId ?? rec.playerId
+    let changed = false
+    if (directPid && rec.profileSnapshot) {
+      applyOne(directPid, rec.profileSnapshot)
+      changed = true
     }
     if (Array.isArray(rec.members)) {
-      let changed = false
       for (const m of rec.members) {
-        if (m.profileId && m.profileSnapshot) {
-          applyOne(m.profileId, m.profileSnapshot)
+        const mPid = m.profileId ?? m.playerId
+        if (mPid && m.profileSnapshot) {
+          applyOne(mPid, m.profileSnapshot)
           changed = true
         }
       }
-      if (changed) this.emit()
     }
+    if (Array.isArray(rec.commands)) {
+      for (const c of rec.commands) {
+        const cPid = c.profileId ?? c.playerId
+        if (c.kind === 'profile-snapshot' && cPid && c.profileSnapshot) {
+          applyOne(cPid, c.profileSnapshot)
+          changed = true
+        }
+      }
+    }
+    if (changed) this.emit()
   }
 
   /**
@@ -1050,21 +1093,41 @@ export class HotfSquadCoordinator {
     const sdk = await getSdk()
     const hostStagedNeedsSignIn = STAGED_LOBBY_CALLS.some((call) => sdk.accessGate.requiresSignIn(call))
     this.localStagedNeedsSignIn = hostStagedNeedsSignIn
-    const anyTeammateNeedsSignIn = bridge.players.some(
-      (p) => p.id && p.id !== bridge.playerId && this.peerKits.get(p.id)?.stagedNeedsSignIn === true,
+    // Require every connected teammate to have explicitly confirmed `stagedNeedsSignIn === false`
+    // before choosing Path A so an unsynced or guest teammate is never stalled on a sign-in modal.
+    const anyTeammateBlockedOrUnknown = bridge.players.some(
+      (p) => p.id && p.id !== bridge.playerId && this.peerKits.get(p.id)?.stagedNeedsSignIn !== false,
     )
-    const stagedNeedsSignIn = hostStagedNeedsSignIn || anyTeammateNeedsSignIn
+    const stagedNeedsSignIn = hostStagedNeedsSignIn || anyTeammateBlockedOrUnknown
     if (!stagedNeedsSignIn && mp.createStagedLobby && mp.commitStagedLobby && mp.joinRoomWithAirlockTicket) {
       let lobbyId: string | null = null
+      const withHostTimeout = <T,>(p: Promise<T>, ms: number, label: string): Promise<T> =>
+        new Promise<T>((resolve, reject) => {
+          const t = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms)
+          p.then(
+            (v) => {
+              clearTimeout(t)
+              resolve(v)
+            },
+            (e) => {
+              clearTimeout(t)
+              reject(e)
+            },
+          )
+        })
       try {
         const expectedSeats = Math.max(1, Math.min(4, bridge.players.length))
-        const created = await mp.createStagedLobby({
-          roomType: MISSION_ROOM_TYPE,
-          expectedSeats,
-          joinExisting: false,
-          criteria: { seed: plan.seed, theme: plan.theme },
-          teamKey: bridge.roomId,
-        })
+        const created = await withHostTimeout(
+          mp.createStagedLobby({
+            roomType: MISSION_ROOM_TYPE,
+            expectedSeats,
+            joinExisting: false,
+            criteria: { seed: plan.seed, theme: plan.theme },
+            teamKey: bridge.roomId,
+          }),
+          12000,
+          'createStagedLobby',
+        )
         lobbyId = created.lobbyId
 
         const airlockLaunchId = makeIdempotencyKey('launch_airlock')
@@ -1077,11 +1140,19 @@ export class HotfSquadCoordinator {
           friendlyFire,
         })
 
-        const committed = await mp.commitStagedLobby({
-          lobbyId,
-          idempotencyKey: makeIdempotencyKey('hotf_drop'),
-        })
-        const missionRoom = await mp.joinRoomWithAirlockTicket<Protocol>(committed.ticket)
+        const committed = await withHostTimeout(
+          mp.commitStagedLobby({
+            lobbyId,
+            idempotencyKey: makeIdempotencyKey('hotf_drop'),
+          }),
+          12000,
+          'commitStagedLobby',
+        )
+        const missionRoom = await withHostTimeout(
+          mp.joinRoomWithAirlockTicket<Protocol>(committed.ticket),
+          12000,
+          'joinRoomWithAirlockTicket',
+        )
         const transport = this.attachMissionRoom(missionRoom)
         return {
           usedLiveRoom: true,
@@ -1169,6 +1240,8 @@ export class HotfSquadCoordinator {
     return transport
   }
 
+  private launchGeneration = 0
+
   private async commitAndJoinMissionLobby(
     lobbyId: string,
     plan: DropPlan,
@@ -1184,15 +1257,43 @@ export class HotfSquadCoordinator {
       console.warn('[HOTF] Skipping staged airlock commit because local access gate requires sign-in; awaiting direct room code.')
       return
     }
+    const gen = ++this.launchGeneration
     this.phase = 'airlock-launching'
     this.statusText = 'Squad launching — entering drop pod...'
     this.emit()
-    try {
-      const committed = await mp.commitStagedLobby({
-        lobbyId,
-        idempotencyKey: makeIdempotencyKey('hotf_join'),
+    const withTimeout = <T,>(p: Promise<T>, ms: number, label: string): Promise<T> =>
+      new Promise<T>((resolve, reject) => {
+        const t = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms)
+        p.then(
+          (v) => {
+            clearTimeout(t)
+            resolve(v)
+          },
+          (e) => {
+            clearTimeout(t)
+            reject(e)
+          },
+        )
       })
-      const missionRoom = await mp.joinRoomWithAirlockTicket<Protocol>(committed.ticket)
+    try {
+      const committed = await withTimeout(
+        mp.commitStagedLobby({
+          lobbyId,
+          idempotencyKey: makeIdempotencyKey('hotf_join'),
+        }),
+        12000,
+        'commitStagedLobby',
+      )
+      if (this.launchGeneration !== gen) return
+      const missionRoom = await withTimeout(
+        mp.joinRoomWithAirlockTicket<Protocol>(committed.ticket),
+        12000,
+        'joinRoomWithAirlockTicket',
+      )
+      if (this.launchGeneration !== gen) {
+        safeLeaveRoom(missionRoom)
+        return
+      }
       const transport = this.attachMissionRoom(missionRoom)
       this.remoteLaunchHandler?.(
         {
@@ -1210,7 +1311,7 @@ export class HotfSquadCoordinator {
     } catch (err) {
       console.error('[HOTF] Staged airlock join failed. Waiting for the host to send a direct room code.', err)
       // The host may already have sent a direct room code, and this client may be in that room.
-      if (this.phase !== 'airlock-launching') return
+      if (this.launchGeneration !== gen || this.phase !== 'airlock-launching') return
       this.phase = 'bridge'
       this.statusText = `Squad join failed: ${err instanceof Error ? err.message : String(err)}`
       this.emit()
@@ -1225,11 +1326,16 @@ export class HotfSquadCoordinator {
   ): Promise<void> {
     const mp = await getMultiplayerApi()
     if (!mp) return
+    const gen = ++this.launchGeneration
     this.phase = 'airlock-launching'
     this.statusText = `Squad launching — joining Mission ${roomCode}...`
     this.emit()
     try {
       const missionRoom = await mp.joinRoomByCode<Protocol>(roomCode)
+      if (this.launchGeneration !== gen) {
+        safeLeaveRoom(missionRoom)
+        return
+      }
       const transport = this.attachMissionRoom(missionRoom)
       this.remoteLaunchHandler?.(
         {

@@ -128,6 +128,8 @@ export function App() {
     deck: customDeck,
   })
   localKitRef.current = { chassis, passive, deck: customDeck }
+  const draftDropRef = useRef<DropPlan | null>(draftDrop)
+  draftDropRef.current = draftDrop
   const tutorialStepRef = useRef(tutorialStep)
   tutorialStepRef.current = tutorialStep
 
@@ -142,10 +144,14 @@ export function App() {
   const [squadSnapshot, setSquadSnapshot] = useState<SquadRoomSnapshot>(() => squadCoordRef.current!.getSnapshot())
   const squadInitDoneRef = useRef(false)
   const pendingInputRef = useRef<HeroesFallInput>(EMPTY_INPUT)
+  const pendingCastQueueRef = useRef<Array<Pick<HeroesFallInput, 'playCardSlot' | 'playSpecialId' | 'targetX' | 'targetY'>>>([])
+  const activeDragCleanupRef = useRef<(() => void) | null>(null)
   const pausedRef = useRef(false)
   pausedRef.current = paused || Boolean(resumePrompt) || bridgeOpen || !preloadState.ready
   const bridgeOpenRef = useRef(bridgeOpen)
   bridgeOpenRef.current = bridgeOpen
+  const bridgeTabRef = useRef<BridgeTab>(bridgeTab)
+  bridgeTabRef.current = bridgeTab
 
   const cameraRef = useRef({ x: 84, y: 256, zoom, shake: 0, manualUntil: 0 })
   cameraRef.current.zoom = zoom
@@ -248,9 +254,10 @@ export function App() {
     })
   }, [bootReady, chassis, passive, theme, seed, customDeck])
 
-  // Sync custom 4-slot Skycall deck into server-authoritative `active_deck` slots when Simulation API is active
+  // Sync 4-slot Skycall deck (or null = reset to Hero Default) into server-authoritative `active_deck` slots serially
   useEffect(() => {
-    if (!bootReady || !customDeck || customDeck.length !== 4) return
+    if (!bootReady) return
+    if (customDeck !== null && customDeck.length !== 4) return
     void saveCustomDeckToServer(customDeck)
   }, [bootReady, customDeck])
 
@@ -277,6 +284,13 @@ export function App() {
       setResumePrompt(null)
       friendlyFirePrefRef.current = remoteFf
       setFriendlyFirePref(remoteFf)
+      // Commit this player's staged Hero/Passive/Deck before clearing draftDrop so subsequent redeploys preserve their kit!
+      const stagedLocal = draftDropRef.current
+      if (stagedLocal) {
+        setChassis(stagedLocal.chassis)
+        setPassive(stagedLocal.passive)
+        setCustomDeck(stagedLocal.deck)
+      }
       setTheme(p.theme)
       setSeed(p.seed)
       setDraftDrop(null)
@@ -441,10 +455,12 @@ export function App() {
     if (!sector) return
     let live = true
     sessionRef.current?.dispose()
+    activeDragCleanupRef.current?.()
+    activeDragCleanupRef.current = null
     pendingInputRef.current = EMPTY_INPUT
+    pendingCastQueueRef.current = []
     recordedOutcomeFrameRef.current = -1
     settledRunRef.current = false
-    settlementRefreshTokenRef.current += 1
     setLastPayout(null)
     setPreMissionWallet(null)
     const hydrated = pendingResumeStateRef.current
@@ -594,18 +610,22 @@ export function App() {
     [seed],
   )
 
-  // Auto-pause & write checkpoint when the browser tab backgrounds!
+  // Auto-pause & write checkpoint when the browser tab backgrounds (solo sessions only — never save networked co-op!).
   useEffect(() => {
     const onVis = () => {
       if (document.hidden) {
         setPaused(true)
-        if (stateRef.current) {
+        if (stateRef.current && !sessionRef.current?.isNetworked) {
           saveRunCheckpoint(stateRef.current, chassis, passive, squadCode)
         }
       }
     }
     document.addEventListener('visibilitychange', onVis)
-    return () => document.removeEventListener('visibilitychange', onVis)
+    return () => {
+      document.removeEventListener('visibilitychange', onVis)
+      activeDragCleanupRef.current?.()
+      activeDragCleanupRef.current = null
+    }
   }, [chassis, passive, squadCode])
 
   // Fixed 30 Hz SyncPlay simulation tick loop via smooth rAF accumulator (zero setInterval beat jitter!)
@@ -636,6 +656,10 @@ export function App() {
       const buildInput = (): HeroesFallInput => {
         let inp = pendingInputRef.current
         pendingInputRef.current = EMPTY_INPUT
+        if (inp.playCardSlot === 0 && !inp.playSpecialId && pendingCastQueueRef.current.length > 0) {
+          const queuedCast = pendingCastQueueRef.current.shift()!
+          inp = { ...inp, ...queuedCast }
+        }
         const joy = joyVecRef.current
         const keys = wasdHeldRef.current
         const wasdX = (keys.d ? 127 : 0) - (keys.a ? 127 : 0)
@@ -655,6 +679,16 @@ export function App() {
 
       const handlePostStep = (next: HeroesFallState) => {
         const mySeatIdx = localSeatRef.current
+        const sLocal = next.seats[mySeatIdx] ?? next.seats[0]
+        // Advance Boot Camp Skycall drills only once the simulation actually accepts & records each cast!
+        if (next.tutorialMode && sLocal) {
+          const dropped = sLocal.stratagemsDropped
+          if (tutorialStepRef.current === 1 && dropped >= 1) {
+            completeTutorialAction(1, { confirmed_casts: dropped })
+          } else if (tutorialStepRef.current === 2 && dropped >= 2) {
+            completeTutorialAction(2, { confirmed_casts: dropped })
+          }
+        }
         // Funnel Telemetry: Boot Camp Refinery arrival + Live Mission milestones!
         if (sector && tutorialStepRef.current === 3 && next.frame % 6 === 0) {
           if (getHeroProximityInfo(next, sector, mySeatIdx).nearRefinery) {
@@ -677,16 +711,19 @@ export function App() {
         if (!sess.isNetworked && next.frame % 150 === 0 && (next.phase === 'active' || next.phase === 'extracting')) {
           saveRunCheckpoint(next, chassis, passive, squadCode)
         }
-        const anchor = sess.getConfirmedSettlementAnchor()
-        const outcomeConfirmed = !sess.isNetworked || (anchor !== null && anchor.confirmedTick >= next.frame)
+        const outcomeTick = next.outcomeFrame ?? next.frame
+        const anchor = sess.getConfirmedSettlementAnchor(outcomeTick)
+        // Frame N is produced by 0-indexed tick (N - 1), so cadence tick T === outcomeFrame - 1 already includes outcomeFrame!
+        const outcomeConfirmed =
+          !sess.isNetworked || (anchor !== null && anchor.confirmedTick >= Math.max(0, outcomeTick - 1))
         if ((next.phase === 'victory' || next.phase === 'defeat') && outcomeConfirmed && !settledRunRef.current) {
           settledRunRef.current = true
-          recordedOutcomeFrameRef.current = next.frame
+          recordedOutcomeFrameRef.current = outcomeTick
           setPreMissionWallet({ marks: careerRef.current.marks, shards: careerRef.current.shards })
           clearRunCheckpoint()
           const nextSeedForDraft = next.phase === 'victory' ? Math.min(999999, next.seed + 1) : next.seed
           setDraftDrop((d) => (d ? { ...d, seed: nextSeedForDraft } : d))
-          const elapsedSec = Math.floor(next.frame / SIM_TICK_RATE)
+          const elapsedSec = Math.floor(outcomeTick / SIM_TICK_RATE)
           const s0 = next.seats[mySeatIdx] ?? next.seats[0]
           if (next.phase === 'victory') {
             trackMissionStep(MISSION_STEPS.MISSION_COMPLETED, { duration_sec: elapsedSec })
@@ -714,8 +751,8 @@ export function App() {
           setLastPayout(payoutPreview)
           const reportedToRoom =
             squadCoordRef.current?.reportMissionSettlement({
-              runId: `${next.theme}_${next.seed}_${next.frame}`,
-              confirmedTick: anchor?.confirmedTick ?? next.frame,
+              runId: `${next.theme}_${next.seed}_${outcomeTick}`,
+              confirmedTick: anchor?.confirmedTick ?? outcomeTick,
               stateChecksum: anchor?.stateChecksum ?? (next.runningChecksum >>> 0).toString(16).padStart(8, '0'),
               sessionDigest: anchor?.sessionDigest ?? sess.sessionDigest,
               payout: payoutPreview,
@@ -888,12 +925,14 @@ export function App() {
         setInviteBanner('Unexplored space — scout the area before dropping Skycalls!')
         return
       }
-      pendingInputRef.current = {
-        ...pendingInputRef.current,
-        playCardSlot: (slotIdx + 1) as 1 | 2 | 3 | 4 | 5,
-        playSpecialId: '',
-        targetX: Math.round(wx),
-        targetY: Math.round(wy),
+      // Queue casts FIFO (1 per sim tick) so rapid consecutive casts never collapse into a single input!
+      if (pendingCastQueueRef.current.length < 4) {
+        pendingCastQueueRef.current.push({
+          playCardSlot: (slotIdx + 1) as 1 | 2 | 3 | 4 | 5,
+          playSpecialId: '',
+          targetX: Math.round(wx),
+          targetY: Math.round(wy),
+        })
       }
       setArmedSlot(null)
       setArmedSpecialId(null)
@@ -901,13 +940,8 @@ export function App() {
       if (stateRef.current && !stateRef.current.tutorialMode) {
         trackMissionStep(MISSION_STEPS.FIRST_STRATAGEM_CAST, { stratagem_id: sid ?? '', cast_method: castMethod })
       }
-      if (tutorialStepRef.current === 1) {
-        completeTutorialAction(1, { cast_method: castMethod, stratagem_id: sid ?? '' })
-      } else if (tutorialStepRef.current === 2) {
-        completeTutorialAction(2, { cast_method: castMethod, stratagem_id: sid ?? '' })
-      }
     },
-    [checkTargetExplored, completeTutorialAction],
+    [checkTargetExplored],
   )
 
   const issueSpecialPlay = useCallback(
@@ -922,12 +956,13 @@ export function App() {
         setInviteBanner('Unexplored space — scout the area before dropping Skycalls!')
         return
       }
-      pendingInputRef.current = {
-        ...pendingInputRef.current,
-        playCardSlot: 0,
-        playSpecialId: stratagemId,
-        targetX: Math.round(wx),
-        targetY: Math.round(wy),
+      if (pendingCastQueueRef.current.length < 4) {
+        pendingCastQueueRef.current.push({
+          playCardSlot: 0,
+          playSpecialId: stratagemId,
+          targetX: Math.round(wx),
+          targetY: Math.round(wy),
+        })
       }
       setArmedSlot(null)
       setArmedSpecialId(null)
@@ -935,13 +970,8 @@ export function App() {
       if (stateRef.current && !stateRef.current.tutorialMode) {
         trackMissionStep(MISSION_STEPS.FIRST_STRATAGEM_CAST, { stratagem_id: stratagemId, cast_method: castMethod })
       }
-      if (tutorialStepRef.current === 1) {
-        completeTutorialAction(1, { cast_method: castMethod, stratagem_id: stratagemId })
-      } else if (tutorialStepRef.current === 2) {
-        completeTutorialAction(2, { cast_method: castMethod, stratagem_id: stratagemId })
-      }
     },
-    [checkTargetExplored, completeTutorialAction],
+    [checkTargetExplored],
   )
 
   // Casual MOBA Desktop Controls:
@@ -1032,10 +1062,23 @@ export function App() {
       if (activeTerminalRef.current) return
       const lower = e.key.toLowerCase()
 
-      // B: toggle the Orbital Bridge. While the Bridge is open, it owns every other key (Esc closes it).
+      // B: toggle the Orbital Bridge while respecting the pre-drop multi-human launch lock and preserving the last active tab.
       if (lower === 'b' && !e.repeat) {
         e.preventDefault()
-        openBridgeRef.current(bridgeOpenRef.current ? null : 'mission')
+        if (bridgeOpenRef.current) {
+          const st = stateRef.current
+          const mode = st ? resolveBridgeMode(st.phase, st.frame, st.tutorialMode) : 'pre'
+          const sq = squadCoordRef.current?.getSnapshot()
+          const multiHuman = Boolean(sq && sq.mode === 'live-room' && sq.humanCount > 1)
+          const closeBlocked = mode === 'pre' && multiHuman && (!sq?.isHost || !sq?.allHumansReady)
+          if (closeBlocked) {
+            setInviteBanner(sq?.isHost ? 'Waiting on all squad members to ready up!' : 'Host launches the squad from the Bridge.')
+            return
+          }
+          openBridgeRef.current(null)
+        } else {
+          openBridgeRef.current(bridgeTabRef.current)
+        }
         return
       }
       if (bridgeOpenRef.current) return
@@ -1333,7 +1376,11 @@ export function App() {
         window.removeEventListener('pointermove', onMove)
         window.removeEventListener('pointerup', onUp)
         window.removeEventListener('pointercancel', onCancel)
+        if (activeDragCleanupRef.current === cleanup) activeDragCleanupRef.current = null
       }
+
+      activeDragCleanupRef.current?.()
+      activeDragCleanupRef.current = cleanup
 
       const onCancel = (e: PointerEvent) => {
         if (e.pointerId !== pointerId) return
@@ -1400,7 +1447,11 @@ export function App() {
         window.removeEventListener('pointermove', onMove)
         window.removeEventListener('pointerup', onUp)
         window.removeEventListener('pointercancel', onCancel)
+        if (activeDragCleanupRef.current === cleanup) activeDragCleanupRef.current = null
       }
+
+      activeDragCleanupRef.current?.()
+      activeDragCleanupRef.current = cleanup
 
       const onCancel = (e: PointerEvent) => {
         if (e.pointerId !== pointerId) return
@@ -1475,6 +1526,18 @@ export function App() {
    */
   const handleDeployDrop = useCallback(
     (plan: DropPlan) => {
+      const coord = squadCoordRef.current
+      const sqSnap = coord?.getSnapshot()
+      const multiHuman = Boolean(sqSnap && sqSnap.mode === 'live-room' && sqSnap.humanCount > 1)
+      const isDebriefRedeploy = stateRef.current?.phase === 'victory' || stateRef.current?.phase === 'defeat'
+      if (multiHuman && sqSnap && !sqSnap.isHost) {
+        setInviteBanner('Only the squad Host can launch or redeploy the squad!')
+        return
+      }
+      if (multiHuman && sqSnap && !sqSnap.allHumansReady && !isDebriefRedeploy) {
+        setInviteBanner('Waiting on all squad members to ready up!')
+        return
+      }
       const live: DropPlan = { theme, chassis, passive, deck: customDeck, seed }
       const changes = diffDropPlan(plan, live)
       recordGameEvent('bridge_deploy', {
@@ -1491,8 +1554,8 @@ export function App() {
       setPassive(plan.passive)
       setCustomDeck(plan.deck)
       setSeed(plan.seed)
-      // A Squad Code encodes seed + biome. When either changes, the code follows the new sector.
-      if (plan.seed !== seed || plan.theme !== theme) setSquadCode(null)
+      // Only clear synthetic offline squad codes on sector change; keep live SyncPlay Bridge room codes intact.
+      if (sqSnap?.mode !== 'live-room' && (plan.seed !== seed || plan.theme !== theme)) setSquadCode(null)
       setDraftDrop(null)
       setBridgeOpen(false)
       const tut = tutorialStepRef.current
@@ -1512,8 +1575,7 @@ export function App() {
       }
       startInTutorialRef.current = false
       setPaused(false)
-      const coord = squadCoordRef.current
-      if (coord && coord.getSnapshot().mode === 'live-room') {
+      if (coord && sqSnap?.mode === 'live-room') {
         setInviteBanner('Opening drop-pod airlock...')
         void coord.launchMissionWithSquad(plan, friendlyFirePrefRef.current).then((outcome) => {
           pendingNetworkLaunchRef.current = outcome.usedLiveRoom ? outcome : null
@@ -1542,7 +1604,10 @@ export function App() {
       void refreshCareerStatsFromServer().then((fresh) => {
         if (careerMutationGenRef.current === genBefore) setCareer(fresh)
       })
-      if (stateRef.current) saveRunCheckpoint(stateRef.current, chassis, passive, squadCode)
+      // Never write a solo resumable checkpoint for networked multi-human matches!
+      if (stateRef.current && !sessionRef.current?.isNetworked) {
+        saveRunCheckpoint(stateRef.current, chassis, passive, squadCode)
+      }
       heldCastRef.current = null
       wasdHeldRef.current = { w: false, a: false, s: false, d: false }
       joyVecRef.current = { x: 0, y: 0 }
@@ -1599,40 +1664,18 @@ export function App() {
     return res.ok
   }, [])
 
-  const draftDropRef = useRef<DropPlan | null>(draftDrop)
-  draftDropRef.current = draftDrop
-
   const handleRetrySameSector = useCallback(() => {
-    // Staged Bridge edits (Hero / Passive / Deck / Biome) ride along on the retry.
-    const draft = draftDropRef.current
-    if (draft) {
-      handleDeployDrop({ ...draft, seed })
-      return
-    }
-    clearRunCheckpoint()
-    startInTutorialRef.current = false
-    setPaused(false)
-    setDraftDrop(null)
-    setBridgeOpen(false)
-    setSessionNonce((n) => n + 1)
-  }, [seed, handleDeployDrop])
+    // Always route through handleDeployDrop so live SyncPlay squads redeploy together (never solo!).
+    const base: DropPlan = draftDropRef.current ?? { theme, chassis, passive, deck: customDeck, seed }
+    handleDeployDrop({ ...base, seed })
+  }, [theme, chassis, passive, customDeck, seed, handleDeployDrop])
 
   const handleNextSector = useCallback(() => {
-    const draft = draftDropRef.current
-    if (draft) {
-      setInviteBanner(`Squad redeploying to Sector #${seed + 1}`)
-      handleDeployDrop({ ...draft, seed: seed + 1 })
-      return
-    }
-    clearRunCheckpoint()
-    startInTutorialRef.current = false
-    setSquadCode(null)
-    setPaused(false)
-    setDraftDrop(null)
-    setBridgeOpen(false)
-    setInviteBanner(`Squad redeploying to Sector #${seed + 1}`)
-    setSeed(seed + 1)
-  }, [seed, handleDeployDrop])
+    const nextSeed = Math.min(999999, seed + 1)
+    const base: DropPlan = draftDropRef.current ?? { theme, chassis, passive, deck: customDeck, seed }
+    setInviteBanner(`Squad redeploying to Sector #${nextSeed}`)
+    handleDeployDrop({ ...base, seed: nextSeed })
+  }, [theme, chassis, passive, customDeck, seed, handleDeployDrop])
 
   const handleReplayTutorial = useCallback(() => {
     resetFunnelTracking(FTUE_FUNNEL_NAME)
@@ -1727,18 +1770,20 @@ export function App() {
       const staged = Boolean(override && (override.seed !== seed || override.theme !== theme))
       const shareSeed = override?.seed ?? seed
       const shareTheme = override?.theme ?? theme
+      const liveRoomCode = squadSnapshot.mode === 'live-room' && squadSnapshot.bridgeCode ? squadSnapshot.bridgeCode : null
       const params: SquadInviteParams = {
-        squadCode: staged ? formatSquadCode(shareSeed, shareTheme, friendlyFirePref) : activeSquadCode,
+        // Always keep the live 6-char Bridge room code in live invitations so friends join the same Bridge!
+        squadCode: liveRoomCode ?? (staged ? formatSquadCode(shareSeed, shareTheme, friendlyFirePref) : activeSquadCode),
         seed: shareSeed,
         theme: shareTheme,
         friendlyFire: friendlyFirePref,
       }
-      // Only pin the live code. A staged (next-drop) code becomes live on Launch.
-      if (!staged) setSquadCode(params.squadCode)
+      // Only pin the live code. A staged (next-drop) offline code becomes live on Launch.
+      if (!staged || liveRoomCode) setSquadCode(params.squadCode)
       recordGameEvent('squad_invite_shared', { staged, seed: shareSeed, theme: shareTheme })
       return shareSquadInvite(params)
     },
-    [activeSquadCode, seed, theme, friendlyFirePref],
+    [squadSnapshot.mode, squadSnapshot.bridgeCode, activeSquadCode, seed, theme, friendlyFirePref],
   )
 
   const handleTutorialOpenArmory = useCallback(() => {

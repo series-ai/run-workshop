@@ -22,7 +22,15 @@ import {
   drawPixelReticle,
   useSpriteBatch,
 } from '../spriteCache'
-import { playStratagemCastSfx, playStratagemImpactSfx } from '../audio'
+import {
+  playBossCrackSfx,
+  playExplosionSfx,
+  playHeroHitSfx,
+  playKillstreakSfx,
+  playMarchOrderSfx,
+  playStratagemCastSfx,
+  playStratagemImpactSfx,
+} from '../audio'
 import { drawJuicyStratagemBeacon, drawPixelLightning, StratagemVfxSystem } from './stratagemVfx'
 import { bakeSectorTerrain } from './terrainBaker'
 
@@ -244,6 +252,33 @@ export function BattleCanvas({
   const stratVfxRef = useRef<StratagemVfxSystem>(new StratagemVfxSystem())
   const pingsRef = useRef<Array<{ x: number; y: number; age: number }>>([])
   const lastEventFrameRef = useRef<number>(-1)
+  const lastProcessedEventsRef = useRef<HeroesFallState['events'] | null>(null)
+  const reducedMotionRef = useRef<boolean>(
+    typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),
+  )
+  const hitStopUntilRef = useRef<number>(0)
+  const camKickRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
+  const lastDustMsRef = useRef<number>(0)
+  const lastHeroDmgFrameRef = useRef<number>(-1)
+  const streakRef = useRef<{
+    kills: number
+    expiresAt: number
+    lastTotalSlain: number
+    bannerText: string | null
+    bannerColor: string
+    bannerAge: number
+    bannerDuration: number
+    lastTier: number
+  }>({
+    kills: 0,
+    expiresAt: 0,
+    lastTotalSlain: 0,
+    bannerText: null,
+    bannerColor: '#ffd24c',
+    bannerAge: 0,
+    bannerDuration: 1.45,
+    lastTier: 0,
+  })
   const unitPoseRef = useRef<
     Map<number, { x: number; y: number; lastSimX: number; lastSimY: number; stillMs: number }>
   >(new Map())
@@ -336,6 +371,18 @@ export function BattleCanvas({
     }
   }, [cameraRef, screenToWorldRef])
 
+  // Track OS prefers-reduced-motion dynamically so canvas shake, kick, hit-stop, and screen flashes honor it immediately.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    reducedMotionRef.current = mq.matches
+    const onChange = (ev: MediaQueryListEvent) => {
+      reducedMotionRef.current = ev.matches
+    }
+    mq.addEventListener?.('change', onChange)
+    return () => mq.removeEventListener?.('change', onChange)
+  }, [])
+
   // Main 60 FPS Render Loop (render-only floats/interpolation/shake — never touches sim state!)
   useEffect(() => {
     let raf = 0
@@ -375,12 +422,30 @@ export function BattleCanvas({
         pingsRef.current = []
         unitPoseRef.current.clear()
         lastEventFrameRef.current = -1
+        lastProcessedEventsRef.current = null
+        hitStopUntilRef.current = 0
+        camKickRef.current = { x: 0, y: 0 }
+        lastHeroDmgFrameRef.current = -1
+        streakRef.current = {
+          kills: 0,
+          expiresAt: 0,
+          lastTotalSlain: st.totalEldritchSlain,
+          bannerText: null,
+          bannerColor: '#ffd24c',
+          bannerAge: 0,
+          bannerDuration: 1.45,
+          lastTier: 0,
+        }
       }
+
+      const reducedMotion = reducedMotionRef.current
+      const inHitStop = !reducedMotion && now < hitStopUntilRef.current
+      const fxDt = inHitStop ? dt * 0.12 : dt
 
       // Smooth render-only interpolation for units (eliminates 30Hz->60Hz beat jitter & idle bobbing!)
       const poses = unitPoseRef.current
       const liveIds = new Set<number>()
-      const smoothFactor = 1 - Math.exp(-dt * 24)
+      const smoothFactor = 1 - Math.exp(-fxDt * 24)
       for (const u of st.units) {
         liveIds.add(u.id)
         const tx = u.xFx / 256
@@ -407,7 +472,7 @@ export function BattleCanvas({
             pose.y += dyp * smoothFactor
           }
           if (distP < 0.14) {
-            pose.stillMs = Math.min(500, pose.stillMs + dt * 1000)
+            pose.stillMs = Math.min(500, pose.stillMs + fxDt * 1000)
           }
         }
       }
@@ -417,52 +482,167 @@ export function BattleCanvas({
         }
       }
 
-      // Ingest new sim events for explosions, juicy Stratagem VFX, screen shake, audio & floating callouts
+      const applyDirectionalKick = (ex: number, ey: number, strength: number) => {
+        if (reducedMotion) return
+        const dx = cam.x - ex
+        const dy = cam.y - ey
+        const len = Math.max(1, Math.hypot(dx, dy))
+        camKickRef.current.x += (dx / len) * strength
+        camKickRef.current.y += (dy / len) * strength
+      }
+
+      // Ingest new sim events (including rollback-added delta events on an already-rendered frame!)
       const stratVfx = stratVfxRef.current
-      if (st.frame !== lastEventFrameRef.current) {
+      const hasNewEvents = st.events !== lastProcessedEventsRef.current && st.events.length > 0
+      if (st.frame !== lastEventFrameRef.current || hasNewEvents) {
         lastEventFrameRef.current = st.frame
-        for (const ev of st.events) {
+        if (hasNewEvents) {
+          lastProcessedEventsRef.current = st.events
+        }
+        for (const ev of hasNewEvents ? st.events : []) {
+          const upperText = ev.text ? ev.text.toUpperCase() : ''
           if (ev.kind === 'stratagem-cast' && ev.stratagemId) {
             stratVfx.spawnThrownOrb(ev.fromX ?? ev.x, ev.fromY ?? ev.y, ev.x, ev.y, ev.stratagemId)
             playStratagemCastSfx(ev.stratagemId)
           } else if (ev.stratagemId) {
             const shakeAmt = stratVfx.spawnImpact(ev.stratagemId, ev.x, ev.y, ev.radius ?? 32)
             cam.shake = Math.max(cam.shake, shakeAmt)
+            if (ev.stratagemId === 'hellbomb-nuke' || ev.stratagemId === 'micro-nova' || ev.stratagemId === 'railcannon') {
+              hitStopUntilRef.current = Math.max(hitStopUntilRef.current, now + (ev.stratagemId === 'hellbomb-nuke' ? 46 : 32))
+              applyDirectionalKick(ev.x, ev.y, ev.stratagemId === 'hellbomb-nuke' ? 7 : 4.5)
+            }
             playStratagemImpactSfx(ev.stratagemId)
           } else if (ev.kind === 'nova-blast') {
             cam.shake = Math.max(cam.shake, 9)
+            hitStopUntilRef.current = Math.max(hitStopUntilRef.current, now + 34)
+            applyDirectionalKick(ev.x, ev.y, 4.5)
             fxRef.current.push({ kind: 'nova', x: ev.x, y: ev.y, radius: ev.radius ?? 46, age: 0, duration: 0.72 })
+            playExplosionSfx('lg')
           } else if (ev.kind === 'rail-beam') {
             cam.shake = Math.max(cam.shake, 6)
+            hitStopUntilRef.current = Math.max(hitStopUntilRef.current, now + 28)
+            applyDirectionalKick(ev.x, ev.y, 3.5)
             fxRef.current.push({ kind: 'rail', x: ev.x, y: ev.y, radius: 18, age: 0, duration: 0.45 })
           } else if (ev.kind === 'emp-ring') {
             fxRef.current.push({ kind: 'emp', x: ev.x, y: ev.y, radius: ev.radius ?? 44, age: 0, duration: 0.7 })
-          } else if (ev.kind === 'explosion-lg' || ev.kind === 'monolith-down') {
-            cam.shake = Math.max(cam.shake, ev.kind === 'monolith-down' ? 10 : 4)
+          } else if (ev.kind === 'monolith-down') {
+            cam.shake = Math.max(cam.shake, 11)
+            hitStopUntilRef.current = Math.max(hitStopUntilRef.current, now + 44)
+            applyDirectionalKick(ev.x, ev.y, 6)
+            stratVfx.spawnCombatBurst(ev.x, ev.y, 'monolith-down')
+            fxRef.current.push({ kind: 'explosion-lg', x: ev.x, y: ev.y, radius: 22, age: 0, duration: 0.52 })
+            playExplosionSfx('monolith')
+          } else if (ev.kind === 'explosion-lg') {
+            const isBossKill = upperText.includes('SLAIN') || upperText.includes('APEX') || upperText.includes('COLOSSAL')
+            cam.shake = Math.max(cam.shake, isBossKill ? 12 : 4.5)
+            if (isBossKill) {
+              hitStopUntilRef.current = Math.max(hitStopUntilRef.current, now + 48)
+              applyDirectionalKick(ev.x, ev.y, 6.5)
+              stratVfx.spawnCombatBurst(ev.x, ev.y, 'monolith-down')
+              playExplosionSfx('boss')
+            } else {
+              stratVfx.spawnCombatBurst(ev.x, ev.y, 'kill-lg')
+              playExplosionSfx('lg')
+            }
             fxRef.current.push({ kind: 'explosion-lg', x: ev.x, y: ev.y, radius: 20, age: 0, duration: 0.45 })
           } else if (ev.kind === 'explosion-sm') {
+            stratVfx.spawnCombatBurst(ev.x, ev.y, 'kill-sm')
             fxRef.current.push({ kind: 'explosion-sm', x: ev.x, y: ev.y, radius: 12, age: 0, duration: 0.3 })
+            playExplosionSfx('sm')
+          }
+          if (upperText.includes('CRACKED') || upperText.includes('SHIELD BROKEN') || upperText.includes('SHATTER')) {
+            cam.shake = Math.max(cam.shake, 7)
+            hitStopUntilRef.current = Math.max(hitStopUntilRef.current, now + 32)
+            stratVfx.spawnCombatBurst(ev.x, ev.y, 'boss-crack')
+            playBossCrackSfx()
           }
           if (ev.text) {
-            fxRef.current.push({ kind: 'text', x: ev.x, y: ev.y - 14, radius: 0, text: ev.text, age: 0, duration: 1.5 })
+            fxRef.current.push({ kind: 'text', x: ev.x, y: ev.y - 14, radius: 0, text: ev.text, age: 0, duration: 1.55 })
+          }
+        }
+
+        // Render-only Killstreak Momentum detector (tracks rapid eldritch purges without touching sim!)
+        const sr = streakRef.current
+        const killDelta = st.totalEldritchSlain - sr.lastTotalSlain
+        sr.lastTotalSlain = st.totalEldritchSlain
+        if (killDelta > 0 && st.phase !== 'victory' && st.phase !== 'defeat') {
+          if (now > sr.expiresAt) {
+            sr.kills = killDelta
+            sr.lastTier = 0
+          } else {
+            sr.kills += killDelta
+          }
+          sr.expiresAt = now + 2900
+          const nextTier: 0 | 1 | 2 | 3 | 4 =
+            sr.kills >= 12 ? 4 : sr.kills >= 8 ? 3 : sr.kills >= 5 ? 2 : sr.kills >= 3 ? 1 : 0
+          if (nextTier > sr.lastTier && nextTier !== 0) {
+            sr.lastTier = nextTier
+            sr.bannerAge = 0
+            sr.bannerDuration = 1.6
+            if (nextTier === 1) {
+              sr.bannerText = `TRIPLE PURGE · x${sr.kills}`
+              sr.bannerColor = '#56f2ff'
+            } else if (nextTier === 2) {
+              sr.bannerText = `MULTI-PURGE · x${sr.kills}`
+              sr.bannerColor = '#ffd24c'
+            } else if (nextTier === 3) {
+              sr.bannerText = `OBLITERATION · x${sr.kills}`
+              sr.bannerColor = '#ff9642'
+            } else {
+              sr.bannerText = `ORBITAL DOMINANCE · x${sr.kills}`
+              sr.bannerColor = '#ff5ca8'
+            }
+            playKillstreakSfx(nextTier)
           }
         }
       }
 
       // Update render-only FX, juicy Stratagem particles & pings
-      stratVfx.update(dt, (s) => {
+      stratVfx.update(fxDt, (s) => {
         cam.shake = Math.max(cam.shake, s)
       })
-      for (const f of fxRef.current) f.age += dt
+      for (const f of fxRef.current) f.age += fxDt
       fxRef.current = fxRef.current.filter((f) => f.age < f.duration)
       for (const p of pingsRef.current) p.age += dt
       pingsRef.current = pingsRef.current.filter((p) => p.age < 0.65)
+      if (streakRef.current.bannerText) {
+        streakRef.current.bannerAge += dt
+        if (streakRef.current.bannerAge >= streakRef.current.bannerDuration) {
+          streakRef.current.bannerText = null
+        }
+      }
       cam.shake = Math.max(0, cam.shake - dt * 22)
+      const kickDecay = Math.exp(-dt * 14)
+      camKickRef.current.x *= kickDecay
+      camKickRef.current.y *= kickDecay
 
       // Smart Hero Camera tracking (tracks smoothed local Hero pose for zero camera-vs-unit shimmer!)
       const mySeatIdx = localSeatRef.current
       const p0Seat = st.seats[mySeatIdx] ?? st.seats[0]
       const p0Hero = p0Seat ? st.units.find((u) => u.id === p0Seat.heroUnitId) : null
+      if (p0Hero) {
+        // Trigger crisp local Hero hit sound + micro-jolt on fresh damage
+        if (p0Hero.lastDamagedFrame > lastHeroDmgFrameRef.current && st.frame - p0Hero.lastDamagedFrame <= 4) {
+          lastHeroDmgFrameRef.current = p0Hero.lastDamagedFrame
+          cam.shake = Math.max(cam.shake, 3.2)
+          playHeroHitSfx()
+        }
+        // Subtle grounded pixel footstep dust while Hero is marching
+        const hp = poses.get(p0Hero.id)
+        const heroMoving = hp ? hp.stillMs < 110 : false
+        if (heroMoving && !p0Hero.isAir && now - lastDustMsRef.current >= 185) {
+          lastDustMsRef.current = now
+          const dustCol =
+            biome.theme === 'tundra'
+              ? '#c8e4f5'
+              : biome.theme === 'volcanic'
+                ? '#785a50'
+                : biome.theme === 'desert'
+                  ? '#d8be86'
+                  : '#98a684'
+          stratVfx.spawnFootstepDust(hp ? hp.x : p0Hero.xFx / 256, hp ? hp.y : p0Hero.yFx / 256, dustCol)
+        }
+      }
       if (p0Hero && now > cam.manualUntil) {
         const hp = poses.get(p0Hero.id)
         const hx = hp ? hp.x : p0Hero.xFx / 256
@@ -478,10 +658,14 @@ export function BattleCanvas({
       cam.y = Math.max(Math.min(WORLD_H / 2, viewH / 2), Math.min(Math.max(WORLD_H / 2, WORLD_H - viewH / 2), cam.y))
 
       const snapPx = (v: number) => Math.round(v * cam.zoom) / cam.zoom
-      const shakeX = cam.shake > 0.2 ? snapPx((Math.sin(now * 0.08) * cam.shake) / cam.zoom) : 0
-      const shakeY = cam.shake > 0.2 ? snapPx((Math.cos(now * 0.11) * cam.shake) / cam.zoom) : 0
-      const ox = snapPx(cam.x - viewW / 2) + shakeX
-      const oy = snapPx(cam.y - viewH / 2) + shakeY
+      const shakePower =
+        !reducedMotion && cam.shake > 0.2 ? Math.min(12, cam.shake * (0.75 + Math.min(0.6, cam.shake / 14))) : 0
+      const shakeX = shakePower > 0 ? snapPx((Math.sin(now * 0.095) * shakePower) / cam.zoom) : 0
+      const shakeY = shakePower > 0 ? snapPx((Math.cos(now * 0.127) * shakePower) / cam.zoom) : 0
+      const kickX = reducedMotion ? 0 : camKickRef.current.x / cam.zoom
+      const kickY = reducedMotion ? 0 : camKickRef.current.y / cam.zoom
+      const ox = snapPx(cam.x - viewW / 2 + kickX) + shakeX
+      const oy = snapPx(cam.y - viewH / 2 + kickY) + shakeY
 
       const ctx = canvas.getContext('2d')!
       ctx.imageSmoothingEnabled = false
@@ -598,11 +782,21 @@ export function BattleCanvas({
         )
       }
 
-      // Ground march pings
+      // Ground march pings (crisp expanding pixel ripple + animated chevron marker)
       for (const p of pingsRef.current) {
+        const pt = Math.min(1, p.age / 0.65)
+        const fade = 1 - pt
+        drawPixelCircle(
+          ctx,
+          p.x,
+          p.y,
+          Math.max(2, Math.round(3 + pt * 11)),
+          `rgba(98, 242, 255, ${(fade * 0.85).toFixed(2)})`,
+          { dashOn: 3, dashOff: 2 },
+        )
         const pImg = mui.get('markers/order-move-ping.png')
         if (pImg) {
-          const f = Math.min(3, Math.floor((p.age / 0.65) * 4))
+          const f = Math.min(3, Math.floor(pt * 4))
           ctx.drawImage(pImg, f * 10, 0, 10, 6, Math.round(p.x - 5), Math.round(p.y - 3), 10, 6)
         }
       }
@@ -868,6 +1062,36 @@ export function BattleCanvas({
                   : 0
             ctx.drawImage(img, col * def.cellW, u.hullDir * def.cellH, def.cellW, def.cellH, dx, dy, drawW, drawH)
           }
+        }
+
+        // Crisp silhouette-tight 16-bit hit-flash glint (stays cleanly inside the unit's core so nearby targets remain readable!)
+        if (u.hitFlash > 0) {
+          const coreW = Math.max(3, Math.round(drawW * 0.56))
+          const coreH = Math.max(3, Math.round(drawH * 0.56))
+          const cx = Math.round(ux - coreW / 2)
+          const cy = Math.round(dy + (drawH - coreH) * 0.45)
+          ctx.save()
+          ctx.globalCompositeOperation = 'lighter'
+          ctx.fillStyle = u.team === 'ally' ? 'rgba(255, 118, 128, 0.36)' : 'rgba(255, 250, 224, 0.42)'
+          ctx.fillRect(cx, cy, coreW, coreH)
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(Math.round(ux - 1), cy, 2, 1)
+          ctx.restore()
+        }
+
+        // Crisp 2-frame weapon muzzle flash spark along firing direction!
+        if (u.atkAnim >= 3 && u.kind !== 'tesla' && u.kind !== 'harvester') {
+          const dir = def.twoLayer ? u.turretDir : u.hullDir
+          const dirDx = [0, 1, 1, 1, 0, -1, -1, -1][dir & 7] ?? 0
+          const dirDy = [-1, -1, 0, 1, 1, 1, 0, -1][dir & 7] ?? 0
+          const reach = Math.max(5, Math.round(drawW * 0.48))
+          const mx = Math.round(ux + dirDx * reach)
+          const my = Math.round(uy - Math.round(drawH * 0.25) + dirDy * reach * 0.72)
+          ctx.fillStyle = u.team === 'ally' ? '#ffd24c' : '#ff66c4'
+          ctx.fillRect(mx - 2, my - 1, 5, 3)
+          ctx.fillRect(mx - 1, my - 2, 3, 5)
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(mx - 1, my - 1, 3, 3)
         }
 
         // Solaris Tesla Arc Spire: pulsing gold/cyan plasma crown orb + crackling idle micro-arcs + high-voltage lethal ring!
@@ -1213,7 +1437,16 @@ export function BattleCanvas({
       }
       stratVfx.drawWorld(ctx, m2, now)
 
-      // Ambient Explosive VFX & Floating Callouts (always crisp on top of Fog edge)
+      // Ambient Explosive VFX & De-Stacked Floating Callouts (always crisp on top of Fog edge)
+      const pendingTags: Array<{
+        x: number
+        y: number
+        text: string
+        textCol: string
+        borderCol: string
+        bgCol: string
+        alpha: number
+      }> = []
       for (const f of fxRef.current) {
         const t = f.age / f.duration
         if (f.kind === 'nova') {
@@ -1239,11 +1472,44 @@ export function BattleCanvas({
             ctx.drawImage(img, col * cw, 0, cw, cw, Math.round(f.x - cw / 2), Math.round(f.y - cw / 2), cw, cw)
           }
         } else if (f.kind === 'text' && f.text) {
-          ctx.font = 'bold 7px monospace'
-          ctx.fillStyle = '#090c14'
-          ctx.fillText(f.text, f.x - f.text.length * 2 + 1, f.y - t * 14 + 1)
-          ctx.fillStyle = f.text.includes('FRIENDLY') || f.text.includes('DOWN') ? '#ff6b7a' : '#ffe875'
-          ctx.fillText(f.text, f.x - f.text.length * 2, f.y - t * 14)
+          const easeRise = 1 - Math.pow(1 - Math.min(1, t), 2)
+          const popBounce = !reducedMotion && t < 0.14 ? Math.sin((t / 0.14) * Math.PI) * 3 : 0
+          const ty = f.y - easeRise * 16 - popBounce
+          const upper = f.text.toUpperCase()
+          const isDangerTxt = upper.includes('FRIENDLY') || upper.includes('DOWN') || upper.includes('BREACH OPEN')
+          const isBossTxt = upper.includes('CRACKED') || upper.includes('SLAIN') || upper.includes('SHIELD') || upper.includes('MONOLITH')
+          const isSysTxt = upper.includes('REARM') || upper.includes('REPAIRED') || upper.includes('CALIBRATED')
+          pendingTags.push({
+            x: f.x,
+            y: ty,
+            text: f.text,
+            textCol: isDangerTxt ? '#ff9aa4' : isBossTxt ? '#f2b8ff' : isSysTxt ? '#9ef6ff' : '#ffe875',
+            borderCol: isDangerTxt ? '#ff4d60' : isBossTxt ? '#d45cff' : isSysTxt ? '#56f2ff' : '#ffd24c',
+            bgCol: isDangerTxt
+              ? 'rgba(46, 6, 12, 0.92)'
+              : isBossTxt
+                ? 'rgba(34, 8, 48, 0.92)'
+                : 'rgba(6, 10, 18, 0.88)',
+            alpha: t > 0.72 ? Math.max(0, 1 - (t - 0.72) / 0.28) : 1,
+          })
+        }
+      }
+      // De-stack overlapping floating combat tags so simultaneous callouts never obscure each other!
+      if (pendingTags.length > 0) {
+        pendingTags.sort((a, b) => b.y - a.y)
+        const placed: Array<{ x: number; y: number }> = []
+        for (const tag of pendingTags) {
+          let y = tag.y
+          for (let tries = 0; tries < 5; tries++) {
+            const collides = placed.some((p) => Math.abs(p.x - tag.x) < 52 && Math.abs(p.y - y) < 11)
+            if (!collides) break
+            y -= 11
+          }
+          placed.push({ x: tag.x, y })
+          ctx.save()
+          ctx.globalAlpha = tag.alpha
+          drawPixelTag(ctx, tag.x, y, tag.text, tag.textCol, tag.borderCol, tag.bgCol)
+          ctx.restore()
         }
       }
 
@@ -1581,7 +1847,116 @@ export function BattleCanvas({
       }
 
       ctx.restore()
-      stratVfx.drawScreenFlash(ctx, canvas.width, canvas.height)
+      stratVfx.drawScreenFlash(ctx, canvas.width, canvas.height, reducedMotion)
+
+      // Subtle peripheral Low-HP / Fresh-Hit crimson edge vignette (non-blocking, screen space!)
+      if (p0Hero && st.phase !== 'victory' && st.phase !== 'defeat') {
+        const hpRatio = p0Hero.hp / Math.max(1, p0Hero.maxHp)
+        const hitPulse =
+          !reducedMotion && st.frame - p0Hero.lastDamagedFrame <= 14
+            ? (1 - (st.frame - p0Hero.lastDamagedFrame) / 14) * 0.22
+            : 0
+        const lowPulse =
+          hpRatio < 0.34
+            ? ((reducedMotion ? 0.14 : 0.14 + 0.08 * (0.5 + 0.5 * Math.sin(now * 0.01))) * (1 - hpRatio / 0.34))
+            : 0
+        const vigAlpha = Math.min(0.32, Math.max(hitPulse, lowPulse))
+        if (vigAlpha > 0.015) {
+          ctx.save()
+          const grad = ctx.createRadialGradient(
+            canvas.width * 0.5,
+            canvas.height * 0.5,
+            Math.min(canvas.width, canvas.height) * 0.34,
+            canvas.width * 0.5,
+            canvas.height * 0.5,
+            Math.hypot(canvas.width, canvas.height) * 0.56,
+          )
+          grad.addColorStop(0, 'rgba(180, 16, 36, 0)')
+          grad.addColorStop(1, `rgba(220, 28, 52, ${vigAlpha.toFixed(3)})`)
+          ctx.fillStyle = grad
+          ctx.fillRect(0, 0, canvas.width, canvas.height)
+          ctx.restore()
+        }
+      }
+
+      // Render-only Killstreak Arcade Callout Pill (measures live HUD bounds so it NEVER overlaps 1–2 Boss bars, expanded Mission Orders, Minimap, or Dock on any viewport!)
+      const sr = streakRef.current
+      if (sr.bannerText && st.phase !== 'victory' && st.phase !== 'defeat') {
+        const bt = Math.min(1, sr.bannerAge / sr.bannerDuration)
+        const enter = reducedMotion ? 1 : Math.min(1, bt / 0.14)
+        const fadeOut = bt > 0.72 ? Math.max(0, 1 - (bt - 0.72) / 0.28) : 1
+        ctx.save()
+        ctx.font = '900 11px monospace'
+        const tw = ctx.measureText(sr.bannerText).width
+        const bw = Math.round(tw + 20)
+        const bh = 22
+        let cx = canvas.width * 0.5
+        let safeTop = canvas.height < 460 ? 52 : 76
+        let safeBottom = canvas.height - (canvas.height < 460 ? 96 : 140)
+        if (typeof document !== 'undefined') {
+          const cRect = canvas.getBoundingClientRect()
+          const relRect = (sel: string) => {
+            const el = document.querySelector(sel)
+            if (!el) return null
+            const r = el.getBoundingClientRect()
+            if (r.width <= 0 || r.height <= 0) return null
+            return {
+              left: r.left - cRect.left,
+              right: r.right - cRect.left,
+              top: r.top - cRect.top,
+              bottom: r.bottom - cRect.top,
+            }
+          }
+          const dockR = relRect('.dock-stack')
+          if (dockR) safeBottom = Math.min(safeBottom, dockR.top - 8)
+          const bossR = relRect('.apex-boss-stack')
+          if (bossR) {
+            if (bossR.top > canvas.height * 0.5) {
+              safeBottom = Math.min(safeBottom, bossR.top - 8)
+            } else {
+              safeTop = Math.max(safeTop, bossR.bottom + 8)
+            }
+          }
+          const questR = relRect('.quest-panel')
+          const radarR = relRect('.radar')
+          const bannerLeft = cx - bw / 2
+          const bannerRight = cx + bw / 2
+          const overlapsX = (r: { left: number; right: number } | null) =>
+            Boolean(r && bannerLeft < r.right + 6 && bannerRight > r.left - 6)
+          if (overlapsX(radarR) && radarR) {
+            safeTop = Math.max(safeTop, radarR.bottom + 8)
+          }
+          if (overlapsX(questR) && questR) {
+            if (questR.bottom + 8 + bh <= safeBottom) {
+              safeTop = Math.max(safeTop, questR.bottom + 8)
+            } else if (questR.right + 8 + bw <= canvas.width - 8) {
+              cx = Math.round(questR.right + 8 + bw / 2)
+            } else {
+              // No unobstructed gap on tiny portrait with expanded Orders + Boss bar(s): suppress banner cleanly!
+              safeTop = Math.max(safeTop, questR.bottom + 8)
+            }
+          }
+        }
+        // Only draw when there is strictly unobstructed vertical room between safeTop and safeBottom!
+        if (safeTop + bh <= safeBottom) {
+          const baseCy = Math.round(safeTop + bh / 2)
+          const slideOffset = Math.round((1 - enter) * 6)
+          const cy = Math.min(Math.round(safeBottom - bh / 2), baseCy + slideOffset)
+          const bx = Math.max(6, Math.min(canvas.width - bw - 6, Math.round(cx - bw / 2)))
+          const by = Math.round(cy - bh / 2)
+          ctx.globalAlpha = fadeOut
+          ctx.fillStyle = 'rgba(8, 12, 22, 0.9)'
+          ctx.fillRect(bx, by, bw, bh)
+          ctx.strokeStyle = sr.bannerColor
+          ctx.lineWidth = 2
+          ctx.strokeRect(bx, by, bw, bh)
+          ctx.fillStyle = sr.bannerColor
+          ctx.textAlign = 'center'
+          ctx.textBaseline = 'middle'
+          ctx.fillText(sr.bannerText, bx + bw / 2, cy + 0.5)
+        }
+        ctx.restore()
+      }
 
       // Mobile Floating Virtual Thumbstick overlay (drawn crisp in screen space whenever left thumb drags!)
       const joy = joyRef.current
@@ -1679,6 +2054,7 @@ export function BattleCanvas({
       rightDragActiveRef.current = true
       lastRightMoveMsRef.current = performance.now()
       pingsRef.current.push({ x: pt.x, y: pt.y, age: 0 })
+      playMarchOrderSfx()
       if (onRightClickWorld) {
         onRightClickWorld(pt.x, pt.y)
       } else {
@@ -1711,6 +2087,7 @@ export function BattleCanvas({
     }
 
     pingsRef.current.push({ x: pt.x, y: pt.y, age: 0 })
+    if (!armedStratagemRef.current.stratagemId) playMarchOrderSfx()
     onTapWorld(pt.x, pt.y)
   }
 

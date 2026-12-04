@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { playCardReadySfx } from '../audio'
 import type { HotfCatalog, PlanetThemeId } from '../catalog'
 import { listAffordableUnlocks, type BridgeMode, type BridgeTab, type DropPlan } from '../meta'
 import type { CareerStats, MissionPayoutBreakdown, SavedCheckpoint, SquadInviteParams } from '../persist'
@@ -202,14 +203,40 @@ export function HudOverlay({
   onCloseTerminal,
   onCompleteTerminal,
 }: HudOverlayProps) {
+  const hudRootRef = useRef<HTMLDivElement | null>(null)
   const minimapRef = useRef<HTMLCanvasElement | null>(null)
   const refineryRef = useRef<HTMLDivElement | null>(null)
+
+  // Make background HUD layers inert while Orbital Bridge modal is open so Tab/focus cannot reach behind it.
+  useEffect(() => {
+    const root = hudRootRef.current
+    if (!root) return
+    for (const child of Array.from(root.children)) {
+      const el = child as HTMLElement
+      el.inert = bridgeOpen && !el.classList.contains('br-backdrop')
+    }
+    return () => {
+      for (const child of Array.from(root.children)) {
+        ;(child as HTMLElement).inert = false
+      }
+    }
+  }, [bridgeOpen])
   const [refineryOpen, setRefineryOpen] = useState(false)
   const [questsExpanded, setQuestsExpanded] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 768 : true,
   )
   const [hoverSlot, setHoverSlot] = useState<number | null>(null)
   const [hoverSpecialId, setHoverSpecialId] = useState<StratagemId | null>(null)
+  const [justReadySlots, setJustReadySlots] = useState<Readonly<Record<number, boolean>>>({})
+  const prevSlotReadyRef = useRef<boolean[]>([])
+  const readyTimersRef = useRef<Map<number, number>>(new Map())
+
+  useEffect(() => {
+    return () => {
+      for (const id of readyTimersRef.current.values()) window.clearTimeout(id)
+      readyTimersRef.current.clear()
+    }
+  }, [])
 
   // Auto-dismiss invite toast after 4.5s
   useEffect(() => {
@@ -225,6 +252,50 @@ export function HudOverlay({
   const affordableUpgrades = FIELD_UPGRADES.filter((u) => !state.upgrades[u.id] && state.salvage >= u.cost).length
   const ended = state.phase === 'victory' || state.phase === 'defeat'
   const affordableArmoryCount = useMemo(() => listAffordableUnlocks(career).length, [career])
+
+  // Detect per-slot Skycall cooldown completion -> trigger crisp sheen pop + crystalline chime!
+  const slotReadyKey = seat0.loadout
+    .map((sid) => {
+      const def = STRATAGEM_BY_ID[sid]
+      const cdTicks = seat0.cardCooldowns[sid] ?? 0
+      const wingRearming = Boolean(def.strikeWing) && seat0.wingRearmTicks > 0
+      const usesRem = def.maxUses !== null ? (seat0.usesLeft[sid] ?? 0) : null
+      const wingRem = def.strikeWing ? (seat0.wingCharges[sid] ?? 0) : null
+      const depleted = usesRem !== null && usesRem <= 0
+      const activeTimer = wingRearming ? seat0.wingRearmTicks : cdTicks
+      return !depleted && activeTimer <= 0 && (wingRem === null || wingRem > 0) ? '1' : '0'
+    })
+    .join('')
+
+  useEffect(() => {
+    const cur = slotReadyKey.split('').map((c) => c === '1')
+    const prev = prevSlotReadyRef.current
+    if (prev.length === cur.length && state.frame > 8 && !ended) {
+      let anyFresh = false
+      for (let i = 0; i < cur.length; i++) {
+        if (!prev[i] && cur[i]) {
+          anyFresh = true
+          setJustReadySlots((m) => ({ ...m, [i]: true }))
+          const oldTimer = readyTimersRef.current.get(i)
+          if (oldTimer !== undefined) window.clearTimeout(oldTimer)
+          const tid = window.setTimeout(() => {
+            readyTimersRef.current.delete(i)
+            setJustReadySlots((m) => {
+              if (!m[i]) return m
+              const copy = { ...m }
+              delete copy[i]
+              return copy
+            })
+          }, 680)
+          readyTimersRef.current.set(i, tid)
+        }
+      }
+      if (anyFresh && !bridgeOpen) {
+        playCardReadySfx()
+      }
+    }
+    prevSlotReadyRef.current = cur
+  }, [slotReadyKey, state.frame, ended, bridgeOpen])
 
   // Active Rift Breach call-in or live breach portal for top-center warning banner
   const activeCaller = state.units.find((u) => u.team === 'eldritch' && (u.breachCastTicks ?? 0) > 0)
@@ -440,7 +511,7 @@ export function HudOverlay({
   const focusDef = focusId ? STRATAGEM_BY_ID[focusId] : null
 
   return (
-    <div className="hud-root">
+    <div ref={hudRootRef} className="hud-root">
       {/* ---------------- Floating Minimal Top HUD ---------------- */}
       <header className="hud-top">
         <div className="hud-left">
@@ -594,12 +665,17 @@ export function HudOverlay({
 
       {/* ---------------- Middle Layer: Mission Orders, Apex Boss Bar, Alerts, Tutorial, Return & Squad Modals ---------------- */}
       <div className="hud-mid">
-        {/* Colossal Apex Boss Walker Threat Bar (all 8 bosses across all 4 Enemy Fronts + Shield & Weakpoint states!) */}
+        {/* Colossal Apex Boss Walker Threat Bar (only shows bosses visible outside Fog of War!) */}
         {!ended && !activeTerminal && (() => {
-          const bosses = state.units.filter((u) => u.hp > 0 && u.isColossal && isColossalBossKind(u.kind))
+          const bosses = state.units.filter((u) => {
+            if (u.hp <= 0 || !u.isColossal || !isColossalBossKind(u.kind)) return false
+            const tx = Math.max(0, Math.min(MAP_TILES_W - 1, (u.xFx >> 8) >> 3))
+            const ty = Math.max(0, Math.min(MAP_TILES_H - 1, (u.yFx >> 8) >> 3))
+            return state.fogLive[ty * MAP_TILES_W + tx] === FOG_VISIBLE
+          })
           if (bosses.length === 0) return null
           return (
-            <div className="apex-boss-stack" role="status" aria-label="Colossal Boss Threat">
+            <div className={`apex-boss-stack ${questsExpanded ? 'quests-open' : ''}`} role="status" aria-label="Colossal Boss Threat">
               {bosses.map((boss) => {
                 if (!isColossalBossKind(boss.kind)) return null
                 const meta = COLOSSAL_BOSS_META[boss.kind]
@@ -844,6 +920,7 @@ export function HudOverlay({
             career={career}
             lastPayout={lastPayout}
             preMissionWallet={preMissionWallet}
+            squad={squad}
             onNextSector={onNextSector}
             onRetrySector={onRetrySector}
             onOpenBridge={() => onOpenBridge('mission')}
@@ -1105,6 +1182,7 @@ export function HudOverlay({
                     className={[
                       'strat-card',
                       ready ? 'ready' : 'locked',
+                      justReadySlots[idx] ? 'just-ready' : '',
                       depleted ? 'depleted' : '',
                       isSelected ? 'selected' : '',
                       isDragging ? 'dragging' : '',

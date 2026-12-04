@@ -614,7 +614,9 @@
   align-items: center;
   gap: 4px;
   margin-left: auto;
-  padding: 2px 0;
+  min-height: 28px;
+  padding: 4px 8px;
+  border-radius: 6px;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -3209,15 +3211,29 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
   .br-head {
-    gap: 7px;
+    flex-wrap: wrap;
+    row-gap: 4px;
+    gap: 6px;
     padding: 8px 10px 7px;
+  }
+  .br-title-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .br-sync-chip {
+    flex-shrink: 0;
+    font-size: 8.5px;
+    padding: 2px 6px;
   }
   .br-kicker,
   .br-brand {
     display: none;
   }
   .br-title {
-    font-size: 14px;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .br-mode-chip {
     display: none;
@@ -3453,7 +3469,7 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .br-seat {
-    min-height: 38px;
+    min-height: 44px;
     grid-template-columns: 28px minmax(0, 1fr);
     padding: 3px 5px 3px 3px;
   }
@@ -3467,8 +3483,17 @@
   }
   .br-seat-deck,
   .br-seat-invite,
-  .br-seat-pill {
+  .br-seat-pill:not(.clickable) {
     display: none;
+  }
+  .br-seat-pill.clickable {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 30px;
+    padding: 0 9px;
+    font-size: 9px;
+    line-height: 1;
   }
   .br-code {
     flex-direction: row;
@@ -3549,6 +3574,38 @@
   .xd-sub-actions {
     grid-column: 1 / -1;
   }
+}
+
+/* Tactile active-press physics & celebratory rank medal stamp */
+.br-tab:active,
+.br-btn:active:not(:disabled),
+.br-cta-primary:active:not(:disabled),
+.br-cta-secondary:active:not(:disabled),
+.br-deck-slot:active,
+.br-sky-card:active,
+.xd-primary:active:not(:disabled),
+.xd-bridge:active:not(:disabled) {
+  transform: scale(0.97);
+  transition: transform 85ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes xdMedalSlam {
+  0% {
+    transform: scale(1.65) rotate(-10deg);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(0.92) rotate(2deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+.xd-medal {
+  animation: xdMedalSlam 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

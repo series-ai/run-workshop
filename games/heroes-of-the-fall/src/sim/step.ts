@@ -391,6 +391,8 @@ export interface SimEvent {
 
 export interface HeroesFallState {
   readonly frame: number
+  /** Frame at which the mission first reached `victory` or `defeat` (stays fixed while terminal ticks keep advancing SyncPlay's clock). */
+  readonly outcomeFrame?: number
   readonly seed: number
   readonly theme: PlanetThemeId
   readonly rngState: number
@@ -753,7 +755,7 @@ export function getSpecialStratagems(
       sourceTag: 'TERMINAL',
       title: 'Refinery Circuit',
       shortName: 'Patch Grid',
-      summary: 'Patch all 4 Refinery circuit wires for an immediate +40 Salvage & +30 Resource surge.',
+      summary: 'Patch all 6 Refinery circuit wires for an immediate +40 Salvage & +30 Resource surge.',
       accentColor: '#4df5b4',
       hotkey: 'SPC',
       ready: true,
@@ -924,26 +926,122 @@ function nextRand(state: number): [number, number] {
   return [s, s]
 }
 
+/** Deterministically snaps a ground-unit spawn coordinate to the nearest walkable tile (pure integer math). */
+export function snapWalkableSpawn(
+  sector: GeneratedSector,
+  x: number,
+  y: number,
+  fallbackX?: number,
+  fallbackY?: number,
+): { readonly x: number; readonly y: number } {
+  const cx = Math.max(20, Math.min(WORLD_W - 20, x | 0))
+  const cy = Math.max(20, Math.min(WORLD_H - 20, y | 0))
+  if (isSectorWalkable(sector, cx, cy)) return { x: cx, y: cy }
+  for (const r of [8, 16, 24, 32, 40, 48, 64]) {
+    for (const [ox, oy] of [
+      [r, 0],
+      [-r, 0],
+      [0, r],
+      [0, -r],
+      [r, r],
+      [-r, r],
+      [r, -r],
+      [-r, -r],
+    ] as const) {
+      const nx = Math.max(20, Math.min(WORLD_W - 20, cx + ox))
+      const ny = Math.max(20, Math.min(WORLD_H - 20, cy + oy))
+      if (isSectorWalkable(sector, nx, ny)) return { x: nx, y: ny }
+    }
+  }
+  if (fallbackX !== undefined && fallbackY !== undefined) {
+    const fx = Math.max(20, Math.min(WORLD_W - 20, fallbackX | 0))
+    const fy = Math.max(20, Math.min(WORLD_H - 20, fallbackY | 0))
+    if (isSectorWalkable(sector, fx, fy)) return { x: fx, y: fy }
+  }
+  return { x: sector.dropzone.x, y: sector.dropzone.y }
+}
+
+function hashAscii(h: number, text: string): number {
+  let acc = h >>> 0
+  for (let i = 0; i < text.length; i++) {
+    acc = Math.imul(acc ^ text.charCodeAt(i), 0x01000193) >>> 0
+  }
+  return acc
+}
+
 function computeStateChecksum(state: Omit<HeroesFallState, 'runningChecksum'>): number {
-  let h = (0x811c9dc5 ^ state.frame) >>> 0
+  const phaseCode = state.phase === 'active' ? 1 : state.phase === 'extracting' ? 2 : state.phase === 'victory' ? 3 : 4
+  let h = (0x811c9dc5 ^ state.frame ^ (phaseCode << 24) ^ ((state.outcomeFrame ?? 0) << 3)) >>> 0
   h = Math.imul(h ^ state.rngState, 0x01000193) >>> 0
   h = Math.imul(
     h ^ state.monolithsRemaining ^ (state.extractTicksLeft << 4) ^ (state.totalHarvested << 12) ^ (state.salvage << 20),
     0x01000193,
   ) >>> 0
   h = Math.imul(
-    h ^ state.units.length ^ (state.husks.length << 8) ^ (state.beacons.length << 12) ^ (state.breaches.length << 16) ^ (state.seafUnlocked ? 0x55 : 0) ^ (state.refineryOverclocked ? 0x110 : 0) ^ (state.extractionArmed ? 0x220 : 0) ^ (state.medpadCalibrated ? 0x440 : 0) ^ (state.breachesCountered << 20) ^ (state.friendlyFireEnabled ? 0xaa00 : 0),
+    h ^
+      state.units.length ^
+      (state.husks.length << 8) ^
+      (state.beacons.length << 12) ^
+      (state.breaches.length << 16) ^
+      (state.projectiles.length << 20) ^
+      (state.seafUnlocked ? 0x55 : 0) ^
+      (state.refineryOverclocked ? 0x110 : 0) ^
+      (state.extractionArmed ? 0x220 : 0) ^
+      (state.medpadCalibrated ? 0x440 : 0) ^
+      (state.breachesCountered << 22) ^
+      (state.friendlyFireEnabled ? 0xaa00 : 0),
+    0x01000193,
+  ) >>> 0
+  const upgradeBits =
+    (state.upgrades['harvester-mk2'] ? 1 : 0) |
+    (state.upgrades['rearm-bay'] ? 2 : 0) |
+    (state.upgrades['hero-overdrive'] ? 4 : 0)
+  h = Math.imul(
+    h ^
+      state.totalEldritchSlain ^
+      (state.bossesSlain << 12) ^
+      (state.reinforceCharges << 20) ^
+      (state.seafProgress << 6) ^
+      (upgradeBits << 28),
     0x01000193,
   ) >>> 0
   for (const s of state.seats) {
     const pIdx = PASSIVE_MODS.findIndex((p) => p.id === s.passive)
-    h = Math.imul(h ^ s.wingRearmTicks ^ (s.kills << 10) ^ s.heroUnitId ^ ((pIdx + 1) << 20), 0x01000193) >>> 0
+    h = Math.imul(
+      h ^
+        s.wingRearmTicks ^
+        (s.kills << 10) ^
+        s.heroUnitId ^
+        ((pIdx + 1) << 20) ^
+        (s.isBot ? 0x10000 : 0) ^
+        (s.respawnTicks << 5) ^
+        (s.stratagemsDropped << 14) ^
+        (s.friendlyFireHits << 22),
+      0x01000193,
+    ) >>> 0
+    h = Math.imul(
+      h ^ (s.cruiserCooldownPct ?? 100) ^ ((s.cruiserThrowBonusPx ?? 0) << 10) ^ ((s.cruiserBonusHp ?? 0) << 18),
+      0x01000193,
+    ) >>> 0
+    for (const sid of s.loadout) {
+      h = hashAscii(h, sid)
+      h = Math.imul(
+        h ^ ((s.cardCooldowns[sid] ?? 0) << 1) ^ ((s.usesLeft[sid] ?? 0) << 14) ^ ((s.wingCharges[sid] ?? 0) << 22),
+        0x01000193,
+      ) >>> 0
+    }
   }
   for (const u of state.units) {
     h = Math.imul(
       h ^ u.id ^ (u.xFx >> 4) ^ (u.yFx >> 4) ^ (u.hp << 1) ^ (u.bossArmorBroken ? 0x33 : 0) ^ ((u.bossShieldHp ?? 0) << 6),
       0x01000193,
     ) >>> 0
+  }
+  for (const b of state.beacons) {
+    h = Math.imul(h ^ b.id ^ (b.x << 3) ^ (b.y << 13) ^ (b.ticksLeft << 23), 0x01000193) >>> 0
+  }
+  for (const p of state.projectiles) {
+    h = Math.imul(h ^ p.id ^ (p.xFx >> 4) ^ (p.yFx >> 4) ^ (p.ticksLeft << 20) ^ (p.damage << 8), 0x01000193) >>> 0
   }
   for (const hz of state.bossHazards) {
     h = Math.imul(h ^ hz.id ^ (hz.x << 3) ^ (hz.y << 11) ^ (hz.ticksLeft << 19), 0x01000193) >>> 0
@@ -1165,6 +1263,7 @@ export function createInitialGameState(
         : {}),
     })
 
+    const heroPt = ch.isAir ? { x: hx, y: hy } : snapWalkableSpawn(sector, hx, hy, sector.dropzone.x, sector.dropzone.y)
     units.push({
       id: heroId,
       team: 'ally',
@@ -1174,8 +1273,8 @@ export function createInitialGameState(
       twoLayer: ch.twoLayer,
       isAir: ch.isAir,
       armor: ch.armor,
-      xFx: hx * FX,
-      yFx: hy * FX,
+      xFx: heroPt.x * FX,
+      yFx: heroPt.y * FX,
       hp: heroMaxHp,
       maxHp: heroMaxHp,
       hullDir: 2,
@@ -1187,15 +1286,16 @@ export function createInitialGameState(
       empStunTicks: 0,
       markedTicks: 0,
       lifespanTicks: -1,
-      orderXFx: (hx + 18) * FX,
-      orderYFx: hy * FX,
+      orderXFx: (heroPt.x + 18) * FX,
+      orderYFx: heroPt.y * FX,
     })
 
     // Drop-pod landing crater decal!
-    decals.push({ id: nextId++, kind: 'crater-sm', x: hx, y: hy })
+    decals.push({ id: nextId++, kind: 'crater-sm', x: heroPt.x, y: heroPt.y })
 
     // 2 starting Vanguard drop troopers per seat
     for (let t = 0; t < 2; t++) {
+      const trPt = snapWalkableSpawn(sector, heroPt.x + 14 + t * 8, heroPt.y + (t === 0 ? -8 : 8), heroPt.x, heroPt.y)
       units.push({
         id: nextId++,
         team: 'ally',
@@ -1205,8 +1305,8 @@ export function createInitialGameState(
         twoLayer: false,
         isAir: false,
         armor: 'light',
-        xFx: (hx + 14 + t * 8) * FX,
-        yFx: (hy + (t === 0 ? -8 : 8)) * FX,
+        xFx: trPt.x * FX,
+        yFx: trPt.y * FX,
         hp: 75,
         maxHp: 75,
         hullDir: 2,
@@ -1270,6 +1370,9 @@ export function createInitialGameState(
     for (let g = 0; g < initialGarrison.length; g++) {
       const k = initialGarrison[g]!
       const spec = ELDRITCH_SPECS[k]
+      const gRawX = mp.x - 22 + (g % 2) * 18
+      const gRawY = mp.y + 18 + (g >> 1) * 14
+      const gPt = spec.isAir ? { x: gRawX, y: gRawY } : snapWalkableSpawn(sector, gRawX, gRawY, mp.x, mp.y)
       units.push({
         id: nextId++,
         team: 'eldritch',
@@ -1279,8 +1382,8 @@ export function createInitialGameState(
         twoLayer: spec.twoLayer,
         isAir: spec.isAir,
         armor: spec.armor,
-        xFx: (mp.x - 22 + (g % 2) * 18) * FX,
-        yFx: (mp.y + 18 + (g >> 1) * 14) * FX,
+        xFx: gPt.x * FX,
+        yFx: gPt.y * FX,
         hp: spec.hp,
         maxHp: spec.hp,
         hullDir: 6,
@@ -1309,6 +1412,7 @@ export function createInitialGameState(
   ]
   for (const [k, sx, sy] of scoutCoords) {
     const spec = ELDRITCH_SPECS[k]
+    const sp = spec.isAir ? { x: sx, y: sy } : snapWalkableSpawn(sector, sx, sy)
     units.push({
       id: nextId++,
       team: 'eldritch',
@@ -1318,8 +1422,8 @@ export function createInitialGameState(
       twoLayer: spec.twoLayer,
       isAir: spec.isAir,
       armor: spec.armor,
-      xFx: sx * FX,
-      yFx: sy * FX,
+      xFx: sp.x * FX,
+      yFx: sp.y * FX,
       hp: spec.hp,
       maxHp: spec.hp,
       hullDir: 6,
@@ -1343,6 +1447,7 @@ export function createInitialGameState(
     const py = mp.y + (m === 1 ? -12 : 12)
     const k: 'E04' | 'E02' = m % 2 === 0 ? 'E04' : 'E02'
     const spec = ELDRITCH_SPECS[k]
+    const pPt = spec.isAir ? { x: px, y: py } : snapWalkableSpawn(sector, px, py, mp.x, mp.y)
     units.push({
       id: nextId++,
       team: 'eldritch',
@@ -1352,8 +1457,8 @@ export function createInitialGameState(
       twoLayer: spec.twoLayer,
       isAir: spec.isAir,
       armor: spec.armor,
-      xFx: px * FX,
-      yFx: py * FX,
+      xFx: pPt.x * FX,
+      yFx: pPt.y * FX,
       hp: spec.hp,
       maxHp: spec.hp,
       hullDir: 6,
@@ -1381,6 +1486,7 @@ export function createInitialGameState(
     ]
     for (const [k, ox, oy] of patrolPack) {
       const spec = ELDRITCH_SPECS[k]
+      const pt = spec.isAir ? { x: wp0.x + ox, y: wp0.y + oy } : snapWalkableSpawn(sector, wp0.x + ox, wp0.y + oy, wp0.x, wp0.y)
       units.push({
         id: nextId++,
         team: 'eldritch',
@@ -1390,8 +1496,8 @@ export function createInitialGameState(
         twoLayer: spec.twoLayer,
         isAir: spec.isAir,
         armor: spec.armor,
-        xFx: (wp0.x + ox) * FX,
-        yFx: (wp0.y + oy) * FX,
+        xFx: pt.x * FX,
+        yFx: pt.y * FX,
         hp: spec.hp,
         maxHp: spec.hp,
         hullDir: 6,
@@ -1543,6 +1649,7 @@ export function createInitialGameState(
       destroyed: false,
     })
     // Spawn 1 allied Automated Hover-Mule Harvester per Resource Deposit!
+    const harvPt = snapWalkableSpawn(sector, rn.x - 10, rn.y + 8, rn.x, rn.y)
     units.push({
       id: nextId++,
       team: 'ally',
@@ -1552,8 +1659,8 @@ export function createInitialGameState(
       twoLayer: false,
       isAir: false,
       armor: 'medium',
-      xFx: (rn.x - 10) * FX,
-      yFx: (rn.y + 8) * FX,
+      xFx: harvPt.x * FX,
+      yFx: harvPt.y * FX,
       hp: 260,
       maxHp: 260,
       hullDir: 2,
@@ -1807,13 +1914,56 @@ function computeBotInput(
   }
 }
 
+export interface SimStepSeatOwnership {
+  readonly slot: number
+  readonly kind: 'empty' | 'human' | 'bot'
+  readonly connection: 'connected' | 'disconnected'
+  readonly substituted: boolean
+}
+
+export interface SimStepProfileCommand {
+  readonly kind: 'profile-snapshot'
+  readonly slot: number
+  readonly profileSnapshot: Readonly<Record<string, unknown>>
+}
+
+export interface SimStepMeta {
+  readonly seats?: readonly SimStepSeatOwnership[]
+  readonly commands?: readonly SimStepProfileCommand[]
+}
+
+const SNAPSHOT_SKYCALL_BY_ENTITY: Readonly<Record<string, StratagemId>> = {
+  skycall_micro_nova: 'micro-nova',
+  skycall_cluster_airburst: 'cluster-airburst',
+  skycall_railcannon: 'railcannon',
+  skycall_emp_dome: 'emp-dome',
+  skycall_marine_pod: 'marine-pod',
+  skycall_autocannon_pod: 'autocannon-pod',
+  skycall_tesla_spire: 'tesla-spire',
+  skycall_tank_airlift: 'tank-airlift',
+  skycall_recon_flare: 'recon-flare',
+  skycall_nano_repair: 'nano-repair',
+}
+
 export function stepHeroesFall(
   prev: HeroesFallState,
   inputsBySeat: readonly HeroesFallInput[],
   sector: GeneratedSector,
+  stepMeta?: SimStepMeta,
 ): HeroesFallState {
   if (prev.phase === 'victory' || prev.phase === 'defeat') {
-    return { ...prev, events: [] }
+    // Advance the SyncPlay simulation clock monotonically on terminal ticks while freezing `outcomeFrame`
+    // for payout duration, run ID, and confirmed settlement verification.
+    const partial: Omit<HeroesFallState, 'runningChecksum'> = {
+      ...prev,
+      frame: prev.frame + 1,
+      outcomeFrame: prev.outcomeFrame ?? prev.frame,
+      events: [],
+    }
+    return {
+      ...partial,
+      runningChecksum: computeStateChecksum(partial),
+    }
   }
 
   let rng = prev.rngState
@@ -1832,7 +1982,88 @@ export function stepHeroesFall(
     usesLeft: { ...s.usesLeft },
     wingCharges: { ...s.wingCharges },
   }))
+  // Sync deterministic seat-ownership transitions from SyncPlay (departed/disconnected humans hand over to AI; reconnects restore human control).
+  if (stepMeta?.seats && stepMeta.seats.length > 0) {
+    for (const ks of stepMeta.seats) {
+      const targetSeat = seats[ks.slot]
+      if (!targetSeat) continue
+      targetSeat.isBot = ks.kind !== 'human' || ks.connection === 'disconnected' || ks.substituted
+    }
+  }
   const units = prev.units.map((u) => ({ ...u }))
+  // Apply server-stamped `profile-snapshot` platform commands deterministically to matching mission seats.
+  if (stepMeta?.commands && stepMeta.commands.length > 0) {
+    for (const cmd of stepMeta.commands) {
+      if (cmd.kind !== 'profile-snapshot') continue
+      const targetSeat = seats[cmd.slot]
+      if (!targetSeat) continue
+      const snap = cmd.profileSnapshot
+      const rawEntities =
+        snap.entities && typeof snap.entities === 'object' && !Array.isArray(snap.entities)
+          ? (snap.entities as Record<string, unknown>)
+          : null
+      let ordTier = 0
+      if (rawEntities) {
+        const numTier = (key: string, maxTier: number): number => {
+          const v = Number(rawEntities[key] ?? 0)
+          return Number.isFinite(v) ? Math.max(0, Math.min(maxTier, Math.trunc(v))) : 0
+        }
+        const rearmTier = numTier('cruiser_rearm_bay', 2)
+        const beaconTier = numTier('cruiser_beacon_array', 2)
+        const hullTier = numTier('cruiser_drop_pod_hull', 2)
+        ordTier = numTier('cruiser_ordnance_bay', 2)
+        const prevBonusHp = targetSeat.cruiserBonusHp ?? 0
+        const nextBonusHp = hullTier * 25
+        targetSeat.cruiserCooldownPct = 100 - rearmTier * 6
+        targetSeat.cruiserThrowBonusPx = beaconTier * 10
+        targetSeat.cruiserBonusHp = nextBonusHp
+        if (nextBonusHp !== prevBonusHp) {
+          const hero = units.find((u) => u.id === targetSeat.heroUnitId)
+          if (hero) {
+            const delta = nextBonusHp - prevBonusHp
+            hero.maxHp = Math.max(1, hero.maxHp + delta)
+            hero.hp = Math.max(1, Math.min(hero.maxHp, hero.hp + delta))
+          }
+        }
+      }
+      const rawSlots =
+        snap.slots && typeof snap.slots === 'object' && !Array.isArray(snap.slots)
+          ? (snap.slots as Record<string, unknown>)
+          : null
+      const activeDeck =
+        rawSlots?.active_deck && typeof rawSlots.active_deck === 'object' && !Array.isArray(rawSlots.active_deck)
+          ? (rawSlots.active_deck as Record<string, unknown>)
+          : null
+      if (activeDeck && targetSeat.stratagemsDropped === 0) {
+        const slotKeys = ['slot_q', 'slot_e', 'slot_r', 'slot_f'] as const
+        const nextDeck: StratagemId[] = []
+        for (const sk of slotKeys) {
+          const ent = activeDeck[sk]
+          const sid = typeof ent === 'string' ? SNAPSHOT_SKYCALL_BY_ENTITY[ent] : undefined
+          if (sid && !nextDeck.includes(sid)) nextDeck.push(sid)
+        }
+        if (nextDeck.length === 4) {
+          targetSeat.loadout = nextDeck
+          for (const sid of nextDeck) {
+            const sdef = STRATAGEM_BY_ID[sid]
+            if (sdef.maxUses !== null) {
+              targetSeat.usesLeft[sid] = sdef.maxUses + ordTier
+            }
+            if (sdef.strikeWing && targetSeat.wingCharges[sid] === undefined) {
+              targetSeat.wingCharges[sid] = sdef.strikeWing.maxCharges
+            }
+          }
+        }
+      } else if (rawEntities && targetSeat.stratagemsDropped === 0) {
+        for (const sid of targetSeat.loadout) {
+          const sdef = STRATAGEM_BY_ID[sid]
+          if (sdef.maxUses !== null) {
+            targetSeat.usesLeft[sid] = sdef.maxUses + ordTier
+          }
+        }
+      }
+    }
+  }
   const structures = prev.structures.map((st) => ({ ...st }))
   const husks = prev.husks.map((h) => ({ ...h }))
   const beacons = prev.beacons.map((b) => ({ ...b }))
@@ -1908,33 +2139,12 @@ export function stepHeroesFall(
   const spawnEldritch = (kind: EldritchUnitKind, x: number, y: number) => {
     if (units.length >= MAX_UNITS) return
     const spec = ELDRITCH_SPECS[kind]
-    let cx = Math.max(20, Math.min(WORLD_W - 20, x))
-    let cy = Math.max(20, Math.min(WORLD_H - 20, y))
-    if (!spec.isAir && !spec.isColossal && !isSectorWalkable(sector, cx, cy)) {
-      let found = false
-      for (const r of [8, 16, 24]) {
-        for (const [ox, oy] of [
-          [r, 0],
-          [-r, 0],
-          [0, r],
-          [0, -r],
-          [r, r],
-          [-r, r],
-          [r, -r],
-          [-r, -r],
-        ] as const) {
-          const nx = Math.max(20, Math.min(WORLD_W - 20, cx + ox))
-          const ny = Math.max(20, Math.min(WORLD_H - 20, cy + oy))
-          if (isSectorWalkable(sector, nx, ny)) {
-            cx = nx
-            cy = ny
-            found = true
-            break
-          }
-        }
-        if (found) break
-      }
-      if (!found) return
+    let cx = Math.max(20, Math.min(WORLD_W - 20, x | 0))
+    let cy = Math.max(20, Math.min(WORLD_H - 20, y | 0))
+    if (!spec.isAir && !spec.isColossal) {
+      const pt = snapWalkableSpawn(sector, cx, cy)
+      cx = pt.x
+      cy = pt.y
     }
     const isBoss = isColossalBossKind(kind)
     const bMeta = isBoss ? COLOSSAL_BOSS_META[kind] : null
@@ -2071,7 +2281,7 @@ export function stepHeroesFall(
             delete seat.cardCooldowns[sid]
           }
         }
-        if (sIdx === 0) {
+        if (!seat.isBot) {
           const h0 = units.find((u) => u.id === seat.heroUnitId)
           if (h0) events.push({ kind: 'pod-land', x: h0.xFx >> 8, y: h0.yFx >> 8, text: 'VALKYRIE WING REARMED' })
         }
@@ -2090,19 +2300,13 @@ export function stepHeroesFall(
         const anchor = ch.isAir
           ? units.find((u) => u.team === 'ally' && u.kind === 'hero' && u.hp > 0)
           : units.find((u) => u.team === 'ally' && u.kind === 'hero' && u.hp > 0 && !u.isAir)
-        let rx = anchor ? (anchor.xFx >> 8) - 16 : sector.dropzone.x
-        let ry = anchor ? (anchor.yFx >> 8) : sector.dropzone.y
-        if (!ch.isAir && !isSectorWalkable(sector, rx, ry)) {
-          const ax = anchor ? (anchor.xFx >> 8) : sector.dropzone.x
-          const ay = anchor ? (anchor.yFx >> 8) : sector.dropzone.y
-          if (isSectorWalkable(sector, ax, ay)) {
-            rx = ax
-            ry = ay
-          } else {
-            rx = sector.dropzone.x
-            ry = sector.dropzone.y
-          }
-        }
+        const rawRx = anchor ? (anchor.xFx >> 8) - 16 : sector.dropzone.x
+        const rawRy = anchor ? (anchor.yFx >> 8) : sector.dropzone.y
+        const respawnPt = ch.isAir
+          ? { x: Math.max(20, Math.min(WORLD_W - 20, rawRx)), y: Math.max(20, Math.min(WORLD_H - 20, rawRy)) }
+          : snapWalkableSpawn(sector, rawRx, rawRy, anchor ? anchor.xFx >> 8 : sector.dropzone.x, anchor ? anchor.yFx >> 8 : sector.dropzone.y)
+        const rx = respawnPt.x
+        const ry = respawnPt.y
         const hid = nextId++
         seat.heroUnitId = hid
         units.push({
@@ -2231,6 +2435,7 @@ export function stepHeroesFall(
           salvage -= HARVESTER_REBUILD_COST
           const rn = sector.resourceNodes[missingIdx]!
           const harvHp = upgrades['harvester-mk2'] ? 360 : 260
+          const harvPt = snapWalkableSpawn(sector, rn.x - 10, rn.y + 8, rn.x, rn.y)
           units.push({
             id: nextId++,
             team: 'ally',
@@ -2240,8 +2445,8 @@ export function stepHeroesFall(
             twoLayer: false,
             isAir: false,
             armor: 'medium',
-            xFx: (rn.x - 10) * FX,
-            yFx: (rn.y + 8) * FX,
+            xFx: harvPt.x * FX,
+            yFx: harvPt.y * FX,
             hp: harvHp,
             maxHp: harvHp,
             hullDir: 2,
@@ -2347,10 +2552,9 @@ export function stepHeroesFall(
       if (specialSid === 'seaf-barrage') {
         specialAllowed = seafUnlocked
       } else if (specialSid === 'hellbomb-nuke') {
-        const prox =
-          sIdx === 0
-            ? getHeroProximityInfo({ seats, units, structures, seafUnlocked, phase: prev.phase, extractionArmed }, sector)
-            : null
+        const prox = !seat.isBot
+          ? getHeroProximityInfo({ seats, units, structures, seafUnlocked, phase: prev.phase, extractionArmed }, sector, sIdx)
+          : null
         locationZone = prox?.nearMonolith ?? null
         specialAllowed = locationZone !== null
       }
@@ -2591,6 +2795,7 @@ export function stepHeroesFall(
           }
         }
       }
+      const podPt = snapWalkableSpawn(sector, b.x, b.y)
       units.push({
         id: nextId++,
         team: 'ally',
@@ -2600,8 +2805,8 @@ export function stepHeroesFall(
         twoLayer: b.stratagemId === 'autocannon-pod',
         isAir: false,
         armor: 'medium',
-        xFx: b.x * FX,
-        yFx: b.y * FX,
+        xFx: podPt.x * FX,
+        yFx: podPt.y * FX,
         hp: 210,
         maxHp: 210,
         hullDir: 2,
@@ -2637,6 +2842,7 @@ export function stepHeroesFall(
       }
       for (const [ox, oy] of [[-8, -6], [8, -6], [0, 8]] as const) {
         if (units.length < MAX_UNITS) {
+          const trPt = snapWalkableSpawn(sector, b.x + ox, b.y + oy, b.x, b.y)
           units.push({
             id: nextId++,
             team: 'ally',
@@ -2646,8 +2852,8 @@ export function stepHeroesFall(
             twoLayer: false,
             isAir: false,
             armor: 'light',
-            xFx: (b.x + ox) * FX,
-            yFx: (b.y + oy) * FX,
+            xFx: trPt.x * FX,
+            yFx: trPt.y * FX,
             hp: 80,
             maxHp: 80,
             hullDir: 2,
@@ -2667,6 +2873,7 @@ export function stepHeroesFall(
     } else if (b.stratagemId === 'tank-airlift') {
       pushDecal('crater-sm', b.x, b.y)
       events.push({ kind: 'pod-land', stratagemId: 'tank-airlift', x: b.x, y: b.y, radius: def.radiusPx, text: 'SIEGE TANK' })
+      const tankPt = snapWalkableSpawn(sector, b.x, b.y)
       units.push({
         id: nextId++,
         team: 'ally',
@@ -2676,8 +2883,8 @@ export function stepHeroesFall(
         twoLayer: true,
         isAir: false,
         armor: 'heavy',
-        xFx: b.x * FX,
-        yFx: b.y * FX,
+        xFx: tankPt.x * FX,
+        yFx: tankPt.y * FX,
         hp: 360,
         maxHp: 360,
         hullDir: 2,
@@ -2835,6 +3042,9 @@ export function stepHeroesFall(
         const spec = ELDRITCH_SPECS[k]
         const ox = ((pi % 2) * 14) - 7
         const oy = (pi >> 1) * 12 - 6
+        const patPt = spec.isAir
+          ? { x: Math.max(20, Math.min(WORLD_W - 20, wp0.x + ox)), y: Math.max(20, Math.min(WORLD_H - 20, wp0.y + oy)) }
+          : snapWalkableSpawn(sector, wp0.x + ox, wp0.y + oy, wp0.x, wp0.y)
         units.push({
           id: nextId++,
           team: 'eldritch',
@@ -2844,8 +3054,8 @@ export function stepHeroesFall(
           twoLayer: spec.twoLayer,
           isAir: spec.isAir,
           armor: spec.armor,
-          xFx: Math.max(20, Math.min(WORLD_W - 20, wp0.x + ox)) * FX,
-          yFx: Math.max(20, Math.min(WORLD_H - 20, wp0.y + oy)) * FX,
+          xFx: patPt.x * FX,
+          yFx: patPt.y * FX,
           hp: spec.hp,
           maxHp: spec.hp,
           hullDir: 6,
@@ -3993,17 +4203,18 @@ export function stepHeroesFall(
     if (h.ticksLeft <= 0) {
       const spec = ELDRITCH_SPECS[h.kind]
       if (aliveUnits.length < MAX_UNITS) {
+        const risenPt = snapWalkableSpawn(sector, h.x, h.y)
         aliveUnits.push({
           id: nextId++,
           team: 'eldritch',
           seatIndex: -1,
           kind: h.kind,
-          spriteId: h.kind,
+          spriteId: enemySpriteFor(h.kind),
           twoLayer: false,
           isAir: false,
           armor: spec.armor,
-          xFx: h.x * FX,
-          yFx: h.y * FX,
+          xFx: risenPt.x * FX,
+          yFx: risenPt.y * FX,
           hp: Math.floor((spec.hp * 60) / 100),
           maxHp: spec.hp,
           hullDir: 6,
@@ -4075,8 +4286,10 @@ export function stepHeroesFall(
     fogLive = nextFog.fog
   }
 
+  const nextFrame = prev.frame + 1
   const partial: Omit<HeroesFallState, 'runningChecksum'> = {
-    frame: prev.frame + 1,
+    frame: nextFrame,
+    outcomeFrame: phase === 'victory' || phase === 'defeat' ? (prev.outcomeFrame ?? nextFrame) : prev.outcomeFrame,
     seed: prev.seed,
     theme: prev.theme,
     rngState: rng,

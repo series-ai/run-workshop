@@ -8,6 +8,7 @@ import {
   CRUISER_ENTITY_BY_ID,
   CRUISER_UPGRADE_RECIPE_BY_ID,
   DEFAULT_CAREER,
+  normalizeSectorSeed,
   parseAdmissionProfileSnapshot,
   parseServerDeckSlots,
   parseSimulationPersonalState,
@@ -15,8 +16,8 @@ import {
   SKYCALL_UNLOCK_RECIPE_BY_ID,
 } from './persist'
 import { buildAiCompanionSeats, HotfSquadCoordinator } from './squadRoom'
-import { decodeHotfInput, encodeHotfInput, encodeHotfSessionConfig } from './sim/runtime'
-import { generateSectorMap } from './sim/sectorGen'
+import { createHeroesFallRuntime, decodeHotfInput, encodeHotfInput, encodeHotfSessionConfig, hydrateGameState, serializeGameState } from './sim/runtime'
+import { generateSectorMap, isSectorWalkable } from './sim/sectorGen'
 import { createInitialGameState, EMPTY_INPUT, stepHeroesFall, type HeroesFallInput, type SeatSpawnConfig } from './sim/step'
 import { CHASSIS_BY_ID, CRUISER_MODULES, LOADOUT_SKYCALL_IDS, STARTER_SKYCALL_IDS } from './sim/stratagems'
 
@@ -291,5 +292,213 @@ describe('HotfSquadCoordinator (local fallback & roster assembly)', () => {
     const h1End = st.units.find((u) => u.id === st.seats[1]!.heroUnitId)!
     expect(h0End.xFx).toBeGreaterThan(h0Start.xFx)
     expect(h1End.yFx).toBeGreaterThan(h1Start.yFx)
+  })
+
+  it('advances SyncPlay runtime frames cleanly past natural victory and defeat without KINETIX_RUNTIME_FRAME_MISMATCH', () => {
+    const sector = generateSectorMap('temperate', 17, [])
+    for (const outcome of ['victory', 'defeat'] as const) {
+      const base = createInitialGameState(sector, 'marshal', 3)
+      const nearEnd =
+        outcome === 'victory'
+          ? {
+              ...base,
+              phase: 'extracting' as const,
+              extractionArmed: true,
+              extractTicksLeft: 1,
+              units: base.units.map((u) =>
+                u.id === base.seats[0]!.heroUnitId
+                  ? { ...u, xFx: sector.extractionPad.x << 8, yFx: sector.extractionPad.y << 8 }
+                  : u,
+              ),
+            }
+          : {
+              ...base,
+              reinforceCharges: 0,
+              units: base.units.filter((u) => u.kind !== 'hero'),
+            }
+      const rt = createHeroesFallRuntime(sector, 'marshal', 3, 'command-aura', true, false, nearEnd)
+      const inputs = [EMPTY_INPUT, EMPTY_INPUT, EMPTY_INPUT, EMPTY_INPUT]
+      // Advance 4 ticks past the outcome transition — must never throw KINETIX_RUNTIME_FRAME_MISMATCH!
+      const res = rt.advance([
+        { frame: 1, inputs, commands: [], checksum: true },
+        { frame: 2, inputs, commands: [], checksum: true },
+        { frame: 3, inputs, commands: [], checksum: true },
+        { frame: 4, inputs, commands: [], checksum: true },
+      ])
+      expect(res.length).toBe(4)
+      const st1 = rt.inspect(res[0]!.checkpoint)
+      const st4 = rt.inspect(res[3]!.checkpoint)
+      expect(st1.phase).toBe(outcome)
+      expect(st1.outcomeFrame).toBe(1)
+      expect(st4.phase).toBe(outcome)
+      expect(st4.frame).toBe(4)
+      expect(st4.outcomeFrame).toBe(1)
+    }
+  })
+
+  it('hands departed human seats to deterministic AI and restores human control on reconnect', () => {
+    const sector = generateSectorMap('temperate', 17, [])
+    const seatConfigs: SeatSpawnConfig[] = [
+      { isHuman: true, chassis: 'marshal', passive: 'command-aura', deck: [...STARTER_SKYCALL_IDS] },
+      { isHuman: true, chassis: 'templar', passive: 'fast-uplink', deck: [...STARTER_SKYCALL_IDS] },
+      { isHuman: false, chassis: 'brood-alpha', passive: 'command-aura', deck: [...STARTER_SKYCALL_IDS] },
+      { isHuman: false, chassis: 'marshal', passive: 'command-aura', deck: [...STARTER_SKYCALL_IDS] },
+    ]
+    const st0 = createInitialGameState(sector, 'marshal', 3, 'command-aura', true, false, undefined, undefined, seatConfigs)
+    expect(st0.seats[1]!.isBot).toBe(false)
+
+    // Seat 1 departs -> authority marks seat 1 as bot/disconnected
+    const stBot = stepHeroesFall(st0, [EMPTY_INPUT, EMPTY_INPUT, EMPTY_INPUT, EMPTY_INPUT], sector, {
+      seats: [
+        { slot: 0, kind: 'human', connection: 'connected', substituted: false },
+        { slot: 1, kind: 'bot', connection: 'disconnected', substituted: true },
+        { slot: 2, kind: 'bot', connection: 'disconnected', substituted: false },
+        { slot: 3, kind: 'bot', connection: 'disconnected', substituted: false },
+      ],
+    })
+    expect(stBot.seats[0]!.isBot).toBe(false)
+    expect(stBot.seats[1]!.isBot).toBe(true)
+
+    // Seat 1 reconnects -> human control restored
+    const stHuman = stepHeroesFall(stBot, [EMPTY_INPUT, EMPTY_INPUT, EMPTY_INPUT, EMPTY_INPUT], sector, {
+      seats: [
+        { slot: 0, kind: 'human', connection: 'connected', substituted: false },
+        { slot: 1, kind: 'human', connection: 'connected', substituted: false },
+        { slot: 2, kind: 'bot', connection: 'disconnected', substituted: false },
+        { slot: 3, kind: 'bot', connection: 'disconnected', substituted: false },
+      ],
+    })
+    expect(stHuman.seats[1]!.isBot).toBe(false)
+  })
+
+  it('spawns all initial ground units on walkable tiles, migrates legacy checkpoints, and clamps extreme seeds', () => {
+    for (const theme of ['temperate', 'volcanic', 'desert', 'tundra'] as const) {
+      for (const s of [1, 3, 17, 42]) {
+        const sec = generateSectorMap(theme, s, [])
+        const st = createInitialGameState(sec, 'marshal', 3)
+        for (const u of st.units) {
+          if (u.isAir || u.isColossal) continue
+          expect(isSectorWalkable(sec, u.xFx >> 8, u.yFx >> 8), `${theme}#${s} ${u.kind} at ${u.xFx >> 8},${u.yFx >> 8}`).toBe(true)
+        }
+      }
+    }
+
+    // Legacy checkpoint missing `breaches` & `bossHazards` hydrates and steps cleanly
+    const sec = generateSectorMap('temperate', 17, [])
+    const st = createInitialGameState(sec, 'marshal', 3)
+    const rawObj = JSON.parse(new TextDecoder().decode(serializeGameState(st))) as Record<string, unknown>
+    delete rawObj.breaches
+    delete rawObj.bossHazards
+    delete rawObj.medpadCalibrated
+    delete rawObj.breachesCountered
+    const hydrated = hydrateGameState(new TextEncoder().encode(JSON.stringify(rawObj)))
+    expect(Array.isArray(hydrated.breaches)).toBe(true)
+    expect(() => stepHeroesFall(hydrated, [EMPTY_INPUT, EMPTY_INPUT, EMPTY_INPUT, EMPTY_INPUT], sec)).not.toThrow()
+
+    // Corrupt checkpoints (invalid phase, invalid theme, fractional frame, truncated fog, malformed seat loadout) throw cleanly
+    expect(() => hydrateGameState(new TextEncoder().encode('{"bad":true}'))).toThrow()
+    const baseObj = JSON.parse(new TextDecoder().decode(serializeGameState(st))) as Record<string, unknown>
+    expect(() => hydrateGameState(new TextEncoder().encode(JSON.stringify({ ...baseObj, phase: 'garbage' })))).toThrow()
+    expect(() => hydrateGameState(new TextEncoder().encode(JSON.stringify({ ...baseObj, theme: 'mars' })))).toThrow()
+    expect(() => hydrateGameState(new TextEncoder().encode(JSON.stringify({ ...baseObj, frame: 1.5 })))).toThrow()
+    expect(() => hydrateGameState(new TextEncoder().encode(JSON.stringify({ ...baseObj, fogLiveB64: 'AA==' })))).toThrow()
+    expect(() =>
+      hydrateGameState(
+        new TextEncoder().encode(
+          JSON.stringify({
+            ...baseObj,
+            seats: (baseObj.seats as Record<string, unknown>[]).map((s, i) => (i === 0 ? { ...s, loadout: null } : s)),
+          }),
+        ),
+      ),
+    ).toThrow()
+    expect(() =>
+      hydrateGameState(
+        new TextEncoder().encode(
+          JSON.stringify({
+            ...baseObj,
+            seats: (baseObj.seats as Record<string, unknown>[]).map((s, i) =>
+              i === 0 ? { ...s, loadout: ['constructor'] } : s,
+            ),
+          }),
+        ),
+      ),
+    ).toThrow()
+    expect(() =>
+      hydrateGameState(
+        new TextEncoder().encode(
+          JSON.stringify({
+            ...baseObj,
+            units: [{ id: 1, hp: 100, maxHp: 100, xFx: 2560, yFx: 2560, kind: 'bogus-unit', team: 'eldritch' }],
+          }),
+        ),
+      ),
+    ).toThrow()
+    expect(() =>
+      hydrateGameState(
+        new TextEncoder().encode(
+          JSON.stringify({
+            ...baseObj,
+            seats: (baseObj.seats as Record<string, unknown>[]).map((s, i) =>
+              i === 0 ? { ...s, cardCooldowns: [] } : s,
+            ),
+          }),
+        ),
+      ),
+    ).toThrow()
+    expect(() =>
+      hydrateGameState(
+        new TextEncoder().encode(
+          JSON.stringify({
+            ...baseObj,
+            units: [null],
+          }),
+        ),
+      ),
+    ).toThrow()
+
+    // Checksum distinguishes seafProgress & field upgrades (zero collisions)
+    const stepA = stepHeroesFall(st, [EMPTY_INPUT, EMPTY_INPUT, EMPTY_INPUT, EMPTY_INPUT], sec)
+    const stepSeaf = stepHeroesFall({ ...st, seafProgress: 1 }, [EMPTY_INPUT, EMPTY_INPUT, EMPTY_INPUT, EMPTY_INPUT], sec)
+    const stepOverdrive = stepHeroesFall(
+      { ...st, upgrades: { ...st.upgrades, 'hero-overdrive': true } },
+      [EMPTY_INPUT, EMPTY_INPUT, EMPTY_INPUT, EMPTY_INPUT],
+      sec,
+    )
+    expect(stepSeaf.runningChecksum).not.toBe(stepA.runningChecksum)
+    expect(stepOverdrive.runningChecksum).not.toBe(stepA.runningChecksum)
+
+    // Late profile-snapshot updates deck, applies hull tier to live Hero maxHp/hp, and applies ordnance tier to replaced Railcannon uses!
+    const lateBase = stepHeroesFall(stepHeroesFall(stepHeroesFall(st, [EMPTY_INPUT, EMPTY_INPUT, EMPTY_INPUT, EMPTY_INPUT], sec), [EMPTY_INPUT, EMPTY_INPUT, EMPTY_INPUT, EMPTY_INPUT], sec), [EMPTY_INPUT, EMPTY_INPUT, EMPTY_INPUT, EMPTY_INPUT], sec)
+    const heroBefore = lateBase.units.find((u) => u.id === lateBase.seats[0]!.heroUnitId)!
+    const afterSnap = stepHeroesFall(lateBase, [EMPTY_INPUT, EMPTY_INPUT, EMPTY_INPUT, EMPTY_INPUT], sec, {
+      commands: [
+        {
+          kind: 'profile-snapshot',
+          slot: 0,
+          profileSnapshot: {
+            entities: { cruiser_drop_pod_hull: '2', cruiser_ordnance_bay: '2' },
+            slots: {
+              active_deck: {
+                slot_q: 'skycall_railcannon',
+                slot_e: 'skycall_marine_pod',
+                slot_r: 'skycall_autocannon_pod',
+                slot_f: 'skycall_nano_repair',
+              },
+            },
+          },
+        },
+      ],
+    })
+    const heroAfter = afterSnap.units.find((u) => u.id === afterSnap.seats[0]!.heroUnitId)!
+    expect(afterSnap.seats[0]!.loadout[0]).toBe('railcannon')
+    expect(afterSnap.seats[0]!.usesLeft['railcannon']).toBe(5) // 3 base + 2 ordnance tier!
+    expect(heroAfter.maxHp).toBe(heroBefore.maxHp + 50)
+
+    // Extreme / non-finite invite seeds normalize safely
+    expect(normalizeSectorSeed('999999999999999999999999999')).toBe(17)
+    expect(normalizeSectorSeed(Infinity)).toBe(17)
+    expect(normalizeSectorSeed(12345678)).toBe(999999)
+    expect(normalizeSectorSeed('42')).toBe(42)
   })
 })

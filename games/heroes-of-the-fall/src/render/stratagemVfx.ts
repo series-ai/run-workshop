@@ -549,6 +549,50 @@ export class StratagemVfxSystem {
     })
   }
 
+  /** Subtle grounded pixel footstep dust puff when Hero marches across terrain. */
+  spawnFootstepDust(x: number, y: number, color = '#b8b09a'): void {
+    const rnd = fastRand(this.seq++ * 1301)
+    for (let i = 0; i < 2; i++) {
+      this.pushParticle({
+        x: x + (rnd() - 0.5) * 4,
+        y: y + 2 + (rnd() - 0.5) * 2,
+        vx: (rnd() - 0.5) * 14,
+        vy: -(5 + rnd() * 9),
+        size: 2,
+        color,
+        fadeColor: '#3a353c',
+        kind: 'smoke',
+        age: 0,
+        duration: 0.28 + rnd() * 0.14,
+        gravity: -2,
+        drag: 0.9,
+      })
+    }
+  }
+
+  /** Crisp particle burst + optional micro-flash for non-Skycall combat kills, armor cracks, and Monolith collapses. */
+  spawnCombatBurst(x: number, y: number, kind: 'kill-sm' | 'kill-lg' | 'boss-crack' | 'monolith-down'): void {
+    const rnd = fastRand(this.seq++ * 4219)
+    if (kind === 'kill-sm') {
+      this.emitRadialBurst(x, y, 7, 14, 48, ['#2df0b8', '#c85cff', '#ff9642', '#fff0a8'], 'spark', 0.34, 1, rnd)
+      return
+    }
+    if (kind === 'kill-lg') {
+      this.emitRadialBurst(x, y, 16, 20, 68, ['#ffffff', '#ffd24c', '#ff6e2e', '#c85cff'], 'spark', 0.52, 2, rnd)
+      this.emitSmokeColumn(x, y, 4, 10, rnd)
+      return
+    }
+    if (kind === 'boss-crack') {
+      this.flashes.push({ color: '#ffd24c', alpha: 0.26, age: 0, duration: 0.11 })
+      this.emitRadialBurst(x, y - 4, 24, 30, 102, ['#ffffff', '#ffd24c', '#ff9642', '#4df8ff'], 'debris', 0.62, 2, rnd)
+      return
+    }
+    // monolith-down
+    this.flashes.push({ color: '#f2b8ff', alpha: 0.42, age: 0, duration: 0.16 })
+    this.emitRadialBurst(x, y, 36, 30, 114, ['#ffffff', '#e07cff', '#5cf2ff', '#ffd24c'], 'spark', 0.85, 2, rnd)
+    this.emitSmokeColumn(x, y, 12, 20, rnd)
+  }
+
   spawnImpact(stratagemId: StratagemId, x: number, y: number, radius: number): number {
     const seed = this.seq++
     const rnd = fastRand(seed * 7919)
@@ -1066,14 +1110,25 @@ export class StratagemVfxSystem {
     ctx.globalAlpha = 1
   }
 
-  drawScreenFlash(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+  drawScreenFlash(ctx: CanvasRenderingContext2D, width: number, height: number, reducedMotion = false): void {
+    if (reducedMotion) return
     for (const f of this.flashes) {
       const t = Math.min(1, f.age / f.duration)
-      const a = f.alpha * (1 - t) * (1 - t)
+      // Restrained peak opacity + radial edge-weighted punch keeps central battlefield units crisp & legible!
+      const peak = Math.min(0.32, f.alpha * 0.45)
+      const a = peak * (1 - t) * (1 - t)
       if (a <= 0.01) continue
       ctx.save()
+      const cx = width * 0.5
+      const cy = height * 0.5
+      const rInner = Math.min(width, height) * 0.22
+      const rOuter = Math.hypot(width, height) * 0.62
+      const grad = ctx.createRadialGradient(cx, cy, rInner, cx, cy, rOuter)
       ctx.globalAlpha = a
-      ctx.fillStyle = f.color
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.14)')
+      grad.addColorStop(0.55, f.color)
+      grad.addColorStop(1, f.color)
+      ctx.fillStyle = grad
       ctx.fillRect(0, 0, width, height)
       ctx.restore()
     }
