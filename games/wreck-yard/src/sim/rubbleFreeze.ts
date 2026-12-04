@@ -5,6 +5,16 @@ import { type Vec3 } from './math';
 import { readBodyMotionSnapshots, type BodyMotionSnapshot, type OpenYardPhysicsWorld } from './physics';
 import type { PlayerState, YardBody } from './state';
 
+/*
+ * TEMPORARY (Syncplay optimization item 2): this file does the job of Syncplay's
+ * `updateSettledBodyFreeze3D` + `wakeSettledBodiesBeforeStep3D`. Benchmarked on
+ * 6.0.0-rc.174 (`stackCollapse.perf.test.ts`): all tests passed, but Syncplay's helper
+ * was 2.4x-4.4x slower in `cooling+freeze` (0.12ms -> 0.53ms settled, 0.62ms -> 1.47ms blast,
+ * 2.58ms -> 5.51ms peak) and froze fewer crates during fall (109 vs 142) because Step A calls
+ * `isBodyEnabled`/`readBodyJoints`/`bodyContactData` per sleeping candidate and defers
+ * sleeping-on-sleeping supports to `pending`. Revisit once Syncplay closes those perf gaps.
+ */
+
 /** Only freeze settled storage rubble once enough detached storage bodies exist to form a heavy pile. */
 export const RUBBLE_FREEZE = {
   minStorageBodies: 40,

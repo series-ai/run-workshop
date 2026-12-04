@@ -233,7 +233,7 @@ test('a desktop room accepts a touch peer, releases Jet, and supports leave and 
   try {
     const guest = await context.newPage();
     watch(guest, errors);
-    const url = `/?room=${code.toLowerCase()}&controls=touch&quality=low&syncplayProfile=dense-rubble`;
+    const url = `/?room=${code.toLowerCase()}&controls=touch&quality=low`;
     await guest.goto(url);
     await touchLive(guest);
     await expect(host.locator('.yard-crew')).toHaveText('Crew 2/4', { timeout: 30_000 });

@@ -21,15 +21,9 @@ import {
   HEAT,
   IMPACT_COOLDOWN_TICKS,
   TICK_RATE,
-  JETPACK_FUEL_DRAIN,
-  JETPACK_FUEL_RECHARGE,
-  JETPACK_THRUST_XZ,
-  JETPACK_THRUST_Y,
   MAX_RAY_DISTANCE,
   TORCH_RANGE,
   PLAYER_EYE_OFFSET,
-  PLAYER_GRAVITY,
-  PLAYER_MOVE_SPEED,
   SHELL_PREFIX,
   THROW_BOOST,
   TORCH_INSET,
@@ -71,11 +65,11 @@ import type { ShellBox } from './setPieces';
 import { stepBuggy } from './vehicle';
 import { isRoadBarrel, resetRoadCar, stepRoadCourse, wreckRoadCar } from './roadRuntime';
 import { ROAD } from './roadCourse';
-import { movePlayer } from './movement';
+import { stepPlayerFootMotion } from './movement';
 import { toolPortalBlock } from './returns';
 import { ANGLE_SCALE, LOOK_PITCH_LIMIT, TOOL, type Tool, type YardInput } from './input';
 import { advanceHoldPoint, grabServo } from './grab';
-import { add, clamp, dot, lerp, normalize, rotate, rotateInverse, scale, sub, type Vec3 } from './math';
+import { add, clamp, dot, normalize, rotate, rotateInverse, scale, sub, type Vec3 } from './math';
 import {
   addPhysicsBodies,
   halfExtents,
@@ -295,17 +289,6 @@ function stepPlayerMovement(player: PlayerState, input: YardInput, w: Working, b
   const yaw = input.yaw / ANGLE_SCALE;
   const pitch = clamp(input.pitch / ANGLE_SCALE, -LOOK_PITCH_LIMIT, LOOK_PITCH_LIMIT);
 
-  const sinY = Math.sin(yaw);
-  const cosY = Math.cos(yaw);
-  const fwdX = -sinY;
-  const fwdZ = -cosY;
-  const rightX = cosY;
-  const rightZ = -sinY;
-
-  const inputLength = Math.max(1, Math.hypot(input.moveX, input.moveZ));
-  const moveX = clamp(input.moveX ?? 0, -1, 1) / inputLength;
-  const moveZ = clamp(input.moveZ ?? 0, -1, 1) / inputLength;
-
   // Check buggy vehicle interaction
   let ridingVehicle = Boolean(player.ridingVehicle);
 
@@ -356,66 +339,25 @@ function stepPlayerMovement(player: PlayerState, input: YardInput, w: Working, b
     };
   }
 
-  const targetVx = (fwdX * moveZ + rightX * moveX) * PLAYER_MOVE_SPEED;
-  const targetVz = (fwdZ * moveZ + rightZ * moveX) * PLAYER_MOVE_SPEED;
-
-  let vx = player.vx;
-  let vy = player.vy;
-  let vz = player.vz;
-  let fuel = player.fuel;
-  let jetpackActive = false;
-
-  if (input.jetpack && fuel > 0) {
-    jetpackActive = true;
-    vy = Math.min(vy + JETPACK_THRUST_Y * DT, 12.0);
-    vx += (fwdX * moveZ + rightX * moveX) * JETPACK_THRUST_XZ * DT;
-    vz += (fwdZ * moveZ + rightZ * moveX) * JETPACK_THRUST_XZ * DT;
-    fuel = Math.max(0, fuel - JETPACK_FUEL_DRAIN);
-  } else {
-    vy = Math.max(vy - PLAYER_GRAVITY * DT, -24.0);
-  }
-
-  if (player.grounded) {
-    if (moveX === 0 && moveZ === 0) {
-      // Ground static friction: instantaneous stop, eliminates ice-skating slide
-      vx *= 0.15;
-      vz *= 0.15;
-      if (Math.abs(vx) < 0.05) vx = 0;
-      if (Math.abs(vz) < 0.05) vz = 0;
-    } else {
-      // Responsive ground traction
-      vx = lerp(vx, targetVx, 0.6);
-      vz = lerp(vz, targetVz, 0.6);
-    }
-  } else {
-    // Air inertia
-    vx = lerp(vx, targetVx, 0.08);
-    vz = lerp(vz, targetVz, 0.08);
-  }
-
-  const moved = movePlayer(w.physics, player, [vx, vy, vz]);
-  const { x, y, z, grounded } = moved;
-  [vx, vy, vz] = moved.velocity;
-  if (grounded) fuel = Math.min(100, fuel + JETPACK_FUEL_RECHARGE);
-
+  const moved = stepPlayerFootMotion(w.physics.world, player, input);
   const activeTool = ACTIVE_TOOL[input.tool];
 
   return {
     ...player,
-    x,
-    y,
-    z,
+    x: moved.x,
+    y: moved.y,
+    z: moved.z,
     portalTeleports: (player.portalTeleports + (moved.portalCrossed ? 1 : 0)) >>> 0,
     grab: moved.portalCrossed ? null : player.grab,
     torch: moved.portalCrossed ? null : player.torch,
-    vx,
-    vy,
-    vz,
-    yaw,
-    pitch,
-    grounded,
-    fuel,
-    jetpackActive,
+    vx: moved.vx,
+    vy: moved.vy,
+    vz: moved.vz,
+    yaw: moved.yaw,
+    pitch: moved.pitch,
+    grounded: moved.grounded,
+    fuel: moved.fuel,
+    jetpackActive: moved.jetpackActive,
     activeTool,
     feedback: (activeTool === 'hammer' || activeTool === 'spray') && player.activeTool !== activeTool ? null : player.feedback,
     ridingVehicle: false,

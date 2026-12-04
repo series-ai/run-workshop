@@ -161,6 +161,8 @@ function bodyTopology(open: OpenYardPhysicsWorld): BodyTopology {
 /**
  * Logical checkpoint capacity for the runner. Keep its 256 saves and a
  * catch-up batch of up to 240 ticks, two import scratch slots, and one checksum pin.
+ * TEMPORARY (Syncplay optimization item 6): the runner will calculate this from its own
+ * settings. These numbers copy runner internals, so a runner change can make them wrong.
  */
 export const CHECKPOINT_BUDGET = {
   maxLiveCheckpoints: 256 + 240 + 2 + 2,

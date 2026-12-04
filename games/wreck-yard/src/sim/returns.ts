@@ -1,4 +1,4 @@
-import { meters, type PhysicsWorld3D } from '@series-inc/rundot-syncplay/physics/3d';
+import { meters, type PhysicsQueryView3D, type PhysicsWorld3D } from '@series-inc/rundot-syncplay/physics/3d';
 import type { PortalRenderEnd3D, PortalRenderPair3D } from '@series-inc/rundot-syncplay/physics/3d';
 import { FLOOR_Y } from './constants';
 import { add, rotateInverse, scale, sub, type Vec3 } from './math';
@@ -191,7 +191,9 @@ function isFloorContact(
     && capsuleBottom >= FLOOR_Y - FLOOR_CONTACT_TOLERANCE;
 }
 
-function hasExitBlock(world: PhysicsWorld3D, position: Vec3, travel: Vec3): boolean {
+type PortalQueryWorld = PhysicsQueryView3D & { readonly portalPairs?: PhysicsWorld3D['portalPairs'] };
+
+function hasExitBlock(world: PortalQueryWorld, position: Vec3, travel: Vec3): boolean {
   const overlapping = world.overlap({
     ...EXIT_CHECK,
     shape: PLAYER_CAPSULE,
@@ -231,14 +233,18 @@ export function applyPortalTransform(point: Vec3, entry: PortalRenderEnd3D, exit
 
 /** Crosses a game-owned open frame and rejects an occupied native exit pose. */
 export function returnsCrossing(
-  world: PhysicsWorld3D,
+  world: PortalQueryWorld,
   beforeCenter: Vec3,
   afterCenter: Vec3,
   velocity: Vec3,
+  returnsOpenWhenUnlisted = true,
 ): { readonly kind: 'crossed'; readonly position: Vec3; readonly velocity: Vec3 }
   | { readonly kind: 'blocked'; readonly position: Vec3; readonly velocity: Vec3; readonly grounded: false }
   | null {
-  if (!(world.portalPairs ?? []).some((pair) => pair.id === RETURNS_PAIR_ID && pair.open)) return null;
+  const isOpen = world.portalPairs !== undefined
+    ? world.portalPairs.some((pair) => pair.id === RETURNS_PAIR_ID && pair.open)
+    : returnsOpenWhenUnlisted;
+  if (!isOpen) return null;
 
   const candidates = [
     { entry: RETURNS_PAIR.portalA, exit: RETURNS_PAIR.portalB },

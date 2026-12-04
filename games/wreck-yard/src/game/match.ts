@@ -1,3 +1,4 @@
+import type { LocalPredictionView3D } from "@series-inc/rundot-syncplay";
 import {
   createSyncplayRunner,
   type SyncplayRunner,
@@ -5,6 +6,12 @@ import {
   type SyncplayRunnerStartOptions,
   type SyncplayRunnerTransport,
 } from "@series-inc/rundot-syncplay/browser";
+import {
+  applyYardLocalPrediction,
+  createYardLocalPrediction,
+  YardLocalSmoother,
+  type YardLocalPose,
+} from "./localPrediction";
 import { recordSampledInput, resetPerfInput } from "../perf/localInput";
 import { beginPhase, endPhase, perfActive, perfCount } from "../perf/recorder";
 import {
@@ -13,7 +20,7 @@ import {
   NEUTRAL_INPUT,
   type YardInput,
 } from "../sim/input";
-import { MAX_PLAYERS, TICK_RATE } from "../sim/constants";
+import { MAX_PLAYERS } from "../sim/constants";
 import { createYardRuntime } from "../sim/session";
 import { yardRoomOptions, YARD_INPUT_OWNERSHIP } from "../sim/session-config";
 import type { YardGameState, YardState } from "../sim/state";
@@ -59,7 +66,7 @@ export interface CrewPresence {
   readonly capacity: number;
 }
 
-function crewPresence(snapshot: SyncplayRunnerSnapshot<YardRender>): CrewPresence {
+function crewPresence(snapshot: SyncplayRunnerSnapshot<YardRender, unknown>): CrewPresence {
   if (snapshot.status === "offline") return { occupied: 1, capacity: 1 };
   const capacity = snapshot.presence?.length || snapshot.occupancy?.maxPlayers || MAX_PLAYERS;
   if (snapshot.status === "stopped" || snapshot.status === "error") {
@@ -72,7 +79,7 @@ function crewPresence(snapshot: SyncplayRunnerSnapshot<YardRender>): CrewPresenc
   return { occupied, capacity };
 }
 
-function crewRender(render: YardRender, snapshot: SyncplayRunnerSnapshot<YardRender>): YardRender {
+function crewRender(render: YardRender, snapshot: SyncplayRunnerSnapshot<YardRender, unknown>): YardRender {
   if (snapshot.status === 'offline') return render;
   const players = render.players.filter((player) => {
     const presence = snapshot.presence?.[player.slot];
@@ -94,7 +101,6 @@ export interface MatchDeps {
   readonly createRoomTransport: () => Promise<SyncplayRunnerTransport>;
   readonly quickMatchTransport: () => Promise<SyncplayRunnerTransport>;
   readonly joinRoomTransport: (code: string) => Promise<SyncplayRunnerTransport>;
-  readonly denseRubbleProfile?: boolean;
   /** Override visibility check for tests; defaults to document.visibilityState !== "hidden". */
   readonly isDocumentVisible?: () => boolean;
 }
@@ -220,7 +226,7 @@ export function formatMatchError(
   };
 }
 
-function matchStatus(snapshot: SyncplayRunnerSnapshot<YardRender>, previous: MatchStatus): MatchStatus {
+function matchStatus(snapshot: SyncplayRunnerSnapshot<YardRender, unknown>, previous: MatchStatus): MatchStatus {
   switch (snapshot.lifecycle.state) {
     case "starting": return "connecting";
     case "running":
@@ -257,25 +263,17 @@ function recordNetworkWork(stats: NetStats, previous: NetStats): void {
   }
 }
 
-const TICK_MS = 1000 / TICK_RATE;
-/** Solo: a smoothed sim step longer than half a tick limits a pump to one step. */
-const HEAVY_SOLO_STEP_MS = TICK_MS / 2;
-/** Weight of the newest pump in the smoothed solo step time. */
-const SOLO_STEP_SMOOTHING = 0.25;
-/** Most confirmed frames a room applies in one turn (default profile). */
-const ROOM_CONFIRMED_FRAMES_PER_TURN = 4;
-
 export class MatchController {
-  private readonly runner: SyncplayRunner<YardInput, YardRender, never>;
+  private readonly runner: SyncplayRunner<YardInput, YardRender, never, LocalPredictionView3D<YardLocalPose>>;
   private input: YardInput = NEUTRAL_INPUT;
+  private inputSampler: ((frame: number) => YardInput) | null = null;
   private sampled: { readonly input: YardInput; readonly frame: number } | null = null;
   private view: MatchSnapshot = {
     status: "idle", error: null, errorDetails: null, render: null, localSlot: 0,
     roomCode: null, crew: { occupied: null, capacity: MAX_PLAYERS },
   };
   private lastPumpMs: number | null = null;
-  /** Smoothed wall time (ms) of one sim step in solo play. See HEAVY_SOLO_STEP_MS. */
-  private soloStepMs = 0;
+  private readonly localSmoother = new YardLocalSmoother();
   /** Solo only: the pause menu holds the yard still (src/game/playGate.ts soloPaused). */
   private paused = false;
   private request: MatchRequest | null = null;
@@ -295,34 +293,39 @@ export class MatchController {
       unknown,
       YardState,
       YardRender,
-      never
+      never,
+      YardLocalPose,
+      LocalPredictionView3D<YardLocalPose>
     >({
       inputOwnership: YARD_INPUT_OWNERSHIP,
       runtimeFactory: createYardRuntime,
       defaultInput: NEUTRAL_INPUT,
       encodeInput: encodeYardInput,
       decodeInput: decodeYardInput,
+      predictionMode: "local-only",
+      localPrediction: createYardLocalPrediction(),
       localInputForTick: (slot, frame) => {
-        this.sampled = { input: this.input, frame };
-        recordSampledInput(this.input, frame, slot);
-        return this.input;
+        const input = this.inputSampler ? this.inputSampler(frame) : this.input;
+        this.sampled = { input, frame };
+        recordSampledInput(input, frame, slot);
+        return input;
       },
       presentation: { project: projectYard, interpolate: interpolateYard },
+      // Runner settings. Each one that is not a Syncplay default has a reason. Pacing, step
+      // budgets and input history use the Syncplay defaults (6.0.0-rc.175): in a browser, solo
+      // steps and confirmed frames each get a time budget per frame. Do not set
+      // maxConfirmedFramesPerTurn: it turns off the confirmed frame time budget.
+      //
+      // Networked rooms run `predictionMode: "local-only"` so heavy 3D physics collapses advance
+      // strictly on confirmed frames (zero full-world rollbacks), while `createLocalPrediction3D`
+      // replays pending local movement/look against Syncplay's read-only PhysicsQueryView3D.
+      //
+      // The game reads only the newest render state, not the confirmed frame queue.
       retainConfirmedPresentation: false,
+      // Donor snapshots for late joiners encode in a worker, not on the game thread.
       checkpointArchiveWorker: typeof Worker === "function"
         ? () => new Worker(new URL("./checkpointArchive.worker.ts", import.meta.url), { type: "module" })
         : undefined,
-      maxOfflineStepsPerUpdate: 2,
-      // Catch-up steps per frame in a room: a turn applies at most this many confirmed frames,
-      // and the rest wait for the next turn. So a frame in a heavy collapse does not run many
-      // sim steps at once. Dense rubble (a slow device) takes 2.
-      maxConfirmedFramesPerTurn: deps.denseRubbleProfile ? 2 : ROOM_CONFIRMED_FRAMES_PER_TURN,
-      maxPredictionTicks: deps.denseRubbleProfile ? 4 : 8,
-      // Keep 128 frames of input history, not all of it (about 1.4 KiB per tick, 76 MiB in a
-      // 30-minute match). The game does not call exportReplay(), which needs the full history.
-      maxInputRetentionFrames: 128,
-      pacing: { targetLeadTicks: 2, maxStepsPerPump: 2 },
-      inputDelay: { minTicks: 1, maxTicks: 3 },
       performanceDiagnostics: {
         onUpdate(sample) {
           if (!perfActive()) return;
@@ -342,7 +345,15 @@ export class MatchController {
       const previous = this.view;
       const status = matchStatus(snapshot, previous.status);
       const selected = snapshot.interpolatedRenderState ?? snapshot.renderState;
-      const render = selected ? crewRender(selected, snapshot) : null;
+      const withLocal = selected && snapshot.localView
+        ? applyYardLocalPrediction(
+            selected,
+            snapshot.localSlot,
+            snapshot.localView,
+            this.localSmoother.sample(snapshot.localSlot, snapshot.localView, this.lastPumpMs ?? 0),
+          )
+        : selected;
+      const render = withLocal ? crewRender(withLocal, snapshot) : null;
       const roomCode = snapshot.roomCode ?? null;
       const crew = crewPresence(snapshot);
 
@@ -422,7 +433,17 @@ export class MatchController {
   get sessionGeneration(): number { return this.sessionRevision; }
 
   setInput(input: YardInput): void {
+    this.inputSampler = null;
     this.input = input;
+  }
+
+  /**
+   * Supply a per-tick input sampler called once for each scheduled simulation tick.
+   * Discrete taps and bounded pulses should be sampled and consumed here so multi-tick
+   * catch-up bursts after a frame stall never repeat a one-shot action.
+   */
+  setInputSampler(sampler: ((frame: number) => YardInput) | null): void {
+    this.inputSampler = sampler;
   }
 
   /** The latest render state. Returns sub-tick interpolated state when active. */
@@ -522,24 +543,12 @@ export class MatchController {
     const elapsedMs =
       this.lastPumpMs === null ? 0 : Math.max(0, nowMs - this.lastPumpMs);
     this.lastPumpMs = nowMs;
-    // Solo only: while sim steps are heavy, one pump runs at most one step. The sim then runs a
-    // little slower than the wall clock, and a heavy tick does not make the next frame two ticks
-    // long. Rooms keep the full delta, because it drives the network clock.
-    const lifecycle = this.runner.lifecycle;
-    const solo = "mode" in lifecycle && lifecycle.mode === "offline";
-    const deltaMs = solo && this.soloStepMs > HEAVY_SOLO_STEP_MS ? Math.min(elapsedMs, TICK_MS) : elapsedMs;
     // A throwing step halts the runner, which publishes its "error" status
     // to the subscriber above, then rethrows here.
     const timing = beginPhase('frame.pump');
-    const startedMs = performance.now();
-    try { this.runner.update(deltaMs); }
+    try { this.runner.update(elapsedMs); }
     finally { endPhase('frame.pump', timing); }
-    const steps = (this.view.render?.frame ?? -1) - before;
-    if (solo && steps > 0) {
-      const stepMs = (performance.now() - startedMs) / steps;
-      this.soloStepMs += (stepMs - this.soloStepMs) * SOLO_STEP_SMOOTHING;
-    }
-    return steps > 0;
+    return (this.view.render?.frame ?? -1) > before;
   }
 
   snapshot(): MatchSnapshot {
@@ -562,7 +571,7 @@ export class MatchController {
     resetPerfInput();
     this.sessionRevision += 1;
     this.lastPumpMs = null;
-    this.soloStepMs = 0;
+    this.localSmoother.reset();
     this.sampled = null;
     this.paused = false;
   }

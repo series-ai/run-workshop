@@ -1,3 +1,8 @@
+/*
+ * Removes settled crate splinters that no player can see. TEMPORARY (Syncplay optimization
+ * item 8): splinters are deterministic bodies now. Syncplay's cosmetic debris world takes only
+ * structure fragments. When it takes any small body, splinters can move there.
+ */
 import { TICK_RATE, VOXEL_SIZE } from './constants';
 import { dot, sub, type Vec3 } from './math';
 import { isCrateSplinter, readBodyMotionSnapshots, type OpenYardPhysicsWorld } from './physics';

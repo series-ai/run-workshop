@@ -331,4 +331,99 @@ describe('tilted and tumbled dynamic crates', () => {
       expect(groundedFlips, `spot ${idx} grounded flips`).toBeLessThanOrEqual(4);
     }
   });
+
+  it('never pushes the player under the floor when a stack of heavy crates falls directly on them', () => {
+    const physics: OpenYardPhysicsWorld = { world: makeWorld(), bodyIds: new Map() };
+    try {
+      addPhysicsBodies(physics, [
+        {
+          id: 'floor',
+          body: {
+            material: 'concrete',
+            kind: 'static',
+            shape: { type: 'box', halfX: meters(26), halfY: meters(0.1), halfZ: meters(26) },
+            position: vec3(meters, 0, FLOOR_Y - 0.1, 0),
+          },
+        },
+        ...[0, 1, 2].map((i) => ({
+          id: `falling-crate-${i}`,
+          body: {
+            material: 'wood' as const,
+            kind: 'dynamic' as const,
+            mass: kilograms(40),
+            shape: { type: 'box' as const, halfX: meters(0.48), halfY: meters(0.48), halfZ: meters(0.48) },
+            position: vec3(meters, 0.02 * i, FLOOR_Y + 2.4 + i * 1.0, 0),
+          },
+        })),
+      ]);
+
+      let player = { ...createInitialPlayer(), x: 0, y: FLOOR_Y + PLAYER_RADIUS, z: 0, vx: 0, vy: 0, vz: 0, grounded: true };
+      for (let tick = 0; tick < 60; tick += 1) {
+        physics.world.step();
+        const vy = Math.max(player.vy - PLAYER_GRAVITY * DT, -24);
+        const res = movePlayer(physics, player, [player.vx, vy, player.vz]);
+        player = { ...player, x: res.x, y: res.y, z: res.z, vx: res.velocity[0], vy: res.velocity[1], vz: res.velocity[2], grounded: res.grounded };
+        expect(player.y, `tick ${tick}`).toBeGreaterThanOrEqual(FLOOR_Y + PLAYER_RADIUS - 0.02);
+      }
+      // Player should slide laterally clear of the crate stack rather than sinking under the world.
+      expect(Math.hypot(player.x, player.z)).toBeGreaterThan(0.5);
+    } finally { physics.world.dispose(); }
+  });
+
+  it('never pushes the player through an elevated static platform or wall under a falling crate stack', () => {
+    const physics: OpenYardPhysicsWorld = { world: makeWorld(), bodyIds: new Map() };
+    const platformTop = FLOOR_Y + 2.0;
+    try {
+      addPhysicsBodies(physics, [
+        {
+          id: 'floor',
+          body: {
+            material: 'concrete',
+            kind: 'static',
+            shape: { type: 'box', halfX: meters(26), halfY: meters(0.1), halfZ: meters(26) },
+            position: vec3(meters, 0, FLOOR_Y - 0.1, 0),
+          },
+        },
+        {
+          id: 'platform',
+          body: {
+            material: 'concrete',
+            kind: 'static',
+            shape: { type: 'box', halfX: meters(3), halfY: meters(0.1), halfZ: meters(3) },
+            position: vec3(meters, 0, platformTop - 0.1, 0),
+          },
+        },
+        {
+          id: 'wall',
+          body: {
+            material: 'concrete',
+            kind: 'static',
+            shape: { type: 'box', halfX: meters(0.2), halfY: meters(3), halfZ: meters(3) },
+            position: vec3(meters, 0.7, platformTop + 1.5, 0),
+          },
+        },
+        ...[0, 1].map((i) => ({
+          id: `platform-crate-${i}`,
+          body: {
+            material: 'wood' as const,
+            kind: 'dynamic' as const,
+            mass: kilograms(35),
+            shape: { type: 'box' as const, halfX: meters(0.48), halfY: meters(0.48), halfZ: meters(0.48) },
+            position: vec3(meters, 0, platformTop + 2.2 + i * 1.0, 0),
+          },
+        })),
+      ]);
+
+      let player = { ...createInitialPlayer(), x: 0, y: platformTop + PLAYER_RADIUS, z: 0, vx: 0, vy: 0, vz: 0, grounded: true };
+      for (let tick = 0; tick < 45; tick += 1) {
+        physics.world.step();
+        const vy = Math.max(player.vy - PLAYER_GRAVITY * DT, -24);
+        const res = movePlayer(physics, player, [player.vx, vy, player.vz]);
+        player = { ...player, x: res.x, y: res.y, z: res.z, vx: res.velocity[0], vy: res.velocity[1], vz: res.velocity[2], grounded: res.grounded };
+        expect(player.y, `tick ${tick} above platform`).toBeGreaterThanOrEqual(platformTop + PLAYER_RADIUS - 0.02);
+        // Must not be pushed through the static wall at x = 0.7 (halfX = 0.2 -> inner face x = 0.5).
+        expect(player.x, `tick ${tick} inside wall`).toBeLessThan(0.5);
+      }
+    } finally { physics.world.dispose(); }
+  });
 });

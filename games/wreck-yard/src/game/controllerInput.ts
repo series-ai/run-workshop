@@ -69,7 +69,18 @@ export class ControllerInputState {
     return !neutral;
   }
 
-  consume(): void { this.pending.clear(); }
+  consume(): void {
+    if (this.pending.size === 0) return;
+    this.pending.clear();
+    this.frame = {
+      ...this.frame,
+      primary: this.down.has('rightTrigger'),
+      secondary: this.down.has('leftTrigger'),
+      jetpack: this.down.has('a'),
+      use: this.down.has('x'),
+      drop: this.down.has('b'),
+    };
+  }
 
   suppress(): void {
     this.frame = EMPTY_FRAME;
