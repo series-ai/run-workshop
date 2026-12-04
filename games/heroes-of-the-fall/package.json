@@ -1,0 +1,36 @@
+{
+  "name": "heroes-of-the-fall",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "SEE LICENSE IN ../../LICENSE.md",
+  "description": "Heroes of the Fall: 1-4 player co-op deterministic SyncPlay micro-RTS with Clash Royale-style Orbital Stratagem cards, Hero Commanders, 3-state dithered Fog of War, and an AI-only Eldritch + Undead horde.",
+  "keywords": [
+    "RUN.game"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "build:private": "tsc -p tsconfig.json --noEmit && VITE_BUNDLE_LOCAL_JAM=1 vite build",
+    "build:local": "tsc -p tsconfig.json --noEmit && vite build --mode local-preview",
+    "preview": "vite preview --mode local-preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "deploy": "npm run build && rundot deploy"
+  },
+  "dependencies": {
+    "@series-inc/rundot-game-sdk": "^5.44.0",
+    "@series-inc/rundot-syncplay": "^6.0.0-rc.147",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.4",
+    "@types/react": "^18.3.31",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.7.0",
+    "typescript": "~5.7.0",
+    "vite": "^6.4.3",
+    "vitest": "^3.2.7"
+  }
+}
