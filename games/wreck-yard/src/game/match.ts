@@ -312,7 +312,7 @@ export class MatchController {
       },
       presentation: { project: projectYard, interpolate: interpolateYard },
       // Runner settings. Each one that is not a Syncplay default has a reason. Pacing, step
-      // budgets and input history use the Syncplay defaults (6.0.0-rc.174): in a browser, solo
+      // budgets and input history use the Syncplay defaults (6.0.0-rc.175): in a browser, solo
       // steps and confirmed frames each get a time budget per frame. Do not set
       // maxConfirmedFramesPerTurn: it turns off the confirmed frame time budget.
       //

@@ -7,11 +7,12 @@ import type { PlayerState, YardBody } from './state';
 
 /*
  * TEMPORARY (Syncplay optimization item 2): this file does the job of Syncplay's
- * `updateSettledBodyFreeze3D`. The game cannot use the helper yet:
- * - a large pile sleeps only as one island, and late. With the helper, 422 storage bodies were
- *   still awake 300 ticks after the three-drum blast (this file: 16);
- * - a hit on a frozen body loses its energy, so this file sets a velocity on the struck crate.
- * When Syncplay closes these gaps, replace this file with the helper.
+ * `updateSettledBodyFreeze3D` + `wakeSettledBodiesBeforeStep3D`. Benchmarked on
+ * 6.0.0-rc.174 (`stackCollapse.perf.test.ts`): all tests passed, but Syncplay's helper
+ * was 2.4x-4.4x slower in `cooling+freeze` (0.12ms -> 0.53ms settled, 0.62ms -> 1.47ms blast,
+ * 2.58ms -> 5.51ms peak) and froze fewer crates during fall (109 vs 142) because Step A calls
+ * `isBodyEnabled`/`readBodyJoints`/`bodyContactData` per sleeping candidate and defers
+ * sleeping-on-sleeping supports to `pending`. Revisit once Syncplay closes those perf gaps.
  */
 
 /** Only freeze settled storage rubble once enough detached storage bodies exist to form a heavy pile. */
