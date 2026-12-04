@@ -4891,6 +4891,124 @@
             "primary": "#4f5452",
             "secondary": "#4d463c",
             "metal": "#585e60"
+          },
+          "prop_ww2_env_missile_t1_rocket": {
+            "primary": "#dce0e4",
+            "secondary": "#7e8790",
+            "accent": "#d95b2b",
+            "metal": "#464d55",
+            "eye": "#222831"
+          },
+          "prop_ww2_env_missile_t1_finned": {
+            "primary": "#dde2e6",
+            "secondary": "#6c7682",
+            "accent": "#d95b2b",
+            "metal": "#464d55",
+            "eye": "#222831"
+          },
+          "prop_ww2_env_missile_t2_ballistic": {
+            "primary": "#4e6440",
+            "secondary": "#3b4c32",
+            "accent": "#d9b43a",
+            "metal": "#444a50",
+            "eye": "#222831"
+          },
+          "prop_ww2_env_missile_t3_cruise": {
+            "primary": "#d8dde2",
+            "secondary": "#8d969f",
+            "accent": "#d44d38",
+            "metal": "#454c54",
+            "eye": "#24303e"
+          },
+          "prop_ww2_env_missile_t4_hypersonic": {
+            "primary": "#d4dbe4",
+            "secondary": "#667486",
+            "accent": "#38b6e6",
+            "metal": "#3e4652",
+            "eye": "#1f2a38"
+          },
+          "prop_ww2_env_missile_t5_stealth": {
+            "primary": "#505a66",
+            "secondary": "#647383",
+            "accent": "#e8942e",
+            "metal": "#5c6672",
+            "eye": "#1e242c",
+            "skin": "#7b8794"
+          },
+          "prop_ww2_env_booster_turbo": {
+            "primary": "#6e7680",
+            "secondary": "#3e444c",
+            "accent": "#e29a2b",
+            "metal": "#4e5660",
+            "eye": "#1e242c"
+          },
+          "prop_ww2_env_humvee_launcher": {
+            "primary": "#c7a97c",
+            "secondary": "#8e7550",
+            "accent": "#e2be62",
+            "metal": "#444a4f",
+            "eye": "#262d34"
+          },
+          "prop_ww2_env_mlrs_truck": {
+            "primary": "#c4a578",
+            "secondary": "#886f4c",
+            "accent": "#e0bc5c",
+            "metal": "#43494e",
+            "eye": "#262d34"
+          },
+          "prop_ww2_env_sub_vls_deck": {
+            "primary": "#545e6a",
+            "secondary": "#3e4752",
+            "accent": "#d05434",
+            "metal": "#626d7a",
+            "skin": "#b8c2cc",
+            "eye": "#202e3a"
+          },
+          "prop_ww2_env_jet_fighter": {
+            "primary": "#8c96a2",
+            "secondary": "#5c6672",
+            "accent": "#d9822b",
+            "metal": "#464f58",
+            "eye": "#2c465c"
+          },
+          "prop_ww2_env_destroyer_vls": {
+            "primary": "#7c8792",
+            "secondary": "#58626c",
+            "accent": "#b84936",
+            "metal": "#464e56",
+            "skin": "#cfd6de",
+            "eye": "#233442"
+          },
+          "prop_ww2_env_sam_battery": {
+            "primary": "#586646",
+            "secondary": "#434d36",
+            "accent": "#d6a63e",
+            "metal": "#444a50",
+            "skin": "#c9c4b2",
+            "eye": "#242b32"
+          },
+          "prop_ww2_env_palm_desert": {
+            "primary": "#5b843c",
+            "skin": "#709848",
+            "secondary": "#826242",
+            "hair": "#5a422c"
+          },
+          "prop_ww2_env_pine_snow": {
+            "primary": "#395642",
+            "skin": "#dce6ee",
+            "secondary": "#5e4634"
+          },
+          "prop_ww2_env_iceberg_floe": {
+            "primary": "#d8e6f0",
+            "skin": "#e4eff6",
+            "secondary": "#8ab2cc",
+            "metal": "#5c86a6"
+          },
+          "prop_ww2_env_record_flag": {
+            "accent": "#c93832",
+            "skin": "#e2e6ea",
+            "metal": "#565e66",
+            "secondary": "#3c4248"
           }
         }
       },
@@ -4949,7 +5067,7 @@
         "focus": "Fire-engine red hydrants, yellow cabs, coral awnings, and illuminated transit/bakery signage anchor the eye.",
         "characters": "Use one vivid garment block against a neutral second block. Compare it with the adjacent facade.",
         "avoid": "A different vivid hue on every storefront or street object.",
-        "review": "Follow the crossing from the curb to the café. Keep both people clear of the bus and the shop window."
+        "review": "Follow the crossing from the curb to the caf\u00e9. Keep both people clear of the bus and the shop window."
       },
       "avatar": {
         "skin": "#bc7751",

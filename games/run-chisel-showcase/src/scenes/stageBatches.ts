@@ -35,7 +35,7 @@ export interface StageBatchInput {
 
 export type StagePropPlacement = PropPlacement & { hideWithRoof?: boolean; backdrop?: boolean }
 
-export type StaticChunkLayer = 'base' | 'roof' | 'backdrop' | 'translucent'
+export type StaticChunkLayer = 'base' | 'roof' | 'backdrop' | 'translucent' | 'smooth'
 
 export interface StaticChunkItem {
   placementIndex: number
@@ -114,6 +114,7 @@ export function partitionStagePlacements({
   layoutPropCount = placements.length,
   chunkSpan = STATIC_CHUNK_SPAN_M,
   isTranslucent,
+  isSmooth,
 }: {
   placements: readonly StagePropPlacement[]
   props: ReadonlyMap<string, WorldPropEntry>
@@ -122,6 +123,8 @@ export function partitionStagePlacements({
   chunkSpan?: number
   /** Returns true when a static prop renders in the merged additive translucent pass (e.g. holograms). */
   isTranslucent?: (id: string) => boolean
+  /** Returns true when a static prop should render without architectural masonry grain (painted vehicles/ordnance). */
+  isSmooth?: (id: string) => boolean
 }): StagePlacementPartition {
   if (!Number.isFinite(chunkSpan) || chunkSpan <= 0) {
     throw new Error(`Invalid static chunk span ${chunkSpan}: expected a positive number.`)
@@ -174,7 +177,11 @@ export function partitionStagePlacements({
       return
     }
 
-    const layer: StaticChunkLayer = hideWithRoof ? 'roof' : 'base'
+    const layer: StaticChunkLayer = hideWithRoof
+      ? 'roof'
+      : (!isBackdrop && isSmooth?.(item.id))
+        ? 'smooth'
+        : 'base'
     const [x, , z] = placement.position
     const cellX = Math.floor((x + halfSpan) / chunkSpan)
     const cellZ = Math.floor((z + halfSpan) / chunkSpan)

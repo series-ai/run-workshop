@@ -180,14 +180,19 @@ function Diorama({
     (id: string) => Boolean(propTranslucent(LIGHT_MAPS[context], id)),
     [context],
   )
+  const isSmooth = useCallback(
+    (id: string) => /(?:missile|booster|humvee|mlrs|sub_vls|jet_fighter|destroyer|sam_battery|record_flag)/.test(id),
+    [],
+  )
   const partitioned = useMemo(
     () => partitionStagePlacements({
       placements: allPlacements,
       props: propById,
       layoutPropCount: allLayoutProps.length,
       isTranslucent,
+      isSmooth,
     }),
-    [allLayoutProps.length, allPlacements, isTranslucent, propById],
+    [allLayoutProps.length, allPlacements, isSmooth, isTranslucent, propById],
   )
   const lookFor = useMemo(() => {
     const overrides = COLOR_DIRECTION.packs[context].props.overrides
@@ -218,11 +223,13 @@ function Diorama({
     }
   }, [context, kitLayout])
   const mergedMaterial = useMemo(() => createMergedPolyMaterial(), [])
+  const smoothMaterial = useMemo(() => createMergedPolyMaterial(), [])
   const translucentMaterial = useMemo(() => createMergedTranslucentPolyMaterial(), [])
   useEffect(() => () => {
     mergedMaterial.dispose()
+    smoothMaterial.dispose()
     translucentMaterial.dispose()
-  }, [mergedMaterial, translucentMaterial])
+  }, [mergedMaterial, smoothMaterial, translucentMaterial])
   const animatedMaterials = useMemo(() => {
     const result: Record<string, ReturnType<typeof createPolyMaterial>> = {}
     for (const entry of partitioned.animated) {
@@ -243,6 +250,11 @@ function Diorama({
     setPolyMaterialGrain(mergedMaterial, grain)
     setPolyMaterialWetness(mergedMaterial, wetness)
     setPolyMaterialInteriorVolumes(mergedMaterial, interiorVolumes, interiorWeight)
+    setPolyMaterialSpecular(smoothMaterial, specular)
+    setPolyMaterialMetalRoughness(smoothMaterial, metalRoughness)
+    setPolyMaterialGrain(smoothMaterial, 0)
+    setPolyMaterialWetness(smoothMaterial, wetness)
+    setPolyMaterialInteriorVolumes(smoothMaterial, interiorVolumes, interiorWeight)
     for (const material of Object.values(animatedMaterials)) {
       setPolyMaterialSpecular(material, specular)
       setPolyMaterialMetalRoughness(material, metalRoughness)
@@ -250,7 +262,7 @@ function Diorama({
       setPolyMaterialWetness(material, wetness)
       setPolyMaterialInteriorVolumes(material, interiorVolumes, interiorWeight)
     }
-  }, [animatedMaterials, grain, interiorVolumes, interiorWeight, mergedMaterial, metalRoughness, specular, wetness])
+  }, [animatedMaterials, grain, interiorVolumes, interiorWeight, mergedMaterial, metalRoughness, smoothMaterial, specular, wetness])
   useEffect(() => () => Object.values(animatedMaterials).forEach((material) => material.dispose()), [animatedMaterials])
   // When sun shadows are active, static chunks cast true sun shadows, so blob discs render only for animated props.
   const blobShadowPlacements = useMemo(
@@ -289,6 +301,7 @@ function Diorama({
       <StageStaticChunks
         chunks={partitioned.staticChunks}
         material={mergedMaterial}
+        smoothMaterial={smoothMaterial}
         translucentMaterial={translucentMaterial}
         showRoofs={Boolean(showRoofs)}
         showBackdrop={showBackdropLayer}
