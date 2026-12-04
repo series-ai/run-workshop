@@ -5,11 +5,16 @@ import {
 } from '@series-inc/rundot-syncplay';
 import type { PhysicsQueryView3D } from '@series-inc/rundot-syncplay/physics/3d';
 import type { YardRender } from '../render/presentation';
-import { FLOOR_Y, PLAYER_RADIUS } from '../sim/constants';
+import { FLOOR_Y, PLAYER_RADIUS, TICK_RATE } from '../sim/constants';
 import { ANGLE_SCALE, LOOK_PITCH_LIMIT, TOOL, type Tool, type YardInput } from '../sim/input';
-import { clamp } from '../sim/math';
+import { clamp, lerp } from '../sim/math';
 import { stepPlayerFootMotion } from '../sim/movement';
 import type { PlayerTool, YardState } from '../sim/state';
+
+const TICK_MS = 1000 / TICK_RATE;
+const LOCAL_SNAP_DISTANCE = 2.0;
+/** Exponential decay rate (1/s) for presentation-only reconciliation offsets (~55ms time constant). */
+const LOCAL_CORRECTION_DECAY_RATE = 18;
 
 const TOOL_BY_CODE: Readonly<Record<Tool, PlayerTool>> = {
   [TOOL.hand]: 'gravity',
@@ -119,9 +124,182 @@ export function createYardLocalPrediction() {
     stepLocal: stepYardLocalPose,
     maxReplayTicks: 8,
     remoteInterpolationTicks: 2,
-    errorDecay: 0.7,
-    snapDistance: 2.0,
+    // Sub-tick interpolation and frame-rate-independent correction decay are handled by
+    // YardLocalSmoother so 60Hz/120Hz displays never stair-step at 30Hz.
+    errorDecay: 0,
+    snapDistance: LOCAL_SNAP_DISTANCE,
   });
+}
+
+/**
+ * Presentation-only sub-tick interpolator & frame-rate-independent correction smoother for
+ * `predictionMode: 'local-only'`.
+ *
+ * Syncplay's `createLocalPrediction3D` advances `view.display` on discrete 30Hz simulation ticks
+ * while world bodies interpolate at native display refresh (60Hz/120Hz). Without sub-tick
+ * interpolation of the local player pose, the camera stair-steps every 2–4 display frames while
+ * the world moves continuously (making nearby objects appear to oscillate forward/backward and
+ * causing per-frame weapon bob thresholds to flicker at 30Hz).
+ */
+export class YardLocalSmoother {
+  private initialized = false;
+  private lastSlot = -1;
+  private lastHeadTick = -Infinity;
+  private lastPortalTeleports = 0;
+  private lastRiding = false;
+  private segmentStartMs = 0;
+  private lastNowMs = 0;
+  private fromX = 0;
+  private fromY = 0;
+  private fromZ = 0;
+  private toX = 0;
+  private toY = 0;
+  private toZ = 0;
+  private fromFuel = 100;
+  private toFuel = 100;
+  private corrX = 0;
+  private corrY = 0;
+  private corrZ = 0;
+
+  reset(): void {
+    this.initialized = false;
+    this.lastSlot = -1;
+    this.lastHeadTick = -Infinity;
+    this.lastPortalTeleports = 0;
+    this.lastRiding = false;
+    this.segmentStartMs = 0;
+    this.lastNowMs = 0;
+    this.corrX = 0;
+    this.corrY = 0;
+    this.corrZ = 0;
+  }
+
+  sample(
+    localSlot: number,
+    view: Readonly<LocalPredictionView3D<YardLocalPose>>,
+    nowMs: number,
+  ): YardLocalPose {
+    const target = view.display;
+    const headTick = view.confirmedThrough + view.pendingCount;
+    const riding = target.ridingVehicle;
+    const safeNow = Number.isFinite(nowMs) ? nowMs : this.lastNowMs;
+
+    if (
+      !this.initialized
+      || localSlot !== this.lastSlot
+      || riding !== this.lastRiding
+      || target.portalTeleports !== this.lastPortalTeleports
+      || headTick < this.lastHeadTick
+    ) {
+      this.snapTo(localSlot, headTick, target, safeNow);
+      return target;
+    }
+
+    const dtMs = Math.max(0, Math.min(safeNow - this.lastNowMs, 100));
+    this.lastNowMs = safeNow;
+
+    // Evaluate the in-progress segment at the current frame timestamp before advancing so
+    // back-to-back 60Hz/120Hz frames stay velocity-continuous without freezing or jumping back.
+    const prevAlpha = clamp((safeNow - this.segmentStartMs) / TICK_MS, 0, 1);
+    const evalX = lerp(this.fromX, this.toX, prevAlpha);
+    const evalY = lerp(this.fromY, this.toY, prevAlpha);
+    const evalZ = lerp(this.fromZ, this.toZ, prevAlpha);
+    const evalFuel = lerp(this.fromFuel, this.toFuel, prevAlpha);
+
+    if (this.corrX !== 0 || this.corrY !== 0 || this.corrZ !== 0) {
+      const keep = Math.exp(-LOCAL_CORRECTION_DECAY_RATE * (dtMs / 1000));
+      this.corrX *= keep;
+      this.corrY *= keep;
+      this.corrZ *= keep;
+      if (this.corrX * this.corrX + this.corrY * this.corrY + this.corrZ * this.corrZ < 1e-8) {
+        this.corrX = 0;
+        this.corrY = 0;
+        this.corrZ = 0;
+      }
+    }
+
+    const jumpDist = Math.hypot(target.x - (evalX + this.corrX), target.y - (evalY + this.corrY), target.z - (evalZ + this.corrZ));
+    if (jumpDist > LOCAL_SNAP_DISTANCE) {
+      this.snapTo(localSlot, headTick, target, safeNow);
+      return target;
+    }
+
+    if (headTick > this.lastHeadTick) {
+      const prevStationary = this.fromX === this.toX && this.fromY === this.toY && this.fromZ === this.toZ;
+      const overdueMs = Math.max(0, safeNow - (this.segmentStartMs + TICK_MS));
+      this.fromX = evalX;
+      this.fromY = evalY;
+      this.fromZ = evalZ;
+      this.fromFuel = evalFuel;
+      this.toX = target.x;
+      this.toY = target.y;
+      this.toZ = target.z;
+      this.toFuel = target.fuel;
+      // Credit elapsed frame time when starting from rest or when the previous segment already
+      // finished (e.g. exact 60Hz/120Hz cadence, 30Hz pumps, or slight network jitter) so motion
+      // responds immediately with zero extra stall frame.
+      const carryMs = prevStationary || dtMs >= TICK_MS
+        ? Math.min(dtMs, TICK_MS)
+        : overdueMs > 0
+          ? Math.min(overdueMs, dtMs, TICK_MS)
+          : 0;
+      this.segmentStartMs = safeNow - carryMs;
+      this.lastHeadTick = headTick;
+    } else if (
+      target.x !== this.toX
+      || target.y !== this.toY
+      || target.z !== this.toZ
+    ) {
+      // Same-tick authoritative reconciliation changed the predicted target: absorb the delta
+      // into the presentation correction offset and decay it smoothly over wall time.
+      const nextCorrX = this.corrX + (this.toX - target.x) * prevAlpha;
+      const nextCorrY = this.corrY + (this.toY - target.y) * prevAlpha;
+      const nextCorrZ = this.corrZ + (this.toZ - target.z) * prevAlpha;
+      if (Math.hypot(nextCorrX, nextCorrY, nextCorrZ) <= LOCAL_SNAP_DISTANCE) {
+        this.corrX = nextCorrX;
+        this.corrY = nextCorrY;
+        this.corrZ = nextCorrZ;
+      } else {
+        this.corrX = 0;
+        this.corrY = 0;
+        this.corrZ = 0;
+      }
+      this.toX = target.x;
+      this.toY = target.y;
+      this.toZ = target.z;
+      this.toFuel = target.fuel;
+    }
+
+    const alpha = clamp((safeNow - this.segmentStartMs) / TICK_MS, 0, 1);
+    return {
+      ...target,
+      x: lerp(this.fromX, this.toX, alpha) + this.corrX,
+      y: lerp(this.fromY, this.toY, alpha) + this.corrY,
+      z: lerp(this.fromZ, this.toZ, alpha) + this.corrZ,
+      fuel: lerp(this.fromFuel, this.toFuel, alpha),
+    };
+  }
+
+  private snapTo(localSlot: number, headTick: number, target: YardLocalPose, nowMs: number): void {
+    this.initialized = true;
+    this.lastSlot = localSlot;
+    this.lastHeadTick = headTick;
+    this.lastPortalTeleports = target.portalTeleports;
+    this.lastRiding = target.ridingVehicle;
+    this.segmentStartMs = nowMs;
+    this.lastNowMs = nowMs;
+    this.fromX = target.x;
+    this.fromY = target.y;
+    this.fromZ = target.z;
+    this.toX = target.x;
+    this.toY = target.y;
+    this.toZ = target.z;
+    this.fromFuel = target.fuel;
+    this.toFuel = target.fuel;
+    this.corrX = 0;
+    this.corrY = 0;
+    this.corrZ = 0;
+  }
 }
 
 /**
@@ -132,11 +310,12 @@ export function applyYardLocalPrediction(
   render: YardRender,
   localSlot: number,
   view: Readonly<LocalPredictionView3D<YardLocalPose>>,
+  smoothedDisplay?: Readonly<YardLocalPose>,
 ): YardRender {
   const index = render.players.findIndex((player) => player.slot === localSlot);
   if (index === -1) return render;
   const current = render.players[index]!;
-  const display = view.display;
+  const display = smoothedDisplay ?? view.display;
 
   const updated = current.ridingVehicle
     ? {

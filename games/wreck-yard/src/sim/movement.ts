@@ -46,6 +46,8 @@ const GROUND_SNAP_DOWN = 0.14;
 const CARRY_PROBE_DEPTH = 0.04;
 const CAST_MARGIN = 0.001;
 
+const FLOOR_STANDING_CENTER_Y = FLOOR_Y + PLAYER_RADIUS + HALF_HEIGHT;
+
 const MOVEMENT_BOUNDS = {
   minX: -ARENA_EXTENT + 1, maxX: ARENA_EXTENT - 1,
   minY: FLOOR_Y - 2, maxY: 40,
@@ -260,8 +262,27 @@ function toCollisionPlanes(hits: readonly PhysicsPlaneResult3D[]): PhysicsCollis
 
 type CachedCollideFn = (cx: number, cy: number, cz: number) => readonly PhysicsPlaneResult3D[];
 
-/** Resolve any overlap caused by dynamic bodies moving into the capsule during physics step. */
+const STATIC_MOVER_FILTER = {
+  hitStatics: true,
+  hitDynamics: false,
+  hitKinematics: true,
+  ...MOVER_FILTER,
+} as const;
+
+const DYNAMIC_MOVER_FILTER = {
+  hitStatics: false,
+  hitDynamics: true,
+  hitKinematics: false,
+  ...MOVER_FILTER,
+} as const;
+
+/**
+ * Resolve any overlap caused by dynamic bodies moving into the capsule during physics step.
+ * Static/kinematic geometry is always respected first and dynamic pushes are cast-clamped against
+ * static/kinematic solids so falling stacks can never shove the player through a floor or wall.
+ */
 function depenetrate(
+  world: MovementQueryWorld,
   collideAt: CachedCollideFn,
   x: number,
   centerY: number,
@@ -270,12 +291,98 @@ function depenetrate(
   for (let pass = 0; pass < 3; pass += 1) {
     const hits = collideAt(x, centerY, z);
     if (!hits.some((hit) => hit.plane.offset > SKIN_WIDTH + 1e-4)) break;
-    const solved = solvePlanes3D(vec3(meters, 0, 0, 0), toCollisionPlanes(hits));
-    const len = Math.hypot(solved.delta.x, solved.delta.y, solved.delta.z);
-    if (len < 1e-5) break;
-    x += solved.delta.x;
-    centerY += solved.delta.y;
-    z += solved.delta.z;
+
+    let movedAny = false;
+
+    // 1. Resolve static/kinematic overlaps first so floors, platforms, and walls stay inviolable.
+    const staticHits = world.collideMover({
+      origin: vec3(meters, x, centerY, z),
+      mover: COLLIDE_MOVER,
+      ...STATIC_MOVER_FILTER,
+    });
+    if (staticHits.some((hit) => hit.plane.offset > SKIN_WIDTH + 1e-4)) {
+      const solvedStatic = solvePlanes3D(vec3(meters, 0, 0, 0), toCollisionPlanes(staticHits));
+      const staticLen = Math.hypot(solvedStatic.delta.x, solvedStatic.delta.y, solvedStatic.delta.z);
+      if (staticLen >= 1e-5) {
+        x += solvedStatic.delta.x;
+        centerY += solvedStatic.delta.y;
+        z += solvedStatic.delta.z;
+        movedAny = true;
+      }
+    }
+
+    // 2. Resolve dynamic overlaps, clamping any displacement against static/kinematic geometry.
+    const dynHits = world.collideMover({
+      origin: vec3(meters, x, centerY, z),
+      mover: COLLIDE_MOVER,
+      ...DYNAMIC_MOVER_FILTER,
+    });
+    if (dynHits.some((hit) => hit.plane.offset > SKIN_WIDTH + 1e-4)) {
+      const solvedDyn = solvePlanes3D(vec3(meters, 0, 0, 0), toCollisionPlanes(dynHits));
+      const dx = solvedDyn.delta.x;
+      const dy = solvedDyn.delta.y;
+      const dz = solvedDyn.delta.z;
+      const len = Math.hypot(dx, dy, dz);
+      if (len >= 1e-5) {
+        const fraction = world.castMover({
+          origin: vec3(meters, x, centerY, z),
+          mover: CAST_MOVER,
+          translation: vec3(meters, dx, dy, dz),
+          ...STATIC_MOVER_FILTER,
+        });
+        const moveFrac = fraction < 1 ? Math.max(0, fraction - CAST_MARGIN / len) : 1;
+        if (moveFrac > 0) {
+          x += dx * moveFrac;
+          centerY += dy * moveFrac;
+          z += dz * moveFrac;
+          movedAny = true;
+        }
+
+        // If a falling dynamic body tried to crush the player downward into a static floor or
+        // platform, slide horizontally out from under it (still clamped against static walls).
+        if (fraction < 1 && dy < -1e-4) {
+          let ex = 0;
+          let ez = 0;
+          let deepest = dynHits[0]!;
+          for (const hit of dynHits) {
+            if (hit.plane.offset > deepest.plane.offset) deepest = hit;
+            if (hit.plane.offset > SKIN_WIDTH) {
+              ex += hit.plane.normal.x * hit.plane.offset;
+              ez += hit.plane.normal.z * hit.plane.offset;
+            }
+          }
+          let eLen = Math.hypot(ex, ez);
+          if (eLen < 1e-4) {
+            const bodyPos = world.readMotion(world.resolveBody(deepest.bodyId)).position;
+            ex = x - bodyPos.x;
+            ez = z - bodyPos.z;
+            eLen = Math.hypot(ex, ez);
+            if (eLen < 1e-4) {
+              ex = 1;
+              ez = 0;
+              eLen = 1;
+            }
+          }
+          const escapeDist = Math.min(0.45, Math.max(0.15, deepest.plane.offset));
+          const escX = (ex / eLen) * escapeDist;
+          const escZ = (ez / eLen) * escapeDist;
+          const escFrac = world.castMover({
+            origin: vec3(meters, x, centerY, z),
+            mover: CAST_MOVER,
+            translation: vec3(meters, escX, 0, escZ),
+            ...STATIC_MOVER_FILTER,
+          });
+          const safeEscFrac = escFrac < 1 ? Math.max(0, escFrac - CAST_MARGIN / escapeDist) : 1;
+          if (safeEscFrac > 1e-4) {
+            x += escX * safeEscFrac;
+            z += escZ * safeEscFrac;
+            movedAny = true;
+          }
+        }
+      }
+    }
+
+    if (!movedAny) break;
   }
   return { x, centerY, z };
 }
@@ -387,7 +494,7 @@ function moveWithMover(world: MovementQueryWorld, player: PlayerPose, velocity: 
     return lastHits;
   };
 
-  let { x, centerY, z } = depenetrate(collideAt, player.x, player.y + HALF_HEIGHT, player.z);
+  let { x, centerY, z } = depenetrate(world, collideAt, player.x, player.y + HALF_HEIGHT, player.z);
   let vx = velocity[0];
   let vy = velocity[1];
   let vz = velocity[2];
@@ -539,7 +646,7 @@ function moveWithMover(world: MovementQueryWorld, player: PlayerPose, velocity: 
     }
   }
 
-  ({ x, centerY, z } = depenetrate(collideAt, x, centerY, z));
+  ({ x, centerY, z } = depenetrate(world, collideAt, x, centerY, z));
 
   // Keep riding the elevator deck cleanly when it rises or descends under the player.
   const elevatorId = world.resolveKeyId(ELEVATOR.id);
@@ -556,12 +663,16 @@ function moveWithMover(world: MovementQueryWorld, player: PlayerPose, velocity: 
     }
   }
 
-  // Arena bounds.
+  // Arena bounds. Never let a player who started on or above the arena floor be pushed beneath it.
+  const startedAboveFloor = player.y + HALF_HEIGHT >= FLOOR_STANDING_CENTER_Y - 0.05;
+  const minCenterY = startedAboveFloor && world.resolveKeyId('shell:floor') !== undefined
+    ? FLOOR_STANDING_CENTER_Y
+    : MOVEMENT_BOUNDS.minY;
   if (x < MOVEMENT_BOUNDS.minX) { x = MOVEMENT_BOUNDS.minX; vx = Math.max(0, vx); }
   else if (x > MOVEMENT_BOUNDS.maxX) { x = MOVEMENT_BOUNDS.maxX; vx = Math.min(0, vx); }
   if (z < MOVEMENT_BOUNDS.minZ) { z = MOVEMENT_BOUNDS.minZ; vz = Math.max(0, vz); }
   else if (z > MOVEMENT_BOUNDS.maxZ) { z = MOVEMENT_BOUNDS.maxZ; vz = Math.min(0, vz); }
-  if (centerY < MOVEMENT_BOUNDS.minY) { centerY = MOVEMENT_BOUNDS.minY; vy = Math.max(0, vy); grounded = true; }
+  if (centerY < minCenterY) { centerY = minCenterY; vy = Math.max(0, vy); grounded = true; }
   else if (centerY > MOVEMENT_BOUNDS.maxY) { centerY = MOVEMENT_BOUNDS.maxY; vy = Math.min(0, vy); }
 
   return {

@@ -13,6 +13,8 @@ import {
   applyYardLocalPrediction,
   extractYardLocalBase,
   stepYardLocalPose,
+  YardLocalSmoother,
+  type YardLocalPose,
 } from './localPrediction';
 import { MatchController } from './match';
 
@@ -199,5 +201,97 @@ describe('local-only 3D prediction', () => {
       a.stop();
       b.stop();
     }
+  });
+
+  it('smoothly sub-tick interpolates local movement across 60Hz and 120Hz frames without stair-stepping or reversals', () => {
+    const makePose = (z: number, portalTeleports = 0): YardLocalPose => ({
+      x: 0,
+      y: -0.46,
+      z,
+      vx: 0,
+      vy: 0,
+      vz: -7.5,
+      yaw: 0,
+      pitch: 0,
+      grounded: true,
+      fuel: 100,
+      jetpackActive: false,
+      activeTool: 'gravity',
+      ridingVehicle: false,
+      portalTeleports,
+    });
+
+    for (const hz of [60, 120] as const) {
+      const smoother = new YardLocalSmoother();
+      const dtMs = 1000 / hz;
+      const tickMs = 1000 / TICK_RATE;
+      const stepPerTick = -0.25;
+      let prevZ: number | null = null;
+      let zeroMovingSteps = 0;
+      let reversals = 0;
+      let maxStep = 0;
+
+      // Pump 40 display frames while the 30Hz predicted head advances every 33.33ms.
+      for (let i = 0; i < 40; i += 1) {
+        const nowMs = i * dtMs;
+        const headTick = Math.floor(nowMs / tickMs);
+        const target = makePose(10 + headTick * stepPerTick);
+        const sampled = smoother.sample(
+          0,
+          {
+            predicted: target,
+            display: target,
+            confirmedThrough: Math.max(0, headTick - 3),
+            pendingCount: Math.min(3, headTick),
+            correctionDistance: 0,
+          },
+          nowMs,
+        );
+        if (prevZ !== null && headTick >= 1) {
+          const dz = sampled.z - prevZ;
+          if (Math.abs(dz) < 1e-5) zeroMovingSteps += 1;
+          if (dz > 1e-5) reversals += 1;
+          maxStep = Math.max(maxStep, Math.abs(dz));
+        }
+        prevZ = sampled.z;
+      }
+
+      expect(zeroMovingSteps, `${hz}Hz freeze frames`).toBe(0);
+      expect(reversals, `${hz}Hz backward jumps`).toBe(0);
+      // Every sub-tick display step must be well below a full 30Hz tick jump (0.25m).
+      expect(maxStep, `${hz}Hz max per-frame step`).toBeLessThan(0.20);
+    }
+  });
+
+  it('snaps immediately on portal teleport and smoothly decays small same-tick corrections', () => {
+    const smoother = new YardLocalSmoother();
+    const basePose: YardLocalPose = {
+      x: 0, y: -0.46, z: 5, vx: 0, vy: 0, vz: 0,
+      yaw: 0, pitch: 0, grounded: true, fuel: 100, jetpackActive: false,
+      activeTool: 'gravity', ridingVehicle: false, portalTeleports: 0,
+    };
+    const makeView = (pose: YardLocalPose, headTick: number) => ({
+      predicted: pose,
+      display: pose,
+      confirmedThrough: headTick - 2,
+      pendingCount: 2,
+      correctionDistance: 0,
+    });
+
+    smoother.sample(0, makeView(basePose, 10), 0);
+    const moved = { ...basePose, z: 4.75 };
+    smoother.sample(0, makeView(moved, 11), 33.33);
+    const mid = smoother.sample(0, makeView(moved, 11), 50);
+
+    // Same-tick reconciliation shifts target by 0.2m: must blend smoothly rather than snapping.
+    const reconciled = { ...moved, z: 4.95 };
+    const immediatelyAfter = smoother.sample(0, makeView(reconciled, 11), 58);
+    expect(Math.abs(immediatelyAfter.z - mid.z)).toBeLessThan(0.15);
+
+    // Portal crossing must snap immediately to the exit pose with zero interpolation trail.
+    const teleported = { ...basePose, x: -12, z: -8, portalTeleports: 1 };
+    const afterPortal = smoother.sample(0, makeView(teleported, 12), 66.67);
+    expect(afterPortal.x).toBe(-12);
+    expect(afterPortal.z).toBe(-8);
   });
 });

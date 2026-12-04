@@ -196,9 +196,12 @@ export function FirstPersonTool({
   const recoil = useRef(0);
   const lastKickFrame = useRef(-1);
   const bobTime = useRef(0);
+  const moveBlend = useRef(0);
   const swayX = useRef(0);
   const swayY = useRef(0);
-  const prevCameraRot = useRef(new THREE.Euler());
+  const prevCameraRot = useRef(new THREE.Euler(0, 0, 0, 'YXZ'));
+  const curCameraRot = useRef(new THREE.Euler(0, 0, 0, 'YXZ'));
+  const hasPrevCameraRot = useRef(false);
   const prevPlayerPos = useRef(new THREE.Vector3());
 
   const forward = useRef(new THREE.Vector3());
@@ -214,31 +217,54 @@ export function FirstPersonTool({
     const isGrabbing = Boolean(localPlayer?.grabbing);
     const isRiding = Boolean(localPlayer?.ridingVehicle);
     root.current.visible = !isRiding;
-    const follow = 1 - Math.exp(-12 * delta);
-    const recover = 1 - Math.exp(-14 * delta);
+    const safeDelta = Math.min(Math.max(delta, 0), 0.1);
+    const follow = 1 - Math.exp(-12 * safeDelta);
+    const recover = 1 - Math.exp(-14 * safeDelta);
 
-    // Calculate rotational camera velocity for spring sway
-    const rotDeltaX = lerpAngle(prevCameraRot.current.y, camera.rotation.y, 1) - prevCameraRot.current.y;
-    const rotDeltaY = lerpAngle(prevCameraRot.current.x, camera.rotation.x, 1) - prevCameraRot.current.x;
-    prevCameraRot.current.copy(camera.rotation);
+    // Calculate rotational camera velocity in YXZ order (matching PointerInput) so turning past
+    // ±90° yaw never triggers an XYZ Euler gimbal flip that jolts the viewmodel.
+    curCameraRot.current.setFromQuaternion(camera.quaternion, 'YXZ');
+    let rotDeltaX = 0;
+    let rotDeltaY = 0;
+    if (hasPrevCameraRot.current) {
+      rotDeltaX = THREE.MathUtils.clamp(
+        lerpAngle(prevCameraRot.current.y, curCameraRot.current.y, 1) - prevCameraRot.current.y,
+        -0.35,
+        0.35,
+      );
+      rotDeltaY = THREE.MathUtils.clamp(
+        lerpAngle(prevCameraRot.current.x, curCameraRot.current.x, 1) - prevCameraRot.current.x,
+        -0.35,
+        0.35,
+      );
+    } else {
+      hasPrevCameraRot.current = true;
+    }
+    prevCameraRot.current.copy(curCameraRot.current);
 
     swayX.current = THREE.MathUtils.lerp(swayX.current, -rotDeltaX * 0.14, follow);
     swayY.current = THREE.MathUtils.lerp(swayY.current, rotDeltaY * 0.14, follow);
 
-    // Walking / flying bob based on position displacement
-    let speed = 0;
+    // Walking / flying bob using velocity (with smoothed blend so bob amplitude never snaps
+    // between idle and walking across display frames).
+    let speedMps = 0;
     if (localPlayer) {
+      const velSpeed = localPlayer.velocity
+        ? Math.hypot(localPlayer.velocity[0], localPlayer.velocity[2])
+        : 0;
       const dx = localPlayer.position[0] - prevPlayerPos.current.x;
       const dz = localPlayer.position[2] - prevPlayerPos.current.z;
-      speed = Math.hypot(dx, dz);
+      const dispSpeed = safeDelta > 1e-4 ? Math.hypot(dx, dz) / safeDelta : 0;
+      speedMps = Math.max(velSpeed, dispSpeed);
       prevPlayerPos.current.set(localPlayer.position[0], localPlayer.position[1], localPlayer.position[2]);
     }
-    const isMoving = speed > 0.003 || Boolean(localPlayer?.jetpackActive);
-    bobTime.current += delta * (isMoving ? 10 : 2.5);
+    const movingTarget = speedMps > 0.35 || Boolean(localPlayer?.jetpackActive) ? 1 : 0;
+    moveBlend.current = THREE.MathUtils.lerp(moveBlend.current, movingTarget, 1 - Math.exp(-10 * safeDelta));
+    bobTime.current += safeDelta * THREE.MathUtils.lerp(2.5, 10, moveBlend.current);
 
     // Natural figure-8 weapon bob
-    const bobX = Math.sin(bobTime.current * 0.5) * (isMoving ? 0.007 : 0.0015);
-    const bobY = Math.abs(Math.cos(bobTime.current)) * (isMoving ? 0.009 : 0.002);
+    const bobX = Math.sin(bobTime.current * 0.5) * THREE.MathUtils.lerp(0.0015, 0.007, moveBlend.current);
+    const bobY = Math.abs(Math.cos(bobTime.current)) * THREE.MathUtils.lerp(0.002, 0.009, moveBlend.current);
 
     // Kick the viewmodel once per new tool result; punts and throws kick hardest.
     const feedback = localPlayer?.feedback;

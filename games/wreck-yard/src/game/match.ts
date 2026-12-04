@@ -9,6 +9,7 @@ import {
 import {
   applyYardLocalPrediction,
   createYardLocalPrediction,
+  YardLocalSmoother,
   type YardLocalPose,
 } from "./localPrediction";
 import { recordSampledInput, resetPerfInput } from "../perf/localInput";
@@ -272,6 +273,7 @@ export class MatchController {
     roomCode: null, crew: { occupied: null, capacity: MAX_PLAYERS },
   };
   private lastPumpMs: number | null = null;
+  private readonly localSmoother = new YardLocalSmoother();
   /** Solo only: the pause menu holds the yard still (src/game/playGate.ts soloPaused). */
   private paused = false;
   private request: MatchRequest | null = null;
@@ -344,7 +346,12 @@ export class MatchController {
       const status = matchStatus(snapshot, previous.status);
       const selected = snapshot.interpolatedRenderState ?? snapshot.renderState;
       const withLocal = selected && snapshot.localView
-        ? applyYardLocalPrediction(selected, snapshot.localSlot, snapshot.localView)
+        ? applyYardLocalPrediction(
+            selected,
+            snapshot.localSlot,
+            snapshot.localView,
+            this.localSmoother.sample(snapshot.localSlot, snapshot.localView, this.lastPumpMs ?? 0),
+          )
         : selected;
       const render = withLocal ? crewRender(withLocal, snapshot) : null;
       const roomCode = snapshot.roomCode ?? null;
@@ -564,6 +571,7 @@ export class MatchController {
     resetPerfInput();
     this.sessionRevision += 1;
     this.lastPumpMs = null;
+    this.localSmoother.reset();
     this.sampled = null;
     this.paused = false;
   }
