@@ -8,6 +8,7 @@ import { PortalEffects } from './PortalEffects';
 import { YardDepartments } from './YardDepartments';
 import { LostPropertyBelt } from './LostPropertyBelt';
 import { ScrapCrane } from './ScrapCrane';
+import { PowerLines } from './PowerLines';
 import { AirTest } from './AirTest';
 import { DropTest } from './DropTest';
 import { SortLine } from './SortLine';
@@ -135,6 +136,7 @@ function SceneRoot({ onAudioFrame, controller, tool, quality, onQualityFallback,
       <YardDepartments />
       <LostPropertyBelt renderRef={renderRef} />
       <ScrapCrane renderRef={renderRef} />
+      <PowerLines renderRef={renderRef} />
       <AirTest renderRef={renderRef} />
       <DropTest renderRef={renderRef} />
       <SortLine renderRef={renderRef} />

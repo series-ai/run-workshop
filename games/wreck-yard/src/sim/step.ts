@@ -35,6 +35,7 @@ import {
 } from './constants';
 import { WORLD_CATEGORY } from './cage';
 import { fractureBody, fragmentVoxelBody, type FractureContact } from './fracture';
+import { capturePowerLineJoints, reattachPowerLineJoints } from './powerLines';
 import { nextLavaErosion } from './lava';
 import { LAVA } from './liquidAssets';
 import {
@@ -1152,6 +1153,7 @@ function applyFractures(w: Working, frame: number): void {
     perfCount('fracture.removedVoxels', sourceCount - remaining);
     perfCount('fracture.fragments', result.fragments.length);
     const editStart = beginPhase('fracture.edit');
+    const capturedPowerJoints = capturePowerLineJoints(w.physics, pending.bodyId);
     w.nextSerial = result.nextSerial;
     const index = w.bodies.findIndex((entry) => entry.id === pending.bodyId);
     w.bodies = [...w.bodies.slice(0, index), ...result.fragments.map((fragment) => fragment.body), ...w.bodies.slice(index + 1)];
@@ -1164,6 +1166,7 @@ function applyFractures(w: Working, frame: number): void {
       removePhysicsBody(w.physics, pending.bodyId);
       addPhysicsBodies(w.physics, added);
     }
+    reattachPowerLineJoints(w.physics, capturedPowerJoints, result.fragments);
     endPhase('fracture.edit', editStart);
     w.stats = pending.countsAsCut
       ? { ...w.stats, torchCuts: w.stats.torchCuts + 1 }

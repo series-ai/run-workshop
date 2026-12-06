@@ -2,6 +2,7 @@ import { INITIAL_ATTRACTIONS } from './attractions';
 import { lavaHandSpawn } from './lavaHand';
 import { loadTestSpawns } from './loadTest';
 import { craneSpawns, installCrane } from './scrapCrane';
+import { installPowerLines, powerLinePoleSpawns } from './powerLines';
 import { fanSpawns } from './airTest';
 import { dropSpawns } from './dropTest';
 import { installSort, sortSpawns } from './sortLine';
@@ -312,6 +313,7 @@ export function createSpawns(): Spawn[] {
     spawn('hazard-drum-2', 'Hazard Drum 2', 'steel', hazard, [-2.2, restY(hazard.dims), 2.2], 0.35, YAW_NEG_014),
 
     ...craneSpawns(),
+    ...powerLinePoleSpawns(),
     ...fanSpawns(),
     ...dropSpawns(),
     ...sortSpawns(),
@@ -387,6 +389,7 @@ export function createInitialYard(playerCount: number): { readonly physics: Retu
   try {
     installCrane(physics);
     installSort(physics);
+    installPowerLines(physics);
     return {
       physics,
       game: Object.freeze({
