@@ -378,12 +378,21 @@ function grabPortalBlock(w: Working, ray: { origin: Vec3; direction: Vec3 }, gra
     ?? (includeAim ? toolPortalBlock(w.physics.world, ray.origin, grabAim(findBody(w.bodies, grab.bodyId)!, ray, grab.distance)) : null);
 }
 
+function shortestAngleDelta(from: number, to: number): number {
+  let delta = (to - from) % (Math.PI * 2);
+  if (delta > Math.PI) delta -= Math.PI * 2;
+  else if (delta <= -Math.PI) delta += Math.PI * 2;
+  return delta;
+}
+
 function stepHand(
   w: Working,
   input: YardInput,
   player: PlayerState,
   ray: { origin: Vec3; direction: Vec3 },
+  previousYaw: number,
 ): PlayerState {
+  const wasGrabbing = player.grab !== null;
   let grab = player.grab;
   if (grab && !findBody(w.bodies, grab.bodyId)) grab = null;
   let feedback = player.feedback;
@@ -485,7 +494,8 @@ function stepHand(
         // Release a body that stays too far from the hold point.
         grab = null;
       } else {
-        const applied = grabServo(w.physics.world, physicsBodyHandle(w.physics, grab.bodyId), hold);
+        const yawDelta = wasGrabbing ? shortestAngleDelta(previousYaw, player.yaw) : 0;
+        const applied = grabServo(w.physics.world, physicsBodyHandle(w.physics, grab.bodyId), hold, [0, 0, 0], yawDelta);
         grab = applied ? { ...grab, target: hold.point, targetVelocity: hold.velocity } : null;
       }
     }
@@ -818,7 +828,7 @@ function stepPlayerActions(w: Working, slot: number, input: YardInput): PlayerSt
 
   switch (input.tool) {
     case TOOL.hand:
-      return stepHand(w, input, moved, ray);
+      return stepHand(w, input, moved, ray, initial.yaw);
     case TOOL.torch:
       return stepTorch(w, input, moved, ray);
     case TOOL.hammer:

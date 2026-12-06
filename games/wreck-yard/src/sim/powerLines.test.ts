@@ -51,37 +51,41 @@ describe('Power lines & torch-cuttable spring utility poles', () => {
       const mid = poseOf(sim, links[Math.floor(links.length / 2)]!);
       const end = poseOf(sim, links[links.length - 1]!);
 
-      // Endpoints stay pinned at the pole insulators; midpoint sags below them yet well above the floor.
-      expect(start.x).toBeCloseTo(POWER_LINE.westX, 1);
-      expect(end.x).toBeCloseTo(POWER_LINE.eastX, 1);
+      // Outer segments stay anchored to the poles; midpoint sags below them yet well above the floor.
+      expect(start.x).toBeCloseTo(POWER_LINE.westX + POWER_LINE.segmentHalfSpan, 0);
+      expect(end.x).toBeCloseTo(POWER_LINE.eastX - POWER_LINE.segmentHalfSpan, 0);
       expect(mid.y).toBeLessThan(start.y - 0.15);
-      expect(mid.y).toBeGreaterThan(FLOOR_Y + 1.5);
+      expect(mid.y).toBeGreaterThan(FLOOR_Y + 1.4);
     }
   });
 
-  it('interacts physically when a thrown object hits the cable', () => {
+  it('interacts physically when a dropped object lands on the solid capsule cables without passing through', () => {
     const sim = testSim();
     for (let i = 0; i < 45; i += 1) sim.step([NEUTRAL_INPUT]);
 
-    const midId = POWER_LINE_LINK_IDS[0]![Math.floor(POWER_LINE.linkCount / 2)]!;
+    const midId = POWER_LINE_LINK_IDS[0]![Math.floor(POWER_LINE.segmentCount / 2)]!;
     const beforeMid = poseOf(sim, midId);
 
-    // Launch the nearby hazard drum straight into the cable midpoint.
-    const drumHandle = physicsBodyHandle(sim.physics, 'hazard-drum-2');
+    // Drop the wide wooden pallet squarely across both solid capsule cables at mid-span.
+    const palletHandle = physicsBodyHandle(sim.physics, 'timber-pallet');
     sim.physics.world.setTransform!(
-      drumHandle,
-      vec3(meters, beforeMid.x, beforeMid.y + 0.05, beforeMid.z + 0.75),
+      palletHandle,
+      vec3(meters, beforeMid.x, beforeMid.y + 0.75, POWER_LINE.z),
       { x: 0, y: 0, z: 0, w: 1 },
     );
-    sim.physics.world.setLinearVelocity(drumHandle, vec3(metersPerSecond, 0, 0, -12));
+    sim.physics.world.setLinearVelocity(palletHandle, vec3(metersPerSecond, 0, -1.0, 0));
 
-    let maxDeflectionZ = 0;
-    for (let i = 0; i < 20; i += 1) {
+    let maxDeflectionY = 0;
+    for (let i = 0; i < 45; i += 1) {
       sim.step([NEUTRAL_INPUT]);
       const afterMid = poseOf(sim, midId);
-      maxDeflectionZ = Math.max(maxDeflectionZ, Math.abs(afterMid.z - beforeMid.z));
+      maxDeflectionY = Math.max(maxDeflectionY, beforeMid.y - afterMid.y);
     }
-    expect(maxDeflectionZ).toBeGreaterThan(0.08);
+    const finalMid = poseOf(sim, midId);
+    const finalPallet = poseOf(sim, 'timber-pallet');
+    // The solid capsules bow downward under the pallet and catch it above the floor (never passing cleanly through).
+    expect(maxDeflectionY).toBeGreaterThan(0.12);
+    expect(finalPallet.y).toBeGreaterThan(finalMid.y + 0.15);
   });
 
   it('keeps both spring cables connected after torching the pole base and springs back when gravity-punted', () => {

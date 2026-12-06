@@ -25,20 +25,21 @@ export const POWER_LINE = {
   z: 5.0,
   /** Two parallel overhead cables attached to the front and back of each crossarm. */
   wireOffsetsZ: [-0.40, 0.40] as const,
-  /** Total dynamic physics link nodes per cable (index 0 and N-1 pin directly to the pole insulators). */
-  linkCount: 11,
-  linkRadius: 0.055,
+  /** Continuous solid capsule segments per cable (zero collision gaps along the wire). */
+  segmentCount: 10,
+  segmentHalfSpan: 0.295,
+  segmentRadius: 0.055,
   /** Prefix shared by every cable physics body so render and fracture hooks recognize them. */
   linkPrefix: 'power-line-',
   polePrefix: 'utility-pole-',
 } as const;
 
-export function powerLineLinkId(wireIndex: number, linkIndex: number): string {
-  return `${POWER_LINE.linkPrefix}${wireIndex}-link-${linkIndex}`;
+export function powerLineLinkId(wireIndex: number, segmentIndex: number): string {
+  return `${POWER_LINE.linkPrefix}${wireIndex}-link-${segmentIndex}`;
 }
 
 export const POWER_LINE_LINK_IDS: readonly (readonly string[])[] = POWER_LINE.wireOffsetsZ.map((_, wireIndex) =>
-  Array.from({ length: POWER_LINE.linkCount }, (__, linkIndex) => powerLineLinkId(wireIndex, linkIndex)),
+  Array.from({ length: POWER_LINE.segmentCount }, (__, segmentIndex) => powerLineLinkId(wireIndex, segmentIndex)),
 );
 
 const POLE_DIMS: VoxelDims = { x: 4, y: 44, z: 14 };
@@ -48,10 +49,11 @@ const POLE_CENTER_Y = FLOOR_Y + POLE_HEIGHT_M * 0.5;
 const INSULATOR_LOCAL_Y = (42.5 - POLE_DIMS.y * 0.5) * VOXEL_SIZE;
 const INSULATOR_WORLD_Y = POLE_CENTER_Y + INSULATOR_LOCAL_Y;
 const POLE_SPAN_M = POWER_LINE.eastX - POWER_LINE.westX;
-/** Slight slack over straight-line distance gives a natural ~0.88 m catenary sag at rest (~2.5 m above floor). */
-const WIRE_SEGMENT_REST_M = (POLE_SPAN_M * 1.004) / (POWER_LINE.linkCount - 1);
-const WIRE_SEGMENT_MAX_M = 1.45;
-const WIRE_SAG_M = 0.88;
+/** Capsule cylinder half-height so total capsule length (2*halfHeight + 2*radius) equals 2*segmentHalfSpan. */
+const CAPSULE_HALF_HEIGHT_M = POWER_LINE.segmentHalfSpan - POWER_LINE.segmentRadius;
+const WIRE_SAG_M = 0.90;
+const JOINT_GAP_REST_M = 0.005;
+const JOINT_GAP_MAX_M = 0.72;
 const MACRO_SPRING_REST_M = POLE_SPAN_M + 0.12;
 const MACRO_SPRING_MAX_M = 13.5;
 
@@ -109,11 +111,20 @@ export function powerLinePoleSpawns(): PowerLinePoleSpawn[] {
   ];
 }
 
+function catenaryPoint(t: number, wireZ: number): Vec3 {
+  return [
+    POWER_LINE.westX + POLE_SPAN_M * t,
+    INSULATOR_WORLD_Y - WIRE_SAG_M * 4 * t * (1 - t),
+    wireZ,
+  ];
+}
+
 /**
  * Installs the bendy, colliding, spring-tensioned power lines between the two utility poles.
  * Each wire combines:
- * 1. A chain of dynamic colliding link spheres joined by tension-only Box3D distance springs
- *    (so the cable sags naturally, whips in waves, and interacts with crates, floor, and blasts).
+ * 1. A gapless chain of solid dynamic capsule segments joined end-to-end by tension-only Box3D
+ *    distance springs (so dropped crates/barrels rest solidly on the cable instead of slipping
+ *    through gaps between point spheres, while the wire still bends, sags, and whips in waves).
  * 2. A tension-only macro distance spring between the two pole insulators (so punting a felled
  *    pole stretches the cables and snaps/boings the pole back like a spring).
  */
@@ -125,26 +136,31 @@ export function installPowerLines(physics: OpenYardPhysicsWorld): void {
   for (let wireIndex = 0; wireIndex < POWER_LINE.wireOffsetsZ.length; wireIndex += 1) {
     const zOffset = POWER_LINE.wireOffsetsZ[wireIndex]!;
     const wireZ = POWER_LINE.z + zOffset;
-    for (let i = 0; i < POWER_LINE.linkCount; i += 1) {
-      const t = i / (POWER_LINE.linkCount - 1);
-      const x = POWER_LINE.westX + POLE_SPAN_M * t;
-      const y = INSULATOR_WORLD_Y - WIRE_SAG_M * 4 * t * (1 - t);
-      const isEndpoint = i === 0 || i === POWER_LINE.linkCount - 1;
+    for (let i = 0; i < POWER_LINE.segmentCount; i += 1) {
+      const a = catenaryPoint(i / POWER_LINE.segmentCount, wireZ);
+      const b = catenaryPoint((i + 1) / POWER_LINE.segmentCount, wireZ);
+      const cx = (a[0] + b[0]) * 0.5;
+      const cy = (a[1] + b[1]) * 0.5;
+      const cz = (a[2] + b[2]) * 0.5;
+      // Box3D capsules align along local +Y; rotate around Z so local -Y -> west end, +Y -> east end.
+      const angle = Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.PI * 0.5;
+      const halfAngle = angle * 0.5;
       linkInputs.push({
         id: powerLineLinkId(wireIndex, i),
         body: {
           kind: 'dynamic',
-          position: vec3(meters, x, y, wireZ),
+          position: vec3(meters, cx, cy, cz),
+          orientation: { x: 0, y: 0, z: Math.sin(halfAngle), w: Math.cos(halfAngle) },
           material: 'rubber',
-          shape: { type: 'sphere', radius: meters(isEndpoint ? 0.04 : POWER_LINE.linkRadius) },
-          mass: kilograms(isEndpoint ? 0.025 : 0.032),
-          linearDamping: perSecond(0.45),
-          angularDamping: perSecond(1.2),
-          // Endpoint beads pin directly onto the ceramic insulators without snagging on crossarm voxels;
-          // all interior wire links collide normally with the entire environment.
-          ...(isEndpoint
-            ? { sensor: true, filter: { categoryBits: 1n, maskBits: 0n } }
-            : { filter: WORLD_FILTER }),
+          shape: {
+            type: 'capsule',
+            radius: meters(POWER_LINE.segmentRadius),
+            halfHeight: meters(CAPSULE_HALF_HEIGHT_M),
+          },
+          mass: kilograms(0.032),
+          linearDamping: perSecond(0.55),
+          angularDamping: perSecond(2.0),
+          filter: WORLD_FILTER,
         },
       });
     }
@@ -152,44 +168,49 @@ export function installPowerLines(physics: OpenYardPhysicsWorld): void {
 
   addPhysicsBodies(physics, linkInputs);
 
+  const westTipLocal = vec3(meters, 0, -POWER_LINE.segmentHalfSpan, 0);
+  const eastTipLocal = vec3(meters, 0, POWER_LINE.segmentHalfSpan, 0);
+
   physics.world.edit((edit) => {
     for (let wireIndex = 0; wireIndex < POWER_LINE.wireOffsetsZ.length; wireIndex += 1) {
       const zOffset = POWER_LINE.wireOffsetsZ[wireIndex]!;
       const insulatorAnchor = vec3(meters, 0, INSULATOR_LOCAL_Y, zOffset);
-      const firstLink = physicsBodyHandle(physics, powerLineLinkId(wireIndex, 0));
-      const lastLink = physicsBodyHandle(physics, powerLineLinkId(wireIndex, POWER_LINE.linkCount - 1));
+      const firstSeg = physicsBodyHandle(physics, powerLineLinkId(wireIndex, 0));
+      const lastSeg = physicsBodyHandle(physics, powerLineLinkId(wireIndex, POWER_LINE.segmentCount - 1));
 
-      // Pin the two cable endpoints onto the pole insulators.
+      // Pin the two outer capsule tips directly onto the ceramic insulators.
       edit.createJoint({
         type: 'point',
         bodyA: westPole,
-        bodyB: firstLink,
+        bodyB: firstSeg,
         anchorA: insulatorAnchor,
-        anchorB: vec3(meters, 0, 0, 0),
+        anchorB: westTipLocal,
         collideConnected: false,
       });
       edit.createJoint({
         type: 'point',
         bodyA: eastPole,
-        bodyB: lastLink,
+        bodyB: lastSeg,
         anchorA: insulatorAnchor,
-        anchorB: vec3(meters, 0, 0, 0),
+        anchorB: eastTipLocal,
         collideConnected: false,
       });
 
-      // Chain the interior wire links with tension-only elastic distance springs.
-      for (let i = 0; i < POWER_LINE.linkCount - 1; i += 1) {
+      // Join consecutive capsule tips end-to-end with tight, tension-only elastic springs.
+      for (let i = 0; i < POWER_LINE.segmentCount - 1; i += 1) {
         const a = physicsBodyHandle(physics, powerLineLinkId(wireIndex, i));
         const b = physicsBodyHandle(physics, powerLineLinkId(wireIndex, i + 1));
         edit.createJoint({
           type: 'distance',
           bodyA: a,
           bodyB: b,
-          restLength: meters(WIRE_SEGMENT_REST_M),
+          anchorA: eastTipLocal,
+          anchorB: westTipLocal,
+          restLength: meters(JOINT_GAP_REST_M),
           minLength: meters(0),
-          maxLength: meters(WIRE_SEGMENT_MAX_M),
+          maxLength: meters(JOINT_GAP_MAX_M),
           frequencyHz: hertz(16.0),
-          dampingRatio: 0.35,
+          dampingRatio: 0.4,
           lowerSpringForce: newtons(-14),
           upperSpringForce: newtons(0),
           collideConnected: false,

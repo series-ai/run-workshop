@@ -1,14 +1,14 @@
 import { useFrame } from '@react-three/fiber';
 import { memo, useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
-import { POWER_LINE_LINK_IDS } from '../sim/powerLines';
+import { POWER_LINE, POWER_LINE_LINK_IDS } from '../sim/powerLines';
 import type { YardRender } from './presentation';
 import { ART_STYLE } from './style/artStyle';
 import { Toon } from './style/toonMaterial';
 
 const RINGS = 36;
 const SIDES = 6;
-const CABLE_RADIUS = 0.036;
+const CABLE_RADIUS = 0.042;
 
 interface CableMeshData {
   readonly geometry: THREE.BufferGeometry;
@@ -22,6 +22,10 @@ interface CableMeshData {
   readonly binormal: THREE.Vector3;
   readonly rotAxis: THREE.Vector3;
   readonly rotQuat: THREE.Quaternion;
+  readonly segQuat: THREE.Quaternion;
+  readonly segAxis: THREE.Vector3;
+  readonly prevEastTip: THREE.Vector3;
+  readonly westTip: THREE.Vector3;
 }
 
 function createCableMeshData(controlCount: number): CableMeshData {
@@ -58,6 +62,10 @@ function createCableMeshData(controlCount: number): CableMeshData {
     binormal: new THREE.Vector3(),
     rotAxis: new THREE.Vector3(),
     rotQuat: new THREE.Quaternion(),
+    segQuat: new THREE.Quaternion(),
+    segAxis: new THREE.Vector3(),
+    prevEastTip: new THREE.Vector3(),
+    westTip: new THREE.Vector3(),
   };
 }
 
@@ -152,7 +160,8 @@ function PowerCable({ linkIds, renderRef, name }: {
   renderRef: MutableRefObject<YardRender | null>;
   name: string;
 }) {
-  const data = useMemo(() => createCableMeshData(linkIds.length), [linkIds.length]);
+  // N capsule segments yield N + 1 joint/endpoint control nodes along the cable.
+  const data = useMemo(() => createCableMeshData(linkIds.length + 1), [linkIds.length]);
   const meshRef = useRef<THREE.Mesh>(null);
   const startCapRef = useRef<THREE.Mesh>(null);
   const endCapRef = useRef<THREE.Mesh>(null);
@@ -164,6 +173,8 @@ function PowerCable({ linkIds, renderRef, name }: {
   useFrame(() => {
     const poses = renderRef.current?.poses;
     if (!meshRef.current || !poses) return;
+    const { controls, segQuat, segAxis, prevEastTip, westTip } = data;
+    const halfSpan = POWER_LINE.segmentHalfSpan;
     for (let i = 0; i < linkIds.length; i += 1) {
       const pose = poses.get(linkIds[i]!);
       if (!pose) {
@@ -172,17 +183,28 @@ function PowerCable({ linkIds, renderRef, name }: {
         if (endCapRef.current) endCapRef.current.visible = false;
         return;
       }
-      data.controls[i]!.set(pose.position[0], pose.position[1], pose.position[2]);
+      segQuat.set(pose.rotation[0], pose.rotation[1], pose.rotation[2], pose.rotation[3]);
+      segAxis.set(0, halfSpan, 0).applyQuaternion(segQuat);
+      westTip.set(pose.position[0] - segAxis.x, pose.position[1] - segAxis.y, pose.position[2] - segAxis.z);
+      if (i === 0) {
+        controls[0]!.copy(westTip);
+      } else {
+        controls[i]!.addVectors(prevEastTip, westTip).multiplyScalar(0.5);
+      }
+      prevEastTip.set(pose.position[0] + segAxis.x, pose.position[1] + segAxis.y, pose.position[2] + segAxis.z);
+      if (i === linkIds.length - 1) {
+        controls[linkIds.length]!.copy(prevEastTip);
+      }
     }
     updateCableGeometry(data);
     meshRef.current.visible = true;
     if (startCapRef.current) {
       startCapRef.current.visible = true;
-      startCapRef.current.position.copy(data.controls[0]!);
+      startCapRef.current.position.copy(controls[0]!);
     }
     if (endCapRef.current) {
       endCapRef.current.visible = true;
-      endCapRef.current.position.copy(data.controls[linkIds.length - 1]!);
+      endCapRef.current.position.copy(controls[linkIds.length]!);
     }
   });
 
