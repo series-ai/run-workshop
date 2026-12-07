@@ -1,0 +1,66 @@
+* { box-sizing: border-box; }
+:root { color-scheme: dark; font-family: "Helvetica Neue", Arial, sans-serif; }
+body { margin: 0; min-height: 100svh; padding: var(--top) var(--right) var(--bottom) var(--left); display: grid; place-items: center; background: #101312; }
+.player { container-type: inline-size; width: min(100%, calc((100svh - var(--top) - var(--bottom) - 74px) * 1.5)); position: relative; }
+.stage { position: relative; width: 100%; aspect-ratio: 3/2; overflow: hidden; background: #121e1e; }
+.stage img, .stage canvas { position: absolute; width: 100%; height: 100%; inset: 0; display: block; object-fit: cover; }
+.stage canvas { opacity: 0; touch-action: none; cursor: grab; }
+.stage canvas:active { cursor: grabbing; }
+.ready .stage canvas { opacity: 1; }
+.ready .stage img { visibility: hidden; }
+footer { display: flex; align-items: center; height: 64px; gap: 20px; padding: 0 20px; color: #ddd9ca; }
+h1 { margin: 0; font: italic 26px/1 Georgia, serif; letter-spacing: -.055em; white-space: nowrap; }
+.transport { display: flex; gap: 12px; align-items: center; flex: 1; max-width: 540px; margin: 0 auto; }
+button, a { font: inherit; color: inherit; }
+button { border: 0; cursor: pointer; background: none; min-height: 44px; padding: 0 7px; }
+#play { min-width: 44px; display: grid; place-items: center; }
+#play span { display: block; width: 0; height: 0; border-block: 5px solid transparent; border-left: 9px solid #e6dfc9; }
+#play[data-playing="true"] span { border: 0; border-inline: 3px solid #e6dfc9; width: 9px; height: 11px; }
+#scrub { appearance: none; flex: 1; min-width: 32px; height: 36px; cursor: pointer; background: transparent; }
+#scrub::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(to right,#dcab6a var(--progress,0%),#626963 var(--progress,0%)); }
+#scrub::-moz-range-track { height: 2px; background: #626963; }
+#scrub::-webkit-slider-thumb { appearance: none; background: #f2dcc1; border-radius: 50%; margin-top: -3px; width: 8px; height: 8px; }
+#clock, #framing, #sound { white-space: nowrap; font-size: 12px; }
+#clock { font-variant-numeric: tabular-nums; }
+#framing { color: #babdb1; }
+#framing[aria-pressed="true"], #sound[aria-pressed="true"] { color: #ffd79e; text-decoration: underline; text-underline-offset: 4px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.notice { position: absolute; inset: auto 12px 12px; width: fit-content; margin: auto; padding: 5px 14px; background: #101312ed; color: #f2e7d2; }
+.notice:has(#status:empty) { display: none; }
+#status { display: inline; text-align: center; font-size: 13px; }
+#reload { text-decoration: underline; }
+body:not(.ready) .stage canvas { visibility: hidden; pointer-events: none; }
+.transport button:hover { color: #ffd79e; background-color: #202523; }
+.transport button:active { transform: translateY(1px); background-color: #303632; }
+#scrub::-moz-range-progress { height: 2px; background: #dcab6a; }
+#scrub::-moz-range-thumb { width: 8px; height: 8px; border: 0; border-radius: 50%; background: #f2dcc1; }
+#scrub:hover::-webkit-slider-thumb, #scrub:active::-webkit-slider-thumb { background: #ffbe71; }
+#scrub:hover::-moz-range-thumb, #scrub:active::-moz-range-thumb { background: #ffbe71; }
+#status:empty { display: none; }
+body:not(.ready) .transport { visibility: hidden; }
+:focus-visible { outline: 2px solid #fbc180; outline-offset: 2px; }
+@media(max-aspect-ratio: 4/5) {
+  .player { width: 100%; }
+  .stage { aspect-ratio: .89; }
+}
+@media(max-height: 450px) {
+  .player { width: min(100%, calc((100svh - var(--top) - var(--bottom) - 104px) * 1.5)); }
+}
+@container(max-width: 580px) {
+  footer { padding: 7px 16px; height: auto; gap: 0; flex-wrap: wrap; justify-content: space-between; }
+  .transport { width: 100%; order: 1; flex-basis: 100%; gap: 8px; }
+  h1 { font-size: 25px; }
+}
+
+#zoom:not([hidden]) { display: inline-flex; gap: 2px; }
+#zoom button { min-width: 28px; font-size: 18px; }
+
+#screen:focus-visible { outline: 2px solid #ffd79e; outline-offset: -4px; box-shadow: inset 0 0 0 5px #17212c; }
+
+:root {
+  --top: max(env(safe-area-inset-top), var(--run-top, 0px));
+  --right: max(env(safe-area-inset-right), var(--run-right, 0px));
+  --bottom: max(env(safe-area-inset-bottom), var(--run-bottom, 0px));
+  --left: max(env(safe-area-inset-left), var(--run-left, 0px));
+}
+#screen { image-rendering: pixelated; }

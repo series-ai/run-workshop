@@ -1,0 +1,10 @@
+{
+  "appData": {
+    "id": "last-order-after-rain",
+    "name": "Last Order",
+    "description": "An interactive ramen alley built from Gaussian splats.",
+    "versionTag": "0.1.0",
+    "thumbnailUrl": "",
+    "userState": {}
+  }
+}
