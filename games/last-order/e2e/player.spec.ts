@@ -64,3 +64,28 @@ test("RUN pauses the film and sound, then respects a manual pause", async ({ pag
   await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
   await expect(audio).toHaveJSProperty("paused", true);
 });
+
+test("the film keeps playing while the soundtrack loads or fails", async ({ page }) => {
+  let releaseAudio!: () => void;
+  const audioGate = new Promise<void>(resolve => { releaseAudio = resolve; });
+  await page.route("**/*.m4a", async route => {
+    await audioGate;
+    await route.abort();
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("body")).toHaveClass(/ready/);
+  const timeline = page.getByRole("slider");
+  const sound = page.getByRole("button", { name: "Sound", exact: true });
+  await timeline.fill("5");
+  await sound.click();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  const filmTime = async () => Number(await timeline.inputValue());
+  try {
+    await expect.poll(filmTime).toBeGreaterThan(5.25);
+  } finally {
+    releaseAudio();
+  }
+  await expect(sound).toHaveAttribute("aria-pressed", "false");
+  const afterFailure = await filmTime();
+  await expect.poll(filmTime).toBeGreaterThan(afterFailure);
+});

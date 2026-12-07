@@ -41,6 +41,7 @@ async function start() {
   let frame = 0;
   let previous = 0;
   let audioRequest = 0;
+  let audioSynced = false;
 
   function syncPlayback() {
     cancelAnimationFrame(frame);
@@ -49,10 +50,15 @@ async function start() {
     play.setAttribute("aria-label", wantsPlay ? "Pause" : "Play");
     sound.setAttribute("aria-pressed", String(wantsSound));
     const request = ++audioRequest;
+    audioSynced = false;
     if (active && wantsSound) {
-      audio.currentTime = seconds % LOOP_DURATION;
-      void audio.play().catch(() => {
+      void audio.play().then(() => {
         if (request !== audioRequest) return;
+        audio.currentTime = seconds % LOOP_DURATION;
+        audioSynced = true;
+      }).catch(() => {
+        if (request !== audioRequest) return;
+        audio.pause();
         wantsSound = false;
         sound.setAttribute("aria-pressed", "false");
       });
@@ -81,7 +87,7 @@ async function start() {
     clock.value = "0:" + String(Math.floor(seconds)).padStart(2, "0");
   }
   function tick(now: number) {
-    seconds = wantsSound && !audio.paused ? audio.currentTime % LOOP_DURATION
+    seconds = audioSynced && !audio.paused ? audio.currentTime % LOOP_DURATION
       : (seconds + Math.max(0, now - previous) / 1000) % LOOP_DURATION;
     previous = now;
     draw();
