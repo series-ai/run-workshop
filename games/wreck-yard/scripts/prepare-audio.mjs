@@ -5,11 +5,12 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const ffmpeg = process.env.FFMPEG_BIN ?? '/opt/homebrew/bin/ffmpeg';
+const ffmpeg = process.env.FFMPEG_BIN ?? 'ffmpeg';
 const sourceRoot = resolve(root, 'art/audio/raw');
 const outputRoot = resolve(root, 'public/audio');
+const cdnOutputRoot = resolve(root, 'public/cdn-assets/audio');
 const clips = [
-  { name: 'city-hum', environment: true, loop: true, seconds: 20, crossfade: 0.8, channels: 2, rate: 32000, bitrate: 80,
+  { name: 'city-hum', cdn: true, environment: true, loop: true, seconds: 20, crossfade: 0.8, channels: 2, rate: 32000, bitrate: 80,
     filter: 'highpass=f=45,equalizer=f=94:t=h:w=30:g=-12,lowpass=f=1600', targetPeak: 0.18, targetRms: 0.035 },
   { name: 'distant-drill', environment: true, loop: false, channels: 1, rate: 24000, bitrate: 64,
     filter: 'highpass=f=180,lowpass=f=2200', targetPeak: 0.3, targetRms: 0.06, fadeInSeconds: 0.04, fadeOutSeconds: 0.08 },
@@ -231,6 +232,7 @@ function measureLoudness(path) {
 }
 
 mkdirSync(outputRoot, { recursive: true });
+mkdirSync(cdnOutputRoot, { recursive: true });
 const assets = clips.map((clip) => {
   const source = resolve(sourceRoot, `${clip.name}.mp3`);
   const receipt = JSON.parse(readFileSync(`${source}.json`, 'utf8'));
@@ -243,7 +245,12 @@ const assets = clips.map((clip) => {
   const targetPeak = clip.targetPeak ?? 0.65;
   const normalizationGain = Math.min(targetPeak / peak(prepared.values), clip.targetRms ? clip.targetRms / rms(prepared.values) : Infinity);
   prepared.values.forEach((value, index) => { prepared.values[index] = value * normalizationGain; });
-  const output = resolve(outputRoot, `${clip.name}.mp3`);
+  const targetDir = clip.cdn ? cdnOutputRoot : outputRoot;
+  const output = resolve(targetDir, `${clip.name}.mp3`);
+  if (clip.cdn) {
+    const staleLocal = resolve(outputRoot, `${clip.name}.mp3`);
+    if (existsSync(staleLocal)) unlinkSync(staleLocal);
+  }
   run(['-y', '-f', 'f32le', '-ar', String(clip.rate), '-ac', String(clip.channels), '-i', 'pipe:0',
     '-c:a', 'libmp3lame', '-b:a', `${clip.bitrate}k`, '-write_xing', '1', '-map_metadata', '-1', output], pcm(prepared.values));
   const decoded = decode(output, clip);
@@ -254,7 +261,7 @@ const assets = clips.map((clip) => {
   if (clip.loop && measurements.seamToDerivativeP99 > 2) throw new Error(`${clip.name}: encoded loop seam exceeds the limit`);
   const { values, ...processing } = prepared;
   return {
-    name: clip.name, path: `/audio/${clip.name}.mp3`, loop: clip.loop, channels: clip.channels,
+    name: clip.name, path: `${clip.cdn ? '/cdn-assets' : ''}/audio/${clip.name}.mp3`, loop: clip.loop, channels: clip.channels,
     sampleRate: clip.rate, bitrateKbps: clip.bitrate, bytes: statSync(output).size,
     outputSha256: createHash('sha256').update(readFileSync(output)).digest('hex'),
     source: { path: `art/audio/raw/${clip.name}.mp3`, receiptPath: `art/audio/raw/${clip.name}.mp3.json`,

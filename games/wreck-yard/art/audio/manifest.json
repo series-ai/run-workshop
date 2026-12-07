@@ -108,7 +108,7 @@
   "assets": [
     {
       "name": "city-hum",
-      "path": "/audio/city-hum.mp3",
+      "path": "/cdn-assets/audio/city-hum.mp3",
       "loop": true,
       "channels": 2,
       "sampleRate": 32000,
