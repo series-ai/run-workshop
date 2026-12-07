@@ -696,8 +696,7 @@ function stepHammer(w: Working, input: YardInput, player: PlayerState, ray: Retu
 function isPaintableSolid(bodyId: string): boolean {
   if (!isShell(bodyId) || bodyId === ROAD.magnetId || floodlightLensByKey(bodyId)) return false;
   const id = bodyId.slice(SHELL_PREFIX.length);
-  return !id.includes('belt')
-    && id !== 'tank-west' && id !== 'tank-east' && id !== 'tank-north' && id !== 'tank-south';
+  return !id.includes('belt');
 }
 
 function stepSpray(w: Working, input: YardInput, player: PlayerState, ray: ReturnType<typeof getPlayerRay>): PlayerState {

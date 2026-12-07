@@ -137,6 +137,10 @@ it('paints static yard surfaces (walls and floor) and keeps marks through a snap
   expect(sim.step([floor]).players[0]!.feedback?.result).toBe('paint');
   expect(sim.state.paint).toHaveLength(3);
   expect(sim.state.paint?.[2]?.normal).toEqual([0, 1, 0]);
+  const tankSide = { ...wall, ...aimFrom([2.95, 0, 3.5], [0, 0, -1]) };
+  expect(sim.step([tankSide]).players[0]!.feedback?.result).toBe('paint');
+  expect(sim.state.paint).toHaveLength(4);
+  expect(sim.state.paint?.[3]?.normal).toEqual([0, 0, 1]);
   const save = sim.save();
   try {
     const packet = sim.snapshot(save);
