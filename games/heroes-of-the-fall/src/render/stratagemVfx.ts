@@ -526,6 +526,7 @@ export class StratagemVfxSystem {
   private delayed: DelayedBurst[] = []
   private impacts: ActiveImpactFx[] = []
   private flashes: ScreenFlash[] = []
+  private flashMaskCache = new Map<string, HTMLCanvasElement>()
   private seq = 1
 
   clear(): void {
@@ -809,13 +810,26 @@ export class StratagemVfxSystem {
   }
 
   update(dt: number, addShake: (amount: number) => void): void {
-    for (const o of this.orbs) o.age += dt
-    this.orbs = this.orbs.filter((o) => o.age < o.duration)
+    // Zero-allocation in-place compaction across all 5 active FX pools (prevents 300-600 array allocs/sec on mobile!)
+    let w = 0
+    for (let i = 0; i < this.orbs.length; i++) {
+      const o = this.orbs[i]!
+      o.age += dt
+      if (o.age < o.duration) this.orbs[w++] = o
+    }
+    this.orbs.length = w
 
-    for (const f of this.flashes) f.age += dt
-    this.flashes = this.flashes.filter((f) => f.age < f.duration)
+    w = 0
+    for (let i = 0; i < this.flashes.length; i++) {
+      const f = this.flashes[i]!
+      f.age += dt
+      if (f.age < f.duration) this.flashes[w++] = f
+    }
+    this.flashes.length = w
 
-    for (const d of this.delayed) {
+    w = 0
+    for (let i = 0; i < this.delayed.length; i++) {
+      const d = this.delayed[i]!
       d.age += dt
       if (!d.fired && d.age >= d.delay) {
         d.fired = true
@@ -842,20 +856,33 @@ export class StratagemVfxSystem {
           addShake(5)
         }
       }
+      if (!d.fired) this.delayed[w++] = d
     }
-    this.delayed = this.delayed.filter((d) => !d.fired)
+    this.delayed.length = w
 
-    for (const imp of this.impacts) imp.age += dt
-    this.impacts = this.impacts.filter((imp) => imp.age < imp.duration)
+    w = 0
+    for (let i = 0; i < this.impacts.length; i++) {
+      const imp = this.impacts[i]!
+      imp.age += dt
+      if (imp.age < imp.duration) this.impacts[w++] = imp
+    }
+    this.impacts.length = w
 
-    for (const p of this.particles) {
+    const dt60 = dt * 60
+    w = 0
+    for (let i = 0; i < this.particles.length; i++) {
+      const p = this.particles[i]!
       p.age += dt
-      p.vx *= Math.pow(p.drag, dt * 60)
-      p.vy = p.vy * Math.pow(p.drag, dt * 60) + p.gravity * dt
-      p.x += p.vx * dt
-      p.y += p.vy * dt
+      if (p.age < p.duration) {
+        const damp = p.drag === 1 ? 1 : Math.pow(p.drag, dt60)
+        p.vx *= damp
+        p.vy = p.vy * damp + p.gravity * dt
+        p.x += p.vx * dt
+        p.y += p.vy * dt
+        this.particles[w++] = p
+      }
     }
-    this.particles = this.particles.filter((p) => p.age < p.duration)
+    this.particles.length = w
   }
 
   drawWorld(ctx: CanvasRenderingContext2D, m2: ReadonlyMap<string, HTMLImageElement>, now: number): void {
@@ -1114,22 +1141,33 @@ export class StratagemVfxSystem {
     if (reducedMotion) return
     for (const f of this.flashes) {
       const t = Math.min(1, f.age / f.duration)
-      // Restrained peak opacity + radial edge-weighted punch keeps central battlefield units crisp & legible!
+      // Restrained peak opacity + cached 64x64 radial edge-weighted punch (zero per-frame gradient allocs!)
       const peak = Math.min(0.32, f.alpha * 0.45)
       const a = peak * (1 - t) * (1 - t)
       if (a <= 0.01) continue
+      let mask = this.flashMaskCache.get(f.color)
+      if (!mask && typeof document !== 'undefined') {
+        mask = document.createElement('canvas')
+        mask.width = 64
+        mask.height = 64
+        const mctx = mask.getContext('2d')!
+        const grad = mctx.createRadialGradient(32, 32, 12, 32, 32, 44)
+        grad.addColorStop(0, 'rgba(255, 255, 255, 0.14)')
+        grad.addColorStop(0.55, f.color)
+        grad.addColorStop(1, f.color)
+        mctx.fillStyle = grad
+        mctx.fillRect(0, 0, 64, 64)
+        this.flashMaskCache.set(f.color, mask)
+      }
       ctx.save()
-      const cx = width * 0.5
-      const cy = height * 0.5
-      const rInner = Math.min(width, height) * 0.22
-      const rOuter = Math.hypot(width, height) * 0.62
-      const grad = ctx.createRadialGradient(cx, cy, rInner, cx, cy, rOuter)
+      ctx.imageSmoothingEnabled = true
       ctx.globalAlpha = a
-      grad.addColorStop(0, 'rgba(255, 255, 255, 0.14)')
-      grad.addColorStop(0.55, f.color)
-      grad.addColorStop(1, f.color)
-      ctx.fillStyle = grad
-      ctx.fillRect(0, 0, width, height)
+      if (mask) {
+        ctx.drawImage(mask, 0, 0, width, height)
+      } else {
+        ctx.fillStyle = f.color
+        ctx.fillRect(0, 0, width, height)
+      }
       ctx.restore()
     }
   }

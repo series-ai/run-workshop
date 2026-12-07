@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@series-inc/rundot-game-sdk": "^5.44.0",
-    "@series-inc/rundot-syncplay": "^6.0.0-rc.147",
+    "@series-inc/rundot-syncplay": "^6.0.0-rc.180",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

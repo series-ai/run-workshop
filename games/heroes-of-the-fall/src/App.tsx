@@ -634,6 +634,7 @@ export function App() {
     let raf = 0
     let last = performance.now()
     let accum = 0
+    let lastHudPhase: HeroesFallState['phase'] | null = null
 
     const loop = (now: number) => {
       const dt = Math.min(100, Math.max(0, now - last))
@@ -708,8 +709,17 @@ export function App() {
           }
         }
 
-        if (!sess.isNetworked && next.frame % 150 === 0 && (next.phase === 'active' || next.phase === 'extracting')) {
-          saveRunCheckpoint(next, chassis, passive, squadCode)
+        if (!sess.isNetworked && next.frame % 300 === 0 && (next.phase === 'active' || next.phase === 'extracting')) {
+          const snapToSave = next
+          const chassisSnap = chassis
+          const passiveSnap = passive
+          const squadCodeSnap = squadCode
+          window.setTimeout(() => {
+            const cur = stateRef.current
+            if (cur && cur.seed === snapToSave.seed && (cur.phase === 'active' || cur.phase === 'extracting')) {
+              saveRunCheckpoint(snapToSave, chassisSnap, passiveSnap, squadCodeSnap)
+            }
+          }, 0)
         }
         const outcomeTick = next.outcomeFrame ?? next.frame
         const anchor = sess.getConfirmedSettlementAnchor(outcomeTick)
@@ -804,13 +814,15 @@ export function App() {
       }
 
       let latest: HeroesFallState | null = null
-      let hadEvents = false
+      let hadUiCriticalEvent = false
+      const isUiCritical = (ev: HeroesFallState['events'][number]): boolean =>
+        ev.kind === 'stratagem-cast' || ev.kind === 'monolith-down' || ev.kind === 'pod-land'
       if (sess.isNetworked) {
         accum = 0
         const next = sess.stepWithLocalInput(buildInput(), now)
         stateRef.current = next
         latest = next
-        if (next.events.length > 0) hadEvents = true
+        if (next.events.some(isUiCritical)) hadUiCriticalEvent = true
         handlePostStep(next)
       } else {
         accum += dt
@@ -821,7 +833,7 @@ export function App() {
           stepped++
           const next = sess.stepWithLocalInput(buildInput(), now)
           if (next.events.length > 0) {
-            hadEvents = true
+            if (next.events.some(isUiCritical)) hadUiCriticalEvent = true
             mergedEvents.push(...next.events)
           }
           latest = next
@@ -832,8 +844,15 @@ export function App() {
             stepped > 1 && mergedEvents.length > latest.events.length ? { ...latest, events: mergedEvents } : latest
         }
       }
-      if (latest && (latest.frame % 3 === 0 || hadEvents || latest.phase !== 'active')) {
-        setHudState(latest)
+      // Keep React HUD updates cleanly paced at 10 Hz (and immediate on phase changes or UI-critical events),
+      // avoiding 30 Hz React reconciliation storms during heavy explosions or the 35s Extraction phase!
+      if (latest) {
+        const phaseChanged = latest.phase !== lastHudPhase
+        const ended = latest.phase === 'victory' || latest.phase === 'defeat'
+        if (phaseChanged || hadUiCriticalEvent || latest.frame % 3 === 0 || (ended && latest.frame % 6 === 0)) {
+          lastHudPhase = latest.phase
+          setHudState(latest)
+        }
       }
       raf = requestAnimationFrame(loop)
     }

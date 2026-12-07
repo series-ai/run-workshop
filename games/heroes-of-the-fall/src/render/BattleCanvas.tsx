@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
 import {
   LEAF_2D,
   LEAF_UI,
@@ -163,6 +163,8 @@ function beaconTag(shortName: string): string {
   return word.toUpperCase()
 }
 
+const TAG_WIDTH_CACHE = new Map<string, number>()
+
 /** Crisp pixel-art badge with 1px outline, centered above a beacon or range rim. */
 function drawPixelTag(
   ctx: CanvasRenderingContext2D,
@@ -174,7 +176,12 @@ function drawPixelTag(
   bgColor = 'rgba(6, 8, 14, 0.9)',
 ): void {
   ctx.font = 'bold 6px monospace'
-  const w = Math.ceil(ctx.measureText(text).width) + 6
+  let w = TAG_WIDTH_CACHE.get(text)
+  if (w === undefined) {
+    w = Math.ceil(ctx.measureText(text).width) + 6
+    if (TAG_WIDTH_CACHE.size >= 128) TAG_WIDTH_CACHE.clear()
+    TAG_WIDTH_CACHE.set(text, w)
+  }
   const h = 9
   const x = Math.round(cx - w / 2)
   const y = Math.round(by - h)
@@ -213,7 +220,7 @@ function ringTierFor(u: RosterUnitEntry): 'sel-sm' | 'sel-md' | 'sel-lg' {
   return 'sel-sm'
 }
 
-export function BattleCanvas({
+export const BattleCanvas = memo(function BattleCanvas({
   catalog,
   biome,
   sector,
@@ -248,6 +255,28 @@ export function BattleCanvas({
     startMs: number
   } | null>(null)
   const bakedTerrainRef = useRef<HTMLCanvasElement | null>(null)
+  const fogCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const fogImgDataRef = useRef<ImageData | null>(null)
+  const fogLastBufRef = useRef<Uint8Array | null>(null)
+  const damageVigCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const liveIdsRef = useRef<Set<number>>(new Set())
+  const renderQueueRef = useRef<
+    Array<
+      | { readonly y: number; readonly kind: 0; readonly prop: GeneratedSector['props'][number] }
+      | { readonly y: number; readonly kind: 1; readonly husk: HeroesFallState['husks'][number] }
+      | { readonly y: number; readonly kind: 2; readonly structure: HeroesFallState['structures'][number] }
+      | { readonly y: number; readonly kind: 3; readonly unit: SimUnit }
+      | { readonly y: number; readonly kind: 4; readonly unit: SimUnit; readonly ux: number; readonly uy: number }
+    >
+  >([])
+  const ctx2dRef = useRef<CanvasRenderingContext2D | null>(null)
+  const hudRectCacheRef = useRef<{
+    ts: number
+    dockR: { left: number; right: number; top: number; bottom: number } | null
+    bossR: { left: number; right: number; top: number; bottom: number } | null
+    questR: { left: number; right: number; top: number; bottom: number } | null
+    radarR: { left: number; right: number; top: number; bottom: number } | null
+  }>({ ts: 0, dockR: null, bossR: null, questR: null, radarR: null })
   const fxRef = useRef<RenderFx[]>([])
   const stratVfxRef = useRef<StratagemVfxSystem>(new StratagemVfxSystem())
   const pingsRef = useRef<Array<{ x: number; y: number; age: number }>>([])
@@ -383,7 +412,30 @@ export function BattleCanvas({
     return () => mq.removeEventListener?.('change', onChange)
   }, [])
 
-  // Main 60 FPS Render Loop (render-only floats/interpolation/shake — never touches sim state!)
+  // Sync canvas backing size via ResizeObserver (zero synchronous clientWidth/clientHeight reflow inside rAF!)
+  useEffect(() => {
+    const canvas = localCanvasRef.current
+    const parent = canvas?.parentElement
+    if (!canvas || !parent) return
+    const syncSize = () => {
+      const w = Math.max(320, Math.floor(parent.clientWidth))
+      const h = Math.max(240, Math.floor(parent.clientHeight))
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w
+        canvas.height = h
+      }
+    }
+    syncSize()
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(syncSize)
+      ro.observe(parent)
+      return () => ro.disconnect()
+    }
+    window.addEventListener('resize', syncSize)
+    return () => window.removeEventListener('resize', syncSize)
+  }, [])
+
+  // Main 60/120 FPS Render Loop (render-only floats/interpolation/shake — never touches sim state!)
   useEffect(() => {
     let raf = 0
     let last = performance.now()
@@ -399,13 +451,11 @@ export function BattleCanvas({
       }
       canvasRefOut.current = canvas
 
-      const parent = canvas.parentElement
-      if (parent) {
-        const w = Math.max(320, Math.floor(parent.clientWidth))
-        const h = Math.max(240, Math.floor(parent.clientHeight))
-        if (canvas.width !== w || canvas.height !== h) {
-          canvas.width = w
-          canvas.height = h
+      if (canvas.width < 320 || canvas.height < 240) {
+        const parent = canvas.parentElement
+        if (parent) {
+          canvas.width = Math.max(320, Math.floor(parent.clientWidth))
+          canvas.height = Math.max(240, Math.floor(parent.clientHeight))
         }
       }
 
@@ -442,9 +492,10 @@ export function BattleCanvas({
       const inHitStop = !reducedMotion && now < hitStopUntilRef.current
       const fxDt = inHitStop ? dt * 0.12 : dt
 
-      // Smooth render-only interpolation for units (eliminates 30Hz->60Hz beat jitter & idle bobbing!)
+      // Smooth render-only interpolation for units (reuses a single liveIds Set — zero per-frame Set allocation!)
       const poses = unitPoseRef.current
-      const liveIds = new Set<number>()
+      const liveIds = liveIdsRef.current
+      liveIds.clear()
       const smoothFactor = 1 - Math.exp(-fxDt * 24)
       for (const u of st.units) {
         liveIds.add(u.id)
@@ -456,22 +507,23 @@ export function BattleCanvas({
           poses.set(u.id, pose)
         } else {
           if (simAdvanced) {
-            const movedSim = Math.hypot(tx - pose.lastSimX, ty - pose.lastSimY) > 0.12
+            const smx = tx - pose.lastSimX
+            const smy = ty - pose.lastSimY
             pose.lastSimX = tx
             pose.lastSimY = ty
-            if (movedSim) pose.stillMs = 0
+            if (smx * smx + smy * smy > 0.0144) pose.stillMs = 0
           }
           const dxp = tx - pose.x
           const dyp = ty - pose.y
-          const distP = Math.hypot(dxp, dyp)
-          if (distP > 24 || distP < 0.06) {
+          const distSq = dxp * dxp + dyp * dyp
+          if (distSq > 576 || distSq < 0.0036) {
             pose.x = tx
             pose.y = ty
           } else {
             pose.x += dxp * smoothFactor
             pose.y += dyp * smoothFactor
           }
-          if (distP < 0.14) {
+          if (distSq < 0.0196) {
             pose.stillMs = Math.min(500, pose.stillMs + fxDt * 1000)
           }
         }
@@ -601,10 +653,24 @@ export function BattleCanvas({
       stratVfx.update(fxDt, (s) => {
         cam.shake = Math.max(cam.shake, s)
       })
-      for (const f of fxRef.current) f.age += fxDt
-      fxRef.current = fxRef.current.filter((f) => f.age < f.duration)
-      for (const p of pingsRef.current) p.age += dt
-      pingsRef.current = pingsRef.current.filter((p) => p.age < 0.65)
+      // Zero-allocation in-place compaction for render FX & ground pings
+      const fxList = fxRef.current
+      let fxWrite = 0
+      for (let i = 0; i < fxList.length; i++) {
+        const f = fxList[i]!
+        f.age += fxDt
+        if (f.age < f.duration) fxList[fxWrite++] = f
+      }
+      fxList.length = fxWrite
+
+      const pingList = pingsRef.current
+      let pingWrite = 0
+      for (let i = 0; i < pingList.length; i++) {
+        const p = pingList[i]!
+        p.age += dt
+        if (p.age < 0.65) pingList[pingWrite++] = p
+      }
+      pingList.length = pingWrite
       if (streakRef.current.bannerText) {
         streakRef.current.bannerAge += dt
         if (streakRef.current.bannerAge >= streakRef.current.bannerDuration) {
@@ -667,7 +733,11 @@ export function BattleCanvas({
       const ox = snapPx(cam.x - viewW / 2 + kickX) + shakeX
       const oy = snapPx(cam.y - viewH / 2 + kickY) + shakeY
 
-      const ctx = canvas.getContext('2d')!
+      let ctx = ctx2dRef.current
+      if (!ctx || ctx.canvas !== canvas) {
+        ctx = canvas.getContext('2d', { alpha: false })!
+        ctx2dRef.current = ctx
+      }
       ctx.imageSmoothingEnabled = false
       ctx.fillStyle = '#090b12'
       ctx.fillRect(0, 0, canvas.width, canvas.height)
@@ -676,12 +746,22 @@ export function BattleCanvas({
       ctx.scale(cam.zoom, cam.zoom)
       ctx.translate(-ox, -oy)
 
-      // 1. Pre-baked WFC + Wang-16 Terrain + Bridge Shadows + Landmark Pads
+      // Clamp visible world viewport slice so mobile GPU only blits on-screen pixels (saves ~80% fill-rate at zoom 2x!)
+      const visX0 = Math.max(0, Math.floor(ox))
+      const visY0 = Math.max(0, Math.floor(oy))
+      const visX1 = Math.min(WORLD_W, Math.ceil(ox + viewW))
+      const visY1 = Math.min(WORLD_H, Math.ceil(oy + viewH))
+      const visW = Math.max(0, visX1 - visX0)
+      const visH = Math.max(0, visY1 - visY0)
+
+      // 1. Pre-baked WFC + Wang-16 Terrain + Bridge Shadows + Landmark Pads (visible slice only!)
       if (bakedTerrainRef.current) {
-        ctx.drawImage(bakedTerrainRef.current, 0, 0)
+        if (visW > 0 && visH > 0) {
+          ctx.drawImage(bakedTerrainRef.current, visX0, visY0, visW, visH, visX0, visY0, visW, visH)
+        }
       } else {
         ctx.fillStyle = '#1f2e22'
-        ctx.fillRect(0, 0, WORLD_W, WORLD_H)
+        ctx.fillRect(visX0, visY0, visW, visH)
       }
 
       // 2. Animated 3-frame hazard water/lava/ice shimmer
@@ -801,9 +881,9 @@ export function BattleCanvas({
         }
       }
 
-      // 4. Y-Sorted World Layer: Props + Risen Husks + Structures + Units
-      type DrawCmd = { y: number; draw: () => void }
-      const queue: DrawCmd[] = []
+      // 4. Y-Sorted World Layer: Props + Risen Husks + Structures + Units (zero per-frame closures & reused array!)
+      const queue = renderQueueRef.current
+      queue.length = 0
 
       const isVisiblePx = (px: number, py: number) => {
         const tx = Math.max(0, Math.min(MAP_TILES_W - 1, px >> 3))
@@ -816,176 +896,172 @@ export function BattleCanvas({
         return (st.fogLive[ty * MAP_TILES_W + tx] ?? 0) >= FOG_EXPLORED
       }
 
-      // Biome props
+      // Biome props (view-culled before enqueue)
       for (const prop of sector.props) {
         if (prop.x + 24 < ox || prop.x - 24 > ox + viewW || prop.y + 24 < oy || prop.y - 24 > oy + viewH) continue
-        queue.push({
-          y: prop.y,
-          draw: () => {
-            const img = m2.get(prop.sheet)
-            if (!img) return
-            const col = prop.stateMode === 'animated' && prop.frames > 1 ? Math.floor((now / 280) + prop.x) % prop.frames : 0
-            ctx.drawImage(
-              img,
-              col * prop.cellW,
-              0,
-              prop.cellW,
-              prop.cellH,
-              Math.round(prop.x - prop.cellW / 2),
-              Math.round(prop.y - prop.cellH + 3),
-              prop.cellW,
-              prop.cellH,
-            )
-          },
-        })
+        queue.push({ y: prop.y, kind: 0, prop })
       }
 
-      // Risen Protocol Husks (visible in live Fog of War!)
+      // Risen Protocol Husks (view-culled + visible in live Fog of War!)
       const huskObj = catalog.objectsById.get('risen-husk')
       const huskImg = huskObj ? m2.get(huskObj.sheet) : undefined
       for (const h of st.husks) {
+        if (h.x + 16 < ox || h.x - 16 > ox + viewW || h.y + 16 < oy || h.y - 16 > oy + viewH) continue
         if (!isVisiblePx(h.x, h.y)) continue
-        queue.push({
-          y: h.y,
-          draw: () => {
-            if (huskImg && huskObj) {
-              const col = h.ticksLeft < 60 ? 2 : h.ticksLeft < 140 ? 1 : 0
-              ctx.drawImage(
-                huskImg,
-                col * huskObj.cellW,
-                0,
-                huskObj.cellW,
-                huskObj.cellH,
-                Math.round(h.x - huskObj.cellW / 2),
-                Math.round(h.y - huskObj.cellH + 2),
-                huskObj.cellW,
-                huskObj.cellH,
-              )
-            } else {
-              ctx.fillStyle = '#2df0b8'
-              ctx.fillRect(h.x - 3, h.y - 2, 6, 4)
-            }
-            // Pulsing necrotic reanimation pixel arc
-            const pct = 1 - h.ticksLeft / 240
-            drawPixelCircle(ctx, h.x, h.y, 6, '#c85cff', { progress: pct })
-          },
-        })
+        queue.push({ y: h.y, kind: 1, husk: h })
       }
 
-      // Structures (Monoliths, Gaze Obelisks, Watchtowers, Medpads, Resource Nodes, Refinery, SEAF)
+      // Structures (view-culled + fog-culled!)
       for (const s of st.structures) {
+        if (s.x + 36 < ox || s.x - 36 > ox + viewW || s.y + 36 < oy || s.y - 36 > oy + viewH) continue
         if (s.team === 'eldritch' && !s.destroyed && !isVisiblePx(s.x, s.y)) continue
         if (s.team !== 'eldritch' && !isExploredPx(s.x, s.y)) continue
-        queue.push({
-          y: s.y,
-          draw: () => {
-            if (s.kind === 'watchtower' || s.kind === 'medpad' || s.kind === 'resource') {
-              const obj = catalog.objectsById.get(s.spriteId)
-              const img = obj ? m2.get(obj.sheet) : undefined
-              if (img && obj) {
-                let col = 0
-                if (obj.stateMode === 'animated' && obj.frames > 1) {
-                  col = Math.floor(now / 320) % obj.frames
-                } else if (obj.stateMode === 'depletion' && obj.frames > 1) {
-                  const pctDone = Math.min(1, st.totalHarvested / Math.max(1, st.resourceQuota))
-                  col = pctDone >= 1 ? obj.frames - 1 : Math.min(obj.frames - 2, Math.floor(pctDone * (obj.frames - 1)))
-                }
-                ctx.drawImage(
-                  img,
-                  col * obj.cellW,
-                  0,
-                  obj.cellW,
-                  obj.cellH,
-                  Math.round(s.x - obj.cellW / 2),
-                  Math.round(s.y - obj.cellH + 3),
-                  obj.cellW,
-                  obj.cellH,
-                )
-              }
-              if (s.kind === 'watchtower') {
-                drawPixelCircle(
-                  ctx,
-                  s.x,
-                  s.y,
-                  12,
-                  s.team === 'ally' ? '#5ee88d' : '#5fe7ff',
-                  { progress: s.team === 'ally' ? 1 : 0.65 },
-                )
-                if (s.team !== 'ally') {
-                  ctx.font = 'bold 6px monospace'
-                  ctx.fillStyle = '#5fe7ff'
-                  ctx.fillText('DISH [TERM]', s.x - 20, s.y - 16)
-                }
-              } else if (s.kind === 'medpad' && s.atkCd <= 0) {
-                ctx.font = 'bold 6px monospace'
-                ctx.fillStyle = '#5ee88d'
-                ctx.fillText('MED [TERM]', s.x - 18, s.y - 14)
-              }
-              return
-            }
+        queue.push({ y: s.y, kind: 2, structure: s })
+      }
 
-            const bDef = catalog.buildingsById.get(s.spriteId) ?? catalog.buildingsById.get(BUILDING_FALLBACK[s.spriteId] ?? '')
-            const bImg = bDef?.stateSheet ? m2.get(bDef.stateSheet) : undefined
-            const ringBldg = mui.get('selection-rings/sel-bldg.png')
-            if (ringBldg && !s.destroyed) {
-              const ringColIdx = s.team === 'ally' ? 3 : s.team === 'neutral' ? 1 : 2
-              ctx.drawImage(ringBldg, ringColIdx * 36, 0, 36, 20, Math.round(s.x - 18), Math.round(s.y - 12), 36, 20)
+      const drawProp = (prop: GeneratedSector['props'][number]) => {
+        const img = m2.get(prop.sheet)
+        if (!img) return
+        const col = prop.stateMode === 'animated' && prop.frames > 1 ? Math.floor((now / 280) + prop.x) % prop.frames : 0
+        ctx.drawImage(
+          img,
+          col * prop.cellW,
+          0,
+          prop.cellW,
+          prop.cellH,
+          Math.round(prop.x - prop.cellW / 2),
+          Math.round(prop.y - prop.cellH + 3),
+          prop.cellW,
+          prop.cellH,
+        )
+      }
+
+      const drawHusk = (h: HeroesFallState['husks'][number]) => {
+        if (huskImg && huskObj) {
+          const col = h.ticksLeft < 60 ? 2 : h.ticksLeft < 140 ? 1 : 0
+          ctx.drawImage(
+            huskImg,
+            col * huskObj.cellW,
+            0,
+            huskObj.cellW,
+            huskObj.cellH,
+            Math.round(h.x - huskObj.cellW / 2),
+            Math.round(h.y - huskObj.cellH + 2),
+            huskObj.cellW,
+            huskObj.cellH,
+          )
+        } else {
+          ctx.fillStyle = '#2df0b8'
+          ctx.fillRect(h.x - 3, h.y - 2, 6, 4)
+        }
+        const pct = 1 - h.ticksLeft / 240
+        drawPixelCircle(ctx, h.x, h.y, 6, '#c85cff', { progress: pct })
+      }
+
+      const drawStructure = (s: HeroesFallState['structures'][number]) => {
+        if (s.kind === 'watchtower' || s.kind === 'medpad' || s.kind === 'resource') {
+          const obj = catalog.objectsById.get(s.spriteId)
+          const img = obj ? m2.get(obj.sheet) : undefined
+          if (img && obj) {
+            let col = 0
+            if (obj.stateMode === 'animated' && obj.frames > 1) {
+              col = Math.floor(now / 320) % obj.frames
+            } else if (obj.stateMode === 'depletion' && obj.frames > 1) {
+              const pctDone = Math.min(1, st.totalHarvested / Math.max(1, st.resourceQuota))
+              col = pctDone >= 1 ? obj.frames - 1 : Math.min(obj.frames - 2, Math.floor(pctDone * (obj.frames - 1)))
             }
-            if (bImg && bDef) {
-              const cw = bDef.stateCellW ?? bDef.width
-              const ch = bDef.stateCellH ?? bDef.height
-              const ax = bDef.stateAnchorX ?? bDef.anchorX
-              const ay = bDef.stateAnchorY ?? bDef.anchorY
-              const col =
-                s.destroyed
-                  ? 6
-                  : s.kind === 'seaf' && !st.seafUnlocked
-                    ? 5
-                    : s.hp < s.maxHp * 0.5
-                      ? 5
-                      : 3 + (Math.floor(now / 300) % 2)
-              ctx.drawImage(bImg, col * cw, 0, cw, ch, Math.round(s.x - ax), Math.round(s.y - ay), cw, ch)
-            }
-            if (s.kind === 'seaf') {
-              drawPixelCircle(
-                ctx,
-                s.x,
-                s.y,
-                16,
-                st.seafUnlocked ? 'rgba(94, 232, 141, 0.78)' : 'rgba(255, 210, 76, 0.78)',
-                { progress: st.seafUnlocked ? 1 : Math.max(0.12, st.seafProgress / 60), shadowColor: 'rgba(6, 8, 14, 0.6)' },
-              )
+            ctx.drawImage(
+              img,
+              col * obj.cellW,
+              0,
+              obj.cellW,
+              obj.cellH,
+              Math.round(s.x - obj.cellW / 2),
+              Math.round(s.y - obj.cellH + 3),
+              obj.cellW,
+              obj.cellH,
+            )
+          }
+          if (s.kind === 'watchtower') {
+            drawPixelCircle(
+              ctx,
+              s.x,
+              s.y,
+              12,
+              s.team === 'ally' ? '#5ee88d' : '#5fe7ff',
+              { progress: s.team === 'ally' ? 1 : 0.65 },
+            )
+            if (s.team !== 'ally') {
               ctx.font = 'bold 6px monospace'
-              ctx.fillStyle = st.seafUnlocked ? '#5ee88d' : '#ffd24c'
-              ctx.fillText(st.seafUnlocked ? 'BASTION READY' : 'BASTION [TERM]', s.x - 24, s.y - 18)
-              return
+              ctx.fillStyle = '#5fe7ff'
+              ctx.fillText('DISH [TERM]', s.x - 20, s.y - 16)
             }
-            if (s.kind === 'refinery') {
-              ctx.font = 'bold 6px monospace'
-              ctx.fillStyle = '#4df5b4'
-              ctx.fillText(!st.refineryOverclocked && !st.tutorialMode ? 'REFINERY [TERM]' : 'REFINERY', s.x - (!st.refineryOverclocked && !st.tutorialMode ? 28 : 16), s.y - 18)
-              return
-            }
-            if (!s.destroyed) {
-              // Classic Warcraft II / Dune II burning damage flame & smoke!
-              if (s.hp < s.maxHp * 0.6) {
-                const flick = Math.floor(now / 120) % 3
-                ctx.fillStyle = '#ff6b2b'
-                ctx.fillRect(s.x - 4 + flick, s.y - 16 - flick, 4, 5)
-                ctx.fillStyle = '#ffe566'
-                ctx.fillRect(s.x - 3 + flick, s.y - 15 - flick, 2, 3)
-                ctx.fillStyle = 'rgba(28, 26, 36, 0.55)'
-                ctx.fillRect(s.x - 5 + flick, s.y - 22 - flick, 5, 4)
-              }
-              // Crisp HP bar
-              const bw = s.kind === 'monolith' ? 28 : 16
-              ctx.fillStyle = '#090c14'
-              ctx.fillRect(s.x - bw / 2, s.y - 24, bw, 3)
-              ctx.fillStyle = '#d45cff'
-              ctx.fillRect(s.x - bw / 2, s.y - 24, Math.max(1, Math.round((bw * s.hp) / s.maxHp)), 2)
-            }
-          },
-        })
+          } else if (s.kind === 'medpad' && s.atkCd <= 0) {
+            ctx.font = 'bold 6px monospace'
+            ctx.fillStyle = '#5ee88d'
+            ctx.fillText('MED [TERM]', s.x - 18, s.y - 14)
+          }
+          return
+        }
+
+        const bDef = catalog.buildingsById.get(s.spriteId) ?? catalog.buildingsById.get(BUILDING_FALLBACK[s.spriteId] ?? '')
+        const bImg = bDef?.stateSheet ? m2.get(bDef.stateSheet) : undefined
+        const ringBldg = mui.get('selection-rings/sel-bldg.png')
+        if (ringBldg && !s.destroyed) {
+          const ringColIdx = s.team === 'ally' ? 3 : s.team === 'neutral' ? 1 : 2
+          ctx.drawImage(ringBldg, ringColIdx * 36, 0, 36, 20, Math.round(s.x - 18), Math.round(s.y - 12), 36, 20)
+        }
+        if (bImg && bDef) {
+          const cw = bDef.stateCellW ?? bDef.width
+          const ch = bDef.stateCellH ?? bDef.height
+          const ax = bDef.stateAnchorX ?? bDef.anchorX
+          const ay = bDef.stateAnchorY ?? bDef.anchorY
+          const col =
+            s.destroyed
+              ? 6
+              : s.kind === 'seaf' && !st.seafUnlocked
+                ? 5
+                : s.hp < s.maxHp * 0.5
+                  ? 5
+                  : 3 + (Math.floor(now / 300) % 2)
+          ctx.drawImage(bImg, col * cw, 0, cw, ch, Math.round(s.x - ax), Math.round(s.y - ay), cw, ch)
+        }
+        if (s.kind === 'seaf') {
+          drawPixelCircle(
+            ctx,
+            s.x,
+            s.y,
+            16,
+            st.seafUnlocked ? 'rgba(94, 232, 141, 0.78)' : 'rgba(255, 210, 76, 0.78)',
+            { progress: st.seafUnlocked ? 1 : Math.max(0.12, st.seafProgress / 60), shadowColor: 'rgba(6, 8, 14, 0.6)' },
+          )
+          ctx.font = 'bold 6px monospace'
+          ctx.fillStyle = st.seafUnlocked ? '#5ee88d' : '#ffd24c'
+          ctx.fillText(st.seafUnlocked ? 'BASTION READY' : 'BASTION [TERM]', s.x - 24, s.y - 18)
+          return
+        }
+        if (s.kind === 'refinery') {
+          ctx.font = 'bold 6px monospace'
+          ctx.fillStyle = '#4df5b4'
+          ctx.fillText(!st.refineryOverclocked && !st.tutorialMode ? 'REFINERY [TERM]' : 'REFINERY', s.x - (!st.refineryOverclocked && !st.tutorialMode ? 28 : 16), s.y - 18)
+          return
+        }
+        if (!s.destroyed) {
+          if (s.hp < s.maxHp * 0.6) {
+            const flick = Math.floor(now / 120) % 3
+            ctx.fillStyle = '#ff6b2b'
+            ctx.fillRect(s.x - 4 + flick, s.y - 16 - flick, 4, 5)
+            ctx.fillStyle = '#ffe566'
+            ctx.fillRect(s.x - 3 + flick, s.y - 15 - flick, 2, 3)
+            ctx.fillStyle = 'rgba(28, 26, 36, 0.55)'
+            ctx.fillRect(s.x - 5 + flick, s.y - 22 - flick, 5, 4)
+          }
+          const bw = s.kind === 'monolith' ? 28 : 16
+          ctx.fillStyle = '#090c14'
+          ctx.fillRect(s.x - bw / 2, s.y - 24, bw, 3)
+          ctx.fillStyle = '#d45cff'
+          ctx.fillRect(s.x - bw / 2, s.y - 24, Math.max(1, Math.round((bw * s.hp) / s.maxHp)), 2)
+        }
       }
 
       // Units (Heroes, Drop Squads, Turrets, Tanks, Eldritch Horde)
@@ -1262,36 +1338,40 @@ export function BattleCanvas({
         }
       }
 
-      // Split pass-under rendering for Colossal Boss Walkers:
-      // Ground shadow & pass-under weakpoint ring draw UNDER regular infantry; towering walker chassis draws ABOVE infantry!
+      // Split pass-under rendering for Colossal Boss Walkers (view- & fog-culled before enqueue — zero closures!):
       for (const u of st.units) {
         const pose = poses.get(u.id)
         const ux = snapPx(pose ? pose.x : u.xFx / 256)
         const uy = snapPx(pose ? pose.y : u.yFx / 256)
+        const pad = u.isColossal ? 34 : 26
+        if (ux + pad < ox || ux - pad > ox + viewW || uy + pad < oy || uy - pad > oy + viewH) continue
+        if (u.team === 'eldritch' && !isVisiblePx(ux | 0, uy | 0)) continue
         if (u.isColossal) {
-          queue.push({
-            y: uy - 500,
-            draw: () => {
-              if (u.team === 'eldritch' && !isVisiblePx(ux | 0, uy | 0)) return
-              if (ux + 32 < ox || ux - 32 > ox + viewW || uy + 32 < oy || uy - 32 > oy + viewH) return
-              drawPixelDitherDisc(ctx, ux, uy + 2, 20, 'rgba(8, 6, 18, 0.52)', 2, 1)
-              drawPixelCircle(
-                ctx,
-                ux,
-                uy + 1,
-                24,
-                u.bossArmorBroken ? 'rgba(255, 210, 76, 0.55)' : 'rgba(255, 68, 120, 0.45)',
-                { dashOn: 4, dashOff: 4, phase: Math.floor(now / 120) },
-              )
-            },
-          })
-          queue.push({ y: uy + 260, draw: () => drawUnit(u) })
+          queue.push({ y: uy - 500, kind: 4, unit: u, ux, uy })
+          queue.push({ y: uy + 260, kind: 3, unit: u })
         } else {
-          queue.push({ y: uy + (u.isAir ? 400 : 0), draw: () => drawUnit(u) })
+          queue.push({ y: uy + (u.isAir ? 400 : 0), kind: 3, unit: u })
         }
       }
       queue.sort((a, b) => a.y - b.y)
-      for (const item of queue) item.draw()
+      for (let qi = 0; qi < queue.length; qi++) {
+        const item = queue[qi]!
+        if (item.kind === 0) drawProp(item.prop)
+        else if (item.kind === 1) drawHusk(item.husk)
+        else if (item.kind === 2) drawStructure(item.structure)
+        else if (item.kind === 3) drawUnit(item.unit)
+        else {
+          drawPixelDitherDisc(ctx, item.ux, item.uy + 2, 20, 'rgba(8, 6, 18, 0.52)', 2, 1)
+          drawPixelCircle(
+            ctx,
+            item.ux,
+            item.uy + 1,
+            24,
+            item.unit.bossArmorBroken ? 'rgba(255, 210, 76, 0.55)' : 'rgba(255, 68, 120, 0.45)',
+            { dashOn: 4, dashOff: 4, phase: Math.floor(now / 120) },
+          )
+        }
+      }
 
       // 5. High-Contrast Projectiles & Contrails (Dune II inspired!)
       for (const p of st.projectiles) {
@@ -1397,30 +1477,83 @@ export function BattleCanvas({
         drawPixelTag(ctx, br.x, br.y - 22, `BREACH ${waveDone}/${br.totalWaves}`, '#ffb3d0', '#ff4d88', 'rgba(42, 6, 24, 0.92)')
       }
 
-      // 7. Chunky Bayer-Dithered 3-State Fog of War Shroud (Bos Wars / Warcraft II!)
-      const startTx = Math.max(0, Math.floor(ox / TILE_PX))
-      const endTx = Math.min(MAP_TILES_W - 1, Math.ceil((ox + viewW) / TILE_PX))
-      const startTy = Math.max(0, Math.floor(oy / TILE_PX))
-      const endTy = Math.min(MAP_TILES_H - 1, Math.ceil((oy + viewH) / TILE_PX))
-
-      for (let ty = startTy; ty <= endTy; ty++) {
-        for (let tx = startTx; tx <= endTx; tx++) {
-          const fv = st.fogLive[ty * MAP_TILES_W + tx] ?? FOG_UNEXPLORED
-          if (fv === FOG_VISIBLE) continue
-          if (fv === FOG_EXPLORED) {
-            ctx.fillStyle = ditherPatternRef.current ?? 'rgba(10, 12, 26, 0.56)'
-            ctx.fillRect(tx * TILE_PX, ty * TILE_PX, TILE_PX, TILE_PX)
-          } else {
-            ctx.fillStyle = '#080711'
-            ctx.fillRect(tx * TILE_PX, ty * TILE_PX, TILE_PX, TILE_PX)
+      // 7. Chunky Bayer-Dithered 3-State Fog of War Shroud (cached offscreen 384x256 texture updated at 10Hz, 1 drawImage at 60 FPS!)
+      let fogCanvas = fogCanvasRef.current
+      if (!fogCanvas) {
+        fogCanvas = document.createElement('canvas')
+        fogCanvas.width = MAP_TILES_W * 4
+        fogCanvas.height = MAP_TILES_H * 4
+        fogCanvasRef.current = fogCanvas
+      }
+      if (fogLastBufRef.current !== st.fogLive) {
+        fogLastBufRef.current = st.fogLive
+        const fctx = fogCanvas.getContext('2d')!
+        let fImg = fogImgDataRef.current
+        if (!fImg) {
+          fImg = fctx.createImageData(fogCanvas.width, fogCanvas.height)
+          fogImgDataRef.current = fImg
+        }
+        const u32 = new Uint32Array(fImg.data.buffer)
+        const fw = fogCanvas.width
+        const fog = st.fogLive
+        // Little-endian ABGR packed colors matching `#080711` and 50% Bayer checkerboard (`rgba(10,12,26,0.72)` / `0.34`)
+        const COL_UNEXP = 0xff110708 >>> 0
+        const COL_EXP_A = 0xb81a0c0a >>> 0
+        const COL_EXP_B = 0x571a0c0a >>> 0
+        for (let ty = 0; ty < MAP_TILES_H; ty++) {
+          const rowTile = ty * MAP_TILES_W
+          const baseY = ty << 2
+          for (let tx = 0; tx < MAP_TILES_W; tx++) {
+            const fv = fog[rowTile + tx] ?? FOG_UNEXPLORED
+            const baseX = tx << 2
+            if (fv === FOG_VISIBLE) {
+              for (let py = 0; py < 4; py++) {
+                const off = (baseY + py) * fw + baseX
+                u32[off] = 0
+                u32[off + 1] = 0
+                u32[off + 2] = 0
+                u32[off + 3] = 0
+              }
+            } else if (fv === FOG_UNEXPLORED) {
+              for (let py = 0; py < 4; py++) {
+                const off = (baseY + py) * fw + baseX
+                u32[off] = COL_UNEXP
+                u32[off + 1] = COL_UNEXP
+                u32[off + 2] = COL_UNEXP
+                u32[off + 3] = COL_UNEXP
+              }
+            } else {
+              for (let py = 0; py < 4; py++) {
+                const off = (baseY + py) * fw + baseX
+                const even = (py & 1) === 0
+                u32[off] = even ? COL_EXP_A : COL_EXP_B
+                u32[off + 1] = even ? COL_EXP_B : COL_EXP_A
+                u32[off + 2] = even ? COL_EXP_A : COL_EXP_B
+                u32[off + 3] = even ? COL_EXP_B : COL_EXP_A
+              }
+            }
           }
+        }
+        fctx.putImageData(fImg, 0, 0)
+      }
+      if (visW > 0 && visH > 0) {
+        // Fog canvas is 0.5x world resolution (384x256 for 768x512 world); blit visible slice only!
+        const fx0 = visX0 >> 1
+        const fy0 = visY0 >> 1
+        const fx1 = Math.min(fogCanvas.width, (visX1 + 1) >> 1)
+        const fy1 = Math.min(fogCanvas.height, (visY1 + 1) >> 1)
+        const fw = fx1 - fx0
+        const fh = fy1 - fy0
+        if (fw > 0 && fh > 0) {
+          ctx.drawImage(fogCanvas, fx0, fy0, fw, fh, fx0 << 1, fy0 << 1, fw << 1, fh << 1)
         }
       }
 
-      // Faint Eldritch pixel seismograph pulse in unexplored Fog of War around active Rift Monoliths!
+      // Faint Eldritch pixel seismograph pulse in unexplored Fog of War around active Rift Monoliths (viewport-culled!)
       const seisPulse = (now % 2400) / 2400
       for (const s of st.structures) {
         if (s.kind !== 'monolith' || s.destroyed || isVisiblePx(s.x, s.y)) continue
+        if (s.x + 40 < ox || s.x - 40 > ox + viewW || s.y + 40 < oy || s.y - 40 > oy + viewH) continue
         drawPixelCircle(
           ctx,
           s.x,
@@ -1862,19 +1995,24 @@ export function BattleCanvas({
             : 0
         const vigAlpha = Math.min(0.32, Math.max(hitPulse, lowPulse))
         if (vigAlpha > 0.015) {
+          // Pre-baked 64x64 crimson edge vignette (avoids per-frame createRadialGradient + mobile 2D fill stall!)
+          let vigCanvas = damageVigCanvasRef.current
+          if (!vigCanvas) {
+            vigCanvas = document.createElement('canvas')
+            vigCanvas.width = 64
+            vigCanvas.height = 64
+            const vctx = vigCanvas.getContext('2d')!
+            const grad = vctx.createRadialGradient(32, 32, 18, 32, 32, 42)
+            grad.addColorStop(0, 'rgba(180, 16, 36, 0)')
+            grad.addColorStop(1, 'rgba(220, 28, 52, 1)')
+            vctx.fillStyle = grad
+            vctx.fillRect(0, 0, 64, 64)
+            damageVigCanvasRef.current = vigCanvas
+          }
           ctx.save()
-          const grad = ctx.createRadialGradient(
-            canvas.width * 0.5,
-            canvas.height * 0.5,
-            Math.min(canvas.width, canvas.height) * 0.34,
-            canvas.width * 0.5,
-            canvas.height * 0.5,
-            Math.hypot(canvas.width, canvas.height) * 0.56,
-          )
-          grad.addColorStop(0, 'rgba(180, 16, 36, 0)')
-          grad.addColorStop(1, `rgba(220, 28, 52, ${vigAlpha.toFixed(3)})`)
-          ctx.fillStyle = grad
-          ctx.fillRect(0, 0, canvas.width, canvas.height)
+          ctx.imageSmoothingEnabled = true
+          ctx.globalAlpha = vigAlpha
+          ctx.drawImage(vigCanvas, 0, 0, canvas.width, canvas.height)
           ctx.restore()
         }
       }
@@ -1894,22 +2032,29 @@ export function BattleCanvas({
         let safeTop = canvas.height < 460 ? 52 : 76
         let safeBottom = canvas.height - (canvas.height < 460 ? 96 : 140)
         if (typeof document !== 'undefined') {
-          const cRect = canvas.getBoundingClientRect()
-          const relRect = (sel: string) => {
-            const el = document.querySelector(sel)
-            if (!el) return null
-            const r = el.getBoundingClientRect()
-            if (r.width <= 0 || r.height <= 0) return null
-            return {
-              left: r.left - cRect.left,
-              right: r.right - cRect.left,
-              top: r.top - cRect.top,
-              bottom: r.bottom - cRect.top,
+          const cache = hudRectCacheRef.current
+          if (now - cache.ts >= 200 || sr.bannerAge < 0.04) {
+            cache.ts = now
+            const cRect = canvas.getBoundingClientRect()
+            const relRect = (sel: string) => {
+              const el = document.querySelector(sel)
+              if (!el) return null
+              const r = el.getBoundingClientRect()
+              if (r.width <= 0 || r.height <= 0) return null
+              return {
+                left: r.left - cRect.left,
+                right: r.right - cRect.left,
+                top: r.top - cRect.top,
+                bottom: r.bottom - cRect.top,
+              }
             }
+            cache.dockR = relRect('.dock-stack')
+            cache.bossR = relRect('.apex-boss-stack')
+            cache.questR = relRect('.quest-panel')
+            cache.radarR = relRect('.radar')
           }
-          const dockR = relRect('.dock-stack')
+          const { dockR, bossR, questR, radarR } = cache
           if (dockR) safeBottom = Math.min(safeBottom, dockR.top - 8)
-          const bossR = relRect('.apex-boss-stack')
           if (bossR) {
             if (bossR.top > canvas.height * 0.5) {
               safeBottom = Math.min(safeBottom, bossR.top - 8)
@@ -1917,8 +2062,6 @@ export function BattleCanvas({
               safeTop = Math.max(safeTop, bossR.bottom + 8)
             }
           }
-          const questR = relRect('.quest-panel')
-          const radarR = relRect('.radar')
           const bannerLeft = cx - bw / 2
           const bannerRight = cx + bw / 2
           const overlapsX = (r: { left: number; right: number } | null) =>
@@ -1958,32 +2101,31 @@ export function BattleCanvas({
         ctx.restore()
       }
 
-      // Mobile Floating Virtual Thumbstick overlay (drawn crisp in screen space whenever left thumb drags!)
+      // Mobile Floating Virtual Thumbstick overlay (canvas backing store is 1:1 CSS px, so no DPR inflation!)
       const joy = joyRef.current
       if (joy && joy.active) {
-        const dpr = Math.max(1, window.devicePixelRatio || 1)
-        const bx = joy.baseX * dpr
-        const by = joy.baseY * dpr
+        const bx = joy.baseX
+        const by = joy.baseY
         const dx = joy.curX - joy.baseX
         const dy = joy.curY - joy.baseY
         const maxR = 46
         const len = Math.hypot(dx, dy)
         const clampScale = len > maxR ? maxR / len : 1
-        const kx = (joy.baseX + dx * clampScale) * dpr
-        const ky = (joy.baseY + dy * clampScale) * dpr
+        const kx = joy.baseX + dx * clampScale
+        const ky = joy.baseY + dy * clampScale
         ctx.save()
         ctx.beginPath()
-        ctx.arc(bx, by, maxR * dpr, 0, Math.PI * 2)
+        ctx.arc(bx, by, maxR, 0, Math.PI * 2)
         ctx.fillStyle = 'rgba(10, 18, 32, 0.42)'
         ctx.fill()
-        ctx.lineWidth = 2 * dpr
+        ctx.lineWidth = 2
         ctx.strokeStyle = 'rgba(98, 242, 255, 0.72)'
         ctx.stroke()
         ctx.beginPath()
-        ctx.arc(kx, ky, 18 * dpr, 0, Math.PI * 2)
+        ctx.arc(kx, ky, 18, 0, Math.PI * 2)
         ctx.fillStyle = 'rgba(98, 242, 255, 0.82)'
         ctx.fill()
-        ctx.lineWidth = 2 * dpr
+        ctx.lineWidth = 2
         ctx.strokeStyle = '#ffffff'
         ctx.stroke()
         ctx.restore()
@@ -2120,4 +2262,4 @@ export function BattleCanvas({
       onPointerCancel={handlePointerUpOrCancel}
     />
   )
-}
+})

@@ -2794,6 +2794,39 @@ svg {
   animation: bossCrackedPulse 1.1s ease-in-out infinite;
 }
 
+/* Mobile / touch GPU compositor fast-path: disable per-frame backdrop-filter readback blurs over the live 60/120Hz canvas
+   and isolate HUD layout/style invalidation so 10Hz stat updates never trigger full-viewport reflows. */
+.hud-top,
+.quest-panel,
+.apex-boss-stack,
+.clash-dock,
+.minimap-wrap {
+  contain: layout style;
+}
+
+@media (max-width: 900px), (hover: none) {
+  .pill,
+  .icon-btn,
+  .apex-boss-bar,
+  .redeem-strip,
+  .tutorial-card,
+  .special-dock,
+  .refinery-popover,
+  .clash-dock,
+  .quest-panel {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .pill,
+  .icon-btn {
+    background: rgba(8, 10, 18, 0.84);
+  }
+  .clash-dock,
+  .quest-panel {
+    background: rgba(8, 10, 18, 0.88);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

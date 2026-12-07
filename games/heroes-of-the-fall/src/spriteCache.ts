@@ -153,8 +153,9 @@ export function drawPixelLine(
   let err = dx - dy
   const off = Math.floor(thickness / 2)
   ctx.fillStyle = color
+  ctx.beginPath()
   while (true) {
-    ctx.fillRect(ix0 - off, iy0 - off, thickness, thickness)
+    ctx.rect(ix0 - off, iy0 - off, thickness, thickness)
     if (ix0 === ix1 && iy0 === iy1) break
     const e2 = err * 2
     if (e2 > -dy) {
@@ -166,6 +167,7 @@ export function drawPixelLine(
       iy0 += sy
     }
   }
+  ctx.fill()
 }
 
 export function drawPixelDashedLine(
@@ -191,9 +193,10 @@ export function drawPixelDashedLine(
   const period = Math.max(1, dashOn + dashOff)
   let step = 0
   ctx.fillStyle = color
+  ctx.beginPath()
   while (true) {
     if (((step + phase) % period + period) % period < dashOn) {
-      ctx.fillRect(ix0, iy0, 1, 1)
+      ctx.rect(ix0, iy0, 1, 1)
     }
     if (ix0 === ix1 && iy0 === iy1) break
     step++
@@ -207,6 +210,7 @@ export function drawPixelDashedLine(
       iy0 += sy
     }
   }
+  ctx.fill()
 }
 
 /**
@@ -308,32 +312,36 @@ export function drawPixelCircle(
 
   if (opts.shadowColor) {
     ctx.fillStyle = opts.shadowColor
+    ctx.beginPath()
     for (let i = 0; i < maxIdx; i++) {
       if (dashed && (((i - phase) % period) + period) % period >= dashOn) continue
       const p = pts[i]!
-      ctx.fillRect(icx + p[0] * step - off, icy + p[1] * step - off + 1, step, step)
+      ctx.rect(icx + p[0] * step - off, icy + p[1] * step - off + 1, step, step)
     }
+    ctx.fill()
   }
 
   ctx.fillStyle = color
+  ctx.beginPath()
   for (let i = 0; i < maxIdx; i++) {
     if (dashed && (((i - phase) % period) + period) % period >= dashOn) continue
     const p = pts[i]!
-    ctx.fillRect(icx + p[0] * step - off, icy + p[1] * step - off, step, step)
+    ctx.rect(icx + p[0] * step - off, icy + p[1] * step - off, step, step)
   }
 
   if (opts.cardinalTicks) {
     const rr = rGrid * step
     // 3px pixel notches at N, S, E, W
-    ctx.fillRect(icx - 1, icy - rr - 2, 3, 1)
-    ctx.fillRect(icx, icy - rr - 1, 1, 3)
-    ctx.fillRect(icx - 1, icy + rr + 2, 3, 1)
-    ctx.fillRect(icx, icy + rr - 1, 1, 3)
-    ctx.fillRect(icx - rr - 2, icy - 1, 1, 3)
-    ctx.fillRect(icx - rr - 1, icy, 3, 1)
-    ctx.fillRect(icx + rr + 2, icy - 1, 1, 3)
-    ctx.fillRect(icx + rr - 1, icy, 3, 1)
+    ctx.rect(icx - 1, icy - rr - 2, 3, 1)
+    ctx.rect(icx, icy - rr - 1, 1, 3)
+    ctx.rect(icx - 1, icy + rr + 2, 3, 1)
+    ctx.rect(icx, icy + rr - 1, 1, 3)
+    ctx.rect(icx - rr - 2, icy - 1, 1, 3)
+    ctx.rect(icx - rr - 1, icy, 3, 1)
+    ctx.rect(icx + rr + 2, icy - 1, 1, 3)
+    ctx.rect(icx + rr - 1, icy, 3, 1)
   }
+  ctx.fill()
 }
 
 /** Crisp integer-pixel ellipse perimeter (for grounded RTS unit halos). */
@@ -350,6 +358,7 @@ export function drawPixelEllipse(
   const irx = Math.max(1, Math.round(rx))
   const iry = Math.max(1, Math.round(ry))
   ctx.fillStyle = color
+  ctx.beginPath()
 
   let x = 0
   let y = iry
@@ -361,10 +370,10 @@ export function drawPixelEllipse(
   let py = twoRx2 * y
 
   const plot4 = (ox: number, oy: number) => {
-    ctx.fillRect(icx + ox, icy + oy, 1, 1)
-    ctx.fillRect(icx - ox, icy + oy, 1, 1)
-    ctx.fillRect(icx + ox, icy - oy, 1, 1)
-    ctx.fillRect(icx - ox, icy - oy, 1, 1)
+    ctx.rect(icx + ox, icy + oy, 1, 1)
+    ctx.rect(icx - ox, icy + oy, 1, 1)
+    ctx.rect(icx + ox, icy - oy, 1, 1)
+    ctx.rect(icx - ox, icy - oy, 1, 1)
   }
 
   let p = Math.round(ry2 - rx2 * iry + 0.25 * rx2)
@@ -393,19 +402,36 @@ export function drawPixelEllipse(
       p += rx2 - py + px
     }
   }
+  ctx.fill()
 }
 
 const ditherDiscPatternCache = new Map<string, CanvasPattern | null>()
+const RGBA_RE = /^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([0-9.]+)\s*\)$/
 
-function getPixelDitherPattern(ctx: CanvasRenderingContext2D, color: string, stride: 2 | 4): CanvasPattern | null {
-  const key = `${color}|${stride}`
+/** Split `rgba(r, g, b, a)` into opaque `rgb(r, g, b)` + numeric alpha so fading explosions share 1 cached CanvasPattern! */
+function splitColorAlpha(color: string): { readonly opaque: string; readonly alpha: number } {
+  const m = RGBA_RE.exec(color)
+  if (!m) return { opaque: color, alpha: 1 }
+  const a = Number(m[4])
+  return {
+    opaque: `rgb(${m[1]},${m[2]},${m[3]})`,
+    alpha: Number.isFinite(a) ? Math.max(0, Math.min(1, a)) : 1,
+  }
+}
+
+function getPixelDitherPattern(ctx: CanvasRenderingContext2D, opaqueColor: string, stride: 2 | 4): CanvasPattern | null {
+  const key = `${opaqueColor}|${stride}`
   if (ditherDiscPatternCache.has(key)) return ditherDiscPatternCache.get(key) ?? null
+  if (ditherDiscPatternCache.size >= 64) {
+    const oldest = ditherDiscPatternCache.keys().next().value
+    if (oldest !== undefined) ditherDiscPatternCache.delete(oldest)
+  }
   const c = document.createElement('canvas')
   c.width = stride
   c.height = stride
   const pctx = c.getContext('2d')
   if (!pctx) return null
-  pctx.fillStyle = color
+  pctx.fillStyle = opaqueColor
   if (stride === 2) {
     pctx.fillRect(0, 0, 1, 1)
     pctx.fillRect(1, 1, 1, 1)
@@ -419,8 +445,8 @@ function getPixelDitherPattern(ctx: CanvasRenderingContext2D, color: string, str
 }
 
 /**
- * Stair-stepped pixel-art filled disc using a cached 2x2 or 4x4 checkerboard dither pattern.
- * Zero anti-aliased vector curves — matches the 1x1 world pixel grid.
+ * Stair-stepped pixel-art filled disc using a cached opaque 2x2 or 4x4 checkerboard dither pattern
+ * with batched single-fill path + globalAlpha (zero per-frame canvas allocations during fading blasts!).
  */
 export function drawPixelDitherDisc(
   ctx: CanvasRenderingContext2D,
@@ -431,18 +457,25 @@ export function drawPixelDitherDisc(
   stride: 2 | 4 = 2,
   pixelStep = 1,
 ): void {
+  const { opaque, alpha } = splitColorAlpha(color)
+  if (alpha <= 0.005) return
   const icx = Math.round(cx)
   const icy = Math.round(cy)
   const ir = Math.max(1, Math.round(radius))
   const step = Math.max(1, Math.round(pixelStep))
-  const pat = getPixelDitherPattern(ctx, color, stride)
-  ctx.fillStyle = pat ?? color
+  const pat = getPixelDitherPattern(ctx, opaque, stride)
+  const prevAlpha = ctx.globalAlpha
+  if (alpha < 1) ctx.globalAlpha = prevAlpha * alpha
+  ctx.fillStyle = pat ?? opaque
+  ctx.beginPath()
   for (let dy = -ir; dy <= ir; dy += step) {
     const sq = ir * ir - dy * dy
     if (sq < 0) continue
     const halfW = Math.floor(Math.sqrt(sq) / step) * step
-    ctx.fillRect(icx - halfW, icy + dy, halfW * 2 + step, step)
+    ctx.rect(icx - halfW, icy + dy, halfW * 2 + step, step)
   }
+  ctx.fill()
+  if (alpha < 1) ctx.globalAlpha = prevAlpha
 }
 
 /** Crisp stepped pixel-art parabolic trajectory arc from Hero -> drop beacon target. */

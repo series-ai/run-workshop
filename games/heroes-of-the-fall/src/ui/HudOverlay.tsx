@@ -205,7 +205,32 @@ export function HudOverlay({
 }: HudOverlayProps) {
   const hudRootRef = useRef<HTMLDivElement | null>(null)
   const minimapRef = useRef<HTMLCanvasElement | null>(null)
+  const minimapImgDataRef = useRef<ImageData | null>(null)
+  const minimapFogRef = useRef<Uint8Array | null>(null)
+  const minimapTerrainCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const refineryRef = useRef<HTMLDivElement | null>(null)
+
+  // Precompute static minimap terrain RGB lookup once per sector (eliminates 6,144 branch + Math.round ops per redraw)
+  const minimapBaseRgb = useMemo(() => {
+    const count = MAP_TILES_W * MAP_TILES_H
+    const rgb = new Uint8Array(count * 6) // [visR, visG, visB, expR, expG, expB] per tile
+    for (let ti = 0; ti < count; ti++) {
+      const walkable = sector.walkable[ti]
+      const elev = sector.elevation[ti]
+      const r = walkable ? (elev ? 128 : 56) : 34
+      const g = walkable ? (elev ? 108 : 96) : 78
+      const b = walkable ? (elev ? 82 : 62) : 124
+      const off = ti * 6
+      rgb[off] = r
+      rgb[off + 1] = g
+      rgb[off + 2] = b
+      rgb[off + 3] = (r * 118) >> 8
+      rgb[off + 4] = (g * 118) >> 8
+      rgb[off + 5] = (b * 118) >> 8
+    }
+    minimapFogRef.current = null
+    return rgb
+  }, [sector])
 
   // Make background HUD layers inert while Orbital Bridge modal is open so Tab/focus cannot reach behind it.
   useEffect(() => {
@@ -333,7 +358,7 @@ export function HudOverlay({
   const extractTotal = 35 * SIM_TICK_RATE
   const extractPct = Math.max(0, Math.min(100, ((extractTotal - state.extractTicksLeft) / extractTotal) * 100))
 
-  // Render crisp Fog-of-War Minimap + Radar Monolith Heat Blooms + Breach Blips
+  // Render crisp Fog-of-War Minimap + Radar Monolith Heat Blooms + Breach Blips (cached offscreen terrain+fog buffer!)
   useEffect(() => {
     const c = minimapRef.current
     if (!c) return
@@ -341,33 +366,43 @@ export function HudOverlay({
     if (!ctx) return
     ctx.imageSmoothingEnabled = false
 
-    const imgData = ctx.createImageData(MAP_TILES_W, MAP_TILES_H)
-    const d = imgData.data
-    for (let ty = 0; ty < MAP_TILES_H; ty++) {
-      for (let tx = 0; tx < MAP_TILES_W; tx++) {
-        const ti = ty * MAP_TILES_W + tx
-        const fv = state.fogLive[ti] ?? 0
-        const pi = ti * 4
+    let bgCanvas = minimapTerrainCanvasRef.current
+    if (!bgCanvas) {
+      bgCanvas = document.createElement('canvas')
+      bgCanvas.width = MAP_TILES_W
+      bgCanvas.height = MAP_TILES_H
+      minimapTerrainCanvasRef.current = bgCanvas
+    }
+    if (minimapFogRef.current !== state.fogLive) {
+      minimapFogRef.current = state.fogLive
+      const bgCtx = bgCanvas.getContext('2d')!
+      let imgData = minimapImgDataRef.current
+      if (!imgData) {
+        imgData = bgCtx.createImageData(MAP_TILES_W, MAP_TILES_H)
+        minimapImgDataRef.current = imgData
+      }
+      const d = imgData.data
+      const fog = state.fogLive
+      const count = MAP_TILES_W * MAP_TILES_H
+      for (let ti = 0; ti < count; ti++) {
+        const fv = fog[ti] ?? 0
+        const pi = ti << 2
         if (fv === 0) {
           d[pi] = 7
           d[pi + 1] = 7
           d[pi + 2] = 15
           d[pi + 3] = 255
         } else {
-          const walkable = sector.walkable[ti]
-          const elev = sector.elevation[ti]
-          const dim = fv === FOG_EXPLORED ? 0.46 : 1.0
-          const r = walkable ? (elev ? 128 : 56) : 34
-          const g = walkable ? (elev ? 108 : 96) : 78
-          const b = walkable ? (elev ? 82 : 62) : 124
-          d[pi] = Math.round(r * dim)
-          d[pi + 1] = Math.round(g * dim)
-          d[pi + 2] = Math.round(b * dim)
+          const off = ti * 6 + (fv === FOG_EXPLORED ? 3 : 0)
+          d[pi] = minimapBaseRgb[off]!
+          d[pi + 1] = minimapBaseRgb[off + 1]!
+          d[pi + 2] = minimapBaseRgb[off + 2]!
           d[pi + 3] = 255
         }
       }
+      bgCtx.putImageData(imgData, 0, 0)
     }
-    ctx.putImageData(imgData, 0, 0)
+    ctx.drawImage(bgCanvas, 0, 0)
 
     // Helldivers-style Radar Heat Blooms around live Monolith kill-boxes
     for (const st of state.structures) {
