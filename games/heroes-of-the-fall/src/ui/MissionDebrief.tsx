@@ -21,8 +21,11 @@ export interface MissionDebriefProps {
   readonly onRetrySector: () => void
   readonly onOpenBridge: () => void
   readonly onOpenArmory: () => void
+  readonly onOpenCruiser?: () => void
   readonly onShareChallenge: () => Promise<string>
 }
+
+let lastPlayedFanfareKey = ''
 
 function formatClock(frames: number): string {
   const total = Math.floor(frames / SIM_TICK_RATE)
@@ -88,6 +91,7 @@ export function MissionDebrief({
   onRetrySector,
   onOpenBridge,
   onOpenArmory,
+  onOpenCruiser,
   onShareChallenge,
 }: MissionDebriefProps) {
   const victory = state.phase === 'victory'
@@ -125,19 +129,27 @@ export function MissionDebrief({
     : lastPayout
       ? Math.max(0, career.shards - lastPayout.shardsEarned)
       : career.shards
+  // Freeze the receipt's post-payout balance so visiting the Bridge and spending currency never rolls Treasury backwards!
+  const postMarks = lastPayout ? prevMarks + lastPayout.marksEarned : career.marks
+  const postShards = lastPayout ? Math.max(0, prevShards + lastPayout.shardsEarned) : career.shards
   const best = career.bestSecBySeed[String(state.seed)]
   const newBest = victory && best !== undefined && best === elapsedSec
 
   useEffect(() => {
+    const fanfareKey = `${state.seed}:${outcomeFrame}:${victory}`
+    if (lastPlayedFanfareKey === fanfareKey) return
+    lastPlayedFanfareKey = fanfareKey
     playOutcomeFanfareSfx(victory)
-  }, [victory])
+  }, [victory, state.seed, outcomeFrame])
 
   const animPurged = useCountUp(state.totalEldritchSlain, 0, 620)
   const animSkycalls = useCountUp(seat0.stratagemsDropped, 0, 540)
   const animMarksEarned = useCountUp(lastPayout?.marksEarned ?? 0, 0, 680)
   const animShardsEarned = useCountUp(lastPayout?.shardsEarned ?? 0, 0, 680)
-  const animTreasuryMarks = useCountUp(career.marks, prevMarks, 760)
-  const animTreasuryShards = useCountUp(career.shards, prevShards, 760)
+  const animTreasuryMarks = useCountUp(postMarks, prevMarks, 760)
+  const animTreasuryShards = useCountUp(postShards, prevShards, 760)
+  const cruiserOnlyUnlock = affordableMk.length === 0 && affordableSh.length > 0
+  const openUnlockTarget = cruiserOnlyUnlock && onOpenCruiser ? onOpenCruiser : onOpenArmory
 
   const share = async () => {
     const msg = await onShareChallenge()
@@ -286,11 +298,13 @@ export function MissionDebrief({
           </div>
 
           {affordable.length > 0 && (
-            <button type="button" className="xd-unlock-callout" onClick={onOpenArmory}>
+            <button type="button" className="xd-unlock-callout" onClick={openUnlockTarget}>
               <span className="xd-unlock-pulse" />
               <HudIcon name="star" size={13} />
               <span className="xd-unlock-copy">
-                <span className="xd-unlock-title">NEW UNLOCK READY IN ARMORY!</span>
+                <span className="xd-unlock-title">
+                  {cruiserOnlyUnlock ? 'NEW UPGRADE READY IN CRUISER!' : 'NEW UNLOCK READY IN ARMORY!'}
+                </span>
                 <span className="xd-unlock-sub">
                   {affordableMk[0] ? `${affordableMk[0].name} · ${affordableMk[0].cost} MK` : ''}
                   {affordableMk[0] && affordableSh[0] ? ' · ' : ''}
@@ -302,7 +316,9 @@ export function MissionDebrief({
           )}
 
           {shareFeedback && <div className="squad-feedback">{shareFeedback}</div>}
+        </div>
 
+        <div className="xd-footer">
           <div className="xd-actions">
             {victory ? (
               <>
@@ -344,9 +360,10 @@ export function MissionDebrief({
               </>
             )}
             <div className="xd-sub-actions">
-              <button type="button" className="secondary-btn" onClick={onOpenArmory}>
+              <button type="button" className="secondary-btn" onClick={openUnlockTarget}>
                 <HudIcon name="armory" size={12} />
-                Armory{affordable.length > 0 ? ` (${affordable.length} ready)` : ''}
+                {cruiserOnlyUnlock ? 'Cruiser' : 'Armory'}
+                {affordable.length > 0 ? ` (${affordable.length} ready)` : ''}
               </button>
               {victory ? (
                 <button type="button" className="secondary-btn" disabled={guestBlockedRedeploy} onClick={onRetrySector}>

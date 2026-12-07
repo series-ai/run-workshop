@@ -324,7 +324,7 @@ svg {
   top: max(6px, env(safe-area-inset-top));
   left: max(8px, env(safe-area-inset-left));
   right: max(8px, env(safe-area-inset-right));
-  z-index: 12;
+  z-index: 34;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -508,17 +508,20 @@ svg {
 
 .icon-btn-badge {
   position: absolute;
-  right: -3px;
-  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: -5px;
   padding: 0 3px;
   border-radius: 4px;
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 7.5px;
   font-weight: 800;
-  line-height: 12px;
+  line-height: 11px;
   color: #fff;
-  background: rgba(5, 6, 12, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(5, 6, 12, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .icon-btn:focus-visible,
@@ -554,12 +557,16 @@ svg {
 
 .radar-clock {
   position: absolute;
-  right: 7px;
-  bottom: 5px;
+  right: 6px;
+  bottom: 6px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(6, 8, 14, 0.72);
   font-family: var(--mono);
   font-size: 8.5px;
   font-weight: 700;
-  color: rgba(214, 226, 255, 0.55);
+  line-height: 1.1;
+  color: rgba(214, 226, 255, 0.78);
   text-shadow: 0 1px 2px #000;
   pointer-events: none;
 }
@@ -871,18 +878,21 @@ svg {
 .invite-toast {
   pointer-events: auto;
   position: absolute;
-  top: 42px;
+  top: 44px;
   left: 50%;
   transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  max-width: min(400px, calc(100vw - 24px));
   padding: 6px 12px;
   border-radius: 999px;
   font-family: var(--mono);
   font-size: 10.5px;
   font-weight: 800;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
+  white-space: normal;
+  text-align: center;
   color: #e6fbff;
   background: rgba(10, 32, 46, 0.94);
   border: 1px solid rgba(95, 231, 255, 0.55);
@@ -1803,11 +1813,10 @@ svg {
   gap: 4px;
   padding: 8px;
   border-radius: 10px;
-  background: rgba(8, 12, 20, 0.94);
-  border: 1px solid rgba(77, 245, 180, 0.35);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58);
-  backdrop-filter: blur(10px);
-  z-index: 30;
+  background: rgba(8, 12, 20, 0.98);
+  border: 1px solid rgba(77, 245, 180, 0.42);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
+  z-index: 40;
 }
 
 .rp-head {
@@ -2286,7 +2295,7 @@ svg {
     display: none;
   }
   .icon-row {
-    gap: 3px;
+    gap: 5px;
   }
   .icon-btn {
     width: 28px;
@@ -2294,17 +2303,30 @@ svg {
     border-radius: 7px;
   }
   .icon-btn-badge {
-    font-size: 7px;
+    font-size: 6.5px;
     line-height: 10px;
+    padding: 0 2.5px;
+  }
+  .refinery-popover {
+    position: fixed;
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    top: max(68px, calc(env(safe-area-inset-top) + 64px));
+    width: auto;
+    max-width: 340px;
   }
   .minimap-canvas {
     width: 96px;
     height: 64px;
   }
-  .invite-toast,
+  .invite-toast {
+    top: 126px;
+    max-width: calc(100vw - 16px);
+    font-size: 9.5px;
+  }
   .breach-banner {
-    top: 106px;
-    max-width: calc(100% - 12px);
+    top: 126px;
+    max-width: calc(100vw - 16px);
     font-size: 9.5px;
   }
 
@@ -2719,10 +2741,12 @@ svg {
 }
 
 .icon-btn-badge.unlock-dot {
-  top: -4px;
-  right: -4px;
+  top: -5px;
+  right: -5px;
+  left: auto;
+  transform: none;
   bottom: auto;
-  min-width: 13px;
+  min-width: 14px;
   text-align: center;
   background: #ffd24c;
   color: #0b0f18;
@@ -2794,13 +2818,54 @@ svg {
   animation: bossCrackedPulse 1.1s ease-in-out infinite;
 }
 
+/* Hide keyboard keycap hints (SPC, Q/E/R/F) on touch-only mobile devices */
+@media (hover: none) and (pointer: coarse) {
+  .special-key,
+  .card-key {
+    display: none;
+  }
+}
+
+/* Mobile landscape compact HUD (e.g. 844x390): prevent Orders, Tutorial, and Card Dock collisions */
+@media (max-height: 500px) {
+  .quest-panel {
+    top: 40px;
+    width: min(228px, 34vw);
+    max-height: calc(100dvh - 154px);
+    overflow-y: auto;
+  }
+  .quest-panel.open {
+    z-index: 30;
+  }
+  .clash-dock {
+    padding: 4px;
+    gap: 4px;
+  }
+  .strat-card {
+    height: 62px;
+    padding: 4px 5px;
+  }
+  .special-dock {
+    padding: 3px 6px;
+  }
+  .tutorial-card {
+    bottom: 4px;
+    padding: 6px 8px;
+    gap: 4px;
+  }
+  .invite-toast {
+    top: 40px;
+    font-size: 9.5px;
+    padding: 4px 10px;
+  }
+}
+
 /* Mobile / touch GPU compositor fast-path: disable per-frame backdrop-filter readback blurs over the live 60/120Hz canvas
    and isolate HUD layout/style invalidation so 10Hz stat updates never trigger full-viewport reflows. */
-.hud-top,
 .quest-panel,
 .apex-boss-stack,
 .clash-dock,
-.minimap-wrap {
+.radar {
   contain: layout style;
 }
 

@@ -1093,3 +1093,110 @@
     display: none;
   }
 }
+
+/* Narrow mobile portrait: stack dual ROM parity grids so tap targets stay >= 34px instead of 23px */
+@media (max-width: 460px) {
+  .hw-rom-pair {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .hw-rom-cell {
+    min-height: 34px;
+  }
+  .hw-rom-cell svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+/* Mobile landscape (e.g. 844x390 / 780x360): compact chassis & plugs so all 6 wires + CRT fit with zero clipping */
+@media (max-height: 520px) {
+  .terminal-backdrop {
+    padding: 6px;
+  }
+  .hw-chassis {
+    max-height: calc(100dvh - 12px);
+    padding: 6px 10px 6px;
+    gap: 5px;
+    overflow: hidden;
+  }
+  .hw-top-bezel {
+    padding: 0 4px 4px;
+    gap: 6px;
+  }
+  .hw-abort-switch {
+    padding: 4px 8px;
+    font-size: 9.5px;
+  }
+  .hw-hazard-strip {
+    height: 4px;
+  }
+  .hw-crt-well {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .hw-crt-glass {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 6px 10px;
+    gap: 5px;
+    overflow-y: auto;
+  }
+  .hw-crt-head {
+    gap: 1px;
+    padding-bottom: 4px;
+  }
+  .hw-crt-stage {
+    min-height: 0;
+    align-items: flex-start;
+    padding: 2px 0;
+  }
+  .hw-crt-serial,
+  .hw-crt-sub,
+  .hw-crt-foot,
+  .hw-stamped-id,
+  .hw-bottom-vents {
+    display: none;
+  }
+  .hw-crt-title {
+    font-size: 13px;
+    letter-spacing: 0.08em;
+  }
+  .hw-jbox-wrap {
+    gap: 4px;
+  }
+  .hw-rotor-bar {
+    padding: 3px 6px;
+    font-size: 9.5px;
+  }
+  .hw-jbox {
+    padding: 4px 6px;
+  }
+  .hw-jbox-rail {
+    gap: 4px;
+  }
+  .hw-jbox-cavity {
+    min-height: 182px;
+  }
+  .hw-cable-svg {
+    position: absolute;
+    inset: 0;
+    min-height: 0;
+    height: 100%;
+  }
+  .hw-plug {
+    height: 27px;
+  }
+  .hw-sync-rack {
+    gap: 4px;
+  }
+  .hw-sync-ch {
+    padding: 4px 6px;
+  }
+  .hw-engage-btn {
+    padding: 7px 10px;
+    font-size: 11px;
+  }
+}

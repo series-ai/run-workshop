@@ -9,6 +9,47 @@ import type { StratagemId } from './sim/stratagems'
 let ctx: AudioContext | null = null
 let noiseBuf: AudioBuffer | null = null
 let unlockHooked = false
+let audioMuted = false
+let audioPaused = false
+const muteListeners = new Set<(muted: boolean) => void>()
+
+export function isAudioMuted(): boolean {
+  return audioMuted
+}
+
+export function setAudioMuted(muted: boolean): void {
+  if (audioMuted === muted) return
+  audioMuted = muted
+  if (ctx && ctx.state !== 'closed') {
+    if (muted || audioPaused) {
+      if (ctx.state === 'running') void ctx.suspend().catch(() => {})
+    } else if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {})
+    }
+  }
+  for (const cb of muteListeners) cb(audioMuted)
+}
+
+export function toggleAudioMuted(): boolean {
+  setAudioMuted(!audioMuted)
+  return audioMuted
+}
+
+export function subscribeAudioMuted(cb: (muted: boolean) => void): () => void {
+  muteListeners.add(cb)
+  return () => muteListeners.delete(cb)
+}
+
+export function setAudioPaused(paused: boolean): void {
+  if (audioPaused === paused) return
+  audioPaused = paused
+  if (!ctx || ctx.state === 'closed') return
+  if (paused || audioMuted) {
+    if (ctx.state === 'running') void ctx.suspend().catch(() => {})
+  } else if (ctx.state === 'suspended') {
+    void ctx.resume().catch(() => {})
+  }
+}
 
 type AudioBus = 'tactical' | 'combat'
 let mixCtx: AudioContext | null = null
@@ -70,7 +111,7 @@ function ensureAudioUnlock(): void {
         return
       }
     }
-    if (ctx.state === 'suspended') {
+    if (!audioMuted && !audioPaused && ctx.state === 'suspended') {
       void ctx.resume().catch(() => {})
     }
     if (ctx.state === 'running') {
@@ -78,8 +119,17 @@ function ensureAudioUnlock(): void {
       window.removeEventListener('keydown', onGesture, true)
     }
   }
+  const onVisibility = () => {
+    if (!ctx || ctx.state === 'closed') return
+    if (document.hidden) {
+      if (ctx.state === 'running') void ctx.suspend().catch(() => {})
+    } else if (!audioMuted && !audioPaused && ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {})
+    }
+  }
   window.addEventListener('pointerdown', onGesture, { capture: true, passive: true })
   window.addEventListener('keydown', onGesture, { capture: true, passive: true })
+  document.addEventListener('visibilitychange', onVisibility)
 }
 
 if (typeof window !== 'undefined') {
@@ -87,21 +137,12 @@ if (typeof window !== 'undefined') {
 }
 
 function getCtx(): AudioContext | null {
-  if (typeof window === 'undefined') return null
+  if (typeof window === 'undefined' || audioMuted || audioPaused) return null
   ensureAudioUnlock()
-  const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-  if (!AC) return null
-  if (!ctx) {
-    try {
-      ctx = new AC()
-    } catch {
-      return null
-    }
-  }
-  if (ctx.state === 'suspended') {
-    void ctx.resume().catch(() => {})
-  }
-  return ctx.state === 'closed' ? null : ctx
+  // Never queue oscillators/noise onto a suspended AudioContext before a user gesture
+  // (otherwise every queued SFX fires simultaneously at t=0 as a clipped blast on first tap!).
+  if (!ctx || ctx.state !== 'running') return null
+  return ctx
 }
 
 function getNoiseBuffer(ac: AudioContext): AudioBuffer {

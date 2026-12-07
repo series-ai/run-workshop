@@ -320,6 +320,20 @@ export const BattleCanvas = memo(function BattleCanvas({
   armedStratagemRef.current = { stratagemId: armedStratagemId, zoneAnchor: armedZoneAnchor }
   const pausedPropRef = useRef(paused)
   pausedPropRef.current = paused
+
+  // Clear stuck virtual thumbstick whenever game pauses or window loses focus!
+  useEffect(() => {
+    const clearStick = () => {
+      if (joyRef.current) {
+        joyRef.current = null
+        onJoystickChange?.(0, 0)
+      }
+      rightDragActiveRef.current = false
+    }
+    if (paused) clearStick()
+    window.addEventListener('blur', clearStick)
+    return () => window.removeEventListener('blur', clearStick)
+  }, [paused, onJoystickChange])
   const hoverWorldRef = useRef<{ x: number; y: number } | null>(null)
   const lastCursorActionRef = useRef<DesktopCursorAction | null>(null)
   const tutorialStepRef = useRef(tutorialStep)
@@ -649,38 +663,44 @@ export const BattleCanvas = memo(function BattleCanvas({
         }
       }
 
-      // Update render-only FX, juicy Stratagem particles & pings
-      stratVfx.update(fxDt, (s) => {
-        cam.shake = Math.max(cam.shake, s)
-      })
-      // Zero-allocation in-place compaction for render FX & ground pings
-      const fxList = fxRef.current
-      let fxWrite = 0
-      for (let i = 0; i < fxList.length; i++) {
-        const f = fxList[i]!
-        f.age += fxDt
-        if (f.age < f.duration) fxList[fxWrite++] = f
-      }
-      fxList.length = fxWrite
-
-      const pingList = pingsRef.current
-      let pingWrite = 0
-      for (let i = 0; i < pingList.length; i++) {
-        const p = pingList[i]!
-        p.age += dt
-        if (p.age < 0.65) pingList[pingWrite++] = p
-      }
-      pingList.length = pingWrite
-      if (streakRef.current.bannerText) {
-        streakRef.current.bannerAge += dt
-        if (streakRef.current.bannerAge >= streakRef.current.bannerDuration) {
-          streakRef.current.bannerText = null
+      // Update render-only FX, juicy Stratagem particles & pings (freeze cleanly while paused so streaks/VFX never expire!)
+      if (pausedPropRef.current) {
+        if (streakRef.current.kills > 0) {
+          streakRef.current.expiresAt += dt * 1000
         }
+      } else {
+        stratVfx.update(fxDt, (s) => {
+          cam.shake = Math.max(cam.shake, s)
+        })
+        // Zero-allocation in-place compaction for render FX & ground pings
+        const fxList = fxRef.current
+        let fxWrite = 0
+        for (let i = 0; i < fxList.length; i++) {
+          const f = fxList[i]!
+          f.age += fxDt
+          if (f.age < f.duration) fxList[fxWrite++] = f
+        }
+        fxList.length = fxWrite
+
+        const pingList = pingsRef.current
+        let pingWrite = 0
+        for (let i = 0; i < pingList.length; i++) {
+          const p = pingList[i]!
+          p.age += dt
+          if (p.age < 0.65) pingList[pingWrite++] = p
+        }
+        pingList.length = pingWrite
+        if (streakRef.current.bannerText) {
+          streakRef.current.bannerAge += dt
+          if (streakRef.current.bannerAge >= streakRef.current.bannerDuration) {
+            streakRef.current.bannerText = null
+          }
+        }
+        cam.shake = Math.max(0, cam.shake - dt * 22)
+        const kickDecay = Math.exp(-dt * 14)
+        camKickRef.current.x *= kickDecay
+        camKickRef.current.y *= kickDecay
       }
-      cam.shake = Math.max(0, cam.shake - dt * 22)
-      const kickDecay = Math.exp(-dt * 14)
-      camKickRef.current.x *= kickDecay
-      camKickRef.current.y *= kickDecay
 
       // Smart Hero Camera tracking (tracks smoothed local Hero pose for zero camera-vs-unit shimmer!)
       const mySeatIdx = localSeatRef.current
@@ -992,14 +1012,10 @@ export const BattleCanvas = memo(function BattleCanvas({
               { progress: s.team === 'ally' ? 1 : 0.65 },
             )
             if (s.team !== 'ally') {
-              ctx.font = 'bold 6px monospace'
-              ctx.fillStyle = '#5fe7ff'
-              ctx.fillText('DISH [TERM]', s.x - 20, s.y - 16)
+              drawPixelTag(ctx, s.x, s.y - 14, 'DISH [TERM]', '#9ef6ff', '#5fe7ff', 'rgba(6, 14, 24, 0.88)')
             }
           } else if (s.kind === 'medpad' && s.atkCd <= 0) {
-            ctx.font = 'bold 6px monospace'
-            ctx.fillStyle = '#5ee88d'
-            ctx.fillText('MED [TERM]', s.x - 18, s.y - 14)
+            drawPixelTag(ctx, s.x, s.y - 12, 'MED [TERM]', '#98f5be', '#5ee88d', 'rgba(6, 20, 14, 0.88)')
           }
           return
         }
@@ -1035,15 +1051,27 @@ export const BattleCanvas = memo(function BattleCanvas({
             st.seafUnlocked ? 'rgba(94, 232, 141, 0.78)' : 'rgba(255, 210, 76, 0.78)',
             { progress: st.seafUnlocked ? 1 : Math.max(0.12, st.seafProgress / 60), shadowColor: 'rgba(6, 8, 14, 0.6)' },
           )
-          ctx.font = 'bold 6px monospace'
-          ctx.fillStyle = st.seafUnlocked ? '#5ee88d' : '#ffd24c'
-          ctx.fillText(st.seafUnlocked ? 'BASTION READY' : 'BASTION [TERM]', s.x - 24, s.y - 18)
+          drawPixelTag(
+            ctx,
+            s.x,
+            s.y - 16,
+            st.seafUnlocked ? 'BASTION READY' : 'BASTION [TERM]',
+            st.seafUnlocked ? '#98f5be' : '#ffe88a',
+            st.seafUnlocked ? '#5ee88d' : '#ffd24c',
+            'rgba(8, 12, 20, 0.88)',
+          )
           return
         }
         if (s.kind === 'refinery') {
-          ctx.font = 'bold 6px monospace'
-          ctx.fillStyle = '#4df5b4'
-          ctx.fillText(!st.refineryOverclocked && !st.tutorialMode ? 'REFINERY [TERM]' : 'REFINERY', s.x - (!st.refineryOverclocked && !st.tutorialMode ? 28 : 16), s.y - 18)
+          drawPixelTag(
+            ctx,
+            s.x,
+            s.y - 16,
+            !st.refineryOverclocked && !st.tutorialMode ? 'REFINERY [TERM]' : 'REFINERY',
+            '#9effd8',
+            '#4df5b4',
+            'rgba(6, 18, 16, 0.88)',
+          )
           return
         }
         if (!s.destroyed) {
@@ -1565,8 +1593,19 @@ export const BattleCanvas = memo(function BattleCanvas({
       }
 
       // 8. Juicy Inbound Stratagem Beacons, Aircraft, Falling Hellpods & Signature Impact VFX!
+      // De-stack countdown pills when two beacons land close together so labels never overlap.
+      const placedBeaconTags: Array<{ x: number; y: number }> = []
       for (const b of st.beacons) {
-        drawJuicyStratagemBeacon(ctx, b, now, marchPhase, drawPixelTag)
+        const baseY = b.y - (b.stratagemId === 'hellbomb-nuke' ? 16 : 8)
+        let offsetY = 0
+        for (let tries = 0; tries < 4; tries++) {
+          const yTry = baseY - offsetY
+          const collides = placedBeaconTags.some((pt) => Math.abs(pt.x - b.x) < 42 && Math.abs(pt.y - yTry) < 11)
+          if (!collides) break
+          offsetY += 11
+        }
+        placedBeaconTags.push({ x: b.x, y: baseY - offsetY })
+        drawJuicyStratagemBeacon(ctx, b, now, marchPhase, drawPixelTag, offsetY)
       }
       stratVfx.drawWorld(ctx, m2, now)
 
@@ -1598,11 +1637,15 @@ export const BattleCanvas = memo(function BattleCanvas({
         } else if (f.kind === 'explosion-lg' || f.kind === 'explosion-sm') {
           const sheet = f.kind === 'explosion-lg' ? 'vfx/fx-explosion-lg.png' : 'vfx/fx-explosion-sm.png'
           const img = m2.get(sheet)
-          const cw = f.kind === 'explosion-lg' ? 20 : 14
           const frames = f.kind === 'explosion-lg' ? 5 : 4
-          if (img) {
+          if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
+            const fw = Math.max(1, Math.floor(img.naturalWidth / frames))
+            const fh = img.naturalHeight
             const col = Math.min(frames - 1, Math.floor(t * frames))
-            ctx.drawImage(img, col * cw, 0, cw, cw, Math.round(f.x - cw / 2), Math.round(f.y - cw / 2), cw, cw)
+            const scale = f.kind === 'explosion-lg' ? 2 : 2
+            const dw = fw * scale
+            const dh = fh * scale
+            ctx.drawImage(img, col * fw, 0, fw, fh, Math.round(f.x - dw / 2), Math.round(f.y - dh / 2), dw, dh)
           }
         } else if (f.kind === 'text' && f.text) {
           const easeRise = 1 - Math.pow(1 - Math.min(1, t), 2)
@@ -1718,6 +1761,58 @@ export const BattleCanvas = memo(function BattleCanvas({
 
       let cursorAction: DesktopCursorAction = 'default'
       if (!pausedPropRef.current && st.phase !== 'victory' && st.phase !== 'defeat') {
+        // Mobile touch armed preview (hoverPt is null on touch): still draw Hero throw-range & zone perimeter!
+        if (!activeAim && armed.stratagemId && p0Seat) {
+          const throwInfo = resolveHeroThrowInfo(st, p0Seat.seatIndex, sector, armed.stratagemId)
+          const ch = CHASSIS_BY_ID[p0Seat.chassis]
+          const ringColor = armed.zoneAnchor
+            ? '#ffd24c'
+            : throwInfo.isOrbitalLoft
+              ? '#a8ff60'
+              : throwInfo.onHighGround
+                ? '#ffd24c'
+                : ch.accent
+          const auraColor = armed.zoneAnchor
+            ? 'rgba(255, 210, 76, 0.22)'
+            : throwInfo.isOrbitalLoft
+              ? 'rgba(168, 255, 96, 0.24)'
+              : throwInfo.onHighGround
+                ? 'rgba(255, 210, 76, 0.24)'
+                : 'rgba(95, 231, 255, 0.22)'
+          if (armed.zoneAnchor) {
+            drawPixelCircle(ctx, armed.zoneAnchor.x, armed.zoneAnchor.y, armed.zoneAnchor.radiusPx, '#ffd24c', {
+              dashOn: 5,
+              dashOff: 3,
+              phase: -marchPhase,
+              shadowColor: 'rgba(6, 8, 14, 0.8)',
+              cardinalTicks: true,
+            })
+            drawPixelTag(
+              ctx,
+              armed.zoneAnchor.x,
+              armed.zoneAnchor.y - armed.zoneAnchor.radiusPx - 4,
+              armed.zoneAnchor.label,
+              '#ffe875',
+              '#ffd24c',
+            )
+          }
+          drawPixelDitherDisc(ctx, throwInfo.originX, throwInfo.originY, throwInfo.rangePx, auraColor, 4, 2)
+          drawPixelCircle(ctx, throwInfo.originX, throwInfo.originY, throwInfo.rangePx, ringColor, {
+            dashOn: 4,
+            dashOff: 4,
+            phase: marchPhase,
+            shadowColor: 'rgba(6, 8, 14, 0.78)',
+            cardinalTicks: !armed.zoneAnchor,
+          })
+          drawPixelTag(
+            ctx,
+            throwInfo.originX,
+            throwInfo.originY - throwInfo.rangePx - 4,
+            armed.zoneAnchor ? 'TAP INSIDE GOLD ZONE' : 'TAP MAP TO DROP',
+            ringColor,
+            ringColor,
+          )
+        }
         if (activeAim && p0Seat) {
           const throwInfo = resolveHeroThrowInfo(st, p0Seat.seatIndex, sector, activeAim.stratagemId)
           const ch = CHASSIS_BY_ID[p0Seat.chassis]
@@ -2186,6 +2281,7 @@ export const BattleCanvas = memo(function BattleCanvas({
   }
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (pausedPropRef.current) return
     const rect = e.currentTarget.getBoundingClientRect()
     const pt = screenToWorldRef.current(e.clientX, e.clientY)
     if (!pt) return
@@ -2233,20 +2329,29 @@ export const BattleCanvas = memo(function BattleCanvas({
     onTapWorld(pt.x, pt.y)
   }
 
-  const handlePointerUpOrCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.button === 2) rightDragActiveRef.current = false
     const joy = joyRef.current
     if (joy && joy.pointerId === e.pointerId) {
       const wasTap = !joy.active && joy.movedPx < 10
       joyRef.current = null
       onJoystickChange?.(0, 0)
-      if (wasTap) {
+      if (wasTap && !pausedPropRef.current) {
         const pt = screenToWorldRef.current(e.clientX, e.clientY)
         if (pt) {
           pingsRef.current.push({ x: pt.x, y: pt.y, age: 0 })
           onTapWorld(pt.x, pt.y)
         }
       }
+    }
+  }
+
+  const handlePointerCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button === 2) rightDragActiveRef.current = false
+    const joy = joyRef.current
+    if (joy && joy.pointerId === e.pointerId) {
+      joyRef.current = null
+      onJoystickChange?.(0, 0)
     }
   }
 
@@ -2258,8 +2363,8 @@ export const BattleCanvas = memo(function BattleCanvas({
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       onPointerDown={handlePointerDown}
-      onPointerUp={handlePointerUpOrCancel}
-      onPointerCancel={handlePointerUpOrCancel}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
     />
   )
 })

@@ -273,6 +273,7 @@ export function drawJuicyStratagemBeacon(
   now: number,
   marchPhase: number,
   drawTag: DrawTagFn,
+  tagOffsetY = 0,
 ): void {
   const def = STRATAGEM_BY_ID[b.stratagemId]
   const doc = STRATAGEM_DOCTRINE_BY_ID[def.faction]
@@ -512,7 +513,7 @@ export function drawJuicyStratagemBeacon(
   drawTag(
     ctx,
     b.x,
-    b.y - (b.stratagemId === 'hellbomb-nuke' ? 16 : 8),
+    b.y - (b.stratagemId === 'hellbomb-nuke' ? 16 : 8) - tagOffsetY,
     label,
     isDanger ? '#ffd0a8' : doc.secondary,
     isDanger ? '#ff6438' : doc.accent,
@@ -962,9 +963,14 @@ export class StratagemVfxSystem {
         }
       } else if (imp.kind === 'cluster-sub') {
         const img = m2.get('vfx/fx-explosion-lg.png')
-        if (img) {
-          const col = Math.min(4, Math.floor(t * 5))
-          ctx.drawImage(img, col * 20, 0, 20, 20, Math.round(imp.x - 10), Math.round(imp.y - 10), 20, 20)
+        if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
+          const frames = 5
+          const fw = Math.max(1, Math.floor(img.naturalWidth / frames))
+          const fh = img.naturalHeight
+          const col = Math.min(frames - 1, Math.floor(t * frames))
+          const dw = fw * 2
+          const dh = fh * 2
+          ctx.drawImage(img, col * fw, 0, fw, fh, Math.round(imp.x - dw / 2), Math.round(imp.y - dh / 2), dw, dh)
         }
         drawPixelCircle(ctx, imp.x, imp.y, Math.round(6 + t * imp.radius), `rgba(255, 174, 72, ${(fade * 0.85).toFixed(2)})`)
       } else if (imp.kind === 'railcannon') {

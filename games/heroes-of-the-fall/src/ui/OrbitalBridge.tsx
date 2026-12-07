@@ -177,6 +177,8 @@ export function OrbitalBridge({
   const [justUnlocked, setJustUnlocked] = useState<StratagemId | null>(null)
   const [justSlotted, setJustSlotted] = useState<number | null>(null)
   const [justUpgraded, setJustUpgraded] = useState<CruiserModuleId | null>(null)
+  const [busyUnlock, setBusyUnlock] = useState(false)
+  const [busyUpgradeId, setBusyUpgradeId] = useState<CruiserModuleId | null>(null)
   const [notice, setNotice] = useState<{ readonly text: string; readonly tone: 'good' | 'warn' | 'info' } | null>(null)
   const [joinOpen, setJoinOpen] = useState(false)
   const [joinInput, setJoinInput] = useState('')
@@ -278,6 +280,11 @@ export function OrbitalBridge({
     const pool = extraUnlocked ? [...career.unlockedSkycalls, extraUnlocked] : career.unlockedSkycalls
     const cur = [...resolveEffectiveDeck(staged.chassis, pool, staged.deck, false)]
     const existing = cur.indexOf(sid)
+    if (existing === targetSlot && !extraUnlocked) {
+      playUiClickSfx('tick')
+      setActiveSlot((s) => (s + 1) % 4)
+      return
+    }
     if (existing >= 0) {
       if (existing !== targetSlot) {
         const tmp = cur[targetSlot]!
@@ -307,6 +314,7 @@ export function OrbitalBridge({
   }
 
   const unlockFocused = async () => {
+    if (busyUnlock) return
     const sid = focusSkycall
     const def = STRATAGEM_BY_ID[sid]
     const cost = SKYCALL_UNLOCK_COST[sid] ?? 0
@@ -316,20 +324,26 @@ export function OrbitalBridge({
       return
     }
     const slotKey = SLOT_KEYS[activeSlot]
-    const ok = await onUnlockSkycall(sid)
-    if (ok) {
-      equip(sid, sid)
-      playUiClickSfx('unlock')
-      setJustUnlocked(sid)
-      window.setTimeout(() => setJustUnlocked((cur) => (cur === sid ? null : cur)), 1600)
-      flash(`UNLOCKED · ${def.name} equipped in ${slotKey}`, 'good')
-    } else {
-      playUiClickSfx('error')
-      flash(`Could not unlock ${def.name} right now — check connection and retry.`, 'warn')
+    setBusyUnlock(true)
+    try {
+      const ok = await onUnlockSkycall(sid)
+      if (ok) {
+        equip(sid, sid)
+        playUiClickSfx('unlock')
+        setJustUnlocked(sid)
+        window.setTimeout(() => setJustUnlocked((cur) => (cur === sid ? null : cur)), 1600)
+        flash(`UNLOCKED · ${def.name} equipped in ${slotKey}`, 'good')
+      } else {
+        playUiClickSfx('error')
+        flash(`Could not unlock ${def.name} right now — check connection and retry.`, 'warn')
+      }
+    } finally {
+      setBusyUnlock(false)
     }
   }
 
   const upgradeModule = async (id: CruiserModuleId) => {
+    if (busyUpgradeId !== null) return
     const mod = CRUISER_MODULES.find((m) => m.id === id)
     if (!mod) return
     const tier = career.cruiserModules[id] ?? 0
@@ -340,15 +354,20 @@ export function OrbitalBridge({
       flash(`Need ${cost - career.shards} more Rift Shards. Slay Colossal Walkers and extract.`, 'warn')
       return
     }
-    const ok = await onUpgradeCruiserModule(id)
-    if (ok) {
-      playUiClickSfx('upgrade')
-      setJustUpgraded(id)
-      window.setTimeout(() => setJustUpgraded((cur) => (cur === id ? null : cur)), 1600)
-      flash(`${mod.name} online at ${MODULE_ICON_TIER[tier + 1] ?? `T${tier + 1}`}`, 'good')
-    } else {
-      playUiClickSfx('error')
-      flash(`Could not upgrade ${mod.name} right now — check connection and retry.`, 'warn')
+    setBusyUpgradeId(id)
+    try {
+      const ok = await onUpgradeCruiserModule(id)
+      if (ok) {
+        playUiClickSfx('upgrade')
+        setJustUpgraded(id)
+        window.setTimeout(() => setJustUpgraded((cur) => (cur === id ? null : cur)), 1600)
+        flash(`${mod.name} online at ${MODULE_ICON_TIER[tier + 1] ?? `T${tier + 1}`}`, 'good')
+      } else {
+        playUiClickSfx('error')
+        flash(`Could not upgrade ${mod.name} right now — check connection and retry.`, 'warn')
+      }
+    } finally {
+      setBusyUpgradeId(null)
     }
   }
 
@@ -447,7 +466,7 @@ export function OrbitalBridge({
   const preCloseBlocked = mode === 'pre' && Boolean(launchBlockedReason)
   const handleCloseButton = () => {
     if (preCloseBlocked) return
-    if (mode === 'pre' && !inTutorial && changes.length > 0) onDeploy(staged)
+    if (mode === 'pre' && !inTutorial && (changes.length > 0 || squad?.mode === 'live-room')) onDeploy(staged)
     else onClose()
   }
   const closeRef = useRef(handleCloseButton)
@@ -512,6 +531,8 @@ export function OrbitalBridge({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
+      e.preventDefault()
+      e.stopPropagation()
       if (confirmReset) {
         setConfirmReset(false)
         return
@@ -520,7 +541,6 @@ export function OrbitalBridge({
         setJoinOpen(false)
         return
       }
-      e.preventDefault()
       closeRef.current()
     }
     window.addEventListener('keydown', onKey)
@@ -804,6 +824,7 @@ export function OrbitalBridge({
               live={live}
               mode={mode}
               friendlyFire={friendlyFire}
+              guestLocked={Boolean(multiHumanLive && squad && !squad.isHost)}
               spriteFor={spriteFor}
               onPickTheme={(t) => setStaged({ theme: t })}
               onPickSeed={(s) => setStaged({ seed: clampSeed(s) })}
@@ -1101,7 +1122,7 @@ export function OrbitalBridge({
                       <button
                         type="button"
                         className={`br-bay-btn ${maxed ? 'maxed' : canBuy ? 'buy' : 'short'}`}
-                        disabled={maxed}
+                        disabled={maxed || busyUpgradeId !== null}
                         onClick={() => void upgradeModule(mod.id)}
                       >
                         {maxed ? (
@@ -1198,6 +1219,7 @@ function MissionTab({
   live,
   mode,
   friendlyFire,
+  guestLocked = false,
   spriteFor,
   onPickTheme,
   onPickSeed,
@@ -1207,6 +1229,7 @@ function MissionTab({
   readonly live: DropPlan
   readonly mode: BridgeMode
   readonly friendlyFire: boolean
+  readonly guestLocked?: boolean
   readonly spriteFor: SpriteLookup
   readonly onPickTheme: (t: PlanetThemeId) => void
   readonly onPickSeed: (s: number) => void
@@ -1257,7 +1280,9 @@ function MissionTab({
         </div>
       </section>
 
-      <div className="br-section-label">Biome &amp; Enemy Front</div>
+      <div className="br-section-label">
+        Biome &amp; Enemy Front{guestLocked ? ' · Host Controls Drop' : ''}
+      </div>
       <div className="br-biome-grid">
         {BIOMES.map((b) => {
           const f = ENEMY_FRONT_BY_THEME[b.id]
@@ -1268,6 +1293,7 @@ function MissionTab({
               type="button"
               className={`br-biome biome-${b.id} ${selected ? 'selected' : ''}`}
               style={{ '--front-accent': f.accent } as React.CSSProperties}
+              disabled={guestLocked}
               onClick={() => onPickTheme(b.id)}
               aria-pressed={selected}
             >
@@ -1299,11 +1325,11 @@ function MissionTab({
             <span className="br-panel-sub">Same seed = same map for the whole squad</span>
           </div>
           <div className="br-seed-row">
-            <button type="button" className="br-step" onClick={() => onPickSeed(staged.seed - 1)} aria-label="Previous sector">
+            <button type="button" className="br-step" disabled={guestLocked} onClick={() => onPickSeed(staged.seed - 1)} aria-label="Previous sector">
               <HudIcon name="arrow-left" size={11} />
             </button>
             <span className="br-seed-value tnum">#{staged.seed}</span>
-            <button type="button" className="br-step" onClick={() => onPickSeed(staged.seed + 1)} aria-label="Next sector seed">
+            <button type="button" className="br-step" disabled={guestLocked} onClick={() => onPickSeed(staged.seed + 1)} aria-label="Next sector seed">
               <HudIcon name="arrow-right" size={11} />
             </button>
           </div>
@@ -1311,6 +1337,7 @@ function MissionTab({
             <button
               type="button"
               className={`br-btn ${staged.seed === live.seed + 1 ? 'on' : ''}`}
+              disabled={guestLocked}
               onClick={() => onPickSeed(live.seed + 1)}
             >
               <HudIcon name="redeploy" size={10} />
@@ -1319,6 +1346,7 @@ function MissionTab({
             <button
               type="button"
               className={`br-btn ${staged.seed === live.seed ? 'on' : ''}`}
+              disabled={guestLocked}
               onClick={() => onPickSeed(live.seed)}
             >
               <HudIcon name="play" size={10} />
@@ -1330,11 +1358,12 @@ function MissionTab({
         <div className="br-panel br-ff-panel">
           <div className="br-panel-head">
             <span className="br-panel-title">Friendly Fire</span>
-            <span className="br-panel-sub">Live ordnance can hit your squad</span>
+            <span className="br-panel-sub">{guestLocked ? 'Host controls Friendly Fire' : 'Live ordnance can hit your squad'}</span>
           </div>
           <button
             type="button"
             className={`br-toggle ${friendlyFire ? 'on' : 'off'}`}
+            disabled={guestLocked}
             onClick={onToggleFriendlyFire}
             aria-pressed={friendlyFire}
           >

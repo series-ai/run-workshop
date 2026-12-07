@@ -1182,10 +1182,9 @@
 
 .br-faction-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   margin-bottom: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 
 .br-ftab {
@@ -2986,6 +2985,13 @@
   text-overflow: ellipsis;
 }
 
+.xd-footer {
+  flex: 0 0 auto;
+  padding: 10px 18px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(7, 8, 14, 0.96);
+}
+
 .xd-actions {
   display: flex;
   flex-direction: column;
@@ -3428,8 +3434,25 @@
   .xd-title {
     font-size: 17px;
   }
+  .br-deck-slot {
+    padding: 20px 4px 7px;
+  }
+  .br-deck-slot .br-slot-key {
+    top: 4px;
+    left: 4px;
+    min-width: 14px;
+    height: 14px;
+    font-size: 8px;
+  }
+  .br-deck-slot-icon {
+    width: 34px;
+    height: 34px;
+  }
   .xd-body {
-    padding: 0 12px 12px;
+    padding: 0 12px 10px;
+  }
+  .xd-footer {
+    padding: 8px 12px 12px;
   }
   .xd-stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -3554,22 +3577,18 @@
   .xd-sub {
     display: none;
   }
-  /* Keep the squad CTAs reachable while the receipt scrolls. */
-  .xd-actions {
-    position: sticky;
-    bottom: -12px;
-    z-index: 2;
-    margin: 0 -18px -12px;
-    padding: 8px 18px 12px;
-    background: linear-gradient(180deg, rgba(7, 8, 14, 0), rgba(7, 8, 14, 0.96) 18%);
-  }
-  .xd-actions > .xd-primary,
-  .xd-actions > .xd-bridge {
-    display: inline-flex;
+  /* Pinned footer sits cleanly below scrollable .xd-body — never overlaps payout TOTAL or TREASURY! */
+  .xd-footer {
+    padding: 8px 14px 10px;
   }
   .xd-actions {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px;
+  }
+  .xd-actions > .xd-primary,
+  .xd-actions > .xd-bridge {
+    display: inline-flex;
   }
   .xd-sub-actions {
     grid-column: 1 / -1;

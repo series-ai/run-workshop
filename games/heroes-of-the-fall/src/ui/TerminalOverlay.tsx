@@ -158,18 +158,31 @@ function RomGlyph({ code }: { readonly code: number }) {
 
 /** Session-scoped partial progress cache so ducking out to fight keeps progress! */
 const progressCache = new Map<string, unknown>()
+const faultCountCache = new Map<string, number>()
 
 export function clearTerminalProgressCache(): void {
   progressCache.clear()
+  faultCountCache.clear()
 }
 
 export function TerminalOverlay({ session, state, localSeatIndex = 0, onComplete, onExit }: TerminalOverlayProps) {
   const [granted, setGranted] = useState(false)
   const [faultFlash, setFaultFlash] = useState(false)
-  const [faultCount, setFaultCount] = useState(0)
+  const [faultCount, setFaultCount] = useState<number>(() => faultCountCache.get(session.key) ?? 0)
+  const chassisRef = useRef<HTMLDivElement | null>(null)
   const completedRef = useRef(false)
+  const deliveredRef = useRef(false)
+  const onCompleteRef = useRef(onComplete)
+  onCompleteRef.current = onComplete
+  const redeemActionRef = useRef(session.redeemAction)
+  redeemActionRef.current = session.redeemAction
   const completeTimerRef = useRef<number | null>(null)
   const faultTimerRef = useRef<number | null>(null)
+
+  // Move keyboard focus into the terminal dialog so Space/Enter never clicks background HUD buttons.
+  useEffect(() => {
+    chassisRef.current?.focus()
+  }, [])
 
   useEffect(() => {
     return () => {
@@ -180,6 +193,11 @@ export function TerminalOverlay({ session, state, localSeatIndex = 0, onComplete
       if (faultTimerRef.current !== null) {
         window.clearTimeout(faultTimerRef.current)
         faultTimerRef.current = null
+      }
+      // If unmounted during the 420ms post-win celebration (e.g. pushed out of POI range), still grant the reward!
+      if (completedRef.current && !deliveredRef.current) {
+        deliveredRef.current = true
+        onCompleteRef.current(redeemActionRef.current)
       }
     }
   }, [])
@@ -199,6 +217,7 @@ export function TerminalOverlay({ session, state, localSeatIndex = 0, onComplete
     progressCache.delete(session.key)
     setFaultCount((n) => {
       const next = n + 1
+      faultCountCache.set(session.key, next)
       recordGameEvent('terminal_fault', {
         terminal_game: session.kind,
         terminal_title: session.title,
@@ -227,18 +246,27 @@ export function TerminalOverlay({ session, state, localSeatIndex = 0, onComplete
 
   const handleExit = useCallback(() => {
     cancelPendingTimers()
+    if (completedRef.current && !deliveredRef.current) {
+      deliveredRef.current = true
+      onComplete(session.redeemAction)
+      return
+    }
     onExit()
-  }, [cancelPendingTimers, onExit])
+  }, [cancelPendingTimers, onComplete, onExit, session.redeemAction])
 
   const finishSuccess = useCallback(() => {
     if (completedRef.current) return
     completedRef.current = true
     playTerminalSfx('grant')
     progressCache.delete(session.key)
+    faultCountCache.delete(session.key)
     setGranted(true)
     completeTimerRef.current = window.setTimeout(() => {
       completeTimerRef.current = null
-      onComplete(session.redeemAction)
+      if (!deliveredRef.current) {
+        deliveredRef.current = true
+        onComplete(session.redeemAction)
+      }
     }, 420)
   }, [onComplete, session.key, session.redeemAction])
 
@@ -265,8 +293,10 @@ export function TerminalOverlay({ session, state, localSeatIndex = 0, onComplete
     >
       {/* Diegetic Bolted Gunmetal Military Field Console Chassis */}
       <div
+        ref={chassisRef}
+        tabIndex={-1}
         className={`hw-chassis ${faultFlash ? 'fault' : ''} ${underFire ? 'damage-jolt' : ''} ${granted ? 'granted' : ''}`}
-        style={{ '--term-accent': session.accentColor } as React.CSSProperties}
+        style={{ '--term-accent': session.accentColor, outline: 'none' } as React.CSSProperties}
       >
         {/* Physical Corner Hex Bolts */}
         <span className="hw-bolt tl" aria-hidden="true" />
@@ -470,6 +500,7 @@ function ArrowCipherHardware({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.repeat) return
       let dir: StratagemArrow | null = null
       if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') dir = 'U'
       else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') dir = 'D'
@@ -809,7 +840,7 @@ function DualAxisScopeHardware({
         e.preventDefault()
         e.stopPropagation()
         adjustEl(-5)
-      } else if (e.key === 'Enter' || e.key === ' ') {
+      } else if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
         e.preventDefault()
         e.stopPropagation()
         tryLock()
@@ -1057,6 +1088,7 @@ function TurbineSyncHardware({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.repeat) return
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault()
         e.stopPropagation()

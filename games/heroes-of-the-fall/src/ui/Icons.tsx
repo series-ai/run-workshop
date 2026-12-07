@@ -173,6 +173,8 @@ export type HudIconName =
   | 'armory'
   | 'lock'
   | 'medal'
+  | 'sound'
+  | 'mute'
   | 'link'
 
 const HUD_PATHS: Record<HudIconName, ReactNode> = {
@@ -387,6 +389,18 @@ const HUD_PATHS: Record<HudIconName, ReactNode> = {
       <path d="M2 13v-1.2c0-1.6 1.5-2.6 3.5-2.6s3.5 1 3.5 2.6V13" {...S} strokeWidth={1.3} />
       <circle cx="11" cy="6.2" r="1.6" {...S} strokeWidth={1.2} />
       <path d="M9.6 13v-1c0-1.1 1-1.9 2.4-1.9 1.2 0 2 .8 2 1.9v1" {...S} strokeWidth={1.2} />
+    </>
+  ),
+  sound: (
+    <>
+      <path d="M2.5 6h2.8L9 3v10L5.3 10H2.5z" {...S} strokeWidth={1.3} />
+      <path d="M11.2 5.6a3.4 3.4 0 0 1 0 4.8M13 3.8a5.8 5.8 0 0 1 0 8.4" {...S} strokeWidth={1.3} />
+    </>
+  ),
+  mute: (
+    <>
+      <path d="M2.5 6h2.8L9 3v10L5.3 10H2.5z" {...S} strokeWidth={1.3} />
+      <path d="M11 6l3.5 4M14.5 6L11 10" {...S} strokeWidth={1.4} />
     </>
   ),
   share: (

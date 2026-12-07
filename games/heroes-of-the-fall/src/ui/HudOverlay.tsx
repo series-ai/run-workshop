@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { playCardReadySfx } from '../audio'
+import { isAudioMuted, playCardReadySfx, subscribeAudioMuted, toggleAudioMuted } from '../audio'
 import type { HotfCatalog, PlanetThemeId } from '../catalog'
 import { listAffordableUnlocks, type BridgeMode, type BridgeTab, type DropPlan } from '../meta'
 import type { CareerStats, MissionPayoutBreakdown, SavedCheckpoint, SquadInviteParams } from '../persist'
@@ -247,9 +247,14 @@ export function HudOverlay({
     }
   }, [bridgeOpen])
   const [refineryOpen, setRefineryOpen] = useState(false)
+  const [audioMuted, setAudioMuted] = useState<boolean>(() => isAudioMuted())
+  const [minimapPanTick, setMinimapPanTick] = useState(0)
+  const minimapDragIdRef = useRef<number | null>(null)
   const [questsExpanded, setQuestsExpanded] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 768 : true,
+    typeof window !== 'undefined' ? window.innerWidth >= 768 && window.innerHeight >= 520 : true,
   )
+
+  useEffect(() => subscribeAudioMuted(setAudioMuted), [])
   const [hoverSlot, setHoverSlot] = useState<number | null>(null)
   const [hoverSpecialId, setHoverSpecialId] = useState<StratagemId | null>(null)
   const [justReadySlots, setJustReadySlots] = useState<Readonly<Record<number, boolean>>>({})
@@ -276,7 +281,15 @@ export function HudOverlay({
   const quests = useMemo(() => resolveMissionQuests(state, sector), [state, sector])
   const affordableUpgrades = FIELD_UPGRADES.filter((u) => !state.upgrades[u.id] && state.salvage >= u.cost).length
   const ended = state.phase === 'victory' || state.phase === 'defeat'
-  const affordableArmoryCount = useMemo(() => listAffordableUnlocks(career).length, [career])
+  const affordableUnlocks = useMemo(() => listAffordableUnlocks(career), [career])
+  const affordableArmoryCount = affordableUnlocks.length
+  const preferredUnlockTab: BridgeTab = useMemo(() => {
+    if (affordableUnlocks.length === 0) return 'mission'
+    const hasMk = affordableUnlocks.some((a) => a.currency === 'MK')
+    return hasMk ? 'armory' : 'cruiser'
+  }, [affordableUnlocks])
+  const isNetworkedCoop = Boolean(squad && squad.mode === 'live-room' && squad.humanCount > 1)
+  const isCoopGuest = Boolean(squad && squad.mode === 'live-room' && !squad.isHost)
 
   // Detect per-slot Skycall cooldown completion -> trigger crisp sheen pop + crystalline chime!
   const slotReadyKey = seat0.loadout
@@ -327,8 +340,10 @@ export function HudOverlay({
   const activeBreach = state.breaches[0] ?? null
 
   useEffect(() => {
-    if (!prox.nearRefinery && refineryOpen) setRefineryOpen(false)
-  }, [prox.nearRefinery, refineryOpen])
+    if ((!prox.nearRefinery || bridgeOpen || Boolean(activeTerminal) || paused || ended) && refineryOpen) {
+      setRefineryOpen(false)
+    }
+  }, [prox.nearRefinery, bridgeOpen, activeTerminal, paused, ended, refineryOpen])
 
   useEffect(() => {
     if (hoverSpecialId === null) return
@@ -344,13 +359,17 @@ export function HudOverlay({
       setRefineryOpen(false)
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setRefineryOpen(false)
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        setRefineryOpen(false)
+      }
     }
     window.addEventListener('pointerdown', onDown, true)
-    window.addEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
     return () => {
       window.removeEventListener('pointerdown', onDown, true)
-      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keydown', onKey, true)
     }
   }, [refineryOpen])
 
@@ -481,19 +500,39 @@ export function HudOverlay({
     const cam = cameraRef.current
     const mainC = canvasRef.current
     if (mainC) {
-      const vw = mainC.width / cam.zoom / 8
-      const vh = mainC.height / cam.zoom / 8
+      const vw = Math.min(MAP_TILES_W - 1, mainC.width / cam.zoom / 8)
+      const vh = Math.min(MAP_TILES_H - 1, mainC.height / cam.zoom / 8)
+      const rx = Math.max(0.5, Math.min(MAP_TILES_W - 0.5 - vw, cam.x / 8 - vw / 2 + 0.5))
+      const ry = Math.max(0.5, Math.min(MAP_TILES_H - 0.5 - vh, cam.y / 8 - vh / 2 + 0.5))
       ctx.strokeStyle = 'rgba(255,255,255,0.85)'
       ctx.lineWidth = 1
-      ctx.strokeRect(cam.x / 8 - vw / 2 + 0.5, cam.y / 8 - vh / 2 + 0.5, vw, vh)
+      ctx.strokeRect(rx, ry, vw, vh)
     }
-  }, [state, sector, quests, cameraRef, canvasRef])
+  }, [state, sector, quests, cameraRef, canvasRef, zoom, minimapPanTick])
 
-  const handleMinimapClick = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const panMinimapToEvent = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
-    const wx = ((e.clientX - rect.left) / rect.width) * WORLD_W
-    const wy = ((e.clientY - rect.top) / rect.height) * WORLD_H
+    const wx = Math.max(0, Math.min(WORLD_W, ((e.clientX - rect.left) / Math.max(1, rect.width)) * WORLD_W))
+    const wy = Math.max(0, Math.min(WORLD_H, ((e.clientY - rect.top) / Math.max(1, rect.height)) * WORLD_H))
     onPeekMinimap(wx, wy)
+    setMinimapPanTick((n) => n + 1)
+  }
+
+  const handleMinimapDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    minimapDragIdRef.current = e.pointerId
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId)
+    } catch {}
+    panMinimapToEvent(e)
+  }
+
+  const handleMinimapMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (minimapDragIdRef.current !== e.pointerId) return
+    panMinimapToEvent(e)
+  }
+
+  const handleMinimapUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (minimapDragIdRef.current === e.pointerId) minimapDragIdRef.current = null
   }
 
   const objective = (() => {
@@ -547,7 +586,8 @@ export function HudOverlay({
 
   return (
     <div ref={hudRootRef} className="hud-root">
-      {/* ---------------- Floating Minimal Top HUD ---------------- */}
+      {/* ---------------- Floating Minimal Top HUD (hidden when Debrief modal is up so chrome never bleeds over it) ---------------- */}
+      {!ended && (
       <header className="hud-top">
         <div className="hud-left">
           {objective}
@@ -590,7 +630,7 @@ export function HudOverlay({
                       key={u.id}
                       type="button"
                       className={`rp-item ${owned ? 'owned' : ''}`}
-                      disabled={owned || state.salvage < u.cost}
+                      disabled={owned || paused || state.salvage < u.cost}
                       onClick={() => onRedeemAction(actionId)}
                       title={u.summary}
                     >
@@ -641,11 +681,14 @@ export function HudOverlay({
             <button
               type="button"
               className={`icon-btn ff-toggle ${state.friendlyFireEnabled ? 'on' : 'off'}`}
+              disabled={paused || isCoopGuest}
               onClick={onToggleFriendlyFire}
               title={
-                state.friendlyFireEnabled
-                  ? 'Friendly Fire ON (Live Ordnance: bombs, pods, sentries & arc spires hit allies) — click to disable'
-                  : 'Friendly Fire OFF (allies immune to friendly ordnance & turrets) — click to enable'
+                isCoopGuest
+                  ? 'Only the squad host can toggle Friendly Fire'
+                  : state.friendlyFireEnabled
+                    ? 'Friendly Fire ON (Live Ordnance: bombs, pods, sentries & arc spires hit allies) — click to disable'
+                    : 'Friendly Fire OFF (allies immune to friendly ordnance & turrets) — click to enable'
               }
               aria-label={`Friendly Fire ${state.friendlyFireEnabled ? 'On' : 'Off'}`}
               aria-pressed={state.friendlyFireEnabled}
@@ -653,26 +696,38 @@ export function HudOverlay({
               <HudIcon name="hazard" size={14} />
               <span className="icon-btn-badge">{state.friendlyFireEnabled ? 'FF' : 'SAFE'}</span>
             </button>
+            <button
+              type="button"
+              className={`icon-btn ${audioMuted ? 'active' : ''}`}
+              onClick={() => toggleAudioMuted()}
+              title={audioMuted ? 'Unmute audio' : 'Mute audio'}
+              aria-label={audioMuted ? 'Unmute audio' : 'Mute audio'}
+              aria-pressed={audioMuted}
+            >
+              <HudIcon name={audioMuted ? 'mute' : 'sound'} size={14} />
+            </button>
             <button type="button" className="icon-btn" onClick={onCycleZoom} title={`Zoom ${zoom}x (tap to cycle)`} aria-label={`Zoom ${zoom}x`}>
               <HudIcon name="zoom" size={15} />
               <span className="icon-btn-badge tnum">{zoom}x</span>
             </button>
-            <button
-              type="button"
-              className={`icon-btn ${paused ? 'active' : ''}`}
-              onClick={onTogglePause}
-              title={paused ? 'Resume (P)' : 'Pause (P)'}
-              aria-label={paused ? 'Resume' : 'Pause'}
-            >
-              <HudIcon name={paused ? 'play' : 'pause'} size={14} />
-            </button>
+            {!isNetworkedCoop && (
+              <button
+                type="button"
+                className={`icon-btn ${paused ? 'active' : ''}`}
+                onClick={onTogglePause}
+                title={paused ? 'Resume (P)' : 'Pause (P)'}
+                aria-label={paused ? 'Resume' : 'Pause'}
+              >
+                <HudIcon name={paused ? 'play' : 'pause'} size={14} />
+              </button>
+            )}
             <button
               type="button"
               className={`icon-btn bridge-btn ${bridgeOpen ? 'active' : ''} ${affordableArmoryCount > 0 ? 'has-unlock' : ''}`}
-              onClick={() => (bridgeOpen ? onCloseBridge() : onOpenBridge(affordableArmoryCount > 0 ? 'armory' : 'mission'))}
+              onClick={() => (bridgeOpen ? onCloseBridge() : onOpenBridge(preferredUnlockTab))}
               title={
                 affordableArmoryCount > 0
-                  ? `Orbital Bridge (${affordableArmoryCount} unlock${affordableArmoryCount > 1 ? 's' : ''} ready in the Armory)`
+                  ? `Orbital Bridge (${affordableArmoryCount} upgrade${affordableArmoryCount > 1 ? 's' : ''} ready)`
                   : 'Orbital Bridge: drop table, Hero, Skycall Armory, Cruiser, Comms'
               }
               aria-label="Open Orbital Bridge"
@@ -684,19 +739,23 @@ export function HudOverlay({
             </button>
           </div>
 
-          <div className="radar" title="Tap radar to peek through explored sector">
+          <div className="radar" title="Tap or drag radar to peek through explored sector">
             <canvas
               ref={minimapRef}
               width={MAP_TILES_W}
               height={MAP_TILES_H}
               className="minimap-canvas"
-              onPointerDown={handleMinimapClick}
+              onPointerDown={handleMinimapDown}
+              onPointerMove={handleMinimapMove}
+              onPointerUp={handleMinimapUp}
+              onPointerCancel={handleMinimapUp}
             />
             <span className="radar-clock tnum">{formatClock(state.frame)}</span>
           </div>
 
         </div>
       </header>
+      )}
 
       {/* ---------------- Middle Layer: Mission Orders, Apex Boss Bar, Alerts, Tutorial, Return & Squad Modals ---------------- */}
       <div className="hud-mid">
@@ -842,9 +901,9 @@ export function HudOverlay({
           </aside>
         )}
 
-        {inviteBanner && (
+        {inviteBanner && !ended && !bridgeOpen && !refineryOpen && !activeTerminal && (
           <button type="button" className="invite-toast" onClick={onClearInviteBanner} title="Dismiss">
-            <HudIcon name="squad" size={12} />
+            <HudIcon name={/squad|room|host|co-op|join/i.test(inviteBanner) ? 'squad' : 'check'} size={12} />
             <span>{inviteBanner}</span>
             <HudIcon name="close" size={10} />
           </button>
@@ -960,6 +1019,7 @@ export function HudOverlay({
             onRetrySector={onRetrySector}
             onOpenBridge={() => onOpenBridge('mission')}
             onOpenArmory={() => onOpenBridge('armory')}
+            onOpenCruiser={() => onOpenBridge('cruiser')}
             onShareChallenge={async () => {
               const res = await onShareSquad()
               return res.method === 'sdk'
@@ -1144,9 +1204,9 @@ export function HudOverlay({
                         tutHighlightSpecial ? 'tut-spotlight' : '',
                       ].join(' ')}
                       style={{ '--card-accent': sp.accentColor } as React.CSSProperties}
-                      disabled={!sp.ready}
+                      disabled={!sp.ready || paused}
                       onClick={() => {
-                        if (!sp.ready) return
+                        if (!sp.ready || paused) return
                         if (sp.action.type === 'rearm') onRearmWing()
                         else if (sp.terminalGame) onOpenTerminal(sp)
                         else onRedeemAction(sp.action.redeemAction)

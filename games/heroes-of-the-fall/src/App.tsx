@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { setAudioPaused } from './audio'
 import { loadHotfCatalog, type HotfCatalog, type PlanetThemeId } from './catalog'
 import {
   claimBootcampGraduationBonus,
@@ -94,7 +95,7 @@ export function App() {
   const [preMissionWallet, setPreMissionWallet] = useState<{ readonly marks: number; readonly shards: number } | null>(null)
 
   const [paused, setPaused] = useState(false)
-  const [zoom, setZoom] = useState<number>(() => (typeof window !== 'undefined' && window.innerWidth < 640 ? 1.5 : 2))
+  const [zoom, setZoom] = useState<number>(2)
   const [armedSlot, setArmedSlot] = useState<number | null>(null)
   const [armedSpecialId, setArmedSpecialId] = useState<StratagemId | null>(null)
   const [dragPreview, setDragPreview] = useState<DragTargetPreview | null>(null)
@@ -145,9 +146,22 @@ export function App() {
   const squadInitDoneRef = useRef(false)
   const pendingInputRef = useRef<HeroesFallInput>(EMPTY_INPUT)
   const pendingCastQueueRef = useRef<Array<Pick<HeroesFallInput, 'playCardSlot' | 'playSpecialId' | 'targetX' | 'targetY'>>>([])
+  const pendingRedeemQueueRef = useRef<RedeemActionId[]>([])
+  const tutorialCastMinRef = useRef<number>(1)
   const activeDragCleanupRef = useRef<(() => void) | null>(null)
   const pausedRef = useRef(false)
   pausedRef.current = paused || Boolean(resumePrompt) || bridgeOpen || !preloadState.ready
+
+  useEffect(() => {
+    setAudioPaused(paused && !sessionRef.current?.isNetworked)
+  }, [paused])
+
+  // Auto-dismiss transient system banners after 4.5s so they never camp over HUD/popovers.
+  useEffect(() => {
+    if (!inviteBanner) return
+    const timer = window.setTimeout(() => setInviteBanner(null), 4500)
+    return () => window.clearTimeout(timer)
+  }, [inviteBanner])
   const bridgeOpenRef = useRef(bridgeOpen)
   bridgeOpenRef.current = bridgeOpen
   const bridgeTabRef = useRef<BridgeTab>(bridgeTab)
@@ -339,6 +353,23 @@ export function App() {
     }
     trackFtueStep(FTUE_STEPS.LIVE_SECTOR_DEPLOYED, { skipped })
     saveTutorialProgress({ seen: true, step: TUTORIAL_STEP_COUNT - 1 })
+    // Preserve any Hero/Deck customization staged during Boot Camp Graduation (e.g. unlocking & equipping Recon Flare!)
+    const staged = draftDropRef.current
+    if (staged) {
+      setChassis(staged.chassis)
+      setPassive(staged.passive)
+      setCustomDeck(staged.deck)
+      setTheme(staged.theme)
+      setSeed(staged.seed)
+      savePlayerPrefs({
+        chassis: staged.chassis,
+        passive: staged.passive,
+        theme: staged.theme,
+        friendlyFire: friendlyFirePrefRef.current,
+        lastSeed: staged.seed,
+        customDeck: staged.deck,
+      })
+    }
     setTutorialStep(null)
     startInTutorialRef.current = false
     setPaused(false)
@@ -581,6 +612,9 @@ export function App() {
   const openTerminalForSpecial = useCallback(
     (sp: Extract<SpecialStratagemSlot, { readonly kind: 'instant' }>) => {
       if (!sp.terminalGame || sp.action.type !== 'redeem') return
+      if (pausedRef.current) return
+      const curPhase = stateRef.current?.phase
+      if (curPhase === 'victory' || curPhase === 'defeat') return
       wasdHeldRef.current = { w: false, a: false, s: false, d: false }
       joyVecRef.current = { x: 0, y: 0 }
       heldCastRef.current = null
@@ -661,6 +695,9 @@ export function App() {
           const queuedCast = pendingCastQueueRef.current.shift()!
           inp = { ...inp, ...queuedCast }
         }
+        if (!inp.redeemAction && pendingRedeemQueueRef.current.length > 0) {
+          inp = { ...inp, redeemAction: pendingRedeemQueueRef.current.shift()! }
+        }
         const joy = joyVecRef.current
         const keys = wasdHeldRef.current
         const wasdX = (keys.d ? 127 : 0) - (keys.a ? 127 : 0)
@@ -681,12 +718,14 @@ export function App() {
       const handlePostStep = (next: HeroesFallState) => {
         const mySeatIdx = localSeatRef.current
         const sLocal = next.seats[mySeatIdx] ?? next.seats[0]
-        // Advance Boot Camp Skycall drills only once the simulation actually accepts & records each cast!
+        // Advance Boot Camp Skycall drills only once the simulation actually accepts & records a fresh cast!
         if (next.tutorialMode && sLocal) {
           const dropped = sLocal.stratagemsDropped
-          if (tutorialStepRef.current === 1 && dropped >= 1) {
+          if (tutorialStepRef.current === 1 && dropped >= tutorialCastMinRef.current) {
+            tutorialCastMinRef.current = dropped + 1
             completeTutorialAction(1, { confirmed_casts: dropped })
-          } else if (tutorialStepRef.current === 2 && dropped >= 2) {
+          } else if (tutorialStepRef.current === 2 && dropped >= tutorialCastMinRef.current) {
+            tutorialCastMinRef.current = dropped + 1
             completeTutorialAction(2, { confirmed_casts: dropped })
           }
         }
@@ -1077,6 +1116,7 @@ export function App() {
     }
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
       if (activeTerminalRef.current) return
       const lower = e.key.toLowerCase()
@@ -1169,8 +1209,9 @@ export function App() {
 
       // 4. Special Stratagem & Terminal Hotkeys (5 / G / T / X)
       if (lower === '5' || lower === 'g' || lower === 't' || lower === 'x') {
+        if (pausedRef.current) return
         const st = stateRef.current
-        if (!st || !sector) return
+        if (!st || !sector || st.phase === 'victory' || st.phase === 'defeat') return
         const upper = e.key.toUpperCase()
         const specials = getSpecialStratagems(st, sector, localSeatRef.current)
         const match =
@@ -1206,8 +1247,12 @@ export function App() {
       }
 
       // 6. Pause (P) & Cancel (Escape)
-      if (lower === 'p') {
-        setPaused((p) => !p)
+      if (lower === 'p' && !e.repeat) {
+        if (sessionRef.current?.isNetworked) {
+          setInviteBanner('Live co-op cannot be paused')
+        } else {
+          setPaused((p) => !p)
+        }
       } else if (e.key === 'Escape') {
         heldCastRef.current = null
         setArmedSlot(null)
@@ -1254,15 +1299,27 @@ export function App() {
   }, [sector, completeTutorialAction, openTerminalForSpecial, resolveSmartCastTarget, issueCardPlay])
 
   const handleRearmWing = useCallback(() => {
+    if (pausedRef.current) return
     pendingInputRef.current = { ...pendingInputRef.current, rearmWing: true }
     completeTutorialAction(2, { cast_method: 'button' })
   }, [completeTutorialAction])
 
   const handleRedeemAction = useCallback((action: RedeemActionId) => {
-    pendingInputRef.current = { ...pendingInputRef.current, redeemAction: action }
+    if (pausedRef.current) return
+    if (!pendingInputRef.current.redeemAction) {
+      pendingInputRef.current = { ...pendingInputRef.current, redeemAction: action }
+    } else if (pendingRedeemQueueRef.current.length < 6) {
+      pendingRedeemQueueRef.current.push(action)
+    }
   }, [])
 
   const handleToggleFriendlyFire = useCallback(() => {
+    if (pausedRef.current) return
+    const sq = squadCoordRef.current?.getSnapshot()
+    if (sq?.mode === 'live-room' && !sq.isHost) {
+      setInviteBanner('Only the squad host can toggle Friendly Fire')
+      return
+    }
     friendlyFirePrefRef.current = !friendlyFirePrefRef.current
     setFriendlyFirePref(friendlyFirePrefRef.current)
     pendingInputRef.current = {
@@ -1368,6 +1425,7 @@ export function App() {
   //  - Quick-Tap on Touch (< 260ms, < 10px drag) -> Smart-Casts straight onto nearest Boss/enemy cluster!
   const handleStartCardDrag = useCallback(
     (slotIdx: number, stratagemId: StratagemId, startEvt: React.PointerEvent) => {
+      if (pausedRef.current || stateRef.current?.phase === 'victory' || stateRef.current?.phase === 'defeat') return
       const pointerId = startEvt.pointerId
       const startX = startEvt.clientX
       const startY = startEvt.clientY
@@ -1411,6 +1469,7 @@ export function App() {
         if (e.pointerId !== pointerId) return
         cleanup()
         if (dragged) {
+          lastSmartTapMsRef.current = performance.now()
           const pt = screenToWorldRef.current(e.clientX, e.clientY)
           if (pt && !isReleasedOverDock(e.clientX, e.clientY)) {
             issueCardPlay(slotIdx, pt.x, pt.y, 'drag')
@@ -1439,6 +1498,7 @@ export function App() {
       zoneAnchor: DragTargetPreview['zoneAnchor'],
       startEvt: React.PointerEvent,
     ) => {
+      if (pausedRef.current || stateRef.current?.phase === 'victory' || stateRef.current?.phase === 'defeat') return
       const pointerId = startEvt.pointerId
       const startX = startEvt.clientX
       const startY = startEvt.clientY
@@ -1482,6 +1542,7 @@ export function App() {
         if (e.pointerId !== pointerId) return
         cleanup()
         if (dragged) {
+          lastSmartTapMsRef.current = performance.now()
           const pt = screenToWorldRef.current(e.clientX, e.clientY)
           if (pt && !isReleasedOverDock(e.clientX, e.clientY)) {
             issueSpecialPlay(stratagemId, pt.x, pt.y, 'drag')
@@ -1701,6 +1762,7 @@ export function App() {
     clearRunCheckpoint()
     setResumePrompt(null)
     startInTutorialRef.current = true
+    tutorialCastMinRef.current = 1
     setTutorialStep(0)
     saveTutorialProgress({ seen: false, step: 0 })
     setPaused(false)
@@ -2021,18 +2083,24 @@ export function App() {
         onShareSquad={handleShareSquad}
         onOpenTutorial={handleReplayTutorial}
         onResetAccount={handleResetAccount}
-        onTogglePause={() => setPaused((p) => !p)}
+        onTogglePause={() => {
+          if (sessionRef.current?.isNetworked) {
+            setInviteBanner('Live co-op cannot be paused')
+            return
+          }
+          setPaused((p) => !p)
+        }}
         onToggleFriendlyFire={handleToggleFriendlyFire}
         onCycleZoom={() => setZoom((z) => (z === 1.5 ? 2 : z === 2 ? 3 : 1.5))}
         onRetrySector={handleRetrySameSector}
         onNextSector={handleNextSector}
         onArmSlot={(slot) => {
-          if (performance.now() - lastSmartTapMsRef.current < 350) return
+          if (pausedRef.current || performance.now() - lastSmartTapMsRef.current < 350) return
           setArmedSpecialId(null)
           setArmedSlot(slot)
         }}
         onArmSpecial={(sid) => {
-          if (performance.now() - lastSmartTapMsRef.current < 350) return
+          if (pausedRef.current || performance.now() - lastSmartTapMsRef.current < 350) return
           setArmedSlot(null)
           setArmedSpecialId(sid)
         }}
@@ -2047,6 +2115,8 @@ export function App() {
           setTutorialStep((s) => {
             if (s === null) return null
             const prev = Math.max(0, s - 1)
+            const curDropped = stateRef.current?.seats[localSeatRef.current]?.stratagemsDropped ?? 0
+            tutorialCastMinRef.current = curDropped + 1
             saveTutorialProgress({ seen: false, step: prev })
             return prev
           })
