@@ -11,9 +11,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
-    "build:private": "tsc -p tsconfig.json --noEmit && VITE_BUNDLE_LOCAL_JAM=1 vite build",
-    "build:local": "tsc -p tsconfig.json --noEmit && vite build --mode local-preview",
-    "preview": "vite preview --mode local-preview",
+    "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "deploy": "npm run build && rundot deploy"

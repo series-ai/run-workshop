@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { resolveAssetUrl, type AssetRef } from './assetSource'
+import { preloadAssetUrls, resolveAssetUrl, type AssetRef } from './assetSource'
 
 const imageCache = new Map<string, Promise<HTMLImageElement>>()
 const resolvedImages = new Map<string, HTMLImageElement>()
@@ -46,6 +46,7 @@ export async function preloadSpriteBatch(
     return
   }
   onProgress?.(0, total)
+  await preloadAssetUrls(refs)
   await Promise.all(
     refs.map((ref) =>
       loadSpriteImage(ref)

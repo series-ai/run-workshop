@@ -1,58 +1,59 @@
-import { PINS } from './pins'
+import RundotGameAPI from '@series-inc/rundot-game-sdk/api'
 
-declare const __HOTF_ASSET_MODE__: 'local' | 'pinned' | undefined
-declare const __HOTF_BUNDLED_FALLBACK__: boolean | undefined
-
-export type AssetSource =
-  | { kind: 'pinned'; pins: Readonly<Record<string, string>> }
-  | { kind: 'local'; base: string }
+export const LEAF_2D = 'run-micro-rts/2D/space-scifi' as const
+export const LEAF_UI = 'run-micro-rts/ui' as const
 
 export interface AssetRef {
   readonly leafId: string
   readonly path: string
 }
 
-export const ASSET_SOURCE: AssetSource =
-  typeof __HOTF_ASSET_MODE__ !== 'undefined' && __HOTF_ASSET_MODE__ === 'pinned'
-    ? { kind: 'pinned', pins: PINS }
-    : { kind: 'local', base: 'jam' }
+const urlCache = new Map<string, Promise<string>>()
 
-const HAS_BUNDLED_FALLBACK = typeof __HOTF_BUNDLED_FALLBACK__ !== 'undefined' && __HOTF_BUNDLED_FALLBACK__ === true
-
-function encodePath(path: string): string {
-  return path
-    .split('/')
-    .map((s) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`))
-    .join('/')
+function toCdnSubPath(ref: AssetRef): string {
+  const leaf = ref.leafId.replace(/^\/+|\/+$/g, '')
+  const rel = ref.path.replace(/^\/+/, '')
+  return `${leaf}/${rel}`
 }
 
-const baseUrls = new Map<string, Promise<string>>()
-
-async function resolvePinnedBaseUrl(leafId: string, version: string): Promise<string> {
-  if (HAS_BUNDLED_FALLBACK) {
-    // Private builds bundle runtime assets beside index.html under dist/jam/ for instant same-origin loading
-    // while jam-ready-assets packs are still pending CDN publication.
-    return `jam/${encodePath(leafId)}`
-  }
-  const { default: RundotGameAPI } = await import('@series-inc/rundot-game-sdk/api')
-  const url = await RundotGameAPI.assetLibrary.getPackBaseUrl(leafId, version)
-  if (!url) throw new Error(`Asset library returned empty URL for ${leafId}`)
-  return url.replace(/\/+$/, '')
-}
-
-export async function resolveAssetUrl(ref: AssetRef, source: AssetSource = ASSET_SOURCE): Promise<string> {
-  if (source.kind === 'local') {
-    return `${source.base}/${encodePath(ref.leafId)}/${encodePath(ref.path)}`
-  }
-  const version = source.pins[ref.leafId]
-  if (!version) throw new Error(`No published jam-ready-assets pin for "${ref.leafId}"`)
-  let base = baseUrls.get(ref.leafId)
-  if (!base) {
-    base = resolvePinnedBaseUrl(ref.leafId, version).catch((err: unknown) => {
-      baseUrls.delete(ref.leafId)
+/**
+ * Resolve any runtime game asset through the standard RUN CDN (`public/cdn-assets/`).
+ * - In local dev/preview (`MockCdnApi`), resolves to `cdn-assets/<path>` served by Vite.
+ * - On RUN (`HostCdnApi`), resolves to the content-hashed Rundot CDN URL.
+ */
+export function resolveAssetUrl(ref: AssetRef): Promise<string> {
+  const subPath = toCdnSubPath(ref)
+  let pending = urlCache.get(subPath)
+  if (!pending) {
+    pending = RundotGameAPI.cdn.resolveAssetUrl(subPath).catch((err: unknown) => {
+      urlCache.delete(subPath)
       throw err
     })
-    baseUrls.set(ref.leafId, base)
+    urlCache.set(subPath, pending)
   }
-  return `${await base}/${encodePath(ref.path)}`
+  return pending
+}
+
+/** Batch-resolve asset URLs in a single Rundot CDN RPC before image preloading. */
+export async function preloadAssetUrls(refs: readonly AssetRef[]): Promise<void> {
+  const missing: string[] = []
+  const seen = new Set<string>()
+  for (const ref of refs) {
+    const subPath = toCdnSubPath(ref)
+    if (!urlCache.has(subPath) && !seen.has(subPath)) {
+      seen.add(subPath)
+      missing.push(subPath)
+    }
+  }
+  if (missing.length === 0) return
+  try {
+    const results = await RundotGameAPI.cdn.resolveAssetUrls(missing)
+    for (const r of results) {
+      if (r.status === 'ok' && r.url) {
+        urlCache.set(r.path, Promise.resolve(r.url))
+      }
+    }
+  } catch {
+    // Individual resolveAssetUrl calls will retry cleanly if batch resolution fails.
+  }
 }
