@@ -145,13 +145,15 @@ vite.config.ts.timestamp-*
 # RUN / rundot — secrets and per-account bindings
 # (.env / .env.* are already ignored above; real RUNDOT_API_KEY lives there)
 # Session tokens written by `rundot login`
-.rundot/session/
+**/rundot/session/
+**/.rundot/session/
 # Per-account game registrations from `rundot init` and the sandbox plugin.
 # These hold a gameId bound to the developer's RUN account, not a shared value —
 # each contributor should run `rundot init` to generate their own.
 game.config.json
 game.config.*.json
 # Generated SDK docs copy
+**/rundot/docs/
 .rundot-docs/
 # Dev-server temp entry written during `npm run dev`
 .rundot-server-entry.tmp.ts
@@ -178,3 +180,29 @@ playwright-report/
 
 # Local SDK working copies
 /.worktrees/
+
+# exploration, renders and reference images kept local (not published)
+tools/run-costume-kids/concepts/**/*.png
+tools/run-costume-kids/concepts/**/__pycache__/
+tools/run-costume-kids/neighborhood/renders/
+tools/run-costume-kids/neighborhood/concepts/
+tools/run-costume-kids/promo/release/
+tools/run-cat-pack/promo/release/
+tools/run-cat-pack/concepts/
+tools/run-cat-pack/references/
+tools/run-dog-pack/concepts/
+tools/run-dog-pack/references/
+tools/run-dog-pack/chunky-toy/concepts/
+tools/run-dog-pack/chunky-toy/props/concepts/
+tools/run-dog-pack/chunky-toy/props/previews/
+tools/run-dog-pack/chunky-toy/props/contact-sheet.png
+tools/run-dog-pack/chunky-toy/previews-rigged/
+tools/run-dog-pack/chunky-toy/contact-sheet.png
+tools/run-dog-pack/chunky-toy/contact-sheet-rigged.png
+tools/run-dog-pack/chunky-toy/parade.gif
+tools/run-dog-pack/chunky-toy/promo/stills/*.png
+tools/run-dice-animals/stills/
+games/plant-monsters/lowpoly-test/
+games/plant-monsters/concepts/
+games/plant-monsters/references/
+games/plant-monsters/refs-incoming/

@@ -1,0 +1,2691 @@
+{
+  "version": 1,
+  "routes": {
+    "cyberpunk/mercy_line": {
+      "lights": [
+        {
+          "position": [
+            -9.2,
+            2.35,
+            5.2
+          ],
+          "color": "#ff9e38",
+          "intensity": 16,
+          "distance": 13
+        },
+        {
+          "position": [
+            -7.4,
+            2.5,
+            6.2
+          ],
+          "color": "#ff42c8",
+          "intensity": 11,
+          "distance": 14
+        },
+        {
+          "position": [
+            -5.2,
+            2.7,
+            9.8
+          ],
+          "color": "#34f2ff",
+          "intensity": 12,
+          "distance": 14
+        },
+        {
+          "position": [
+            -2.6,
+            2.6,
+            7.8
+          ],
+          "color": "#ff38b8",
+          "intensity": 14,
+          "distance": 16
+        },
+        {
+          "position": [
+            1.8,
+            3.2,
+            8.2
+          ],
+          "color": "#3cf6ff",
+          "intensity": 15,
+          "distance": 18
+        },
+        {
+          "position": [
+            -12.2,
+            7.1,
+            8.6
+          ],
+          "color": "#3cf2ff",
+          "intensity": 7.5,
+          "distance": 9
+        },
+        {
+          "position": [
+            -11.4,
+            6.6,
+            7.2
+          ],
+          "color": "#ff4ad8",
+          "intensity": 4.5,
+          "distance": 8
+        },
+        {
+          "position": [
+            -8.1,
+            0.28,
+            8
+          ],
+          "color": "#ff8424",
+          "intensity": 9.5,
+          "distance": 5.5
+        }
+      ],
+      "particles": {
+        "center": [
+          -5.5,
+          2.2,
+          8
+        ],
+        "spread": [
+          12,
+          3.2,
+          7
+        ],
+        "count": 90,
+        "color": "#7ff6ff",
+        "size": 7,
+        "opacity": 0.42,
+        "riseSpeed": 0.42,
+        "additive": true
+      },
+      "volumetrics": {
+        "center": [
+          -7.8,
+          0.35,
+          8
+        ],
+        "spread": [
+          3.4,
+          1.9,
+          2.2
+        ],
+        "count": 42,
+        "color": "#ff9ee0",
+        "baseSize": 92,
+        "opacity": 0.095
+      },
+      "sunbeams": {
+        "center": [
+          -3.2,
+          3.4,
+          8
+        ],
+        "spread": [
+          9,
+          2.4,
+          4.2
+        ],
+        "count": 8,
+        "color": "#5ef0ff",
+        "baseSize": 180,
+        "opacity": 0.08,
+        "angleDeg": -22
+      },
+      "decals": [
+        {
+          "id": "ramen",
+          "position": [
+            -8.65,
+            2.02,
+            6.02
+          ],
+          "rotationY": 0.16,
+          "size": [
+            1.55,
+            0.5
+          ],
+          "bg": "#2a0814",
+          "border": "#ff9b38",
+          "text": "ラーメン",
+          "subtext": "CYBER RAMEN 24H",
+          "fg": "#ffe668",
+          "emissive": true,
+          "style": "ad-ramen"
+        },
+        {
+          "id": "holo-map-left",
+          "position": [
+            -9.45,
+            2.28,
+            6.95
+          ],
+          "rotationY": 0.45,
+          "size": [
+            0.42,
+            0.56
+          ],
+          "bg": "#081c2c",
+          "border": "#ff4ad8",
+          "text": "SECTOR 07",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-map"
+        },
+        {
+          "id": "kanji-left",
+          "position": [
+            -6.15,
+            2.05,
+            6.45
+          ],
+          "rotationY": 0.12,
+          "size": [
+            1.25,
+            0.62
+          ],
+          "bg": "#1c0618",
+          "border": "#ff3e5c",
+          "text": "電脳街",
+          "subtext": "NIGHT MARKET",
+          "fg": "#ff7898",
+          "emissive": true,
+          "style": "neon-kanji"
+        },
+        {
+          "id": "overpass-sign",
+          "position": [
+            -8.72,
+            2.66,
+            8
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            2.1,
+            0.38
+          ],
+          "bg": "#0a1628",
+          "border": "#38f6ff",
+          "text": "MERCY LINE",
+          "subtext": "電脳市場 · SECTOR 07",
+          "fg": "#72faff",
+          "emissive": true,
+          "style": "sign"
+        },
+        {
+          "id": "right-vend",
+          "position": [
+            -8.38,
+            2.58,
+            10.65
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            1.55,
+            0.46
+          ],
+          "bg": "#1d0928",
+          "border": "#ff44cc",
+          "text": "NEKO VEND",
+          "subtext": "SYNTH DRINKS · 24H",
+          "fg": "#ff88e4",
+          "emissive": true,
+          "style": "sign"
+        },
+        {
+          "id": "vend-cat-face",
+          "position": [
+            -8.6,
+            1.8,
+            10.21
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            0.62,
+            0.25
+          ],
+          "bg": "#091224",
+          "border": "#ff44cc",
+          "text": "NEKO",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "vending-cat"
+        },
+        {
+          "id": "alley-mid",
+          "position": [
+            -2.2,
+            3.15,
+            8
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            2.3,
+            0.72
+          ],
+          "bg": "#0a221c",
+          "border": "#52ff9a",
+          "text": "FRESH AIR™",
+          "subtext": "CANNED OXYGEN · 99%",
+          "fg": "#8cffbe",
+          "emissive": true,
+          "style": "ad-soda"
+        },
+        {
+          "id": "alley-kanji",
+          "position": [
+            -3.8,
+            2.25,
+            9.25
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            1.15,
+            0.58
+          ],
+          "bg": "#160828",
+          "border": "#ff42d8",
+          "text": "酒場",
+          "subtext": "SYNTH BAR",
+          "fg": "#6ef6ff",
+          "emissive": true,
+          "style": "neon-kanji"
+        },
+        {
+          "id": "mercy-blade-left",
+          "position": [
+            -5.2,
+            2.45,
+            6.55
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            0.44,
+            1.32
+          ],
+          "bg": "#140826",
+          "border": "#3cf6ff",
+          "text": "電脳市場",
+          "subtext": "24H",
+          "fg": "#ff54cc",
+          "emissive": true,
+          "style": "blade-vertical"
+        },
+        {
+          "id": "mercy-holo-koi",
+          "position": [
+            2.2,
+            2.35,
+            8
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            1.75,
+            1.75
+          ],
+          "bg": "#081c2c",
+          "border": "#ff4ad8",
+          "text": "CYBER 07",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-koi"
+        },
+        {
+          "id": "mercy-blade-right",
+          "position": [
+            -2.4,
+            2.35,
+            9.35
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            0.42,
+            1.28
+          ],
+          "bg": "#180828",
+          "border": "#ffaa28",
+          "text": "拉麺酒場",
+          "subtext": "OPEN",
+          "fg": "#ffe868",
+          "emissive": true,
+          "style": "blade-vertical"
+        },
+        {
+          "id": "mercy-poster-left",
+          "position": [
+            -7.55,
+            1.45,
+            6.32
+          ],
+          "rotationY": 0,
+          "size": [
+            0.54,
+            0.76
+          ],
+          "bg": "#140c2c",
+          "border": "#ff42c8",
+          "text": "SYN-TEK",
+          "subtext": "NEURAL 99",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "poster-cyber"
+        },
+        {
+          "id": "medbay",
+          "position": [
+            -12.2,
+            7.25,
+            9.64
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            1.38,
+            0.42
+          ],
+          "bg": "#081c28",
+          "border": "#3ef4ff",
+          "text": "RIPPERDOC",
+          "subtext": "救急 · BIO-CLINIC",
+          "fg": "#7cfcff",
+          "emissive": true,
+          "style": "sign"
+        }
+      ]
+    },
+    "cyberpunk/floodline_interchange": {
+      "lights": [
+        {
+          "position": [
+            -4.4,
+            2.2,
+            16.5
+          ],
+          "color": "#ff9b38",
+          "intensity": 14,
+          "distance": 13
+        },
+        {
+          "position": [
+            -4.2,
+            2.3,
+            12.6
+          ],
+          "color": "#ff42c8",
+          "intensity": 13,
+          "distance": 14
+        },
+        {
+          "position": [
+            2.4,
+            2.8,
+            14.2
+          ],
+          "color": "#38f4ff",
+          "intensity": 15,
+          "distance": 16
+        },
+        {
+          "position": [
+            0.2,
+            4.6,
+            4.5
+          ],
+          "color": "#48f2ff",
+          "intensity": 18,
+          "distance": 22
+        },
+        {
+          "position": [
+            -2.2,
+            4.2,
+            -5.8
+          ],
+          "color": "#ff3cc8",
+          "intensity": 14,
+          "distance": 18
+        },
+        {
+          "position": [
+            3.6,
+            5.2,
+            -5.2
+          ],
+          "color": "#ffaa42",
+          "intensity": 12,
+          "distance": 15
+        },
+        {
+          "position": [
+            -4.4,
+            1.55,
+            17.8
+          ],
+          "color": "#ffae3c",
+          "intensity": 10,
+          "distance": 5.5
+        }
+      ],
+      "particles": {
+        "center": [
+          -0.5,
+          3.2,
+          11.5
+        ],
+        "spread": [
+          11,
+          3.8,
+          14
+        ],
+        "count": 95,
+        "color": "#ff78e6",
+        "size": 8,
+        "opacity": 0.42,
+        "riseSpeed": 0.42,
+        "additive": true
+      },
+      "volumetrics": {
+        "center": [
+          -0.8,
+          2.5,
+          9.2
+        ],
+        "spread": [
+          9.5,
+          3.8,
+          9
+        ],
+        "count": 40,
+        "color": "#68c8ff",
+        "baseSize": 108,
+        "opacity": 0.075
+      },
+      "sunbeams": {
+        "center": [
+          0.2,
+          5.2,
+          8.5
+        ],
+        "spread": [
+          9,
+          3.2,
+          10
+        ],
+        "count": 10,
+        "color": "#5ef0ff",
+        "baseSize": 210,
+        "opacity": 0.085,
+        "angleDeg": 24
+      },
+      "decals": [
+        {
+          "id": "noodle-near",
+          "position": [
+            -4.86,
+            2.22,
+            17.35
+          ],
+          "rotationY": 1.5708,
+          "size": [
+            1.65,
+            0.5
+          ],
+          "bg": "#2a0814",
+          "border": "#ff9c38",
+          "text": "HUMAN FOOD",
+          "subtext": "ラーメン · NOODLE 24H",
+          "fg": "#ffe868",
+          "emissive": true,
+          "style": "ad-ramen"
+        },
+        {
+          "id": "noodle-pink-kanji",
+          "position": [
+            -4.82,
+            1.54,
+            17.55
+          ],
+          "rotationY": 1.5708,
+          "size": [
+            1.35,
+            0.44
+          ],
+          "bg": "#220624",
+          "border": "#ff44e0",
+          "text": "電脳麺",
+          "subtext": "OPEN 24H",
+          "fg": "#ff9ef6",
+          "emissive": true,
+          "style": "neon-kanji"
+        },
+        {
+          "id": "noodle",
+          "position": [
+            -4.95,
+            2.42,
+            13.4
+          ],
+          "rotationY": 1.5708,
+          "size": [
+            1.85,
+            0.62
+          ],
+          "bg": "#1c0c2a",
+          "border": "#ff44d4",
+          "text": "電脳拉麺",
+          "subtext": "NOODLE 24H · OPEN",
+          "fg": "#78faff",
+          "emissive": true,
+          "style": "neon-kanji"
+        },
+        {
+          "id": "truck-sign",
+          "position": [
+            1.35,
+            5.15,
+            10.65
+          ],
+          "rotationY": -0.35,
+          "size": [
+            2.05,
+            0.58
+          ],
+          "bg": "#2e0814",
+          "border": "#ffaa28",
+          "text": "HUMAN FOOD",
+          "subtext": "REAL NOODLES · SKYWAY",
+          "fg": "#ffe858",
+          "emissive": true,
+          "style": "ad-ramen"
+        },
+        {
+          "id": "flood-blade-left",
+          "position": [
+            -4.7,
+            4.35,
+            10.2
+          ],
+          "rotationY": 0.12,
+          "size": [
+            0.52,
+            1.65
+          ],
+          "bg": "#180828",
+          "border": "#ff44cc",
+          "text": "拉麺酒場",
+          "subtext": "OPEN",
+          "fg": "#6cf6ff",
+          "emissive": true,
+          "style": "blade-vertical"
+        },
+        {
+          "id": "flood-poster-left",
+          "position": [
+            -4.88,
+            1.55,
+            15.65
+          ],
+          "rotationY": 1.5708,
+          "size": [
+            0.62,
+            0.88
+          ],
+          "bg": "#120c2c",
+          "border": "#ff42c8",
+          "text": "NEON DRIFT",
+          "subtext": "SECTOR 04",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "poster-cyber"
+        },
+        {
+          "id": "fresh-air",
+          "position": [
+            3.4,
+            4.35,
+            8.8
+          ],
+          "rotationY": -0.35,
+          "size": [
+            2.45,
+            0.88
+          ],
+          "bg": "#0a221c",
+          "border": "#52ff9a",
+          "text": "FRESH AIR™",
+          "subtext": "CANNED OXYGEN · 99%",
+          "fg": "#8cffbe",
+          "emissive": true,
+          "style": "ad-soda"
+        },
+        {
+          "id": "fruito-ad",
+          "position": [
+            -3.45,
+            5.55,
+            7.6
+          ],
+          "rotationY": 0.22,
+          "size": [
+            2.35,
+            0.84
+          ],
+          "bg": "#120c28",
+          "border": "#ff4ad8",
+          "text": "FRUITO T67",
+          "subtext": "ORDER NOW · NEURAL LINK",
+          "fg": "#ffffff",
+          "emissive": true,
+          "style": "ad-phone"
+        },
+        {
+          "id": "sike-highway",
+          "position": [
+            -3.95,
+            3.15,
+            5.6
+          ],
+          "rotationY": 0.35,
+          "size": [
+            2.1,
+            0.82
+          ],
+          "bg": "#0d4f72",
+          "border": "#58f2ff",
+          "text": "SIKE",
+          "subtext": "HOVER KICKS +9",
+          "fg": "#ffffff",
+          "emissive": true,
+          "style": "ad-sneaker"
+        },
+        {
+          "id": "skyway-billboard",
+          "position": [
+            -0.2,
+            6.4,
+            4.2
+          ],
+          "rotationY": 0,
+          "size": [
+            2.95,
+            0.82
+          ],
+          "bg": "#120c28",
+          "border": "#3cf6ff",
+          "text": "CYBER CITY",
+          "subtext": "FLOODLINE EXPRESSWAY",
+          "fg": "#6cfaff",
+          "emissive": true,
+          "style": "sign"
+        },
+        {
+          "id": "end-blaster",
+          "position": [
+            2.85,
+            4.95,
+            -9.2
+          ],
+          "rotationY": -0.25,
+          "size": [
+            2.35,
+            0.88
+          ],
+          "bg": "#2a0d4e",
+          "border": "#ff6ee0",
+          "text": "SPLATIFIER",
+          "subtext": "MODEL 9000 · PRO",
+          "fg": "#8efcff",
+          "emissive": true,
+          "style": "ad-blaster"
+        },
+        {
+          "id": "end-holo-gate",
+          "position": [
+            -4.1,
+            2.55,
+            -10.6
+          ],
+          "rotationY": 0.32,
+          "size": [
+            0.78,
+            1.05
+          ],
+          "bg": "#081c2c",
+          "border": "#ff4ad8",
+          "text": "GATE 04",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-map"
+        }
+      ]
+    },
+    "cyberpunk/kettle_row": {
+      "lights": [
+        {
+          "position": [
+            -1.5,
+            2.6,
+            4
+          ],
+          "color": "#ff42c8",
+          "intensity": 13,
+          "distance": 15
+        },
+        {
+          "position": [
+            3.2,
+            2.5,
+            4.2
+          ],
+          "color": "#38f4ff",
+          "intensity": 12,
+          "distance": 14
+        },
+        {
+          "position": [
+            -6.4,
+            2.4,
+            4
+          ],
+          "color": "#ff9c38",
+          "intensity": 8.5,
+          "distance": 13
+        }
+      ],
+      "particles": {
+        "center": [
+          -1,
+          2.4,
+          4
+        ],
+        "spread": [
+          12,
+          3,
+          5
+        ],
+        "count": 75,
+        "color": "#6cf6ff",
+        "size": 7,
+        "opacity": 0.38,
+        "riseSpeed": 0.36,
+        "additive": true
+      },
+      "volumetrics": {
+        "center": [
+          -1.8,
+          1.8,
+          4
+        ],
+        "spread": [
+          8.5,
+          2.5,
+          3.6
+        ],
+        "count": 34,
+        "color": "#ff5ec8",
+        "baseSize": 96,
+        "opacity": 0.075
+      },
+      "sunbeams": {
+        "center": [
+          0.5,
+          4.2,
+          4
+        ],
+        "spread": [
+          9,
+          2.4,
+          3.5
+        ],
+        "count": 8,
+        "color": "#ff6ad8",
+        "baseSize": 185,
+        "opacity": 0.08,
+        "angleDeg": -26
+      },
+      "decals": [
+        {
+          "id": "kettle-canyon",
+          "position": [
+            -2.5,
+            3.15,
+            4
+          ],
+          "rotationY": 1.5708,
+          "size": [
+            2.2,
+            0.62
+          ],
+          "bg": "#1a0a28",
+          "border": "#ff44d4",
+          "text": "HEX9 ARCADE",
+          "subtext": "電脳遊技場 · OPEN",
+          "fg": "#ff8ae6",
+          "emissive": true,
+          "style": "sign"
+        },
+        {
+          "id": "kettle-kanji-l",
+          "position": [
+            -5.8,
+            2.05,
+            1.95
+          ],
+          "rotationY": 0,
+          "size": [
+            1.35,
+            0.56
+          ],
+          "bg": "#1c0618",
+          "border": "#ff4288",
+          "text": "電脳市場",
+          "subtext": "CYBER PARTS",
+          "fg": "#ff88c8",
+          "emissive": true,
+          "style": "neon-kanji"
+        },
+        {
+          "id": "kettle-holo-r",
+          "position": [
+            -4.6,
+            2.05,
+            5.85
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            0.76,
+            0.96
+          ],
+          "bg": "#081c2c",
+          "border": "#ff4ad8",
+          "text": "KETTLE ROW",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-map"
+        },
+        {
+          "id": "kettle-shop",
+          "position": [
+            2.2,
+            2.55,
+            6.2
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            1.85,
+            0.64
+          ],
+          "bg": "#0a221c",
+          "border": "#52ff9a",
+          "text": "FRESH AIR™",
+          "subtext": "SYNTH OXYGEN",
+          "fg": "#8cffbe",
+          "emissive": true,
+          "style": "ad-soda"
+        },
+        {
+          "id": "kettle-blaster",
+          "position": [
+            -1.2,
+            4.35,
+            6.4
+          ],
+          "rotationY": 2.85,
+          "size": [
+            2.05,
+            0.78
+          ],
+          "bg": "#2a0d4e",
+          "border": "#ff6ee0",
+          "text": "SPLATIFIER",
+          "subtext": "9000 · PRO",
+          "fg": "#8efcff",
+          "emissive": true,
+          "style": "ad-blaster"
+        },
+        {
+          "id": "kettle-start-kanji",
+          "position": [
+            5.2,
+            2.35,
+            2.05
+          ],
+          "rotationY": 0,
+          "size": [
+            1.45,
+            0.62
+          ],
+          "bg": "#1c0618",
+          "border": "#ff4288",
+          "text": "電脳酒場",
+          "subtext": "SYNTH LOUNGE",
+          "fg": "#ff88c8",
+          "emissive": true,
+          "style": "neon-kanji"
+        },
+        {
+          "id": "kettle-start-sike",
+          "position": [
+            4.2,
+            2.25,
+            5.7
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            1.55,
+            0.62
+          ],
+          "bg": "#0d4f72",
+          "border": "#58f2ff",
+          "text": "SIKE",
+          "subtext": "CYBER RUNNERS",
+          "fg": "#ffffff",
+          "emissive": true,
+          "style": "ad-sneaker"
+        },
+        {
+          "id": "kettle-end-blade",
+          "position": [
+            6.15,
+            2.15,
+            2.05
+          ],
+          "rotationY": 1.5708,
+          "size": [
+            0.48,
+            1.45
+          ],
+          "bg": "#120828",
+          "border": "#3cf6ff",
+          "text": "電脳街",
+          "subtext": "ARCADE",
+          "fg": "#ff62d8",
+          "emissive": true,
+          "style": "blade-vertical"
+        },
+        {
+          "id": "kettle-holo-koi",
+          "position": [
+            0.2,
+            2.75,
+            4
+          ],
+          "rotationY": 1.5708,
+          "size": [
+            1.35,
+            1.35
+          ],
+          "bg": "#081c2c",
+          "border": "#ff4ad8",
+          "text": "HEX9",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-koi"
+        },
+        {
+          "id": "kettle-underpass-ramen",
+          "position": [
+            -8.5,
+            2.22,
+            1.98
+          ],
+          "rotationY": 0,
+          "size": [
+            1.55,
+            0.48
+          ],
+          "bg": "#2a0814",
+          "border": "#ff9e38",
+          "text": "NOODLE 24H",
+          "subtext": "ラーメン · KETTLE ROW",
+          "fg": "#ffe868",
+          "emissive": true,
+          "style": "ad-ramen"
+        },
+        {
+          "id": "kettle-underpass-poster",
+          "position": [
+            -8.1,
+            1.72,
+            5.75
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            0.64,
+            0.88
+          ],
+          "bg": "#120c2c",
+          "border": "#ff42c8",
+          "text": "SYN-TEK",
+          "subtext": "CYBER DECKS",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "poster-cyber"
+        },
+        {
+          "id": "kettle-underpass-map",
+          "position": [
+            -6.8,
+            2.15,
+            5.6
+          ],
+          "rotationY": 2.85,
+          "size": [
+            0.58,
+            0.8
+          ],
+          "bg": "#081c2c",
+          "border": "#ff4ad8",
+          "text": "SECTOR 09",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-map"
+        }
+      ]
+    },
+    "cyberpunk/kettle_court": {
+      "lights": [
+        {
+          "position": [
+            -3.5,
+            2.4,
+            11.2
+          ],
+          "color": "#38f4ff",
+          "intensity": 12,
+          "distance": 15
+        },
+        {
+          "position": [
+            -1.2,
+            2.4,
+            8.2
+          ],
+          "color": "#ff9c38",
+          "intensity": 14,
+          "distance": 15
+        },
+        {
+          "position": [
+            -5.2,
+            2.8,
+            7.6
+          ],
+          "color": "#ff42c8",
+          "intensity": 12,
+          "distance": 15
+        },
+        {
+          "position": [
+            -0.6,
+            2.25,
+            20.2
+          ],
+          "color": "#68e8ff",
+          "intensity": 7.5,
+          "distance": 8.5
+        },
+        {
+          "position": [
+            -2.4,
+            2.1,
+            20.2
+          ],
+          "color": "#ff72c8",
+          "intensity": 5,
+          "distance": 7
+        }
+      ],
+      "particles": {
+        "center": [
+          -2.8,
+          2.4,
+          9.6
+        ],
+        "spread": [
+          9,
+          3.2,
+          8
+        ],
+        "count": 80,
+        "color": "#ff88e0",
+        "size": 7,
+        "opacity": 0.38,
+        "riseSpeed": 0.38,
+        "additive": true
+      },
+      "volumetrics": {
+        "center": [
+          -2.5,
+          2.4,
+          8.2
+        ],
+        "spread": [
+          7,
+          3.2,
+          6
+        ],
+        "count": 36,
+        "color": "#ff66d8",
+        "baseSize": 102,
+        "opacity": 0.075
+      },
+      "sunbeams": {
+        "center": [
+          -2.6,
+          4.6,
+          7.4
+        ],
+        "spread": [
+          8,
+          3,
+          6
+        ],
+        "count": 9,
+        "color": "#4cf4ff",
+        "baseSize": 200,
+        "opacity": 0.09,
+        "angleDeg": 22
+      },
+      "decals": [
+        {
+          "id": "court-ramen",
+          "position": [
+            1.15,
+            2.75,
+            10.65
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            1.85,
+            0.56
+          ],
+          "bg": "#2a0814",
+          "border": "#ff9e38",
+          "text": "KETTLE RAMEN",
+          "subtext": "ラーメン · 24H",
+          "fg": "#ffe66c",
+          "emissive": true,
+          "style": "ad-ramen"
+        },
+        {
+          "id": "court-sike",
+          "position": [
+            -5.2,
+            2.55,
+            5.8
+          ],
+          "rotationY": 0.22,
+          "size": [
+            2.45,
+            1
+          ],
+          "bg": "#0d4f72",
+          "border": "#58f2ff",
+          "text": "SIKE",
+          "subtext": "AIR BOOST 2099",
+          "fg": "#ffffff",
+          "emissive": true,
+          "style": "ad-sneaker"
+        },
+        {
+          "id": "court-splat",
+          "position": [
+            -1.8,
+            2.65,
+            4.6
+          ],
+          "rotationY": 0.05,
+          "size": [
+            2.55,
+            1
+          ],
+          "bg": "#2a0d4e",
+          "border": "#ff6ee0",
+          "text": "SPLATIFIER",
+          "subtext": "9000 · CYBER ARMORY",
+          "fg": "#8efcff",
+          "emissive": true,
+          "style": "ad-blaster"
+        },
+        {
+          "id": "court-fresh",
+          "position": [
+            0.95,
+            4.75,
+            6.2
+          ],
+          "rotationY": -0.35,
+          "size": [
+            2.3,
+            0.82
+          ],
+          "bg": "#0a221c",
+          "border": "#52ff9a",
+          "text": "FRESH AIR™",
+          "subtext": "CANNED OXYGEN",
+          "fg": "#8cffbe",
+          "emissive": true,
+          "style": "ad-soda"
+        },
+        {
+          "id": "court-holo-map",
+          "position": [
+            -6.2,
+            3.65,
+            10.6
+          ],
+          "rotationY": 0.95,
+          "size": [
+            0.82,
+            1.1
+          ],
+          "bg": "#081c2c",
+          "border": "#ff4ad8",
+          "text": "KETTLE PLAZA",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-map"
+        },
+        {
+          "id": "court-blade-right",
+          "position": [
+            1.55,
+            4.55,
+            9.2
+          ],
+          "rotationY": -0.45,
+          "size": [
+            0.54,
+            1.85
+          ],
+          "bg": "#140826",
+          "border": "#ff42c8",
+          "text": "電脳旅館",
+          "subtext": "LOFTS",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "blade-vertical"
+        }
+      ]
+    },
+    "monsters/skullgate-ossuary": {
+      "lights": [
+        {
+          "position": [
+            -2.6,
+            3.6,
+            19.4
+          ],
+          "color": "#ff8828",
+          "intensity": 16,
+          "distance": 14
+        },
+        {
+          "position": [
+            2.6,
+            3.6,
+            19.4
+          ],
+          "color": "#ff8828",
+          "intensity": 16,
+          "distance": 14
+        },
+        {
+          "position": [
+            0,
+            5.2,
+            10.6
+          ],
+          "color": "#ff621c",
+          "intensity": 18,
+          "distance": 18
+        },
+        {
+          "position": [
+            0,
+            3.4,
+            7.2
+          ],
+          "color": "#38e880",
+          "intensity": 11,
+          "distance": 14
+        }
+      ],
+      "particles": {
+        "center": [
+          0,
+          3.8,
+          15.5
+        ],
+        "spread": [
+          12,
+          3.5,
+          11
+        ],
+        "count": 85,
+        "color": "#ff9e3d",
+        "size": 9,
+        "opacity": 0.88,
+        "riseSpeed": 0.55,
+        "additive": true
+      }
+    },
+    "monsters/ash-king-colonnade": {
+      "lights": [
+        {
+          "position": [
+            1.1,
+            1.4,
+            7
+          ],
+          "color": "#ffaa42",
+          "intensity": 8,
+          "distance": 12
+        },
+        {
+          "position": [
+            -3,
+            2.4,
+            11.2
+          ],
+          "color": "#42d896",
+          "intensity": 7,
+          "distance": 14
+        },
+        {
+          "position": [
+            0,
+            2.9,
+            -9.6
+          ],
+          "color": "#54ff8e",
+          "intensity": 23,
+          "distance": 22
+        },
+        {
+          "position": [
+            -2.4,
+            6.2,
+            -9
+          ],
+          "color": "#50f88e",
+          "intensity": 14,
+          "distance": 24
+        },
+        {
+          "position": [
+            2.4,
+            6.2,
+            -9
+          ],
+          "color": "#50f88e",
+          "intensity": 14,
+          "distance": 24
+        },
+        {
+          "position": [
+            0,
+            3.6,
+            -5.8
+          ],
+          "color": "#8ae8b8",
+          "intensity": 10,
+          "distance": 14
+        },
+        {
+          "position": [
+            0,
+            6.6,
+            -2.2
+          ],
+          "color": "#ff9634",
+          "intensity": 12,
+          "distance": 14
+        },
+        {
+          "position": [
+            0,
+            7,
+            -7.1
+          ],
+          "color": "#ff9836",
+          "intensity": 13,
+          "distance": 14
+        }
+      ],
+      "particles": {
+        "center": [
+          0,
+          3.3,
+          -7.2
+        ],
+        "spread": [
+          10.5,
+          4.8,
+          12
+        ],
+        "count": 95,
+        "color": "#6eff9e",
+        "size": 8,
+        "opacity": 0.72,
+        "riseSpeed": 0.3,
+        "additive": true
+      },
+      "volumetrics": {
+        "center": [
+          0,
+          2.2,
+          -9.85
+        ],
+        "spread": [
+          4.2,
+          5.4,
+          2.6
+        ],
+        "count": 24,
+        "color": "#58ff96",
+        "baseSize": 82,
+        "opacity": 0.068
+      }
+    },
+    "medieval/harrowgate": {
+      "lights": [
+        {
+          "position": [
+            -2,
+            4.8,
+            10
+          ],
+          "color": "#ffb852",
+          "intensity": 10,
+          "distance": 13
+        },
+        {
+          "position": [
+            1.8,
+            4.8,
+            10
+          ],
+          "color": "#ffb852",
+          "intensity": 10,
+          "distance": 13
+        },
+        {
+          "position": [
+            -1,
+            3.7,
+            9.7
+          ],
+          "color": "#ff9b3c",
+          "intensity": 5.5,
+          "distance": 9
+        },
+        {
+          "position": [
+            3.8,
+            1.35,
+            8
+          ],
+          "color": "#ff9234",
+          "intensity": 14,
+          "distance": 12
+        },
+        {
+          "position": [
+            3.1,
+            1.95,
+            7.2
+          ],
+          "color": "#ffc66a",
+          "intensity": 3.4,
+          "distance": 7.5
+        },
+        {
+          "position": [
+            3.1,
+            1.95,
+            8.8
+          ],
+          "color": "#ffc66a",
+          "intensity": 3.4,
+          "distance": 7.5
+        },
+        {
+          "position": [
+            3.42,
+            2.48,
+            -25.95
+          ],
+          "color": "#ffbd5c",
+          "intensity": 3.8,
+          "distance": 7
+        }
+      ],
+      "particles": {
+        "center": [
+          0,
+          2.5,
+          -22.5
+        ],
+        "spread": [
+          16,
+          4,
+          14
+        ],
+        "count": 84,
+        "color": "#ffe8a6",
+        "size": 5.5,
+        "opacity": 0.48,
+        "riseSpeed": 0.14,
+        "additive": true
+      },
+      "volumetrics": {
+        "center": [
+          0,
+          1.9,
+          -16.2
+        ],
+        "spread": [
+          14,
+          4.4,
+          3.6
+        ],
+        "count": 20,
+        "color": "#ffe2ad",
+        "baseSize": 96,
+        "opacity": 0.048
+      },
+      "sunbeams": {
+        "center": [
+          -1.2,
+          5.4,
+          -15.5
+        ],
+        "spread": [
+          15,
+          2.2,
+          7
+        ],
+        "count": 7,
+        "color": "#ffe7b3",
+        "baseSize": 220,
+        "opacity": 0.052,
+        "angleDeg": -34
+      }
+    },
+    "ww2/alderwick-exchange": {
+      "lights": [
+        {
+          "position": [
+            -29.8,
+            1.9,
+            -3.2
+          ],
+          "color": "#ff7d24",
+          "intensity": 16,
+          "distance": 15
+        },
+        {
+          "position": [
+            -21,
+            2.6,
+            1.8
+          ],
+          "color": "#ffad54",
+          "intensity": 7,
+          "distance": 12
+        }
+      ],
+      "particles": {
+        "center": [
+          -28.8,
+          2.3,
+          -2.8
+        ],
+        "spread": [
+          4.2,
+          2.6,
+          3.6
+        ],
+        "count": 48,
+        "color": "#ffaa54",
+        "size": 11,
+        "opacity": 0.45,
+        "riseSpeed": 0.72,
+        "additive": true
+      },
+      "volumetrics": {
+        "center": [
+          -29.8,
+          2.35,
+          -3.3
+        ],
+        "spread": [
+          2.4,
+          2.6,
+          2.2
+        ],
+        "count": 44,
+        "color": "#5c5852",
+        "baseSize": 120,
+        "opacity": 0.165
+      },
+      "decals": [
+        {
+          "id": "checkpoint",
+          "position": [
+            -32.5,
+            2.38,
+            5.15
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            2.05,
+            0.48
+          ],
+          "bg": "#dcd2ba",
+          "border": "#4a3c2c",
+          "text": "ALDERWICK",
+          "subtext": "SECTOR CHECKPOINT",
+          "fg": "#231e18"
+        },
+        {
+          "id": "alderwick-shop",
+          "position": [
+            -22.4,
+            2.85,
+            -3.65
+          ],
+          "rotationY": 0,
+          "size": [
+            1.9,
+            0.46
+          ],
+          "bg": "#c8a852",
+          "border": "#3e2d1a",
+          "text": "BOULANGERIE",
+          "subtext": "PAIN · EPICERIE",
+          "fg": "#1e2024"
+        },
+        {
+          "id": "alderwick-hq",
+          "position": [
+            25.2,
+            2.8,
+            4.4
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            1.85,
+            0.45
+          ],
+          "bg": "#323c34",
+          "border": "#d8ccb2",
+          "text": "FIELD HQ",
+          "subtext": "SECTOR 4 COMMAND",
+          "fg": "#eee6d4"
+        },
+        {
+          "id": "alderwick-coiffeur",
+          "position": [
+            -20.5,
+            3.35,
+            3.05
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            1.85,
+            0.48
+          ],
+          "bg": "#d4ac3c",
+          "border": "#382a18",
+          "text": "EFFWAREN",
+          "subtext": "COIFFEUR · TABAC",
+          "fg": "#1e2438"
+        }
+      ]
+    },
+    "ww2/kestrel-head-front": {
+      "lights": [
+        {
+          "position": [
+            -8.3,
+            1.6,
+            -24.5
+          ],
+          "color": "#ff8028",
+          "intensity": 12,
+          "distance": 14
+        },
+        {
+          "position": [
+            2.5,
+            2,
+            -19.3
+          ],
+          "color": "#ff7a22",
+          "intensity": 14,
+          "distance": 16
+        }
+      ],
+      "particles": {
+        "center": [
+          -14,
+          2.2,
+          -21
+        ],
+        "spread": [
+          16,
+          3.2,
+          6
+        ],
+        "count": 64,
+        "color": "#e6c496",
+        "size": 8,
+        "opacity": 0.36,
+        "riseSpeed": 0.34,
+        "additive": true
+      },
+      "volumetrics": {
+        "center": [
+          -11.5,
+          2.6,
+          -21
+        ],
+        "spread": [
+          12,
+          2.4,
+          5
+        ],
+        "count": 36,
+        "color": "#7a7670",
+        "baseSize": 125,
+        "opacity": 0.11
+      },
+      "decals": [
+        {
+          "id": "boulangerie",
+          "position": [
+            -17.92,
+            3.02,
+            -16.1
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            2.4,
+            0.56
+          ],
+          "bg": "#c9a64b",
+          "border": "#3e2d1a",
+          "text": "BOULANGERIE",
+          "subtext": "PAIN · PÂTISSERIE",
+          "fg": "#1d222b"
+        },
+        {
+          "id": "cafe",
+          "position": [
+            -16.6,
+            2.74,
+            -23.72
+          ],
+          "rotationY": 0,
+          "size": [
+            2.1,
+            0.48
+          ],
+          "bg": "#2c3d34",
+          "border": "#d8ccb2",
+          "text": "CAFÉ DU PORT",
+          "fg": "#f2ead8"
+        },
+        {
+          "id": "pharmacie",
+          "position": [
+            -9.2,
+            3.1,
+            -23.68
+          ],
+          "rotationY": 0,
+          "size": [
+            2,
+            0.46
+          ],
+          "bg": "#d4ccb8",
+          "border": "#38463e",
+          "text": "PHARMACIE",
+          "subtext": "DROGUERIE",
+          "fg": "#24302a"
+        },
+        {
+          "id": "kestrel-abendessen",
+          "position": [
+            -18.12,
+            3.25,
+            -16.1
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            2.1,
+            0.56
+          ],
+          "bg": "#d6ae38",
+          "border": "#3a2c18",
+          "text": "ABENDESSEN",
+          "subtext": "GASTHAUS · WEIN",
+          "fg": "#1b2640"
+        }
+      ]
+    },
+    "sim/alder_exchange": {
+      "lights": [
+        {
+          "position": [
+            -2.2,
+            2.62,
+            -8.8
+          ],
+          "color": "#fff2dc",
+          "intensity": 16,
+          "distance": 14
+        },
+        {
+          "position": [
+            1,
+            2.62,
+            -9.2
+          ],
+          "color": "#fff4e2",
+          "intensity": 18,
+          "distance": 15
+        },
+        {
+          "position": [
+            4.2,
+            2.62,
+            -9.2
+          ],
+          "color": "#fff2dc",
+          "intensity": 15,
+          "distance": 14
+        }
+      ],
+      "sunbeams": {
+        "center": [
+          0.5,
+          1.8,
+          -9.8
+        ],
+        "spread": [
+          5.5,
+          1.4,
+          2.5
+        ],
+        "count": 8,
+        "color": "#fff4d8",
+        "baseSize": 150,
+        "opacity": 0.1,
+        "angleDeg": 28
+      },
+      "decals": [
+        {
+          "id": "alder-station-header",
+          "position": [
+            1,
+            2.66,
+            -11.55
+          ],
+          "rotationY": 0,
+          "size": [
+            3.1,
+            0.44
+          ],
+          "bg": "#16304c",
+          "border": "#58b8e8",
+          "text": "ALDER METRO",
+          "subtext": "CONCOURSE · PLATFORMS 1–4",
+          "fg": "#f4faff",
+          "emissive": true,
+          "style": "sign"
+        },
+        {
+          "id": "alder-departures-right",
+          "position": [
+            1,
+            1.72,
+            -11.06
+          ],
+          "rotationY": 0,
+          "size": [
+            1.44,
+            0.56
+          ],
+          "bg": "#102236",
+          "border": "#f2c14e",
+          "text": "LINE 1 · 2m",
+          "subtext": "HARBOR EXPRESS",
+          "fg": "#ffe88a",
+          "emissive": true,
+          "style": "sign"
+        },
+        {
+          "id": "alder-departures-left",
+          "position": [
+            -3.2,
+            1.72,
+            -11.06
+          ],
+          "rotationY": 0,
+          "size": [
+            1.44,
+            0.56
+          ],
+          "bg": "#102236",
+          "border": "#68d8c0",
+          "text": "LINE 2 · 4m",
+          "subtext": "MARKET LOOP",
+          "fg": "#b8fff0",
+          "emissive": true,
+          "style": "sign"
+        },
+        {
+          "id": "alder-station-exterior",
+          "position": [
+            0,
+            5.55,
+            -3.72
+          ],
+          "rotationY": 0,
+          "size": [
+            3.8,
+            0.62
+          ],
+          "bg": "#163250",
+          "border": "#f6c85a",
+          "text": "ALDER STATION",
+          "subtext": "CITY TRANSIT HUB",
+          "fg": "#fff9ec",
+          "emissive": false,
+          "style": "sign"
+        }
+      ]
+    },
+    "sim/halden_viaduct": {
+      "lights": [
+        {
+          "position": [
+            -14,
+            3.8,
+            -13.5
+          ],
+          "color": "#ffecd0",
+          "intensity": 7,
+          "distance": 10
+        }
+      ],
+      "particles": {
+        "center": [
+          -10,
+          4.8,
+          -11
+        ],
+        "spread": [
+          14,
+          3.2,
+          12
+        ],
+        "count": 32,
+        "color": "#fff4d6",
+        "size": 8,
+        "opacity": 0.34,
+        "riseSpeed": 0.1,
+        "additive": true
+      },
+      "decals": [
+        {
+          "id": "halden-burger-diner",
+          "position": [
+            -11.8,
+            2.68,
+            7.22
+          ],
+          "rotationY": 0,
+          "size": [
+            2.1,
+            0.42
+          ],
+          "bg": "#8a2b22",
+          "border": "#f6c85e",
+          "text": "HALDEN DINER",
+          "subtext": "BURGERS · SHAKES",
+          "fg": "#fff7e4",
+          "emissive": false,
+          "style": "sign"
+        },
+        {
+          "id": "halden-bakery-right",
+          "position": [
+            -13.5,
+            2.82,
+            16.82
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            2.35,
+            0.44
+          ],
+          "bg": "#1f4f44",
+          "border": "#f4c65e",
+          "text": "HALDEN BAKERY",
+          "subtext": "COFFEE · PASTRIES",
+          "fg": "#fff8e6",
+          "emissive": false,
+          "style": "sign"
+        }
+      ]
+    },
+    "ww2/terncombe-strand": {
+      "particles": {
+        "center": [
+          14,
+          2,
+          4
+        ],
+        "spread": [
+          18,
+          2.8,
+          14
+        ],
+        "count": 50,
+        "color": "#d4dce0",
+        "size": 10,
+        "opacity": 0.26,
+        "riseSpeed": 0.18,
+        "additive": false
+      },
+      "volumetrics": {
+        "center": [
+          16,
+          2.2,
+          6
+        ],
+        "spread": [
+          16,
+          2.5,
+          10
+        ],
+        "count": 34,
+        "color": "#9ca8ae",
+        "baseSize": 135,
+        "opacity": 0.11
+      },
+      "decals": [
+        {
+          "id": "battery-sign",
+          "position": [
+            9,
+            2.75,
+            -7.65
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            1.85,
+            0.42
+          ],
+          "bg": "#323a38",
+          "border": "#cfc5aa",
+          "text": "BATTERY 4",
+          "subtext": "COASTAL SECTOR",
+          "fg": "#ebe4d4"
+        }
+      ]
+    },
+    "ww2/bramley-parcel-yard": {
+      "lights": [
+        {
+          "position": [
+            -12.8,
+            2.4,
+            -0.3
+          ],
+          "color": "#ffbe6c",
+          "intensity": 5.5,
+          "distance": 10
+        },
+        {
+          "position": [
+            -10,
+            2.2,
+            0.3
+          ],
+          "color": "#ffae52",
+          "intensity": 4.5,
+          "distance": 9
+        }
+      ],
+      "sunbeams": {
+        "center": [
+          12,
+          4.2,
+          4.5
+        ],
+        "spread": [
+          9,
+          2.2,
+          10
+        ],
+        "count": 8,
+        "color": "#ffe4b4",
+        "baseSize": 190,
+        "opacity": 0.085,
+        "angleDeg": -26
+      },
+      "particles": {
+        "center": [
+          12,
+          2,
+          6
+        ],
+        "spread": [
+          12,
+          2.8,
+          12
+        ],
+        "count": 44,
+        "color": "#e6c88a",
+        "size": 7,
+        "opacity": 0.3,
+        "riseSpeed": 0.14,
+        "additive": false
+      },
+      "decals": [
+        {
+          "id": "field-depot",
+          "position": [
+            14.1,
+            2.25,
+            8.6
+          ],
+          "rotationY": 0.18,
+          "size": [
+            1.75,
+            0.42
+          ],
+          "bg": "#dcd4be",
+          "border": "#4a3d2d",
+          "text": "FIELD DEPOT",
+          "subtext": "SUPPLY & AID POST",
+          "fg": "#262018"
+        },
+        {
+          "id": "bramley-hq-banner",
+          "position": [
+            -14.6,
+            2.35,
+            0
+          ],
+          "rotationY": 1.5708,
+          "size": [
+            1.7,
+            0.38
+          ],
+          "bg": "#2e3830",
+          "border": "#d8ccb0",
+          "text": "SECTOR 4 HQ",
+          "subtext": "OPERATIONS · MAP ROOM",
+          "fg": "#f2ead4"
+        }
+      ]
+    },
+    "ww2/ashfold-mail-field": {
+      "lights": [
+        {
+          "position": [
+            -6,
+            2.2,
+            11.4
+          ],
+          "color": "#ffc272",
+          "intensity": 8,
+          "distance": 9
+        },
+        {
+          "position": [
+            -12,
+            2.45,
+            -0.4
+          ],
+          "color": "#ffd28e",
+          "intensity": 5,
+          "distance": 8
+        }
+      ],
+      "particles": {
+        "center": [
+          -10,
+          2,
+          2
+        ],
+        "spread": [
+          14,
+          2.4,
+          14
+        ],
+        "count": 40,
+        "color": "#ddd4be",
+        "size": 7,
+        "opacity": 0.25,
+        "riseSpeed": 0.16,
+        "additive": false
+      },
+      "decals": [
+        {
+          "id": "squadron",
+          "position": [
+            -12,
+            2.4,
+            0.9
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            1.9,
+            0.44
+          ],
+          "bg": "#2e383c",
+          "border": "#d8ccb0",
+          "text": "NO. 42 SQN",
+          "subtext": "FORWARD AIRSTRIP",
+          "fg": "#f0e8d4"
+        }
+      ]
+    },
+    "sim/bellwater_cut": {
+      "lights": [
+        {
+          "position": [
+            -23,
+            2.55,
+            -3.4
+          ],
+          "color": "#ffe8c2",
+          "intensity": 11,
+          "distance": 10
+        },
+        {
+          "position": [
+            23,
+            2.55,
+            -6.5
+          ],
+          "color": "#ffecd0",
+          "intensity": 10,
+          "distance": 11
+        }
+      ],
+      "particles": {
+        "center": [
+          -22,
+          2.2,
+          2
+        ],
+        "spread": [
+          12,
+          3.2,
+          12
+        ],
+        "count": 32,
+        "color": "#fff6dd",
+        "size": 8,
+        "opacity": 0.34,
+        "riseSpeed": 0.1,
+        "additive": true
+      },
+      "decals": [
+        {
+          "id": "bellwater-quayside-cafe",
+          "position": [
+            22.62,
+            2.66,
+            -9.62
+          ],
+          "rotationY": 0,
+          "size": [
+            2.15,
+            0.44
+          ],
+          "bg": "#1c3b57",
+          "border": "#f4c56a",
+          "text": "QUAYSIDE CAFÉ",
+          "subtext": "ESPRESSO · BAKERY",
+          "fg": "#fff7e6",
+          "emissive": false,
+          "style": "sign"
+        },
+        {
+          "id": "bellwater-harbor-market",
+          "position": [
+            -23,
+            2.72,
+            8.85
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            2.4,
+            0.48
+          ],
+          "bg": "#234c42",
+          "border": "#f0b860",
+          "text": "BELLWATER QUAY",
+          "subtext": "FLOWERS & BOATWORKS",
+          "fg": "#fff6e4",
+          "emissive": false,
+          "style": "sign"
+        },
+        {
+          "id": "bellwater-quay-bakery",
+          "position": [
+            -25.55,
+            2.75,
+            3.8
+          ],
+          "rotationY": 1.5708,
+          "size": [
+            2.2,
+            0.44
+          ],
+          "bg": "#963226",
+          "border": "#f6cc68",
+          "text": "QUAY BAKERY",
+          "subtext": "FRESH BREAD · COFFEE",
+          "fg": "#fff8e6",
+          "emissive": false,
+          "style": "sign"
+        }
+      ]
+    },
+    "sim/lantern_steps": {
+      "lights": [
+        {
+          "position": [
+            -1,
+            2.45,
+            -17.6
+          ],
+          "color": "#ffe8c4",
+          "intensity": 12,
+          "distance": 10
+        },
+        {
+          "position": [
+            12.5,
+            3,
+            1
+          ],
+          "color": "#ffedd0",
+          "intensity": 8,
+          "distance": 12
+        }
+      ],
+      "particles": {
+        "center": [
+          4,
+          2.4,
+          1
+        ],
+        "spread": [
+          14,
+          3.6,
+          10
+        ],
+        "count": 36,
+        "color": "#ffe6ec",
+        "size": 9,
+        "opacity": 0.42,
+        "riseSpeed": 0.12,
+        "additive": true
+      },
+      "decals": [
+        {
+          "id": "lantern-florist-across",
+          "position": [
+            -1,
+            2.48,
+            -7.25
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            2.5,
+            0.5
+          ],
+          "bg": "#264d44",
+          "border": "#f2b866",
+          "text": "LANTERN MARKET",
+          "subtext": "FRESH FLOWERS & PRODUCE",
+          "fg": "#fff8ec",
+          "emissive": false,
+          "style": "sign"
+        },
+        {
+          "id": "lantern-exchange-arcade",
+          "position": [
+            14.1,
+            4.35,
+            1.2
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            2.3,
+            0.44
+          ],
+          "bg": "#20384e",
+          "border": "#f2c15a",
+          "text": "CITY EXCHANGE",
+          "subtext": "MARKET ARCADE",
+          "fg": "#fff7e4",
+          "emissive": false,
+          "style": "sign"
+        }
+      ]
+    },
+    "sim/kestrel_cross": {
+      "lights": [
+        {
+          "position": [
+            7.2,
+            2.58,
+            -8.4
+          ],
+          "color": "#fff3de",
+          "intensity": 15,
+          "distance": 13
+        },
+        {
+          "position": [
+            9.4,
+            2.58,
+            -8.8
+          ],
+          "color": "#fff3de",
+          "intensity": 14,
+          "distance": 13
+        },
+        {
+          "position": [
+            8,
+            1.32,
+            -9.55
+          ],
+          "color": "#84dcff",
+          "intensity": 2.5,
+          "distance": 3.5
+        }
+      ],
+      "particles": {
+        "center": [
+          13,
+          2.2,
+          13.5
+        ],
+        "spread": [
+          10,
+          3,
+          10
+        ],
+        "count": 34,
+        "color": "#fff6da",
+        "size": 8,
+        "opacity": 0.36,
+        "riseSpeed": 0.11,
+        "additive": true
+      },
+      "decals": [
+        {
+          "id": "kestrel-studio-banner",
+          "position": [
+            8,
+            2.48,
+            -10.48
+          ],
+          "rotationY": 0,
+          "size": [
+            2.35,
+            0.44
+          ],
+          "bg": "#1a3248",
+          "border": "#68c8e8",
+          "text": "KESTREL STUDIO",
+          "subtext": "DESIGN · SUITE 402",
+          "fg": "#f2f9ff",
+          "emissive": true,
+          "style": "sign"
+        },
+        {
+          "id": "kestrel-park-gate",
+          "position": [
+            13,
+            2.66,
+            15.98
+          ],
+          "rotationY": 0,
+          "size": [
+            1.65,
+            0.34
+          ],
+          "bg": "#23523c",
+          "border": "#f4c864",
+          "text": "KESTREL PARK",
+          "subtext": "CITY GARDEN",
+          "fg": "#fff8e4",
+          "emissive": false,
+          "style": "sign"
+        }
+      ]
+    },
+    "sim/marrow_interchange": {
+      "lights": [
+        {
+          "position": [
+            -15,
+            2.6,
+            2.5
+          ],
+          "color": "#ffe6b8",
+          "intensity": 10,
+          "distance": 11
+        },
+        {
+          "position": [
+            -12,
+            2.5,
+            -1
+          ],
+          "color": "#ffe4b4",
+          "intensity": 9,
+          "distance": 10
+        }
+      ],
+      "particles": {
+        "center": [
+          -14.5,
+          2.2,
+          1
+        ],
+        "spread": [
+          14,
+          3.4,
+          12
+        ],
+        "count": 38,
+        "color": "#fff2cc",
+        "size": 8,
+        "opacity": 0.38,
+        "riseSpeed": 0.12,
+        "additive": true
+      },
+      "decals": [
+        {
+          "id": "marrow-food-street",
+          "position": [
+            -14.2,
+            2.38,
+            -4.35
+          ],
+          "rotationY": 0,
+          "size": [
+            2.9,
+            0.54
+          ],
+          "bg": "#8f2e24",
+          "border": "#f6c453",
+          "text": "MARROW FOOD ST.",
+          "subtext": "HOT DOGS · TACOS",
+          "fg": "#fff8e6",
+          "emissive": false,
+          "style": "sign"
+        },
+        {
+          "id": "marrow-gelato-sign",
+          "position": [
+            -11.5,
+            2.76,
+            15.45
+          ],
+          "rotationY": 3.14159,
+          "size": [
+            2.2,
+            0.44
+          ],
+          "bg": "#8c2d52",
+          "border": "#ffd670",
+          "text": "SWEET GELATO",
+          "subtext": "CONES · SHAKES",
+          "fg": "#fff8ec",
+          "emissive": false,
+          "style": "sign"
+        },
+        {
+          "id": "marrow-skyline-billboard",
+          "position": [
+            -25.5,
+            9.8,
+            -4.4
+          ],
+          "rotationY": 1.5708,
+          "size": [
+            4.2,
+            1.65
+          ],
+          "bg": "#1b6ca8",
+          "border": "#ffd15c",
+          "text": "CITY LIFE",
+          "subtext": "DOWNTOWN MARROW",
+          "fg": "#ffffff",
+          "emissive": true,
+          "style": "sign"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RUN Chisel Thumbnail Renderer</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: radial-gradient(circle at 50% 42%, #2b3a52 0%, #172132 52%, #0c111a 100%);
+      }
+      #thumb-root {
+        width: 100vw;
+        height: 100vh;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="thumb-root"></div>
+    <script type="module" src="/src/thumb.tsx"></script>
+  </body>
+</html>

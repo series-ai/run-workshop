@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "targetDevice": "Samsung Galaxy S23 Ultra (Adreno 740, 120Hz = 8.33ms budget)",
+  "mobilePolicy": {
+    "maxDpr": 1.5,
+    "shadowMaps": true,
+    "staticShadowMapSize": 1024,
+    "blobShadow": true,
+    "postProcessing": false,
+    "maxSimultaneousAvatars": 48,
+    "maxDrawCallsPerAvatar": 3,
+    "maxTrianglesPerComposedAvatar": 2200
+  },
+  "layoutOverview": {
+    "maxDrawCalls": 60,
+    "maxTriangles": 450000
+  },
+  "propTiers": {
+    "small": { "maxExtentM": 2.0, "maxTriangles": 1000, "maxMaterials": 1, "maxBytes": 131072 },
+    "module": { "maxExtentM": 6.0, "maxTriangles": 2500, "maxMaterials": 1, "maxBytes": 327680 },
+    "hero": { "maxTriangles": 4500, "maxMaterials": 1, "maxBytes": 589824 }
+  },
+  "classes": {
+    "body": { "maxTriangles": 1100, "maxMaterials": 1, "maxWeightError": 0.0001 },
+    "head": { "maxTriangles": 280, "maxMaterials": 1, "maxWeightError": 0.0001 },
+    "hair": { "maxTriangles": 220, "maxMaterials": 1, "maxWeightError": 0.0001 },
+    "torso": { "maxTriangles": 700, "maxMaterials": 1, "maxWeightError": 0.0001 },
+    "legs": { "maxTriangles": 520, "maxMaterials": 1, "maxWeightError": 0.0001 },
+    "headwear": { "maxTriangles": 360, "maxMaterials": 1, "maxWeightError": 0.0001 },
+    "back": { "maxTriangles": 320, "maxMaterials": 1, "maxWeightError": 0.0001 },
+    "held": { "maxTriangles": 400, "maxMaterials": 1, "maxBytes": 65536 },
+    "prop": { "maxTriangles": 1000, "maxMaterials": 1, "maxBytes": 131072 }
+  }
+}
