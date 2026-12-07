@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { meters, vec3 } from '@series-inc/rundot-syncplay/physics/3d';
 import { STORAGE } from './attractions';
-import { FLOOR_Y, IMPACT_COOLDOWN_TICKS, PLAYER_EYE_OFFSET, PLAYER_RADIUS, SCORCH_MATERIAL } from './constants';
+import { FLOOR_Y, IMPACT_COOLDOWN_TICKS, PLAYER_EYE_OFFSET, PLAYER_RADIUS, SCORCH_MATERIAL, TICK_RATE } from './constants';
 import { isBreakableCrate } from './crateBreak';
 import { decodeYardInput, encodeYardInput, NEUTRAL_INPUT, TOOL } from './input';
 import { physicsBodyHandle, physicsStateBodyById, voxelStats } from './physics';
@@ -196,4 +196,93 @@ it('keeps the newest paint marks when the room reaches its limit', () => {
   expect(next.paint?.[0]).toEqual(paint[1]);
   expect(next.paint?.at(-1)?.position[2]).toBeCloseTo(4, 1);
   expect(paint[0]!.position[2]).toBe(-24);
+});
+
+it('launches hammered corners cleanly away from the body without snagging on the crater', () => {
+  for (const side of [1, -1] as const) {
+    const sim = testSim();
+    const box = sim.state.bodies.find((b) => b.id === 'ballast-box')!;
+    const halfX = (box.dims.x * 0.08) / 2;
+    const halfY = (box.dims.y * 0.08) / 2;
+    const basePos = { x: 0, y: 2, z: 10, vx: 0, vy: 0, vz: 0 };
+    sim.edit((physics) => replacePhysicsPose(physics, 'ballast-box', basePos));
+    const cornerX = side * (halfX - 0.06);
+    const cornerY = basePos.y + halfY - 0.06;
+    const eye = [cornerX, cornerY, 11.8] as const;
+    sim.placeEye(eye);
+    const swing = { ...NEUTRAL_INPUT, tool: TOOL.hammer, pressed: true, ...aimFrom(eye, [0, 0, -1]) };
+    sim.step([swing]);
+    const chunks = sim.state.bodies.filter((b) => b.id.startsWith('ballast-box-p'));
+    expect(chunks.length).toBeGreaterThanOrEqual(1);
+    const chunkId = chunks.at(-1)!.id;
+    const t0 = physicsStateBodyById(sim.state.world, chunkId)!;
+    const speed0 = Math.hypot(t0.vx, t0.vy, t0.vz) * TICK_RATE;
+    expect(speed0).toBeGreaterThan(5);
+    // Corner chip always flies outward on the struck corner's side, never back into the solid block.
+    expect(t0.vx * side).toBeGreaterThan(0.05);
+    const spin0 = Math.hypot(t0.angularVel.x, t0.angularVel.y, t0.angularVel.z) * TICK_RATE;
+    expect(spin0).toBeGreaterThan(4);
+
+    // Advance 2 ticks: the chunk must clear the crater rim cleanly without stalling.
+    sim.step([{ ...swing, pressed: false }]);
+    sim.step([NEUTRAL_INPUT]);
+    const t2 = physicsStateBodyById(sim.state.world, chunkId)!;
+    const speed2 = Math.hypot(t2.vx, t2.vy, t2.vz) * TICK_RATE;
+    expect(speed2).toBeGreaterThan(speed0 * 0.7);
+    expect(t2.vx * side).toBeGreaterThan(0.05);
+
+    // Advance 13 more ticks (0.5 s total): the knocked-off corner travels a meaningful distance.
+    for (let i = 0; i < 13; i += 1) sim.step([NEUTRAL_INPUT]);
+    const t15 = physicsStateBodyById(sim.state.world, chunkId)!;
+    const travel = Math.hypot(t15.x - t0.x, t15.y - t0.y, t15.z - t0.z);
+    expect(travel).toBeGreaterThan(1.5);
+  }
+});
+
+it('launches flat-face chips and severed fixed overhangs with real hammer momentum', () => {
+  const sim = testSim();
+  // 1) Flat-face center whack on a resting box: chunk clears the crater rim without snagging.
+  sim.edit((physics) => replacePhysicsPose(physics, 'ballast-box', { x: 0, y: 2, z: 10, vx: 0, vy: 0, vz: 0 }));
+  const eye = [0, 2, 11.8] as const;
+  sim.placeEye(eye);
+  const swing = { ...NEUTRAL_INPUT, tool: TOOL.hammer, pressed: true, ...aimFrom(eye, [0, 0, -1]) };
+  sim.step([swing]);
+  const chunkId = sim.state.bodies.find((b) => b.id.startsWith('ballast-box-p'))!.id;
+  const c0 = physicsStateBodyById(sim.state.world, chunkId)!;
+  const cSpeed0 = Math.hypot(c0.vx, c0.vy, c0.vz) * TICK_RATE;
+  sim.step([{ ...swing, pressed: false }]);
+  sim.step([NEUTRAL_INPUT]);
+  const c2 = physicsStateBodyById(sim.state.world, chunkId)!;
+  const cSpeed2 = Math.hypot(c2.vx, c2.vy, c2.vz) * TICK_RATE;
+  expect(cSpeed2).toBeGreaterThan(cSpeed0 * 0.7);
+
+  // 2) Hammering the fixed steel gantry's top beam launches severed pieces with hammer swing momentum.
+  sim.edit((physics) => {
+    const gantry = physicsBodyHandle(physics, 'steel-gantry');
+    physics.world.setBodyTransform(gantry, {
+      position: vec3(meters, 0, 2, 10),
+      orientation: physics.world.readMotion(gantry).orientation,
+    });
+  });
+  const gantryPose = physicsStateBodyById(sim.state.world, 'steel-gantry')!;
+  const gantryEye = [gantryPose.x, gantryPose.y + 0.36, gantryPose.z + 1.5] as const;
+  sim.placeEye(gantryEye);
+  const gantrySwing = { ...NEUTRAL_INPUT, tool: TOOL.hammer, pressed: true, ...aimFrom(gantryEye, [0, 0, -1]) };
+  sim.step([gantrySwing]);
+  const pieces = sim.state.bodies.filter((b) => b.id.startsWith('steel-gantry-p'));
+  expect(pieces.length).toBeGreaterThanOrEqual(2);
+  const startPos = new Map(pieces.map((p) => {
+    const pose = physicsStateBodyById(sim.state.world, p.id)!;
+    const speed = Math.hypot(pose.vx, pose.vy, pose.vz) * TICK_RATE;
+    expect(speed).toBeGreaterThan(4.5);
+    return [p.id, pose] as const;
+  }));
+  sim.step([{ ...gantrySwing, pressed: false }]);
+  for (let i = 0; i < 14; i += 1) sim.step([NEUTRAL_INPUT]);
+  for (const piece of pieces) {
+    const before = startPos.get(piece.id)!;
+    const after = physicsStateBodyById(sim.state.world, piece.id)!;
+    const travel = Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z);
+    expect(travel).toBeGreaterThan(1.4);
+  }
 });

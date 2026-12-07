@@ -20,7 +20,7 @@ import {
   SCORCH_MATERIAL,
   VOXEL_SIZE,
 } from './constants';
-import { add, normalize, rotate, scale, sub, type Vec3 } from './math';
+import { add, dot, length, normalize, rotate, rotateInverse, scale, sub, type Vec3 } from './math';
 import { makePhysicsBody, toChunk, type BodyPose, type YardPhysicsBodyInput3D } from './physics';
 import type { YardBody } from './state';
 
@@ -41,6 +41,8 @@ export interface FractureContact {
   readonly worldPoint: Vec3;
   /** Meters per second added along the launch direction. Zero for a torch cut. */
   readonly impulseBoost: number;
+  /** World-space unit direction of a mechanical strike (e.g., sledgehammer swing). */
+  readonly strikeDirection?: Vec3;
   /** Whether the carve leaves glowing scorch heat (default true; false for cold mechanical hits like the hammer). */
   readonly scorch?: boolean;
   /** When set, the largest connected carved-out voxel chunk pops free as a physical fragment. */
@@ -221,19 +223,156 @@ export function fractureBody(source: YardBody, pose: BodyPose, contact: Fracture
   const chunk = chunkParts[0];
   if (!chunk) return result;
 
-  const chunkFragment = buildEjectedChunk(source, pose, chunk, result.nextSerial, contact.ejectChunk, hollowed);
+  const chunkFragment = buildEjectedChunk(source, pose, carved, chunk, result.nextSerial, contact.ejectChunk, contact.strikeDirection, hollowed);
   return {
     fragments: [...result.fragments, chunkFragment],
     nextSerial: result.nextSerial + 1,
   };
 }
 
+const CARDINAL_OFFSETS: readonly (readonly [number, number, number])[] = [
+  [-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1],
+];
+
+/**
+ * Computes the local-space escape direction pointing away from all surviving `carved`
+ * voxels adjacent to the carved-out `entry`. On a flat face this aligns with the face
+ * normal; on a corner or edge it points cleanly outward away from the remaining body.
+ */
+function chunkEscapeNormal(
+  carved: Uint8Array,
+  dims: YardBody['dims'],
+  entry: VoxelSubChunk,
+): { readonly localEscape: Vec3; readonly contacts: number } {
+  let sx = 0;
+  let sy = 0;
+  let sz = 0;
+  let contacts = 0;
+  const strideY = dims.x;
+  const strideZ = dims.x * dims.y;
+  const eStrideY = entry.dimX;
+  const eStrideZ = entry.dimX * entry.dimY;
+  for (let lz = 0; lz < entry.dimZ; lz += 1) {
+    const gz = entry.offsetCells.z + lz;
+    for (let ly = 0; ly < entry.dimY; ly += 1) {
+      const gy = entry.offsetCells.y + ly;
+      for (let lx = 0; lx < entry.dimX; lx += 1) {
+        if (entry.occupancy[lx + ly * eStrideY + lz * eStrideZ] === 0) continue;
+        const gx = entry.offsetCells.x + lx;
+        for (let c = 0; c < CARDINAL_OFFSETS.length; c += 1) {
+          const [dx, dy, dz] = CARDINAL_OFFSETS[c]!;
+          const nx = gx + dx;
+          const ny = gy + dy;
+          const nz = gz + dz;
+          if (nx < 0 || ny < 0 || nz < 0 || nx >= dims.x || ny >= dims.y || nz >= dims.z) continue;
+          if (carved[nx + ny * strideY + nz * strideZ] !== 0) {
+            sx -= dx;
+            sy -= dy;
+            sz -= dz;
+            contacts += 1;
+          }
+        }
+      }
+    }
+  }
+  return { localEscape: normalize([sx, sy, sz]), contacts };
+}
+
+/** True when shifting `entry` by `(shiftX, shiftY, shiftZ)` voxel units overlaps any occupied voxel in `carved`. */
+function overlapsCarved(
+  carved: Uint8Array,
+  dims: YardBody['dims'],
+  entry: VoxelSubChunk,
+  shiftX: number,
+  shiftY: number,
+  shiftZ: number,
+): boolean {
+  const margin = 0.05;
+  const strideY = dims.x;
+  const strideZ = dims.x * dims.y;
+  const eStrideY = entry.dimX;
+  const eStrideZ = entry.dimX * entry.dimY;
+  for (let lz = 0; lz < entry.dimZ; lz += 1) {
+    const cz = entry.offsetCells.z + lz + shiftZ;
+    const minZ = Math.max(0, Math.floor(cz - margin));
+    const maxZ = Math.min(dims.z - 1, Math.ceil(cz + margin));
+    if (minZ > maxZ) continue;
+    for (let ly = 0; ly < entry.dimY; ly += 1) {
+      const cy = entry.offsetCells.y + ly + shiftY;
+      const minY = Math.max(0, Math.floor(cy - margin));
+      const maxY = Math.min(dims.y - 1, Math.ceil(cy + margin));
+      if (minY > maxY) continue;
+      for (let lx = 0; lx < entry.dimX; lx += 1) {
+        if (entry.occupancy[lx + ly * eStrideY + lz * eStrideZ] === 0) continue;
+        const cx = entry.offsetCells.x + lx + shiftX;
+        const minX = Math.max(0, Math.floor(cx - margin));
+        const maxX = Math.min(dims.x - 1, Math.ceil(cx + margin));
+        for (let nz = minZ; nz <= maxZ; nz += 1) {
+          const zBase = nz * strideZ;
+          for (let ny = minY; ny <= maxY; ny += 1) {
+            const yzBase = zBase + ny * strideY;
+            for (let nx = minX; nx <= maxX; nx += 1) {
+              if (carved[nx + yzBase] !== 0) return true;
+            }
+          }
+        }
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Finds the smallest local-space offset (meters) so an ejected chunk starts clear of the
+ * surviving crater and stays clear over its initial flight step, preventing stair-stepped
+ * voxel lips from catching and killing the chunk's momentum on tick 1.
+ */
+function computeChunkClearance(
+  carved: Uint8Array,
+  dims: YardBody['dims'],
+  entry: VoxelSubChunk,
+  localOutDir: Vec3,
+  localNormal: Vec3,
+): Vec3 {
+  const probeAhead = 0.6;
+  const isClearPath = (sx: number, sy: number, sz: number) =>
+    !overlapsCarved(carved, dims, entry, sx, sy, sz)
+    && !overlapsCarved(
+      carved,
+      dims,
+      entry,
+      sx + localOutDir[0] * probeAhead,
+      sy + localOutDir[1] * probeAhead,
+      sz + localOutDir[2] * probeAhead,
+    );
+
+  // First try a minimal nudge directly along the launch direction (succeeds at ~0.4 voxels on open corners/edges).
+  for (let steps = 0.4; steps <= 1.6; steps += 0.2) {
+    const sx = localOutDir[0] * steps;
+    const sy = localOutDir[1] * steps;
+    const sz = localOutDir[2] * steps;
+    if (isClearPath(sx, sy, sz)) return [sx * VOXEL_SIZE, sy * VOXEL_SIZE, sz * VOXEL_SIZE];
+  }
+
+  // Inside a closed flat-face pocket, clear the crater rim along the face normal first.
+  for (let steps = 0.6; steps <= 3.2; steps += 0.25) {
+    const sx = localNormal[0] * steps;
+    const sy = localNormal[1] * steps;
+    const sz = localNormal[2] * steps;
+    if (isClearPath(sx, sy, sz)) return [sx * VOXEL_SIZE, sy * VOXEL_SIZE, sz * VOXEL_SIZE];
+  }
+
+  return scale(localNormal, BLAST_SEPARATION_BIAS + VOXEL_SIZE);
+}
+
 function buildEjectedChunk(
   source: YardBody,
   pose: BodyPose,
+  carved: Uint8Array,
   entry: VoxelSubChunk,
   serial: number,
   eject: NonNullable<FractureContact['ejectChunk']>,
+  strikeDirection: Vec3 | undefined,
   hollowed: boolean,
 ): Fragment {
   const dims = { x: entry.dimX, y: entry.dimY, z: entry.dimZ };
@@ -245,15 +384,54 @@ function buildEjectedChunk(
   ];
   const worldOffset = rotate(localOffset, pose.rotation);
   const normal = normalize(eject.normal);
-  const horiz = Math.hypot(normal[0], normal[2]);
-  const tangent: Vec3 = horiz > 0.1 ? [-normal[2] / horiz, 0, normal[0] / horiz] : [1, 0, 0];
   const spinSign = serial % 2 === 0 ? 1 : -1;
-  // Bias the ejected chunk sideways with a modest upward pop so it peels visibly into
-  // the player's view and lands nearby instead of shooting straight back past the camera.
-  const outDir = normalize(add(add(scale(normal, 0.55), [0, 0.6, 0]), scale(tangent, spinSign * 1.15)));
-  const position = add(add(pose.position, worldOffset), scale(normal, BLAST_SEPARATION_BIAS + 0.02));
-  const linearVelocity = scale(outDir, eject.speed * DT);
-  const angularVelocity = scale([outDir[2] * 5.0, spinSign * 3.2, -outDir[0] * 5.0], DT);
+
+  // Derive the open side from the surviving voxels so corner/edge chips fly cleanly away
+  // from the parent body instead of slamming back into it, while flat-face hits still peel
+  // sideways into view.
+  const { localEscape, contacts } = chunkEscapeNormal(carved, source.dims, entry);
+  const worldEscape = contacts > 0 ? rotate(localEscape, pose.rotation) : normal;
+  const escapeLateralRaw = sub(worldEscape, scale(normal, dot(worldEscape, normal)));
+  const escapeLateral: Vec3 = [escapeLateralRaw[0], Math.max(0, escapeLateralRaw[1]), escapeLateralRaw[2]];
+  const escapeLateralLen = length(escapeLateral);
+
+  const strike = strikeDirection ? normalize(strikeDirection) : scale(normal, -1);
+  const swingTangentRaw = sub(strike, scale(normal, dot(strike, normal)));
+  const swingTangent: Vec3 = [swingTangentRaw[0], Math.max(0, swingTangentRaw[1]), swingTangentRaw[2]];
+  const swingTangentLen = length(swingTangent);
+
+  let sideDir: Vec3;
+  if (escapeLateralLen > 0.15) {
+    const escapeUnit = scale(escapeLateral, 1 / escapeLateralLen);
+    // Let a glancing swing reinforce the open corner escape, but never drive the chip back into the solid body.
+    const swingInward = dot(swingTangent, escapeUnit);
+    const safeSwing = swingInward < 0 ? sub(swingTangent, scale(escapeUnit, swingInward)) : swingTangent;
+    sideDir = normalize(add(scale(escapeUnit, 1.15), scale(safeSwing, 0.85)));
+  } else if (swingTangentLen > 0.15) {
+    sideDir = scale(swingTangent, 1 / swingTangentLen);
+  } else {
+    const horiz = Math.hypot(normal[0], normal[2]);
+    const tangent: Vec3 = horiz > 0.1 ? [-normal[2] / horiz, 0, normal[0] / horiz] : [1, 0, 0];
+    sideDir = scale(tangent, spinSign);
+  }
+
+  const backSupport = contacts > 0 ? dot(worldEscape, normal) : 1;
+  // When solid voxels remain behind the chip, push off the struck face; when the hammer
+  // punches clean through a thin beam or corner, carry the chip forward with the swing.
+  const depthDir = backSupport < 0.15 && strikeDirection ? strike : normal;
+  const rawOut = add(scale(depthDir, 0.55), scale(sideDir, 1.15));
+  const outDir = normalize([rawOut[0], Math.max(rawOut[1], 0.48), rawOut[2]]);
+  const localShift = computeChunkClearance(
+    carved,
+    source.dims,
+    entry,
+    rotateInverse(outDir, pose.rotation),
+    rotateInverse(depthDir, pose.rotation),
+  );
+  const position = add(add(pose.position, worldOffset), rotate(localShift, pose.rotation));
+  const inheritedSpeed = Math.max(0, dot(pose.linearVelocity, outDir));
+  const linearVelocity = scale(outDir, eject.speed * DT + inheritedSpeed);
+  const angularVelocity = scale([outDir[2] * 9.5, spinSign * 6.5, -outDir[0] * 9.5], DT);
   const shared = {
     id: `${source.id}-p${serial}`,
     label: source.label,
@@ -297,7 +475,7 @@ export function fragmentVoxelBody(
   source: YardBody,
   pose: BodyPose,
   voxels: Uint8Array,
-  contact: Pick<FractureContact, 'start' | 'end' | 'worldPoint' | 'impulseBoost' | 'scorch'>,
+  contact: Pick<FractureContact, 'start' | 'end' | 'worldPoint' | 'impulseBoost' | 'scorch' | 'strikeDirection'>,
   serial: number,
   frame: number,
   hollowed = false,
@@ -349,10 +527,25 @@ export function fragmentVoxelBody(
 
     if (!anchored && separates) {
       const dir = launchDirection(worldOffset, hitOffset, index, entries.length);
-      position = add(position, scale(dir, scatter ? BLAST_SEPARATION_BIAS : CUT_SEPARATION_BIAS));
-      if (scatter) {
-        linearVelocity = add(linearVelocity, scale(dir, (contact.impulseBoost + index * 0.18) * DT));
-        angularVelocity = add(angularVelocity, scale([dir[2] * 1.8, 1.1 * (index % 2 === 0 ? 1 : -1), -dir[0] * 1.8], DT));
+      if (scatter && contact.strikeDirection) {
+        if (!keepsId) {
+          const strikeDir = normalize(contact.strikeDirection);
+          const rawLaunch = add(scale(dir, 0.85), scale(strikeDir, 1.15));
+          const launchDir = normalize([rawLaunch[0], Math.max(rawLaunch[1] + 0.35, 0.42), rawLaunch[2]]);
+          position = add(position, scale(launchDir, BLAST_SEPARATION_BIAS + 0.04));
+          linearVelocity = add(linearVelocity, scale(launchDir, (contact.impulseBoost + index * 0.25) * DT));
+          angularVelocity = add(angularVelocity, scale([launchDir[2] * 7.5, 5.0 * (index % 2 === 0 ? 1 : -1), -launchDir[0] * 7.5], DT));
+        } else {
+          position = add(position, scale(dir, BLAST_SEPARATION_BIAS));
+          linearVelocity = add(linearVelocity, scale(dir, 1.2 * DT));
+          angularVelocity = add(angularVelocity, scale([dir[2] * 1.8, 1.1 * (index % 2 === 0 ? 1 : -1), -dir[0] * 1.8], DT));
+        }
+      } else {
+        position = add(position, scale(dir, scatter ? BLAST_SEPARATION_BIAS : CUT_SEPARATION_BIAS));
+        if (scatter) {
+          linearVelocity = add(linearVelocity, scale(dir, (contact.impulseBoost + index * 0.18) * DT));
+          angularVelocity = add(angularVelocity, scale([dir[2] * 1.8, 1.1 * (index % 2 === 0 ? 1 : -1), -dir[0] * 1.8], DT));
+        }
       }
     }
 

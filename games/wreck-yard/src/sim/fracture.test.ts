@@ -266,4 +266,57 @@ describe('fractureBody', () => {
     expect(chunkVoxels).toBeGreaterThanOrEqual(8);
     expect(chunkVoxels).toBeLessThan(28);
   });
+
+  it('launches corner chips outward on the struck corner side regardless of serial parity', () => {
+    const fixed = bar('fixed');
+    for (const [side, xCell] of [[1, 28.5], [-1, 0.5]] as const) {
+      for (const serial of [0, 1] as const) {
+        const result = fractureBody(fixed, pose, {
+          start: [xCell, 10.5, 10.65],
+          end: [xCell, 10.5, 10.65],
+          through: [xCell, 10.5, 10.65],
+          throughEnd: [xCell, 10.5, 10.65],
+          radius: 3.2,
+          worldPoint: [side * 1.1, 1.4, 0.48],
+          impulseBoost: 6.5,
+          strikeDirection: [0, 0, -1],
+          scorch: false,
+          ejectChunk: { normal: [0, 0, 1], speed: 7.2 },
+        }, serial, 30);
+        const chunk = result.fragments.find((f) => f.body.id === `bar-p${serial}`)!;
+        expect(chunk).toBeDefined();
+        const vel = chunk.physics.body.linearVelocity!;
+        expect(vel.x * side).toBeGreaterThan(2.5);
+        expect(vel.y).toBeGreaterThan(2.0);
+      }
+    }
+  });
+
+  it('carries a punched-through thin corner forward along the hammer strike direction', () => {
+    const dims = { x: 12, y: 12, z: 3 };
+    const wall: YardBody = {
+      ...bar('fixed'),
+      id: 'thin-wall',
+      dims,
+      voxels: new Uint8Array(dims.x * dims.y * dims.z).fill(3),
+    };
+    const result = fractureBody(wall, pose, {
+      start: [10.5, 10.5, 1.65],
+      end: [10.5, 10.5, 1.65],
+      through: [10.5, 10.5, 1.65],
+      throughEnd: [10.5, 10.5, 1.65],
+      radius: 3.2,
+      worldPoint: [0.4, 1.4, 0.12],
+      impulseBoost: 6.5,
+      strikeDirection: [0, 0, -1],
+      scorch: false,
+      ejectChunk: { normal: [0, 0, 1], speed: 7.2 },
+    }, 2, 35);
+    const chunk = result.fragments.find((f) => f.body.id === 'thin-wall-p2')!;
+    expect(chunk).toBeDefined();
+    const vel = chunk.physics.body.linearVelocity!;
+    // Punched all the way through: flies outward (+X) and forward with the swing (-Z).
+    expect(vel.x).toBeGreaterThan(3);
+    expect(vel.z).toBeLessThan(-1.5);
+  });
 });

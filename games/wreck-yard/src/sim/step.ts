@@ -128,8 +128,8 @@ const HAMMER_SPEED = 7;
 /** Voxel carve radius and surface inset for a sledgehammer chunk whack. */
 const HAMMER_RADIUS = 3.2;
 const HAMMER_INSET = 0.85;
-const HAMMER_IMPULSE_BOOST = 2.2;
-const HAMMER_CHUNK_SPEED = 2.6;
+const HAMMER_IMPULSE_BOOST = 6.5;
+const HAMMER_CHUNK_SPEED = 7.2;
 const SPRAY_REACH = 8;
 const SPRAY_PULSE_TICKS = 1;
 const SOLVER_OVERFLOW_COLOR = 23;
@@ -682,6 +682,7 @@ function stepHammer(w: Working, input: YardInput, player: PlayerState, ray: Retu
         radius: HAMMER_RADIUS,
         worldPoint: aim.hit.point,
         impulseBoost: HAMMER_IMPULSE_BOOST,
+        strikeDirection: ray.direction,
         scorch: false,
         ejectChunk: w.physics.bodyIds.size < CRATE_BREAK.bodyBudget
           ? { normal: normalize(aim.hit.normal), speed: HAMMER_CHUNK_SPEED }
