@@ -7,6 +7,7 @@ licenses and attributions.
 
 ## Sub-project notices
 
+- Last Order — [dependency notices](games/last-order/THIRD_PARTY_NOTICES.md)
 - BeatBoard — [`games/beat-board/THIRD_PARTY_NOTICES.md`](games/beat-board/THIRD_PARTY_NOTICES.md)
 - Dither Playground — [`games/dither-playground/THIRD_PARTY_NOTICES.md`](games/dither-playground/THIRD_PARTY_NOTICES.md)
 - Picmon Map Editor — [`games/picmon-editor/THIRD_PARTY_NOTICES.md`](games/picmon-editor/THIRD_PARTY_NOTICES.md)
