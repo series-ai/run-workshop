@@ -1,15 +1,15 @@
-import type { LocalPredictionView3D } from "@series-inc/rundot-syncplay";
 import {
   createSyncplayRunner,
+  type LocalPredictionView3D,
   type SyncplayRunner,
   type SyncplayRunnerSnapshot,
   type SyncplayRunnerStartOptions,
   type SyncplayRunnerTransport,
+  type SyncplayRunnerVisibilitySource,
 } from "@series-inc/rundot-syncplay/browser";
 import {
   applyYardLocalPrediction,
   createYardLocalPrediction,
-  YardLocalSmoother,
   type YardLocalPose,
 } from "./localPrediction";
 import { recordSampledInput, resetPerfInput } from "../perf/localInput";
@@ -80,11 +80,11 @@ function crewPresence(snapshot: SyncplayRunnerSnapshot<YardRender, unknown>): Cr
 }
 
 function crewRender(render: YardRender, snapshot: SyncplayRunnerSnapshot<YardRender, unknown>): YardRender {
-  if (snapshot.status === 'offline') return render;
+  if (snapshot.status === "offline" || snapshot.connection === "reconnecting") return render;
   const players = render.players.filter((player) => {
     const presence = snapshot.presence?.[player.slot];
-    return presence === 'human' || presence === 'substituted'
-      || ((presence === undefined || presence === 'unknown') && snapshot.ready && player.slot === snapshot.localSlot);
+    return presence === "human" || presence === "substituted"
+      || ((presence === undefined || presence === "unknown") && snapshot.ready && player.slot === snapshot.localSlot);
   });
   return players.length === render.players.length ? render : { ...render, players };
 }
@@ -101,33 +101,23 @@ export interface MatchDeps {
   readonly createRoomTransport: () => Promise<SyncplayRunnerTransport>;
   readonly quickMatchTransport: () => Promise<SyncplayRunnerTransport>;
   readonly joinRoomTransport: (code: string) => Promise<SyncplayRunnerTransport>;
-  /** Override visibility check for tests; defaults to document.visibilityState !== "hidden". */
-  readonly isDocumentVisible?: () => boolean;
+  /** Optional visibility source for tests; browser runtimes use document.visibilityState automatically. */
+  readonly visibilitySource?: SyncplayRunnerVisibilitySource;
 }
+
+/**
+ * How long a hidden solo-occupied networked room stays connected before Syncplay's
+ * `backgroundPolicy.suspend` cleanly disconnects and rejoins on visibility return.
+ * Multiplayer rooms stay connected and use Syncplay's built-in hidden-tab quorum relief
+ * and in-place snapshot resync.
+ */
+export const SOLO_HIDDEN_SUSPEND_MS = 30_000;
 
 const IDLE_DISCONNECT_CODES = new Set([
   "transport.room-closed",
   "transport.reconnect-exhausted",
   "client.confirmed-queue-overflow",
 ]);
-
-/**
- * How long a hidden networked tab stays connected before proactively suspending and rejoining
- * from a fresh snapshot on return:
- * - Multi-player rooms (>1 occupied seat): 30s — short Alt-Tabs stay seamless, while longer
- *   absences avoid piling up hundreds of physics frames or stalling late-joiner donor snapshots.
- * - Solo-occupied rooms (1 seat): 3 minutes — preserves the yard across normal Alt-Tabs while
- *   still suspending well before Syncplay's 16,384-frame (~9.1 min) confirmed queue overflow.
- */
-export const HIDDEN_SUSPEND_MULTIPLAYER_MS = 30_000;
-export const HIDDEN_SUSPEND_SOLO_ROOM_MS = 180_000;
-/**
- * If OS sleep or background timer throttling prevented the hidden suspend timer from firing,
- * returning to a visible tab with at least this many queued confirmed frames rejoins from a
- * fresh snapshot immediately instead of fast-forwarding thousands of physics ticks.
- */
-export const RETURN_RESYNC_MULTIPLAYER_TICKS = 600;
-export const RETURN_RESYNC_SOLO_ROOM_TICKS = 3_600;
 
 const ROOM_EXPIRED_CODES = new Set([
   "ROOM_NOT_FOUND",
@@ -248,7 +238,15 @@ export function formatMatchError(
   };
 }
 
+function isBackgroundSuspended(snapshot: SyncplayRunnerSnapshot<YardRender, unknown>): boolean {
+  return snapshot.lifecycle.state === "running"
+    && snapshot.lifecycle.mode === "networked"
+    && snapshot.connection === "reconnecting"
+    && snapshot.netStats === null;
+}
+
 function matchStatus(snapshot: SyncplayRunnerSnapshot<YardRender, unknown>, previous: MatchStatus): MatchStatus {
+  if (isBackgroundSuspended(snapshot)) return "connecting";
   switch (snapshot.lifecycle.state) {
     case "starting": return "connecting";
     case "running":
@@ -295,7 +293,6 @@ export class MatchController {
     roomCode: null, crew: { occupied: null, capacity: MAX_PLAYERS },
   };
   private lastPumpMs: number | null = null;
-  private readonly localSmoother = new YardLocalSmoother();
   /** Solo only: the pause menu holds the yard still (src/game/playGate.ts soloPaused). */
   private paused = false;
   private request: MatchRequest | null = null;
@@ -306,9 +303,6 @@ export class MatchController {
     readonly revision: number;
   } | null = null;
   private rejoiningAfterIdle = false;
-  private suspendingForIdle = false;
-  private hiddenSinceMs: number | null = null;
-  private hiddenSuspendTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly deps: MatchDeps) {
@@ -337,14 +331,38 @@ export class MatchController {
       },
       presentation: { project: projectYard, interpolate: interpolateYard },
       // Runner settings. Each one that is not a Syncplay default has a reason. Pacing, step
-      // budgets and input history use the Syncplay defaults (6.0.0-rc.178): in a browser, solo
-      // steps and confirmed frames each get a time budget per frame. Do not set
+      // budgets, input history, 60/120Hz local prediction smoothing, and hidden-tab quorum
+      // relief / in-place snapshot resync all use Syncplay defaults (6.0.0-rc.181). Do not set
       // maxConfirmedFramesPerTurn: it turns off the confirmed frame time budget.
       //
       // Networked rooms run `predictionMode: "local-only"` so heavy 3D physics collapses advance
       // strictly on confirmed frames (zero full-world rollbacks), while `createLocalPrediction3D`
       // replays pending local movement/look against Syncplay's read-only PhysicsQueryView3D.
       //
+      // Hidden solo rooms (no peer donor) cleanly suspend after SOLO_HIDDEN_SUSPEND_MS and
+      // rejoin automatically on visibility return or confirmed-queue overflow.
+      backgroundPolicy: {
+        mode: "auto",
+        suspend: {
+          soloAfterMs: SOLO_HIDDEN_SUSPEND_MS,
+          reconnect: async ({ roomCode }, signal) => {
+            this.rejoiningAfterIdle = true;
+            const targetCode = roomCode ?? (this.request?.kind === "join" ? this.request.code : undefined);
+            const fallbackToCreate = this.request?.kind !== "join";
+            if (targetCode) {
+              try {
+                return await this.deps.joinRoomTransport(targetCode);
+              } catch (error) {
+                if (signal.aborted || !fallbackToCreate || !isRoomExpiredError(error)) {
+                  throw error;
+                }
+              }
+            }
+            return this.deps.createRoomTransport();
+          },
+        },
+        ...(this.deps.visibilitySource ? { visibilitySource: this.deps.visibilitySource } : {}),
+      },
       // The game reads only the newest render state, not the confirmed frame queue.
       retainConfirmedPresentation: false,
       // Donor snapshots for late joiners encode in a worker, not on the game thread.
@@ -365,33 +383,26 @@ export class MatchController {
     });
     let previousNetStats: NetStats = null;
     this.runner.subscribe((snapshot) => {
-      if (this.suspendingForIdle) return;
       if (perfActive()) recordNetworkWork(snapshot.netStats, previousNetStats);
       previousNetStats = snapshot.netStats;
       const previous = this.view;
       const status = matchStatus(snapshot, previous.status);
       const selected = snapshot.interpolatedRenderState ?? snapshot.renderState;
       const withLocal = selected && snapshot.localView
-        ? applyYardLocalPrediction(
-            selected,
-            snapshot.localSlot,
-            snapshot.localView,
-            this.localSmoother.sample(snapshot.localSlot, snapshot.localView, this.lastPumpMs ?? 0),
-          )
+        ? applyYardLocalPrediction(selected, snapshot.localSlot, snapshot.localView)
         : selected;
       const render = withLocal ? crewRender(withLocal, snapshot) : null;
       const roomCode = snapshot.roomCode ?? null;
       const crew = crewPresence(snapshot);
 
-      // A live networked room that drops or overflows its confirmed queue while idle/backgrounded
-      // smoothly rejoins from a fresh snapshot on return instead of showing a Game Error.
+      // A live networked room that closes or exhausts transport reconnects while idle smoothly
+      // rejoins on return instead of showing a Game Error.
       if (
         snapshot.lifecycle.state === "failed"
         && previous.status === "live"
         && this.request?.kind !== "solo"
         && isIdleDisconnectError(snapshot.lifecycle.error)
       ) {
-        this.clearHiddenSuspendTimer();
         const target = {
           roomCode: roomCode ?? previous.roomCode ?? (this.request?.kind === "join" ? this.request.code : null),
           fallbackToCreate: this.request?.kind !== "join",
@@ -427,10 +438,11 @@ export class MatchController {
           })
         : null;
 
-      const reconnecting = status === "connecting" && (this.rejoiningAfterIdle || this.pendingIdleRejoin !== null);
+      const reconnecting = status === "connecting"
+        && (this.rejoiningAfterIdle || this.pendingIdleRejoin !== null || snapshot.connection === "reconnecting");
       this.view = {
         status,
-        render: reconnecting ? (render ?? previous.render) : render,
+        render: reconnecting ? (previous.render ?? render) : render,
         roomCode: reconnecting ? (roomCode ?? previous.roomCode) : roomCode,
         crew,
         localSlot: snapshot.localSlot,
@@ -442,15 +454,6 @@ export class MatchController {
         || this.view.reconnecting !== previous.reconnecting
         || crew.occupied !== previous.crew.occupied || crew.capacity !== previous.crew.capacity
         || rosterChanged(previous.render, this.view.render)) this.publish();
-
-      if (
-        this.view.status === "live"
-        && this.request?.kind !== "solo"
-        && !this.isVisible()
-        && (previous.status !== "live" || crew.occupied !== previous.crew.occupied)
-      ) {
-        this.scheduleHiddenSuspend();
-      }
     });
   }
 
@@ -488,8 +491,6 @@ export class MatchController {
   }
 
   async start(request: MatchRequest): Promise<void> {
-    this.clearHiddenSuspendTimer();
-    this.hiddenSinceMs = null;
     this.pendingIdleRejoin = null;
     this.rejoiningAfterIdle = false;
     this.resetControls();
@@ -500,110 +501,14 @@ export class MatchController {
     });
   }
 
-  /**
-   * Notify the controller of document visibility changes so backgrounded networked tabs
-   * suspend before accumulating a huge confirmed backlog and rejoin from a fresh snapshot on return.
-   */
-  onVisibilityChange(visible: boolean): void {
-    if (!visible) {
-      if (this.hiddenSinceMs === null) this.hiddenSinceMs = Date.now();
-      this.scheduleHiddenSuspend();
-      return;
-    }
-
-    const hiddenMs = this.hiddenSinceMs !== null ? Math.max(0, Date.now() - this.hiddenSinceMs) : 0;
-    this.hiddenSinceMs = null;
-    this.clearHiddenSuspendTimer();
-
-    if (this.pendingIdleRejoin) {
-      void this.resumePendingRejoin(this.pendingIdleRejoin.revision);
-      return;
-    }
-
-    if (this.view.status === "live" && this.request?.kind !== "solo") {
-      const queued = this.runner.netStats?.queuedConfirmedFrames ?? 0;
-      if (hiddenMs >= this.hiddenSuspendLimitMs() || queued >= this.returnResyncThresholdTicks()) {
-        this.suspendForIdle(true);
-      }
-    }
-  }
-
-  /** Called when the document returns to visible so a hidden-tab idle disconnect rejoins smoothly. */
+  /** Called when the document returns to visible so a transport-level idle disconnect rejoins smoothly. */
   resumeIfDisconnected(): void {
-    if (!this.isVisible()) return;
-    this.onVisibilityChange(true);
-  }
-
-  private isMultiplayerRoom(): boolean {
-    return (this.view.crew.occupied ?? 1) > 1;
-  }
-
-  private hiddenSuspendLimitMs(): number {
-    return this.isMultiplayerRoom() ? HIDDEN_SUSPEND_MULTIPLAYER_MS : HIDDEN_SUSPEND_SOLO_ROOM_MS;
-  }
-
-  private returnResyncThresholdTicks(): number {
-    return this.isMultiplayerRoom() ? RETURN_RESYNC_MULTIPLAYER_TICKS : RETURN_RESYNC_SOLO_ROOM_TICKS;
-  }
-
-  private clearHiddenSuspendTimer(): void {
-    if (this.hiddenSuspendTimer !== null) {
-      clearTimeout(this.hiddenSuspendTimer);
-      this.hiddenSuspendTimer = null;
-    }
-  }
-
-  private scheduleHiddenSuspend(): void {
-    this.clearHiddenSuspendTimer();
-    if (this.view.status !== "live" || this.request?.kind === "solo" || this.isVisible()) return;
-    const startedAt = this.hiddenSinceMs ?? Date.now();
-    this.hiddenSinceMs = startedAt;
-    const remainingMs = Math.max(0, this.hiddenSuspendLimitMs() - (Date.now() - startedAt));
-    const expectedRevision = this.sessionRevision;
-    this.hiddenSuspendTimer = setTimeout(() => {
-      this.hiddenSuspendTimer = null;
-      if (this.sessionRevision !== expectedRevision || this.isVisible()) return;
-      this.suspendForIdle(false);
-    }, remainingMs);
-  }
-
-  private suspendForIdle(immediateRejoin: boolean): void {
-    if (this.view.status !== "live" || this.request?.kind === "solo") return;
-    this.clearHiddenSuspendTimer();
-    const target = {
-      roomCode: this.view.roomCode ?? (this.request?.kind === "join" ? this.request.code : null),
-      fallbackToCreate: this.request?.kind !== "join",
-      revision: this.sessionRevision,
-    };
-    this.pendingIdleRejoin = target;
-    const previous = this.view;
-    this.suspendingForIdle = true;
-    try {
-      this.runner.stop();
-    } finally {
-      this.suspendingForIdle = false;
-    }
-    this.lastPumpMs = null;
-    this.localSmoother.reset();
-    this.sampled = null;
-    this.view = {
-      status: "connecting",
-      render: previous.render,
-      roomCode: target.roomCode,
-      crew: { occupied: null, capacity: previous.crew.capacity },
-      localSlot: previous.localSlot,
-      error: null,
-      errorDetails: null,
-      reconnecting: true,
-    };
-    this.publish();
-    if (immediateRejoin || this.isVisible()) {
-      queueMicrotask(() => { void this.resumePendingRejoin(target.revision); });
-    }
+    if (!this.pendingIdleRejoin || !this.isVisible()) return;
+    void this.resumePendingRejoin(this.pendingIdleRejoin.revision);
   }
 
   private isVisible(): boolean {
-    if (this.deps.isDocumentVisible) return this.deps.isDocumentVisible();
+    if (this.deps.visibilitySource) return this.deps.visibilitySource.isVisible();
     return typeof document === "undefined" || document.visibilityState !== "hidden";
   }
 
@@ -693,8 +598,6 @@ export class MatchController {
   }
 
   stop(): void {
-    this.clearHiddenSuspendTimer();
-    this.hiddenSinceMs = null;
     this.pendingIdleRejoin = null;
     this.rejoiningAfterIdle = false;
     this.resetControls();
@@ -706,7 +609,6 @@ export class MatchController {
     resetPerfInput();
     this.sessionRevision += 1;
     this.lastPumpMs = null;
-    this.localSmoother.reset();
     this.sampled = null;
     this.paused = false;
   }

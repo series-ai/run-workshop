@@ -103,7 +103,7 @@ export default function App({ capture, onFirstPaint }: {
 
   useEffect(() => {
     const onVisibilityChange = () => {
-      controller.onVisibilityChange(document.visibilityState !== 'hidden');
+      if (document.visibilityState !== 'hidden') controller.resumeIfDisconnected();
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => document.removeEventListener('visibilitychange', onVisibilityChange);
