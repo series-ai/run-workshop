@@ -826,4 +826,75 @@ describe('Heroes of the Fall — Zero-Mana Helldivers Stratagems, Harvesters, SE
     const upgThrow = resolveHeroThrowInfo(upgSt, 0, sector, 'railcannon')
     expect(upgThrow.rangePx).toBe(baseThrow.rangePx + 36)
   })
+
+  it('runs Operation Firstfall campaign M1-M5 with progressive gates, scripted M1 victory & M3 checksum parity', () => {
+    // M1: 1-card deck, 0 bot allies, FF off, 0 monoliths, 0 harvesters, auto-armed 8s extraction after clearing vanguard
+    const sec1 = generateSectorMap('temperate', 101, MOCK_OBJECTS)
+    let st1 = createInitialGameState(sec1, 'marshal', 3, 'command-aura', true, false, undefined, undefined, undefined, 1)
+    expect(st1.campaignMission).toBe(1)
+    expect(st1.seats).toHaveLength(1)
+    expect(st1.seats[0]!.loadout).toEqual(['cluster-airburst'])
+    expect(st1.friendlyFireEnabled).toBe(false)
+    expect(st1.monolithsRemaining).toBe(0)
+    expect(st1.units.filter((u) => u.kind === 'harvester')).toHaveLength(0)
+
+    // Scripted M1 victory: clear vanguard enemies -> auto-arm extraction -> reach pad -> victory in 8s!
+    st1 = { ...st1, totalEldritchSlain: 6, units: st1.units.filter((u) => u.team === 'ally') }
+    st1 = stepHeroesFall(st1, [EMPTY_INPUT], sec1)
+    expect(st1.phase).toBe('extracting')
+    expect(st1.extractionArmed).toBe(true)
+    const pad = sec1.extractionPad
+    st1 = {
+      ...st1,
+      units: st1.units.map((u) => (u.kind === 'hero' ? { ...u, xFx: pad.x * 256, yFx: pad.y * 256 } : u)),
+    }
+    for (let i = 0; i < 260 && st1.phase !== 'victory'; i++) {
+      st1 = stepHeroesFall(st1, [{ ...EMPTY_INPUT, moveX: pad.x, moveY: pad.y }], sec1)
+    }
+    expect(st1.phase).toBe('victory')
+
+    // M2: 2-card deck, 0 bots, FF off, 1 monolith, harvesters present, quota 100
+    const sec2 = generateSectorMap('temperate', 102, MOCK_OBJECTS)
+    const st2 = createInitialGameState(sec2, 'marshal', 3, 'command-aura', true, false, undefined, undefined, undefined, 2)
+    expect(st2.seats).toHaveLength(1)
+    expect(st2.seats[0]!.loadout).toEqual(['cluster-airburst', 'marine-pod'])
+    expect(st2.friendlyFireEnabled).toBe(false)
+    expect(st2.monolithsRemaining).toBe(1)
+    expect(st2.resourceQuota).toBe(100)
+    expect(st2.units.some((u) => u.kind === 'harvester')).toBe(true)
+
+    // M3: 3-card deck, 2 bot allies (3 seats total), FF on, 2 monoliths, 300-tick serialize/hydrate parity!
+    const sec3 = generateSectorMap('tundra', 103, MOCK_OBJECTS)
+    const sessA = createHotfSyncplaySession(sec3, 'marshal', 3, 'command-aura', true, false, undefined, undefined, undefined, undefined, 3)
+    let cur3 = sessA.getState()
+    expect(cur3.campaignMission).toBe(3)
+    expect(cur3.seats).toHaveLength(3)
+    expect(cur3.seats[0]!.loadout).toEqual(['cluster-airburst', 'marine-pod', 'autocannon-pod'])
+    expect(cur3.friendlyFireEnabled).toBe(true)
+    expect(cur3.monolithsRemaining).toBe(2)
+
+    for (let i = 0; i < 150; i++) cur3 = sessA.stepWithLocalInput(EMPTY_INPUT)
+    const bytes = serializeGameState(cur3)
+    const hydrated = hydrateGameState(bytes)
+    expect(hydrated.campaignMission).toBe(3)
+    const sessB = createHotfSyncplaySession(sec3, 'marshal', 3, 'command-aura', true, false, hydrated, undefined, undefined, undefined, 3)
+    for (let i = 0; i < 150; i++) {
+      const a = sessA.stepWithLocalInput(EMPTY_INPUT)
+      const b = sessB.stepWithLocalInput(EMPTY_INPUT)
+      expect(b.runningChecksum).toBe(a.runningChecksum)
+    }
+
+    // M4 & M5: 4-seat full lance, M4 has 4-card fixed deck & no boss, M5 allows custom deck & boss!
+    const sec4 = generateSectorMap('volcanic', 104, MOCK_OBJECTS)
+    const st4 = createInitialGameState(sec4, 'marshal', 3, 'command-aura', true, false, undefined, undefined, undefined, 4)
+    expect(st4.seats).toHaveLength(4)
+    expect(st4.seats[0]!.loadout).toHaveLength(4)
+    expect(st4.units.some((u) => u.isColossal)).toBe(false)
+
+    const m5Deck = ['railcannon', 'marine-pod', 'tesla-spire', 'nano-repair'] as const
+    const sec5 = generateSectorMap('desert', 105, MOCK_OBJECTS)
+    const st5 = createInitialGameState(sec5, 'marshal', 3, 'command-aura', true, false, m5Deck, undefined, undefined, 5)
+    expect(st5.seats).toHaveLength(4)
+    expect(st5.seats[0]!.loadout).toEqual(m5Deck)
+  })
 })

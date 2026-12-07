@@ -1,3 +1,4 @@
+import { CAMPAIGN_MISSIONS, type CampaignActiveMissionId } from './sim/campaign'
 import type { PlanetThemeId } from './catalog'
 import { hydrateGameState, serializeGameState } from './sim/runtime'
 import type { HeroesFallState } from './sim/step'
@@ -69,6 +70,8 @@ export interface CareerStats {
   readonly cruiserModules: Readonly<Record<CruiserModuleId, number>>
   /** True once the one-time +100 Bounty Marks Boot Camp graduation grant has been claimed. */
   readonly bootcampRewardClaimed: boolean
+  /** Highest Operation Firstfall singleplayer campaign mission cleared (0..5). */
+  readonly campaignCleared: number
 }
 
 export interface SavedCheckpoint {
@@ -129,6 +132,7 @@ export const DEFAULT_CAREER: CareerStats = {
   unlockedSkycalls: [...STARTER_SKYCALL_IDS],
   cruiserModules: { ...DEFAULT_CRUISER_MODULES },
   bootcampRewardClaimed: false,
+  campaignCleared: 0,
 }
 
 export const BOOTCAMP_GRADUATION_MARKS = 100
@@ -213,6 +217,7 @@ export function parseSimulationPersonalState(
     unlockedSkycalls: Array.from(unlockedSet),
     cruiserModules,
     bootcampRewardClaimed: parseSimQty(entities['bootcamp_grant_claimed']) >= 1,
+    campaignCleared: Math.max(0, Math.min(5, parseSimQty(entities['campaign_progress']))),
   }
 }
 
@@ -554,6 +559,10 @@ async function loadLocalCareerStats(): Promise<CareerStats> {
       unlockedSkycalls,
       cruiserModules,
       bootcampRewardClaimed: Boolean(p.bootcampRewardClaimed),
+      campaignCleared:
+        typeof p.campaignCleared === 'number' && Number.isFinite(p.campaignCleared)
+          ? Math.max(0, Math.min(5, Math.floor(p.campaignCleared)))
+          : 0,
     }
   } catch {
     return DEFAULT_CAREER
@@ -716,6 +725,52 @@ export function recordMissionOutcome(
     }
     await writeStore(CAREER_KEY, JSON.stringify(next))
     return { career: next, payout, settlementPending: false }
+  })
+}
+
+/** One-time first-clear grant for Operation Firstfall campaign missions (M1..M5). */
+export function claimCampaignMissionReward(
+  missionId: CampaignActiveMissionId,
+): Promise<{ readonly career: CareerStats; readonly marksGranted: number; readonly shardsGranted: number }> {
+  return serializeCareerMutation(async () => {
+    const prev = await loadCareerStats()
+    const def = CAMPAIGN_MISSIONS[missionId]
+    if (prev.campaignCleared >= missionId) {
+      return { career: prev, marksGranted: 0, shardsGranted: 0 }
+    }
+    try {
+      const sdk = await getSdk()
+      if (canUseServerSimulation(sdk)) {
+        const res = await sdk.simulation.executeRecipeAsync(`claim_campaign_m${missionId}`)
+        const refreshed = await readServerCareerStats(prev.bestSecBySeed)
+        if (refreshed) {
+          const merged: CareerStats = {
+            ...refreshed,
+            campaignCleared: Math.max(refreshed.campaignCleared, missionId),
+          }
+          await writeStore(CAREER_KEY, JSON.stringify(merged))
+          return {
+            career: merged,
+            marksGranted: res.success ? def.firstClearMarks : 0,
+            shardsGranted: res.success ? def.firstClearShards : 0,
+          }
+        }
+      }
+    } catch {
+      // Fall back gracefully when offline
+    }
+    const next: CareerStats = {
+      ...prev,
+      marks: prev.marks + def.firstClearMarks,
+      shards: prev.shards + def.firstClearShards,
+      campaignCleared: Math.max(prev.campaignCleared, missionId),
+    }
+    await writeStore(CAREER_KEY, JSON.stringify(next))
+    return {
+      career: next,
+      marksGranted: def.firstClearMarks,
+      shardsGranted: def.firstClearShards,
+    }
   })
 }
 

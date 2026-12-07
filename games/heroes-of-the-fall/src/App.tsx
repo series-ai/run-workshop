@@ -3,6 +3,7 @@ import { setAudioPaused } from './audio'
 import { loadHotfCatalog, type HotfCatalog, type PlanetThemeId } from './catalog'
 import {
   claimBootcampGraduationBonus,
+  claimCampaignMissionReward,
   clearRunCheckpoint,
   computeMissionPayout,
   consumeLaunchInvite,
@@ -33,6 +34,12 @@ import { HotfSquadCoordinator, type MissionLaunchOutcome, type SquadRoomSnapshot
 import { diffDropPlan, resolveBridgeMode, type BridgeTab, type DropPlan } from './meta'
 import { BattleCanvas, collectBattleAssetRefs, type DragTargetPreview } from './render/BattleCanvas'
 import { preloadSpriteBatch } from './spriteCache'
+import {
+  getCampaignMission,
+  type CampaignActiveMissionId,
+  type CampaignMissionId,
+  type CommsTriggerId,
+} from './sim/campaign'
 import { resolveMissionQuests } from './sim/quests'
 import { createHotfSyncplaySession, createNetworkedHotfSession, type HotfSyncplaySession } from './sim/runtime'
 import { generateSectorMap, WORLD_H, WORLD_W } from './sim/sectorGen'
@@ -69,7 +76,7 @@ import {
   trackFtueStep,
   trackMissionStep,
 } from './telemetry'
-import { HudOverlay } from './ui/HudOverlay'
+import { HudOverlay, type CommsBanner } from './ui/HudOverlay'
 import { clearTerminalProgressCache, type ActiveTerminalSession } from './ui/TerminalOverlay'
 import { TUTORIAL_STEP_COUNT } from './ui/TutorialOverlay'
 
@@ -89,6 +96,13 @@ export function App() {
   const [passive, setPassive] = useState<PassiveModId>(DEFAULT_PREFS.passive)
   const [customDeck, setCustomDeck] = useState<readonly StratagemId[] | null>(DEFAULT_PREFS.customDeck)
   const [seed, setSeed] = useState<number>(DEFAULT_PREFS.lastSeed)
+  const [campaignMission, setCampaignMission] = useState<CampaignMissionId>(0)
+  const campaignMissionRef = useRef<CampaignMissionId>(0)
+  campaignMissionRef.current = campaignMission
+  const [commsLine, setCommsLine] = useState<CommsBanner | null>(null)
+  const commsTimerRef = useRef<number | null>(null)
+  const firedCommsRef = useRef<Set<CommsTriggerId>>(new Set())
+  const [stuckHint, setStuckHint] = useState<'cast' | 'action' | null>(null)
   const [sessionNonce, setSessionNonce] = useState<number>(0)
   const [squadCode, setSquadCode] = useState<string | null>(null)
   const [lastPayout, setLastPayout] = useState<MissionPayoutBreakdown | null>(null)
@@ -162,6 +176,27 @@ export function App() {
     const timer = window.setTimeout(() => setInviteBanner(null), 4500)
     return () => window.clearTimeout(timer)
   }, [inviteBanner])
+
+  const triggerComms = useCallback((missionId: CampaignMissionId, trigger: CommsTriggerId) => {
+    const def = getCampaignMission(missionId)
+    if (!def || firedCommsRef.current.has(trigger)) return
+    const line = def.comms.find((c) => c.trigger === trigger)
+    if (!line) return
+    firedCommsRef.current.add(trigger)
+    setCommsLine({ speaker: line.speaker, text: line.text })
+    if (commsTimerRef.current !== null) window.clearTimeout(commsTimerRef.current)
+    commsTimerRef.current = window.setTimeout(() => {
+      commsTimerRef.current = null
+      setCommsLine(null)
+    }, 5200)
+  }, [])
+
+  useEffect(
+    () => () => {
+      if (commsTimerRef.current !== null) window.clearTimeout(commsTimerRef.current)
+    },
+    [],
+  )
   const bridgeOpenRef = useRef(bridgeOpen)
   bridgeOpenRef.current = bridgeOpen
   const bridgeTabRef = useRef<BridgeTab>(bridgeTab)
@@ -214,7 +249,9 @@ export function App() {
       setCustomDeck(prefs.customDeck)
 
       if (invite) {
-        // Arriving via friend invite link: jump straight to their exact sector & open Squad Briefing!
+        // Arriving via friend invite link: Co-op ALWAYS plays Free Drop!
+        campaignMissionRef.current = 0
+        setCampaignMission(0)
         setTheme(invite.theme)
         setSeed(invite.seed)
         setSquadCode(invite.squadCode)
@@ -223,26 +260,38 @@ export function App() {
         startInTutorialRef.current = false
         setTutorialStep(null)
         saveTutorialProgress({ seen: true, step: TUTORIAL_STEP_COUNT - 1 })
-        // Invite arrivals land on the Bridge with the squad roster and the host's sector staged.
         setBridgeTab('mission')
         setBridgeOpen(true)
         setInviteBanner(`Joined Squad ${invite.squadCode} — Sector #${invite.seed}`)
       } else {
-        setTheme(prefs.theme)
-        setSeed(prefs.lastSeed)
-        friendlyFirePrefRef.current = prefs.friendlyFire
-        setFriendlyFirePref(prefs.friendlyFire)
-        if (!tut.seen) {
-          // Fresh recruits still auto-start Boot Camp. The Bridge stays closed.
-          startInTutorialRef.current = true
-          setTutorialStep(Math.min(TUTORIAL_STEP_COUNT - 1, tut.step))
+        const isBrandNewRecruit =
+          !stats.bootcampRewardClaimed && stats.missionsCompleted === 0 && stats.campaignCleared === 0 && !saved
+        if (isBrandNewRecruit) {
+          // Brand-new players boot straight into Operation Firstfall OP-01 (disguised tutorial — zero Boot Camp modal!)
+          const op1 = getCampaignMission(1)!
+          campaignMissionRef.current = 1
+          setCampaignMission(1)
+          setTheme(op1.sim.theme)
+          setSeed(op1.sim.seed)
+          friendlyFirePrefRef.current = op1.sim.friendlyFire
+          setFriendlyFirePref(op1.sim.friendlyFire)
+          startInTutorialRef.current = false
+          setTutorialStep(null)
+          saveTutorialProgress({ seen: true, step: TUTORIAL_STEP_COUNT - 1 })
+          setBridgeOpen(false)
         } else {
+          campaignMissionRef.current = 0
+          setCampaignMission(0)
+          setTheme(prefs.theme)
+          setSeed(prefs.lastSeed)
+          friendlyFirePrefRef.current = prefs.friendlyFire
+          setFriendlyFirePref(prefs.friendlyFire)
           startInTutorialRef.current = false
           setTutorialStep(null)
           if (saved) {
             setResumePrompt(saved)
           } else {
-            // Returning commanders start on the Orbital Bridge, with the squad ready to launch.
+            // Returning commanders start on the Orbital Bridge ready to launch.
             setBridgeTab('mission')
             setBridgeOpen(true)
           }
@@ -499,8 +548,17 @@ export function App() {
     const netLaunch = pendingNetworkLaunchRef.current
     pendingNetworkLaunchRef.current = null
     const inTut = hydrated || netLaunch?.usedLiveRoom ? false : startInTutorialRef.current
+    const activeCampaignId: CampaignMissionId = hydrated
+      ? hydrated.campaignMission
+      : netLaunch?.usedLiveRoom
+        ? 0
+        : campaignMissionRef.current
     const effectiveDeck = resolveEffectiveDeck(chassis, careerRef.current.unlockedSkycalls, customDeck, inTut)
     const seatConfigs = netLaunch?.usedLiveRoom ? netLaunch.sessionConfig.seats : undefined
+
+    firedCommsRef.current = new Set()
+    setCommsLine(null)
+    setStuckHint(null)
 
     const localPreviewSess = createHotfSyncplaySession(
       sector,
@@ -513,7 +571,11 @@ export function App() {
       seatConfigs?.[0]?.deck ?? effectiveDeck,
       seatConfigs?.[0]?.cruiserModules ?? careerRef.current.cruiserModules,
       seatConfigs,
+      activeCampaignId,
     )
+    if (activeCampaignId > 0) {
+      triggerComms(activeCampaignId, 'start')
+    }
     sessionRef.current = localPreviewSess
     setLocalSeatIndex(0)
     localSeatRef.current = 0
@@ -813,15 +875,38 @@ export function App() {
             secondariesCompleted,
             bossesSlain: next.bossesSlain,
             settledByServerRoom: reportedToRoom,
-          }).then(({ career: updated, payout, settlementPending }) => {
-            setCareer(updated)
-            setLastPayout(payout)
+          }).then(async ({ career: updated, payout, settlementPending }) => {
+            let finalCareer = updated
+            let finalPayout = payout
+            if (next.phase === 'victory' && next.campaignMission >= 1 && next.campaignMission <= 5) {
+              const campRes = await claimCampaignMissionReward(next.campaignMission as CampaignActiveMissionId)
+              finalCareer = campRes.career
+              if (campRes.marksGranted > 0 || campRes.shardsGranted > 0) {
+                const campDef = getCampaignMission(next.campaignMission)
+                finalPayout = {
+                  ...payout,
+                  marksEarned: payout.marksEarned + campRes.marksGranted,
+                  shardsEarned: payout.shardsEarned + campRes.shardsGranted,
+                  lines: [
+                    ...payout.lines,
+                    {
+                      label: `${campDef?.code ?? 'Campaign'} First Clear`,
+                      marks: campRes.marksGranted,
+                      shards: campRes.shardsGranted,
+                    },
+                  ],
+                }
+              }
+            }
+            setCareer(finalCareer)
+            setLastPayout(finalPayout)
             recordGameEvent('mission_payout', {
-              victory: payout.victory,
-              marks_earned: payout.marksEarned,
-              shards_earned: payout.shardsEarned,
+              victory: finalPayout.victory,
+              marks_earned: finalPayout.marksEarned,
+              shards_earned: finalPayout.shardsEarned,
               secondaries: secondariesCompleted,
               bosses_slain: next.bossesSlain,
+              campaign_mission: next.campaignMission,
               server_settled: reportedToRoom,
             })
             // Co-op unanimous quorum allows up to 15s for slower teammates to submit settlement.
@@ -1629,6 +1714,8 @@ export function App() {
       })
       clearRunCheckpoint()
       setResumePrompt(null)
+      campaignMissionRef.current = 0
+      setCampaignMission(0)
       setTheme(plan.theme)
       setChassis(plan.chassis)
       setPassive(plan.passive)
@@ -1744,18 +1831,74 @@ export function App() {
     return res.ok
   }, [])
 
+  const handleLaunchCampaignMission = useCallback(
+    (missionId: CampaignActiveMissionId) => {
+      const def = getCampaignMission(missionId)
+      if (!def) return
+      clearRunCheckpoint()
+      setResumePrompt(null)
+      if (commsTimerRef.current !== null) {
+        window.clearTimeout(commsTimerRef.current)
+        commsTimerRef.current = null
+      }
+      firedCommsRef.current = new Set()
+      setCommsLine(null)
+      campaignMissionRef.current = missionId
+      setCampaignMission(missionId)
+      setTheme(def.sim.theme)
+      setSeed(def.sim.seed)
+      friendlyFirePrefRef.current = def.sim.friendlyFire
+      setFriendlyFirePref(def.sim.friendlyFire)
+      startInTutorialRef.current = false
+      setTutorialStep(null)
+      setDraftDrop(null)
+      setBridgeOpen(false)
+      setActiveTerminal(null)
+      setPaused(false)
+      setSessionNonce((n) => n + 1)
+    },
+    [],
+  )
+
+  const handleSkipCampaignToFreeDrop = useCallback(() => {
+    campaignMissionRef.current = 0
+    setCampaignMission(0)
+    setSeed(DEFAULT_PREFS.lastSeed)
+    setTheme(DEFAULT_PREFS.theme)
+    friendlyFirePrefRef.current = true
+    setFriendlyFirePref(true)
+    setDraftDrop(null)
+    setPaused(false)
+    setBridgeTab('mission')
+    setBridgeOpen(true)
+  }, [])
+
   const handleRetrySameSector = useCallback(() => {
+    const curCamp = stateRef.current?.campaignMission ?? campaignMissionRef.current
+    if (curCamp >= 1 && curCamp <= 5 && !sessionRef.current?.isNetworked) {
+      handleLaunchCampaignMission(curCamp as CampaignActiveMissionId)
+      return
+    }
     // Always route through handleDeployDrop so live SyncPlay squads redeploy together (never solo!).
     const base: DropPlan = draftDropRef.current ?? { theme, chassis, passive, deck: customDeck, seed }
     handleDeployDrop({ ...base, seed })
-  }, [theme, chassis, passive, customDeck, seed, handleDeployDrop])
+  }, [theme, chassis, passive, customDeck, seed, handleDeployDrop, handleLaunchCampaignMission])
 
   const handleNextSector = useCallback(() => {
+    const curCamp = stateRef.current?.campaignMission ?? campaignMissionRef.current
+    if (curCamp >= 1 && curCamp <= 4 && !sessionRef.current?.isNetworked) {
+      handleLaunchCampaignMission((curCamp + 1) as CampaignActiveMissionId)
+      return
+    }
+    if (curCamp === 5 && !sessionRef.current?.isNetworked) {
+      handleSkipCampaignToFreeDrop()
+      return
+    }
     const nextSeed = Math.min(999999, seed + 1)
     const base: DropPlan = draftDropRef.current ?? { theme, chassis, passive, deck: customDeck, seed }
     setInviteBanner(`Squad redeploying to Sector #${nextSeed}`)
     handleDeployDrop({ ...base, seed: nextSeed })
-  }, [theme, chassis, passive, customDeck, seed, handleDeployDrop])
+  }, [theme, chassis, passive, customDeck, seed, handleDeployDrop, handleLaunchCampaignMission, handleSkipCampaignToFreeDrop])
 
   const handleReplayTutorial = useCallback(() => {
     resetFunnelTracking(FTUE_FUNNEL_NAME)
@@ -1785,17 +1928,20 @@ export function App() {
       setSquadCode(null)
       setCareer(DEFAULT_CAREER)
       setLastPayout(null)
-      friendlyFirePrefRef.current = DEFAULT_PREFS.friendlyFire
-      setFriendlyFirePref(DEFAULT_PREFS.friendlyFire)
-      setTheme(DEFAULT_PREFS.theme)
+      const op1 = getCampaignMission(1)!
+      campaignMissionRef.current = 1
+      setCampaignMission(1)
+      friendlyFirePrefRef.current = op1.sim.friendlyFire
+      setFriendlyFirePref(op1.sim.friendlyFire)
+      setTheme(op1.sim.theme)
       setChassis(DEFAULT_PREFS.chassis)
       setPassive(DEFAULT_PREFS.passive)
       setCustomDeck(DEFAULT_PREFS.customDeck)
-      setSeed(DEFAULT_PREFS.lastSeed)
-      startInTutorialRef.current = true
-      setTutorialStep(0)
+      setSeed(op1.sim.seed)
+      startInTutorialRef.current = false
+      setTutorialStep(null)
       setPaused(false)
-      setInviteBanner('Account reset — starting Boot Camp as a new recruit')
+      setInviteBanner('Progress reset — launching Operation Firstfall OP-01')
       setSessionNonce((n) => n + 1)
     })
   }, [])
@@ -1869,7 +2015,7 @@ export function App() {
 
   const handleTutorialOpenArmory = useCallback(() => {
     recordGameEvent('tutorial_graduation_armory', { marks: careerRef.current.marks })
-    openBridge('armory', 'recon-flare')
+    openBridge('upgrades', 'recon-flare')
   }, [openBridge])
 
   // Dev-only read-only state inspector for multi-client SyncPlay verification
@@ -1965,11 +2111,66 @@ export function App() {
         }
         return true
       },
+      launchCampaign: (missionId: CampaignActiveMissionId) => {
+        handleLaunchCampaignMission(missionId)
+        return true
+      },
+      openBridge: (tab: BridgeTab = 'mission') => {
+        openBridge(tab)
+        return true
+      },
     }
     return () => {
       delete (window as unknown as Record<string, unknown>).__HOTF_DEBUG__
     }
-  }, [])
+  }, [handleLaunchCampaignMission, openBridge])
+
+  // Diegetic Operation Firstfall comms & gentle 4s stuck-player pulse (UI-only, zero sim impact)
+  useEffect(() => {
+    if (
+      !hudState ||
+      !sector ||
+      hudState.campaignMission === 0 ||
+      hudState.campaignMission !== campaignMissionRef.current ||
+      hudState.phase === 'victory' ||
+      hudState.phase === 'defeat'
+    ) {
+      setStuckHint(null)
+      return
+    }
+    const mid = hudState.campaignMission
+    const seat = hudState.seats[localSeatIndex] ?? hudState.seats[0]
+    const hero = seat ? hudState.units.find((u) => u.id === seat.heroUnitId) : undefined
+    if (hudState.phase === 'extracting') {
+      triggerComms(mid, 'primary-done')
+    }
+    if (mid === 2 && hudState.refineryOverclocked) {
+      triggerComms(mid, 'refinery')
+    }
+    if (hero) {
+      const hx = hero.xFx >> 8
+      const hy = hero.yFx >> 8
+      const enemyNear = hudState.units.some(
+        (u) => u.team === 'eldritch' && u.hp > 0 && Math.hypot((u.xFx >> 8) - hx, (u.yFx >> 8) - hy) <= 135,
+      )
+      if (enemyNear) {
+        triggerComms(mid, 'contact')
+      }
+      if (mid === 5) {
+        const bossNear = hudState.units.some(
+          (u) => u.team === 'eldritch' && u.isColossal && u.hp > 0 && Math.hypot((u.xFx >> 8) - hx, (u.yFx >> 8) - hy) <= 180,
+        )
+        if (bossNear) triggerComms(mid, 'boss-reveal')
+      }
+      if (mid === 1 && hudState.frame > 180 && (seat?.stratagemsDropped ?? 0) === 0 && enemyNear) {
+        setStuckHint('cast')
+      } else if (mid === 2 && hudState.frame > 150 && !hudState.refineryOverclocked && getHeroProximityInfo(hudState, sector, localSeatIndex).nearRefinery) {
+        setStuckHint('action')
+      } else {
+        setStuckHint(null)
+      }
+    }
+  }, [hudState, sector, localSeatIndex, triggerComms])
 
   const handleClearInviteBanner = useCallback(() => setInviteBanner(null), [])
   const handleDeployLiveFromBootcamp = useCallback(() => finishDrillDrop(false), [finishDrillDrop])
@@ -2053,6 +2254,9 @@ export function App() {
         armedSpecialId={armedSpecialId}
         dragPreview={dragPreview}
         tutorialStep={tutorialStep}
+        commsLine={commsLine}
+        onDismissComms={() => setCommsLine(null)}
+        stuckHint={stuckHint}
         career={career}
         lastPayout={lastPayout}
         preMissionWallet={preMissionWallet}
@@ -2077,6 +2281,8 @@ export function App() {
           recordGameEvent('bridge_tab_viewed', { tab })
         }}
         onDeployDrop={handleDeployDrop}
+        onLaunchCampaignMission={handleLaunchCampaignMission}
+        onSkipCampaignToFreeDrop={handleSkipCampaignToFreeDrop}
         onUnlockSkycall={handleUnlockSkycall}
         onUpgradeCruiserModule={handleUpgradeCruiserModule}
         onJoinSquadCode={handleJoinSquadCode}

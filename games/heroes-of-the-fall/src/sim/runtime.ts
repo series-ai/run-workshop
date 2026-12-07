@@ -29,6 +29,7 @@ import {
   type KinetixRuntimeIdentity,
 } from '@series-inc/rundot-syncplay/core/runtime'
 import type { PlanetThemeId } from '../catalog'
+import type { CampaignMissionId } from './campaign'
 import { decodeHotfPlatformCommand, type HotfPlatformCommand } from './platformCommands'
 import { MAP_TILES_H, MAP_TILES_W, type GeneratedSector } from './sectorGen'
 import {
@@ -206,6 +207,13 @@ export function hydrateGameState(bytes: Uint8Array): HeroesFallState {
   return {
     ...rest,
     outcomeFrame: typeof rest.outcomeFrame === 'number' && Number.isFinite(rest.outcomeFrame) ? rest.outcomeFrame : undefined,
+    campaignMission:
+      typeof rest.campaignMission === 'number' &&
+      Number.isInteger(rest.campaignMission) &&
+      rest.campaignMission >= 0 &&
+      rest.campaignMission <= 5
+        ? (rest.campaignMission as 0 | 1 | 2 | 3 | 4 | 5)
+        : 0,
     bossesSlain: typeof rest.bossesSlain === 'number' && Number.isFinite(rest.bossesSlain) ? rest.bossesSlain : 0,
     medpadCalibrated: Boolean(rest.medpadCalibrated),
     breachesCountered: typeof rest.breachesCountered === 'number' && Number.isFinite(rest.breachesCountered) ? rest.breachesCountered : 0,
@@ -357,6 +365,7 @@ export function createHeroesFallRuntime(
   seatConfigs?: readonly SeatSpawnConfig[],
   explicitConfigBytes?: Uint8Array,
   onStepState?: (next: HeroesFallState) => void,
+  campaignMission: CampaignMissionId = 0,
 ) {
   let current: HeroesFallState =
     initialState ??
@@ -370,6 +379,7 @@ export function createHeroesFallRuntime(
       playerDeck,
       cruiserModules,
       seatConfigs,
+      campaignMission,
     )
   const frameOffset = current.frame
   const configBytes =
@@ -386,6 +396,7 @@ export function createHeroesFallRuntime(
         playerDeck: playerDeck ?? null,
         cruiserModules: cruiserModules ?? null,
         seatConfigs: seatConfigs ?? null,
+        ...(campaignMission ? { campaignMission } : {}),
       }),
     )
 
@@ -446,6 +457,7 @@ export function createHotfSyncplaySession(
   playerDeck?: readonly StratagemId[],
   cruiserModules?: Readonly<Partial<Record<CruiserModuleId, number>>>,
   seatConfigs?: readonly SeatSpawnConfig[],
+  campaignMission: CampaignMissionId = 0,
 ): HotfSyncplaySession {
   const runtime = createHeroesFallRuntime(
     sector,
@@ -458,6 +470,9 @@ export function createHotfSyncplaySession(
     playerDeck,
     cruiserModules,
     seatConfigs,
+    undefined,
+    undefined,
+    campaignMission,
   )
   const playerCount = seatConfigs && seatConfigs.length > 0 ? seatConfigs.length : 1 + coopBotCount
   const session = createSyncplaySession<HeroesFallState, HeroesFallInput, unknown, HeroesFallState>(runtime, {

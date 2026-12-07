@@ -4,6 +4,11 @@ import type { HotfCatalog, PlanetThemeId } from '../catalog'
 import { listAffordableUnlocks, type BridgeMode, type BridgeTab, type DropPlan } from '../meta'
 import type { CareerStats, MissionPayoutBreakdown, SavedCheckpoint, SquadInviteParams } from '../persist'
 import type { SquadRoomSnapshot } from '../squadRoom'
+import {
+  getCampaignHudRules,
+  getCampaignMission,
+  type CampaignActiveMissionId,
+} from '../sim/campaign'
 import { FOG_EXPLORED, FOG_VISIBLE } from '../sim/fogOfWar'
 import { resolveMissionQuests } from '../sim/quests'
 import { MAP_TILES_H, MAP_TILES_W, WORLD_H, WORLD_W, type GeneratedSector } from '../sim/sectorGen'
@@ -21,17 +26,21 @@ import {
   FIELD_UPGRADES,
   SIM_TICK_RATE,
   STRATAGEM_BY_ID,
-  STRATAGEM_DOCTRINE_BY_ID,
   type CruiserModuleId,
   type StratagemArrow,
   type StratagemId,
 } from '../sim/stratagems'
 import type { DragTargetPreview } from '../render/BattleCanvas'
-import { ArrowGlyph, FactionIcon, HudIcon, StratagemIcon } from './Icons'
+import { ArrowGlyph, HudIcon, StratagemIcon, type HudIconName } from './Icons'
 import { MissionDebrief } from './MissionDebrief'
 import { OrbitalBridge, type ShareResult } from './OrbitalBridge'
 import { TerminalOverlay, type ActiveTerminalSession } from './TerminalOverlay'
 import { TutorialOverlay } from './TutorialOverlay'
+
+export interface CommsBanner {
+  readonly speaker: string
+  readonly text: string
+}
 
 interface HudOverlayProps {
   readonly catalog: HotfCatalog
@@ -45,8 +54,11 @@ interface HudOverlayProps {
   readonly armedSlot: number | null
   readonly armedSpecialId: StratagemId | null
   readonly dragPreview: DragTargetPreview | null
-  /** Active tutorial step (0-based), or null when the guide is closed. */
+  /** Active legacy tutorial step (0-based), or null when closed. */
   readonly tutorialStep: number | null
+  readonly commsLine?: CommsBanner | null
+  readonly onDismissComms?: () => void
+  readonly stuckHint?: 'cast' | 'action' | null
   readonly career: CareerStats
   readonly lastPayout: MissionPayoutBreakdown | null
   readonly preMissionWallet?: { readonly marks: number; readonly shards: number } | null
@@ -70,6 +82,8 @@ interface HudOverlayProps {
   readonly onCloseBridge: () => void
   readonly onBridgeTabChange: (tab: BridgeTab) => void
   readonly onDeployDrop: (plan: DropPlan) => void
+  readonly onLaunchCampaignMission?: (missionId: CampaignActiveMissionId) => void
+  readonly onSkipCampaignToFreeDrop?: () => void
   readonly onUnlockSkycall: (id: StratagemId) => Promise<boolean>
   readonly onUpgradeCruiserModule: (id: CruiserModuleId) => Promise<boolean>
   readonly onJoinSquadCode: (rawCode: string) => Promise<SquadInviteParams | null> | SquadInviteParams | null
@@ -115,16 +129,9 @@ const BIOME_LABEL: Record<PlanetThemeId, string> = {
   desert: 'Sun-Dunes',
 }
 
-const ROLE_LABEL: Record<string, string> = {
-  orbital: 'ORBITAL',
-  defense: 'DEFENSE',
-  reinforce: 'REINFORCE',
-  tactical: 'TACTICAL',
-}
-
-/** Strip the textual friendly-fire suffix. The card shows a custom hazard icon instead. */
-function cleanBadge(badge: string): string {
-  return badge.replace(/\s*\u00b7\s*FF!?/i, '').trim()
+const COMPACT_CARD_NAME: Partial<Record<StratagemId, string>> = {
+  'marine-pod': 'Squad',
+  'autocannon-pod': 'Sentry',
 }
 
 function formatSeconds(ticks: number): string {
@@ -136,6 +143,56 @@ function formatClock(frames: number): string {
   const m = Math.floor(total / 60)
   const s = total % 60
   return `${m}:${s < 10 ? '0' : ''}${s}`
+}
+
+type ContextualAction =
+  | {
+      readonly key: string
+      readonly kind: 'terminal'
+      readonly label: string
+      readonly sub?: string
+      readonly icon: HudIconName
+      readonly accent: string
+      readonly ready: boolean
+      readonly slot: Extract<SpecialStratagemSlot, { readonly kind: 'instant' }>
+    }
+  | {
+      readonly key: string
+      readonly kind: 'targeted'
+      readonly label: string
+      readonly sub?: string
+      readonly stratagemId: StratagemId
+      readonly accent: string
+      readonly ready: boolean
+      readonly slot: Extract<SpecialStratagemSlot, { readonly kind: 'targeted' }>
+    }
+  | {
+      readonly key: string
+      readonly kind: 'instant'
+      readonly label: string
+      readonly sub?: string
+      readonly icon: HudIconName
+      readonly accent: string
+      readonly ready: boolean
+      readonly slot: Extract<SpecialStratagemSlot, { readonly kind: 'instant' }>
+    }
+  | {
+      readonly key: string
+      readonly kind: 'refinery'
+      readonly label: string
+      readonly sub?: string
+      readonly icon: HudIconName
+      readonly accent: string
+      readonly ready: boolean
+    }
+
+function actionLabelForTerminal(sp: Extract<SpecialStratagemSlot, { readonly kind: 'instant' }>): string {
+  if (sp.id === 'activate-extraction') return 'SHUTTLE'
+  if (sp.id === 'activate-watchtower') return 'ALIGN'
+  if (sp.id === 'refinery-overclock') return 'PATCH'
+  if (sp.id === 'activate-seaf') return 'UPLINK'
+  if (sp.id === 'activate-medpad') return 'MED-BAY'
+  return 'HACK'
 }
 
 export function HudOverlay({
@@ -151,6 +208,9 @@ export function HudOverlay({
   armedSpecialId,
   dragPreview,
   tutorialStep,
+  commsLine = null,
+  onDismissComms,
+  stuckHint = null,
   career,
   lastPayout,
   preMissionWallet,
@@ -172,6 +232,8 @@ export function HudOverlay({
   onCloseBridge,
   onBridgeTabChange,
   onDeployDrop,
+  onLaunchCampaignMission,
+  onSkipCampaignToFreeDrop,
   onUnlockSkycall,
   onUpgradeCruiserModule,
   onJoinSquadCode,
@@ -208,12 +270,14 @@ export function HudOverlay({
   const minimapImgDataRef = useRef<ImageData | null>(null)
   const minimapFogRef = useRef<Uint8Array | null>(null)
   const minimapTerrainCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const ordersAnchorRef = useRef<HTMLDivElement | null>(null)
+  const menuAnchorRef = useRef<HTMLDivElement | null>(null)
   const refineryRef = useRef<HTMLDivElement | null>(null)
 
-  // Precompute static minimap terrain RGB lookup once per sector (eliminates 6,144 branch + Math.round ops per redraw)
+  // Precompute static minimap terrain RGB lookup once per sector
   const minimapBaseRgb = useMemo(() => {
     const count = MAP_TILES_W * MAP_TILES_H
-    const rgb = new Uint8Array(count * 6) // [visR, visG, visB, expR, expG, expB] per tile
+    const rgb = new Uint8Array(count * 6)
     for (let ti = 0; ti < count; ti++) {
       const walkable = sector.walkable[ti]
       const elev = sector.elevation[ti]
@@ -232,7 +296,7 @@ export function HudOverlay({
     return rgb
   }, [sector])
 
-  // Make background HUD layers inert while Orbital Bridge modal is open so Tab/focus cannot reach behind it.
+  // Make background HUD layers inert while Orbital Bridge modal is open
   useEffect(() => {
     const root = hudRootRef.current
     if (!root) return
@@ -246,20 +310,20 @@ export function HudOverlay({
       }
     }
   }, [bridgeOpen])
+
+  const [ordersOpen, setOrdersOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const [refineryOpen, setRefineryOpen] = useState(false)
+  const [actionCycleIdx, setActionCycleIdx] = useState(0)
   const [audioMuted, setAudioMuted] = useState<boolean>(() => isAudioMuted())
   const [minimapPanTick, setMinimapPanTick] = useState(0)
   const minimapDragIdRef = useRef<number | null>(null)
-  const [questsExpanded, setQuestsExpanded] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 768 && window.innerHeight >= 520 : true,
-  )
-
-  useEffect(() => subscribeAudioMuted(setAudioMuted), [])
   const [hoverSlot, setHoverSlot] = useState<number | null>(null)
-  const [hoverSpecialId, setHoverSpecialId] = useState<StratagemId | null>(null)
   const [justReadySlots, setJustReadySlots] = useState<Readonly<Record<number, boolean>>>({})
   const prevSlotReadyRef = useRef<boolean[]>([])
   const readyTimersRef = useRef<Map<number, number>>(new Map())
+
+  useEffect(() => subscribeAudioMuted(setAudioMuted), [])
 
   useEffect(() => {
     return () => {
@@ -275,6 +339,51 @@ export function HudOverlay({
     return () => window.clearTimeout(t)
   }, [inviteBanner, onClearInviteBanner])
 
+  // Close popovers on outside click / Escape
+  useEffect(() => {
+    if (!ordersOpen) return
+    const onDown = (e: PointerEvent) => {
+      if (ordersAnchorRef.current?.contains(e.target as Node)) return
+      setOrdersOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setOrdersOpen(false)
+      }
+    }
+    const autoClose = window.setTimeout(() => setOrdersOpen(false), 6500)
+    window.addEventListener('pointerdown', onDown, true)
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      window.clearTimeout(autoClose)
+      window.removeEventListener('pointerdown', onDown, true)
+      window.removeEventListener('keydown', onKey, true)
+    }
+  }, [ordersOpen])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onDown = (e: PointerEvent) => {
+      if (menuAnchorRef.current?.contains(e.target as Node)) return
+      setMenuOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setMenuOpen(false)
+      }
+    }
+    window.addEventListener('pointerdown', onDown, true)
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true)
+      window.removeEventListener('keydown', onKey, true)
+    }
+  }, [menuOpen])
+
+  const hudRules = useMemo(() => getCampaignHudRules(state.campaignMission), [state.campaignMission])
+  const activeCampaignDef = useMemo(() => getCampaignMission(state.campaignMission), [state.campaignMission])
   const seat0 = state.seats[localSeatIndex] ?? state.seats[0]!
   const prox = getHeroProximityInfo(state, sector, localSeatIndex)
   const specials = getSpecialStratagems(state, sector, localSeatIndex)
@@ -283,15 +392,46 @@ export function HudOverlay({
   const ended = state.phase === 'victory' || state.phase === 'defeat'
   const affordableUnlocks = useMemo(() => listAffordableUnlocks(career), [career])
   const affordableArmoryCount = affordableUnlocks.length
-  const preferredUnlockTab: BridgeTab = useMemo(() => {
-    if (affordableUnlocks.length === 0) return 'mission'
-    const hasMk = affordableUnlocks.some((a) => a.currency === 'MK')
-    return hasMk ? 'armory' : 'cruiser'
-  }, [affordableUnlocks])
+  const preferredUnlockTab: BridgeTab = affordableUnlocks.length > 0 ? 'upgrades' : 'mission'
   const isNetworkedCoop = Boolean(squad && squad.mode === 'live-room' && squad.humanCount > 1)
   const isCoopGuest = Boolean(squad && squad.mode === 'live-room' && !squad.isHost)
 
-  // Detect per-slot Skycall cooldown completion -> trigger crisp sheen pop + crystalline chime!
+  // Close popovers when modal/terminal/end opens
+  useEffect(() => {
+    if (bridgeOpen || activeTerminal || ended) {
+      setOrdersOpen(false)
+      setMenuOpen(false)
+    }
+  }, [bridgeOpen, activeTerminal, ended])
+
+  useEffect(() => {
+    if ((!prox.nearRefinery || !hudRules.refineryShop || bridgeOpen || Boolean(activeTerminal) || paused || ended) && refineryOpen) {
+      setRefineryOpen(false)
+    }
+  }, [prox.nearRefinery, hudRules.refineryShop, bridgeOpen, activeTerminal, paused, ended, refineryOpen])
+
+  useEffect(() => {
+    if (!refineryOpen) return
+    const onDown = (e: PointerEvent) => {
+      if (refineryRef.current?.contains(e.target as Node)) return
+      setRefineryOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        setRefineryOpen(false)
+      }
+    }
+    window.addEventListener('pointerdown', onDown, true)
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true)
+      window.removeEventListener('keydown', onKey, true)
+    }
+  }, [refineryOpen])
+
+  // Detect per-slot Skycall cooldown completion -> subtle sheen pop + crystalline chime
   const slotReadyKey = seat0.loadout
     .map((sid) => {
       const def = STRATAGEM_BY_ID[sid]
@@ -335,50 +475,102 @@ export function HudOverlay({
     prevSlotReadyRef.current = cur
   }, [slotReadyKey, state.frame, ended, bridgeOpen])
 
-  // Active Rift Breach call-in or live breach portal for top-center warning banner
+  // Build prioritized contextual Action Button queue (replaces the floating .special-dock rail!)
+  const contextualActions = useMemo<readonly ContextualAction[]>(() => {
+    const list: ContextualAction[] = []
+    // 1. Nearby POI Terminals (highest priority: HACK / ALIGN / PATCH / SHUTTLE)
+    for (const sp of specials) {
+      if (sp.kind === 'instant' && sp.terminalGame) {
+        const subLabel = sp.costLabel && !/^HACK$/i.test(sp.costLabel.trim()) ? sp.costLabel : undefined
+        list.push({
+          key: sp.id,
+          kind: 'terminal',
+          label: actionLabelForTerminal(sp),
+          sub: subLabel,
+          icon: sp.id === 'activate-extraction' ? 'extract' : 'terminal',
+          accent: sp.accentColor,
+          ready: sp.ready,
+          slot: sp,
+        })
+      }
+    }
+    // 2. Targeted Mission Specials (Bastion Gun barrage / Core Bomb)
+    for (const sp of specials) {
+      if (sp.kind === 'targeted') {
+        const def = STRATAGEM_BY_ID[sp.stratagemId]
+        list.push({
+          key: sp.id,
+          kind: 'targeted',
+          label: sp.stratagemId === 'seaf-barrage' ? 'BASTION' : 'BOMB',
+          sub: sp.usesLeft !== null ? `x${sp.usesLeft}` : undefined,
+          stratagemId: sp.stratagemId,
+          accent: def.accentColor,
+          ready: sp.ready,
+          slot: sp,
+        })
+      }
+    }
+    // 3. Nearby Refinery Upgrades (when affordable upgrades exist)
+    if (prox.nearRefinery && hudRules.refineryShop && affordableUpgrades > 0) {
+      list.push({
+        key: 'refinery-shop',
+        kind: 'refinery',
+        label: 'UPGRADE',
+        sub: `+${affordableUpgrades}`,
+        icon: 'salvage',
+        accent: '#5ee88d',
+        ready: true,
+      })
+    }
+    // 4. Other Instant Specials (Eagle Rearm / Harvester Mule)
+    for (const sp of specials) {
+      if (sp.kind === 'instant' && !sp.terminalGame) {
+        list.push({
+          key: sp.id,
+          kind: 'instant',
+          label: sp.id === 'eagle-rearm' ? (sp.activeTicks > 0 ? `${formatSeconds(sp.activeTicks)}s` : 'REARM') : 'MULE',
+          sub: sp.costLabel,
+          icon: sp.id === 'eagle-rearm' ? 'rearm' : 'harvester',
+          accent: sp.accentColor,
+          ready: sp.ready,
+          slot: sp,
+        })
+      }
+    }
+    // 5. Nearby Refinery (browse upgrades even if 0 affordable right now)
+    if (prox.nearRefinery && hudRules.refineryShop && affordableUpgrades === 0 && FIELD_UPGRADES.some((u) => !state.upgrades[u.id])) {
+      list.push({
+        key: 'refinery-shop',
+        kind: 'refinery',
+        label: 'REFINERY',
+        icon: 'salvage',
+        accent: '#4df5b4',
+        ready: true,
+      })
+    }
+    return list
+  }, [specials, prox.nearRefinery, hudRules.refineryShop, affordableUpgrades, state.upgrades])
+
+  const activeAction =
+    contextualActions.length > 0 ? contextualActions[actionCycleIdx % contextualActions.length]! : null
+
+  useEffect(() => {
+    if (actionCycleIdx >= contextualActions.length && contextualActions.length > 0) {
+      setActionCycleIdx(0)
+    }
+  }, [actionCycleIdx, contextualActions.length])
+
+  // Active Rift Breach call-in or live breach portal
   const activeCaller = state.units.find((u) => u.team === 'eldritch' && (u.breachCastTicks ?? 0) > 0)
   const activeBreach = state.breaches[0] ?? null
 
-  useEffect(() => {
-    if ((!prox.nearRefinery || bridgeOpen || Boolean(activeTerminal) || paused || ended) && refineryOpen) {
-      setRefineryOpen(false)
-    }
-  }, [prox.nearRefinery, bridgeOpen, activeTerminal, paused, ended, refineryOpen])
-
-  useEffect(() => {
-    if (hoverSpecialId === null) return
-    if (ended || !specials.some((sp) => sp.kind === 'targeted' && sp.stratagemId === hoverSpecialId)) {
-      setHoverSpecialId(null)
-    }
-  }, [hoverSpecialId, ended, specials])
-
-  useEffect(() => {
-    if (!refineryOpen) return
-    const onDown = (e: PointerEvent) => {
-      if (refineryRef.current?.contains(e.target as Node)) return
-      setRefineryOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        e.stopPropagation()
-        setRefineryOpen(false)
-      }
-    }
-    window.addEventListener('pointerdown', onDown, true)
-    window.addEventListener('keydown', onKey, true)
-    return () => {
-      window.removeEventListener('pointerdown', onDown, true)
-      window.removeEventListener('keydown', onKey, true)
-    }
-  }, [refineryOpen])
-
-  const harvestPct = Math.max(0, Math.min(100, (state.totalHarvested / Math.max(1, state.resourceQuota)) * 100))
-  const extractTotal = 35 * SIM_TICK_RATE
+  const extractDurationSec = activeCampaignDef ? activeCampaignDef.sim.extractDurationSec : 35
+  const extractTotal = Math.max(1, extractDurationSec * SIM_TICK_RATE)
   const extractPct = Math.max(0, Math.min(100, ((extractTotal - state.extractTicksLeft) / extractTotal) * 100))
 
-  // Render crisp Fog-of-War Minimap + Radar Monolith Heat Blooms + Breach Blips (cached offscreen terrain+fog buffer!)
+  // Render crisp Fog-of-War Minimap (only when radar is revealed)
   useEffect(() => {
+    if (!hudRules.radar) return
     const c = minimapRef.current
     if (!c) return
     const ctx = c.getContext('2d')
@@ -423,7 +615,7 @@ export function HudOverlay({
     }
     ctx.drawImage(bgCanvas, 0, 0)
 
-    // Helldivers-style Radar Heat Blooms around live Monolith kill-boxes
+    // Monolith threat blooms
     for (const st of state.structures) {
       if (st.destroyed || st.kind !== 'monolith') continue
       const mx = st.x >> 3
@@ -454,7 +646,6 @@ export function HudOverlay({
       }
     }
 
-    // Active Rift Breach portals on radar
     const pulseOn = (state.frame >> 3) % 2 === 0
     for (const br of state.breaches) {
       const bx = br.x >> 3
@@ -468,7 +659,6 @@ export function HudOverlay({
     ctx.fillStyle = '#ffd24c'
     ctx.fillRect((sector.extractionPad.x >> 3) - 1, (sector.extractionPad.y >> 3) - 1, 3, 3)
 
-    // Pulsing gold waypoint box on radar for the current active Primary Objective POI!
     if (quests.activePrimaryTarget) {
       const qx = quests.activePrimaryTarget.x >> 3
       const qy = quests.activePrimaryTarget.y >> 3
@@ -481,7 +671,6 @@ export function HudOverlay({
       const tx = (u.xFx >> 8) >> 3
       const ty = (u.yFx >> 8) >> 3
       if (u.team === 'eldritch' && u.isColossal) {
-        // Colossal Boss Walkers pulse as seismic crimson/gold radar signatures even on explored ground!
         ctx.fillStyle = pulseOn ? '#ff2e63' : '#ffd24c'
         ctx.fillRect(tx - 1, ty - 2, 3, 5)
         ctx.fillRect(tx - 2, ty - 1, 5, 3)
@@ -508,7 +697,7 @@ export function HudOverlay({
       ctx.lineWidth = 1
       ctx.strokeRect(rx, ry, vw, vh)
     }
-  }, [state, sector, quests, cameraRef, canvasRef, zoom, minimapPanTick])
+  }, [hudRules.radar, state, sector, quests, cameraRef, canvasRef, zoom, minimapPanTick, minimapBaseRgb])
 
   const panMinimapToEvent = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
@@ -535,232 +724,350 @@ export function HudOverlay({
     if (minimapDragIdRef.current === e.pointerId) minimapDragIdRef.current = null
   }
 
-  const objective = (() => {
-    if (state.phase === 'extracting') {
-      return (
-        <div
-          className="pill objective extracting"
-          title={state.extractionArmed ? 'Hold the golden Extraction Pad' : 'Reach Extraction Pad and calibrate the Beacon Terminal'}
-        >
-          <HudIcon name="extract" size={13} className="obj-icon" />
-          <span className="pill-value tnum">
-            {state.extractionArmed ? `${formatSeconds(state.extractTicksLeft)}s` : 'BEACON'}
-          </span>
-          {state.extractionArmed && (
-            <span className="obj-progress">
-              <span style={{ width: `${extractPct}%` }} />
-            </span>
-          )}
-        </div>
-      )
-    }
-    if (ended) {
-      return (
-        <div className={`pill objective ${state.phase}`}>
-          <HudIcon name={state.phase === 'victory' ? 'check' : 'skull'} size={13} className="obj-icon" />
-          <span className="obj-label">{state.phase === 'victory' ? 'EXTRACTED' : 'SQUAD LOST'}</span>
-        </div>
-      )
-    }
-    return (
-      <div className="pill objective harvest" title="Protect Harvesters & gather 300 Resources (or purge 3 Monoliths)">
-        <HudIcon name="crystal" size={13} className="obj-icon" />
-        <span className="pill-value tnum">
-          {Math.min(state.totalHarvested, state.resourceQuota)}/{state.resourceQuota}
-        </span>
-        <span className="obj-progress harvest-bar">
-          <span style={{ width: `${harvestPct}%` }} />
-        </span>
-      </div>
-    )
-  })()
+  // Current active objective step (ONE unified source of truth!)
+  const curPrimaryStep = quests.primarySteps.find((s) => s.current) ?? quests.primarySteps[quests.primarySteps.length - 1]
+  const objectiveIcon: HudIconName =
+    state.phase === 'extracting'
+      ? 'extract'
+      : quests.operationId === 'harvest-convoy'
+        ? 'crystal'
+        : quests.operationId === 'monolith-purge'
+          ? 'monolith-eye'
+          : 'comms'
 
-  // Details strip: shows full Stratagem balance levers while a Loadout or Special card is hovered/dragged/armed.
+  // Details strip: 1 calm line only while hovering a card with mouse or actively armed/dragging
   const focusSlot = dragPreview?.slotIndex ?? armedSlot ?? hoverSlot
   const focusId: StratagemId | undefined =
     dragPreview?.stratagemId ??
     armedSpecialId ??
-    hoverSpecialId ??
     (focusSlot !== null && focusSlot !== undefined ? seat0.loadout[focusSlot] : undefined)
   const focusDef = focusId ? STRATAGEM_BY_ID[focusId] : null
 
+  // Single prioritized mid-screen banner (never stack multiple alerts!)
+  const topBanner:
+    | { readonly kind: 'caller'; readonly text: string }
+    | { readonly kind: 'breach'; readonly text: string }
+    | { readonly kind: 'comms'; readonly speaker: string; readonly text: string }
+    | { readonly kind: 'invite'; readonly text: string }
+    | null = (() => {
+    if (ended || paused || resumePrompt || bridgeOpen || activeTerminal) return null
+    if (activeCaller) {
+      return {
+        kind: 'caller',
+        text: `BREACH CALL-IN · ${((activeCaller.breachCastTicks ?? 0) / SIM_TICK_RATE).toFixed(1)}s — KILL OR EMP`,
+      }
+    }
+    if (activeBreach) {
+      return {
+        kind: 'breach',
+        text: `RIFT BREACH · WAVE ${Math.max(1, activeBreach.totalWaves - activeBreach.wavesRemaining + 1)}/${activeBreach.totalWaves}`,
+      }
+    }
+    if (commsLine) {
+      return { kind: 'comms', speaker: commsLine.speaker, text: commsLine.text }
+    }
+    if (inviteBanner && !refineryOpen) {
+      return { kind: 'invite', text: inviteBanner }
+    }
+    return null
+  })()
+
   return (
     <div ref={hudRootRef} className="hud-root">
-      {/* ---------------- Floating Minimal Top HUD (hidden when Debrief modal is up so chrome never bleeds over it) ---------------- */}
+      {/* ---------------- Calm, Simplified Top HUD ---------------- */}
       {!ended && (
-      <header className="hud-top">
-        <div className="hud-left">
-          {objective}
-          <div className="refinery-anchor" ref={refineryRef}>
-            {prox.nearRefinery && !ended ? (
+        <header className="hud-top">
+          <div className="hud-left">
+            {/* Single Unified Objective Chip + Collapsible Orders Sheet */}
+            <div className="orders-anchor" ref={ordersAnchorRef}>
               <button
                 type="button"
-                className={`pill salvage refinery-toggle ${affordableUpgrades > 0 ? 'can-buy' : ''} ${refineryOpen ? 'open' : ''}`}
-                onClick={() => setRefineryOpen((o) => !o)}
-                title="Field Refinery nearby — click to spend Salvage on Upgrades"
-                aria-expanded={refineryOpen}
+                className={`obj-chip ${state.phase === 'extracting' ? 'extracting' : ''} ${ordersOpen ? 'open' : ''}`}
+                onClick={() => {
+                  if (hudRules.ordersSheet) {
+                    setOrdersOpen((o) => !o)
+                  } else if (curPrimaryStep?.targetX !== undefined && curPrimaryStep?.targetY !== undefined) {
+                    onPeekMinimap(curPrimaryStep.targetX, curPrimaryStep.targetY)
+                  }
+                }}
+                aria-expanded={hudRules.ordersSheet ? ordersOpen : undefined}
+                title={hudRules.ordersSheet ? 'Tap to inspect Mission Orders' : 'Tap to locate objective'}
+                data-testid="hud-objective-chip"
               >
-                <HudIcon name="crystal" size={12} />
-                <span className="pill-value tnum">{state.salvage}</span>
-                <span className="refinery-pip">{affordableUpgrades > 0 ? `+${affordableUpgrades}` : 'UPG'}</span>
-              </button>
-            ) : (
-              <div className="pill salvage" title="Spendable Salvage (return to Dropzone Refinery to buy Upgrades)">
-                <HudIcon name="crystal" size={12} />
-                <span className="pill-value tnum">{state.salvage}</span>
-              </div>
-            )}
-            {refineryOpen && prox.nearRefinery && !ended && (
-              <div className="refinery-popover" role="dialog" aria-label="Field Refinery upgrades">
-                <div className="rp-head">
-                  <HudIcon name="crystal" size={11} />
-                  <span>FIELD REFINERY</span>
-                  <span className="rp-bal tnum">{state.salvage}</span>
-                </div>
-                {FIELD_UPGRADES.map((u) => {
-                  const owned = state.upgrades[u.id]
-                  const actionId: RedeemActionId =
-                    u.id === 'harvester-mk2'
-                      ? 'upgrade-harvester'
-                      : u.id === 'rearm-bay'
-                        ? 'upgrade-rearm'
-                        : 'upgrade-overdrive'
-                  return (
-                    <button
-                      key={u.id}
-                      type="button"
-                      className={`rp-item ${owned ? 'owned' : ''}`}
-                      disabled={owned || paused || state.salvage < u.cost}
-                      onClick={() => onRedeemAction(actionId)}
-                      title={u.summary}
-                    >
-                      <span className="rp-meta">
-                        <span className="rp-name">{u.name}</span>
-                        <span className="rp-desc">{u.summary}</span>
+                <HudIcon name={objectiveIcon} size={13} className="obj-icon" />
+                {state.phase === 'extracting' ? (
+                  <>
+                    <span className="obj-text">
+                      {state.extractionArmed ? `Hold Pad · ${formatSeconds(state.extractTicksLeft)}s` : 'Extraction Beacon'}
+                    </span>
+                    {state.extractionArmed && (
+                      <span className="obj-progress">
+                        <span style={{ width: `${extractPct}%` }} />
                       </span>
-                      <span className="redeem-tag tnum">{owned ? 'OWNED' : `${u.cost}`}</span>
-                    </button>
-                  )
-                })}
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <span className="obj-text">{curPrimaryStep?.label ?? quests.operationName}</span>
+                    {curPrimaryStep?.progressText && (
+                      <span className="obj-prog tnum">{curPrimaryStep.progressText}</span>
+                    )}
+                    {quests.primarySteps.length > 1 && (
+                      <span className="obj-pips" aria-hidden="true">
+                        {quests.primarySteps.map((s) => (
+                          <span key={s.id} className={`obj-pip ${s.done ? 'done' : s.current ? 'cur' : ''}`} />
+                        ))}
+                      </span>
+                    )}
+                  </>
+                )}
+                {hudRules.ordersSheet && <span className="obj-caret" aria-hidden="true">{ordersOpen ? '▴' : '▾'}</span>}
+              </button>
+
+              {ordersOpen && hudRules.ordersSheet && !activeTerminal && !bridgeOpen && (
+                <div className="orders-sheet" role="dialog" aria-label="Mission Orders">
+                  <div className="orders-head">
+                    <span className="orders-title">
+                      {activeCampaignDef ? `${activeCampaignDef.code}: ${activeCampaignDef.title}` : quests.operationName}
+                    </span>
+                    <span className="orders-clock tnum">{formatClock(state.frame)}</span>
+                  </div>
+                  <div className="orders-list">
+                    {quests.primarySteps.map((st, idx) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        className={`orders-row primary ${st.done ? 'done' : st.current ? 'current' : 'queued'}`}
+                        onClick={() => {
+                          if (st.targetX !== undefined && st.targetY !== undefined) onPeekMinimap(st.targetX, st.targetY)
+                          setOrdersOpen(false)
+                        }}
+                      >
+                        <span className="orders-mark tnum">{st.done ? '✓' : idx + 1}</span>
+                        <span className="orders-label">{st.label}</span>
+                        {st.progressText && <span className="orders-val tnum">{st.progressText}</span>}
+                      </button>
+                    ))}
+                  </div>
+                  {quests.secondaries.length > 0 && (
+                    <>
+                      <div className="orders-subhead">
+                        BONUS OPS ({quests.secondariesCompleted}/{quests.secondaries.length})
+                      </div>
+                      <div className="orders-list">
+                        {quests.secondaries.map((sq) => (
+                          <button
+                            key={sq.id}
+                            type="button"
+                            className={`orders-row secondary ${sq.done ? 'done' : ''}`}
+                            onClick={() => {
+                              if (sq.targetX !== undefined && sq.targetY !== undefined) onPeekMinimap(sq.targetX, sq.targetY)
+                              setOrdersOpen(false)
+                            }}
+                          >
+                            <span className="orders-mark">{sq.done ? '✓' : '·'}</span>
+                            <span className="orders-label">{sq.title}</span>
+                            <span className="orders-reward tnum">{sq.done ? 'Done' : sq.rewardTag}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Single Non-Clickable Salvage Pill (distinct hex-nut icon, revealed M2+) */}
+            {hudRules.salvage && (
+              <div className="pill salvage-clean" title="Spendable Salvage (upgrade at Field Refinery)">
+                <HudIcon name="salvage" size={12} />
+                <span className="pill-value tnum">{state.salvage}</span>
+              </div>
+            )}
+
+            {/* Conditional Harvesters Alert Pill: hidden in M1 and whenever all harvesters are alive! */}
+            {hudRules.salvage && prox.harvestersMax > 0 && prox.harvestersAlive < prox.harvestersMax && (
+              <div className="pill harvesters warn" title="Harvester down — rebuild at Dropzone Refinery">
+                <HudIcon name="harvester" size={13} />
+                <span className="pill-value tnum">
+                  {prox.harvestersAlive}/{prox.harvestersMax}
+                </span>
+              </div>
+            )}
+
+            {/* Conditional Reinforce Pill: hidden unless running low (< 3 charges)! */}
+            {state.reinforceCharges < 3 && (
+              <div className="pill reinforce low" title="Reinforce charges remaining">
+                <HudIcon name="reinforce" size={13} />
+                <span className="pill-value tnum">{state.reinforceCharges}</span>
               </div>
             )}
           </div>
-          <div
-            className={`pill harvesters ${prox.harvestersAlive < prox.harvestersMax ? 'warn' : ''}`}
-            title="Active Harvesters mining crystal deposits"
-          >
-            <HudIcon name="harvester" size={13} />
-            <span className="pill-value tnum">
-              {prox.harvestersAlive}/{prox.harvestersMax}
-            </span>
-          </div>
-          <div className="pill reinforce" title="Reinforce charges">
-            <HudIcon name="reinforce" size={13} />
-            <span className="pill-value tnum">{state.reinforceCharges}</span>
-          </div>
-          {state.threatLevel >= 2 && !ended && (
-            <div className={`pill threat t${state.threatLevel}`} title={`Threat level ${state.threatLevel}`}>
-              <HudIcon name="threat" size={12} />
-              <span className="pill-value tnum">{state.threatLevel}</span>
-            </div>
-          )}
-        </div>
 
-        <div className="hud-right">
-          <div className="icon-row">
-            <button
-              type="button"
-              className={`icon-btn squad-btn ${bridgeOpen && bridgeTab === 'comms' ? 'active' : ''}`}
-              onClick={() => onOpenBridge('comms')}
-              title="Squad Comms: invite friends or join a Squad Code"
-              aria-label="Squad Comms"
-            >
-              <HudIcon name="squad" size={15} />
-              <span className="icon-btn-badge">SQUAD</span>
-            </button>
-            <button
-              type="button"
-              className={`icon-btn ff-toggle ${state.friendlyFireEnabled ? 'on' : 'off'}`}
-              disabled={paused || isCoopGuest}
-              onClick={onToggleFriendlyFire}
-              title={
-                isCoopGuest
-                  ? 'Only the squad host can toggle Friendly Fire'
-                  : state.friendlyFireEnabled
-                    ? 'Friendly Fire ON (Live Ordnance: bombs, pods, sentries & arc spires hit allies) — click to disable'
-                    : 'Friendly Fire OFF (allies immune to friendly ordnance & turrets) — click to enable'
-              }
-              aria-label={`Friendly Fire ${state.friendlyFireEnabled ? 'On' : 'Off'}`}
-              aria-pressed={state.friendlyFireEnabled}
-            >
-              <HudIcon name="hazard" size={14} />
-              <span className="icon-btn-badge">{state.friendlyFireEnabled ? 'FF' : 'SAFE'}</span>
-            </button>
-            <button
-              type="button"
-              className={`icon-btn ${audioMuted ? 'active' : ''}`}
-              onClick={() => toggleAudioMuted()}
-              title={audioMuted ? 'Unmute audio' : 'Mute audio'}
-              aria-label={audioMuted ? 'Unmute audio' : 'Mute audio'}
-              aria-pressed={audioMuted}
-            >
-              <HudIcon name={audioMuted ? 'mute' : 'sound'} size={14} />
-            </button>
-            <button type="button" className="icon-btn" onClick={onCycleZoom} title={`Zoom ${zoom}x (tap to cycle)`} aria-label={`Zoom ${zoom}x`}>
-              <HudIcon name="zoom" size={15} />
-              <span className="icon-btn-badge tnum">{zoom}x</span>
-            </button>
-            {!isNetworkedCoop && (
+          <div className="hud-right">
+            {/* Single 44x44 Mission Menu Button (replaces 6 cluttered top-right buttons!) */}
+            <div className="menu-anchor" ref={menuAnchorRef}>
               <button
                 type="button"
-                className={`icon-btn ${paused ? 'active' : ''}`}
-                onClick={onTogglePause}
-                title={paused ? 'Resume (P)' : 'Pause (P)'}
-                aria-label={paused ? 'Resume' : 'Pause'}
+                className={`menu-btn ${menuOpen || bridgeOpen ? 'active' : ''}`}
+                onClick={() => setMenuOpen((o) => !o)}
+                title="Mission Menu"
+                aria-label="Open Mission Menu"
+                aria-expanded={menuOpen}
+                data-testid="hud-menu-btn"
               >
-                <HudIcon name={paused ? 'play' : 'pause'} size={14} />
+                <HudIcon name="menu" size={18} />
+                {affordableArmoryCount > 0 && <span className="menu-dot" aria-hidden="true" />}
               </button>
+
+              {menuOpen && (
+                <div className="quick-menu" role="menu" aria-label="Mission Menu">
+                  {!isNetworkedCoop && (
+                    <button
+                      type="button"
+                      className="qm-item"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false)
+                        onTogglePause()
+                      }}
+                    >
+                      <HudIcon name={paused ? 'play' : 'pause'} size={14} />
+                      <span>{paused ? 'Resume Mission' : 'Pause Mission'}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="qm-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      onOpenBridge(preferredUnlockTab)
+                    }}
+                  >
+                    <HudIcon name="bridge" size={14} />
+                    <span>Orbital Bridge</span>
+                    {affordableArmoryCount > 0 && <span className="qm-badge tnum">{affordableArmoryCount} ready</span>}
+                  </button>
+                  <button
+                    type="button"
+                    className="qm-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      onOpenBridge('squad')
+                    }}
+                  >
+                    <HudIcon name="squad" size={14} />
+                    <span>Squad &amp; Invite</span>
+                  </button>
+                  <div className="qm-sep" />
+                  <button
+                    type="button"
+                    className="qm-item"
+                    role="menuitem"
+                    onClick={() => toggleAudioMuted()}
+                  >
+                    <HudIcon name={audioMuted ? 'mute' : 'sound'} size={14} />
+                    <span>Audio</span>
+                    <span className="qm-state">{audioMuted ? 'Off' : 'On'}</span>
+                  </button>
+                  {(!activeCampaignDef || activeCampaignDef.id >= 3) && (
+                    <button
+                      type="button"
+                      className="qm-item"
+                      role="menuitem"
+                      disabled={paused || isCoopGuest}
+                      onClick={() => onToggleFriendlyFire()}
+                    >
+                      <HudIcon name="hazard" size={14} />
+                      <span>Friendly Fire</span>
+                      <span className={`qm-state ${state.friendlyFireEnabled ? 'on' : ''}`}>
+                        {state.friendlyFireEnabled ? 'On' : 'Off'}
+                      </span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="qm-item"
+                    role="menuitem"
+                    onClick={() => onCycleZoom()}
+                  >
+                    <HudIcon name="zoom" size={14} />
+                    <span>Camera Zoom</span>
+                    <span className="qm-state tnum">{zoom}x</span>
+                  </button>
+                  <div className="qm-sep" />
+                  <button
+                    type="button"
+                    className="qm-item"
+                    role="menuitem"
+                    disabled={isCoopGuest}
+                    onClick={() => {
+                      setMenuOpen(false)
+                      onRetrySector()
+                    }}
+                  >
+                    <HudIcon name="redeploy" size={14} />
+                    <span>Restart Drop</span>
+                  </button>
+                  {activeCampaignDef && onSkipCampaignToFreeDrop && (
+                    <button
+                      type="button"
+                      className="qm-item dim"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false)
+                        onSkipCampaignToFreeDrop()
+                      }}
+                    >
+                      <HudIcon name="arrow-right" size={14} />
+                      <span>Skip to Free Drop</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Radar (revealed M3+, threat-tinted frame + corner zoom toggle!) */}
+            {hudRules.radar && (
+              <div
+                className={`radar ${state.threatLevel >= 3 ? 'threat-3' : state.threatLevel === 2 ? 'threat-2' : ''}`}
+                title="Tap or drag radar to peek through explored sector"
+              >
+                <canvas
+                  ref={minimapRef}
+                  width={MAP_TILES_W}
+                  height={MAP_TILES_H}
+                  className="minimap-canvas"
+                  onPointerDown={handleMinimapDown}
+                  onPointerMove={handleMinimapMove}
+                  onPointerUp={handleMinimapUp}
+                  onPointerCancel={handleMinimapUp}
+                />
+                <span className="radar-clock tnum">{formatClock(state.frame)}</span>
+                <button
+                  type="button"
+                  className="radar-zoom tnum"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onCycleZoom()
+                  }}
+                  title={`Camera Zoom ${zoom}x`}
+                  aria-label={`Camera Zoom ${zoom}x`}
+                >
+                  {zoom}x
+                </button>
+              </div>
             )}
-            <button
-              type="button"
-              className={`icon-btn bridge-btn ${bridgeOpen ? 'active' : ''} ${affordableArmoryCount > 0 ? 'has-unlock' : ''}`}
-              onClick={() => (bridgeOpen ? onCloseBridge() : onOpenBridge(preferredUnlockTab))}
-              title={
-                affordableArmoryCount > 0
-                  ? `Orbital Bridge (${affordableArmoryCount} upgrade${affordableArmoryCount > 1 ? 's' : ''} ready)`
-                  : 'Orbital Bridge: drop table, Hero, Skycall Armory, Cruiser, Comms'
-              }
-              aria-label="Open Orbital Bridge"
-              aria-expanded={bridgeOpen}
-            >
-              <HudIcon name="bridge" size={15} />
-              <span className="icon-btn-badge">BRIDGE</span>
-              {affordableArmoryCount > 0 && <span className="icon-btn-badge unlock-dot">{affordableArmoryCount}</span>}
-            </button>
           </div>
-
-          <div className="radar" title="Tap or drag radar to peek through explored sector">
-            <canvas
-              ref={minimapRef}
-              width={MAP_TILES_W}
-              height={MAP_TILES_H}
-              className="minimap-canvas"
-              onPointerDown={handleMinimapDown}
-              onPointerMove={handleMinimapMove}
-              onPointerUp={handleMinimapUp}
-              onPointerCancel={handleMinimapUp}
-            />
-            <span className="radar-clock tnum">{formatClock(state.frame)}</span>
-          </div>
-
-        </div>
-      </header>
+        </header>
       )}
 
-      {/* ---------------- Middle Layer: Mission Orders, Apex Boss Bar, Alerts, Tutorial, Return & Squad Modals ---------------- */}
+      {/* ---------------- Middle Layer: Boss Bar, Single Priority Banner, Modals ---------------- */}
       <div className="hud-mid">
-        {/* Colossal Apex Boss Walker Threat Bar (only shows bosses visible outside Fog of War!) */}
-        {!ended && !activeTerminal && (() => {
+        {/* Colossal Apex Boss Bar (revealed M5 / Free Drop, only when visible outside fog) */}
+        {!ended && !activeTerminal && hudRules.bossBar && (() => {
           const bosses = state.units.filter((u) => {
             if (u.hp <= 0 || !u.isColossal || !isColossalBossKind(u.kind)) return false
             const tx = Math.max(0, Math.min(MAP_TILES_W - 1, (u.xFx >> 8) >> 3))
@@ -769,7 +1076,7 @@ export function HudOverlay({
           })
           if (bosses.length === 0) return null
           return (
-            <div className={`apex-boss-stack ${questsExpanded ? 'quests-open' : ''}`} role="status" aria-label="Colossal Boss Threat">
+            <div className="apex-boss-stack" role="status" aria-label="Colossal Boss Threat">
               {bosses.map((boss) => {
                 if (!isColossalBossKind(boss.kind)) return null
                 const meta = COLOSSAL_BOSS_META[boss.kind]
@@ -784,18 +1091,16 @@ export function HudOverlay({
                   (boss.bossBayOpenTicks ?? 0) > 0
                 const statusText =
                   shHp > 0
-                    ? `SHIELD ${shHp} · USE EMP`
+                    ? 'SHIELDED · USE EMP'
                     : (boss.bossAnchoredTicks ?? 0) > 0
-                      ? 'ANCHORED · THROAT EXPOSED!'
+                      ? 'CORE EXPOSED'
                       : (boss.bossOverheatTicks ?? 0) > 0
-                        ? 'OVERHEAT VENTS OPEN!'
+                        ? 'VENTS OPEN'
                         : (boss.bossBayOpenTicks ?? 0) > 0
-                          ? 'DROP-BAY OPEN · HIT BELLY!'
+                          ? 'BELLY EXPOSED'
                           : boss.bossArmorBroken
                             ? `${meta.weakpoint} CRACKED`
-                            : boss.kind === 'S26'
-                              ? 'SANCTUARY AURA · FLANK UNDER'
-                              : 'SIEGE ARMOR · FLANK UNDER'
+                            : 'ARMORED'
                 return (
                   <div key={boss.id} className={`apex-boss-bar ${isExposed ? 'cracked' : ''}`}>
                     <div className="apex-boss-top">
@@ -821,110 +1126,25 @@ export function HudOverlay({
           )
         })()}
 
-        {/* Compact Helldivers Mission Orders Tracker: tucked during Boot Camp drills 0-3, revealed & spotlighted at graduation */}
-        {!ended && !activeTerminal && !resumePrompt && !bridgeOpen && (tutorialStep === null || tutorialStep >= 4) && (
-          <aside
-            className={`quest-panel ${questsExpanded ? 'open' : 'compact'} ${tutorialStep === 4 ? 'tut-spotlight' : ''}`}
-            aria-label="Mission Orders"
-          >
-            <button
-              type="button"
-              className="quest-head"
-              onClick={() => setQuestsExpanded((o) => !o)}
-              aria-expanded={questsExpanded}
-            >
-              <span className="quest-op-dot" />
-              <span className="quest-op-name">{quests.operationName}</span>
-              <span className="quest-sec-pill tnum">
-                SEC {quests.secondariesCompleted}/{quests.secondaries.length}
-              </span>
-            </button>
-
-            {questsExpanded ? (
-              <div className="quest-body">
-                <div className="quest-section-lbl">PRIMARY OBJECTIVE</div>
-                <div className="quest-list">
-                  {quests.primarySteps.map((st, idx) => (
-                    <button
-                      key={st.id}
-                      type="button"
-                      className={`quest-item primary ${st.done ? 'done' : st.current ? 'current' : 'queued'}`}
-                      onClick={() => {
-                        if (st.targetX !== undefined && st.targetY !== undefined) onPeekMinimap(st.targetX, st.targetY)
-                      }}
-                      title="Tap to locate POI on map"
-                    >
-                      <span className="quest-check tnum">{st.done ? 'OK' : `${idx + 1}`}</span>
-                      <span className="quest-label">{st.label}</span>
-                      {st.terminalTag && !st.done && <span className="quest-term-tag">{st.terminalTag}</span>}
-                      {st.progressText && <span className="quest-prog tnum">{st.progressText}</span>}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="quest-section-lbl sec">
-                  SECONDARY OBJECTIVES ({quests.secondariesCompleted}/{quests.secondaries.length})
-                </div>
-                <div className="quest-list">
-                  {quests.secondaries.map((sq) => (
-                    <button
-                      key={sq.id}
-                      type="button"
-                      className={`quest-item secondary ${sq.done ? 'done' : ''}`}
-                      onClick={() => {
-                        if (sq.targetX !== undefined && sq.targetY !== undefined) onPeekMinimap(sq.targetX, sq.targetY)
-                      }}
-                      title={`Tap to locate POI · Reward: ${sq.rewardTag}`}
-                    >
-                      <span className="quest-check">{sq.done ? 'OK' : '·'}</span>
-                      <span className="quest-label">{sq.title}</span>
-                      <span className="quest-reward tnum">{sq.done ? 'DONE' : sq.rewardTag}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              quests.primarySteps.find((s) => s.current) && (
-                <button
-                  type="button"
-                  className="quest-compact-cur"
-                  onClick={() => {
-                    const cur = quests.primarySteps.find((s) => s.current)
-                    if (cur?.targetX !== undefined && cur?.targetY !== undefined) onPeekMinimap(cur.targetX, cur.targetY)
-                  }}
-                >
-                  <span className="quest-label">{quests.primarySteps.find((s) => s.current)!.label}</span>
-                  <span className="quest-prog tnum">{quests.primarySteps.find((s) => s.current)!.progressText}</span>
-                </button>
-              )
-            )}
-          </aside>
-        )}
-
-        {inviteBanner && !ended && !bridgeOpen && !refineryOpen && !activeTerminal && (
-          <button type="button" className="invite-toast" onClick={onClearInviteBanner} title="Dismiss">
-            <HudIcon name={/squad|room|host|co-op|join/i.test(inviteBanner) ? 'squad' : 'check'} size={12} />
-            <span>{inviteBanner}</span>
-            <HudIcon name="close" size={10} />
-          </button>
-        )}
-
-        {!ended && !paused && !resumePrompt && !bridgeOpen && activeCaller && (
+        {/* Single Prioritized Top Alert Banner: Breach > Invite Toast (Comms renders calmly above dock!) */}
+        {topBanner?.kind === 'caller' && (
           <div className="breach-banner calling" role="alert">
             <HudIcon name="hazard" size={12} />
-            <span className="tnum">
-              BREACH CALL-IN · {((activeCaller.breachCastTicks ?? 0) / SIM_TICK_RATE).toFixed(1)}s — KILL OR EMP!
-            </span>
+            <span className="tnum">{topBanner.text}</span>
           </div>
         )}
-
-        {!ended && !paused && !resumePrompt && !bridgeOpen && !activeCaller && activeBreach && (
+        {topBanner?.kind === 'breach' && (
           <div className="breach-banner active" role="status">
             <HudIcon name="threat" size={12} />
-            <span className="tnum">
-              RIFT BREACH ACTIVE · WAVE {Math.max(1, activeBreach.totalWaves - activeBreach.wavesRemaining + 1)}/{activeBreach.totalWaves}
-            </span>
+            <span className="tnum">{topBanner.text}</span>
           </div>
+        )}
+        {topBanner?.kind === 'invite' && (
+          <button type="button" className="invite-toast" onClick={onClearInviteBanner} title="Dismiss">
+            <HudIcon name={/squad|room|host|co-op|join/i.test(topBanner.text) ? 'squad' : 'check'} size={12} />
+            <span>{topBanner.text}</span>
+            <HudIcon name="close" size={10} />
+          </button>
         )}
 
         {paused && !ended && !resumePrompt && !bridgeOpen && (
@@ -934,6 +1154,7 @@ export function HudOverlay({
           </button>
         )}
 
+        {/* Legacy Boot Camp overlay (only if explicitly triggered via drill replay) */}
         {tutorialStep !== null && !ended && !resumePrompt && !bridgeOpen && !activeTerminal && (
           <TutorialOverlay
             step={tutorialStep}
@@ -956,11 +1177,11 @@ export function HudOverlay({
               <span className="bracket bl" />
               <span className="bracket br" />
               <span className="debrief-kicker">
-                SAVED DROP DETECTED · {BIOME_LABEL[resumePrompt.theme].toUpperCase()} SECTOR #{resumePrompt.seed}
+                SAVED DROP · {BIOME_LABEL[resumePrompt.theme].toUpperCase()} SECTOR #{resumePrompt.seed}
               </span>
               <h2>WELCOME BACK, COMMANDER</h2>
               <p className="debrief-sub">
-                Resume your active {CHASSIS_BY_ID[resumePrompt.chassis]?.shortName ?? 'Vanguard'} mission right where you left off, or drop into a fresh sector.
+                Resume your active {CHASSIS_BY_ID[resumePrompt.chassis]?.shortName ?? 'Vanguard'} mission or launch a new drop.
               </p>
               <div className="debrief-stats">
                 <div className="dstat">
@@ -978,7 +1199,7 @@ export function HudOverlay({
                 <div className="dstat">
                   <HudIcon name="kills" size={14} />
                   <span className="dstat-value tnum">{career.missionsCompleted}</span>
-                  <span className="dstat-label">Career Wins</span>
+                  <span className="dstat-label">Victories</span>
                 </div>
               </div>
               <div className="modal-btn-row">
@@ -991,11 +1212,7 @@ export function HudOverlay({
                     <HudIcon name="redeploy" size={13} />
                     New Sector
                   </button>
-                  <button
-                    type="button"
-                    className="secondary-btn"
-                    onClick={() => onOpenBridge('comms')}
-                  >
+                  <button type="button" className="secondary-btn" onClick={() => onOpenBridge('squad')}>
                     <HudIcon name="squad" size={13} />
                     Play With Friends
                   </button>
@@ -1005,7 +1222,7 @@ export function HudOverlay({
           </div>
         )}
 
-        {/* Extraction Debrief (never splits the squad) */}
+        {/* Calm Extraction Debrief */}
         {ended && !bridgeOpen && (
           <MissionDebrief
             state={state}
@@ -1018,8 +1235,7 @@ export function HudOverlay({
             onNextSector={onNextSector}
             onRetrySector={onRetrySector}
             onOpenBridge={() => onOpenBridge('mission')}
-            onOpenArmory={() => onOpenBridge('armory')}
-            onOpenCruiser={() => onOpenBridge('cruiser')}
+            onOpenUpgrades={() => onOpenBridge('upgrades')}
             onShareChallenge={async () => {
               const res = await onShareSquad()
               return res.method === 'sdk'
@@ -1032,10 +1248,28 @@ export function HudOverlay({
         )}
       </div>
 
-      {/* ---------------- Bottom Loadout Dock + Dynamic Special Stratagems Rail ---------------- */}
+      {/* ---------------- Bottom Dock: Comms Subtitle + Clean Cards + Single Contextual Gold Action Button ---------------- */}
       {!ended && (
         <footer className="dock-stack">
-          {dialBuffer.length > 0 && !activeTerminal && (
+          {/* Diegetic 1-Line Radio Comms Bar (positioned cleanly above dock so it never collides with Radar or Objective Chip!) */}
+          {topBanner?.kind === 'comms' && !refineryOpen && !focusDef && dialBuffer.length === 0 && (
+            <button
+              type="button"
+              className="comms-strip"
+              onClick={() => onDismissComms?.()}
+              role="status"
+              aria-label={`${topBanner.speaker}: ${topBanner.text}`}
+            >
+              <span className="comms-badge">
+                <HudIcon name="comms" size={11} />
+                <span>{topBanner.speaker}</span>
+              </span>
+              <span className="comms-text">{topBanner.text}</span>
+            </button>
+          )}
+
+          {/* Dial Strip: only on M5 / Free Drop when actively dialing */}
+          {hudRules.dial && dialBuffer.length > 0 && !activeTerminal && (
             <div className="dial-strip" role="status" aria-label="Skycall directional dial">
               <span className="dial-label">DIAL</span>
               <span className="dial-arrows">
@@ -1067,13 +1301,6 @@ export function HudOverlay({
                   return (
                     <span key={sid} className="dial-match-chip" style={{ '--card-accent': d.accentColor } as React.CSSProperties}>
                       <span>{d.shortName}</span>
-                      <span className="dial-chip-code">
-                        {d.dialCode.map((dir, idx) => (
-                          <span key={idx} className={idx < dialBuffer.length ? 'hit' : ''}>
-                            <ArrowGlyph dir={dir} size={9} />
-                          </span>
-                        ))}
-                      </span>
                     </span>
                   )
                 })}
@@ -1081,158 +1308,58 @@ export function HudOverlay({
             </div>
           )}
 
-          {focusDef && dialBuffer.length === 0 && (
+          {/* Field Refinery Upgrade Popover (opened via the unified Action Button) */}
+          {refineryOpen && prox.nearRefinery && hudRules.refineryShop && !ended && (
+            <div className="refinery-popover dock-refinery" ref={refineryRef} role="dialog" aria-label="Field Refinery upgrades">
+              <div className="rp-head">
+                <HudIcon name="salvage" size={12} />
+                <span>FIELD REFINERY</span>
+                <span className="rp-bal tnum">{state.salvage} Salvage</span>
+              </div>
+              {FIELD_UPGRADES.map((u) => {
+                const owned = state.upgrades[u.id]
+                const actionId: RedeemActionId =
+                  u.id === 'harvester-mk2'
+                    ? 'upgrade-harvester'
+                    : u.id === 'rearm-bay'
+                      ? 'upgrade-rearm'
+                      : 'upgrade-overdrive'
+                return (
+                  <button
+                    key={u.id}
+                    type="button"
+                    className={`rp-item ${owned ? 'owned' : ''}`}
+                    disabled={owned || paused || state.salvage < u.cost}
+                    onClick={() => onRedeemAction(actionId)}
+                    title={u.summary}
+                  >
+                    <span className="rp-meta">
+                      <span className="rp-name">{u.name}</span>
+                      <span className="rp-desc">{u.summary}</span>
+                    </span>
+                    <span className="redeem-tag tnum">{owned ? 'OWNED' : `${u.cost}`}</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          {/* Calm 1-Line Card Tooltip (only when hovering with mouse or actively armed/dragging) */}
+          {focusDef && dialBuffer.length === 0 && !refineryOpen && (
             <div
-              className={`card-tip ${focusDef.friendlyFire === 'lethal' ? 'danger' : ''}`}
+              className={`card-tip ${focusDef.friendlyFire === 'lethal' && state.friendlyFireEnabled ? 'danger' : ''}`}
               style={{ '--card-accent': focusDef.accentColor } as React.CSSProperties}
               role="status"
             >
               <StratagemIcon id={focusDef.id} size={13} className="card-tip-icon" />
-              <span className="card-tip-faction" title={`${STRATAGEM_DOCTRINE_BY_ID[focusDef.faction].label} — ${STRATAGEM_DOCTRINE_BY_ID[focusDef.faction].techTag}`}>
-                <FactionIcon id={focusDef.faction} size={10} />
-                {STRATAGEM_DOCTRINE_BY_ID[focusDef.faction].label}
-              </span>
               <span className="card-tip-name">{focusDef.name}</span>
-              <span className="card-tip-code" title="Optional directional Skycall dial code (Arrow Keys)">
-                {focusDef.dialCode.map((dir, i) => (
-                  <ArrowGlyph key={i} dir={dir} size={9} />
-                ))}
-              </span>
-              <span className="card-tip-meta tnum">
-                <HudIcon name="timer" size={9} />
-                {(focusDef.calldownTicks / SIM_TICK_RATE).toFixed(1)}s drop
-              </span>
-              <span className="card-tip-meta">{cleanBadge(focusDef.badge) || ROLE_LABEL[focusDef.category]}</span>
-              {focusDef.occupiesPassiveSlot && (
-                <span className="card-tip-rig">
-                  <HudIcon name="rig" size={9} />
-                  Uses Passive Slot
-                </span>
-              )}
+              <span className="card-tip-meta tnum">{(focusDef.calldownTicks / SIM_TICK_RATE).toFixed(1)}s drop</span>
               {focusDef.friendlyFire === 'lethal' && state.friendlyFireEnabled && (
                 <span className="card-tip-ff">
                   <HudIcon name="hazard" size={9} />
                   Hits allies
                 </span>
               )}
-            </div>
-          )}
-
-          {/* Dedicated Special Stratagems Rail: Mission-granted, Location-only & Stratagem-added calldowns! */}
-          {specials.length > 0 && (
-            <div className="special-dock" role="region" aria-label="Special Skycalls">
-              <span className="special-rail-label">SPECIAL</span>
-              <div className="special-row">
-                {specials.map((sp: SpecialStratagemSlot) => {
-                  if (sp.kind === 'targeted') {
-                    const def = STRATAGEM_BY_ID[sp.stratagemId]
-                    const isDragging = dragPreview?.specialId === sp.id
-                    const isSelected = armedSpecialId === sp.stratagemId || isDragging
-                    const lethal = def.friendlyFire === 'lethal'
-                    const cdPct = sp.cooldownTicks > 0 ? Math.min(100, (sp.cooldownTicks / Math.max(1, sp.cooldownTotal)) * 100) : 0
-                    return (
-                      <button
-                        key={sp.id}
-                        type="button"
-                        className={[
-                          'special-card',
-                          `src-${sp.source}`,
-                          sp.ready ? 'ready' : 'locked',
-                          isSelected ? 'selected' : '',
-                          isDragging ? 'dragging' : '',
-                          lethal ? 'danger-ff' : '',
-                        ].join(' ')}
-                        style={{ '--card-accent': def.accentColor } as React.CSSProperties}
-                        onPointerDown={(e) => {
-                          if (!sp.ready) return
-                          onStartSpecialDrag(sp.id, sp.stratagemId, sp.zoneAnchor, e)
-                        }}
-                        onClick={() => {
-                          if (!sp.ready) return
-                          onArmSpecial(armedSpecialId === sp.stratagemId ? null : sp.stratagemId)
-                        }}
-                        onPointerEnter={(e) => {
-                          if (e.pointerType === 'mouse') setHoverSpecialId(sp.stratagemId)
-                        }}
-                        onPointerLeave={() => setHoverSpecialId((h) => (h === sp.stratagemId ? null : h))}
-                        title={`${def.name}: ${def.summary}`}
-                      >
-                        <span className="special-icon">
-                          <StratagemIcon id={sp.stratagemId} size={18} />
-                        </span>
-                        <span className="special-body">
-                          <span className="special-top">
-                            <span className="special-src">{sp.sourceTag}</span>
-                            {sp.usesLeft !== null && <span className="special-count tnum">x{sp.usesLeft}</span>}
-                            {lethal && state.friendlyFireEnabled && <HudIcon name="hazard" size={9} className="special-ff" />}
-                          </span>
-                          <span className="special-name">{def.shortName}</span>
-                        </span>
-                        <span className="special-key tnum">{sp.hotkey}</span>
-                        {sp.cooldownTicks > 0 && (
-                          <span className="card-cd-curtain" style={{ height: `${cdPct}%` }}>
-                            <span className="card-cd-text tnum">{formatSeconds(sp.cooldownTicks)}s</span>
-                          </span>
-                        )}
-                      </button>
-                    )
-                  }
-
-                  // Instant Special Stratagem or Full-Screen POI Terminal (Eagle Rearm, SEAF Uplink, Watchtower Dish, Refinery Patch, Hellbomb Terminal, Extraction Beacon, Med-Bay, Harvester Relay)
-                  const activePct = sp.activeTicks > 0 ? Math.min(100, (sp.activeTicks / Math.max(1, sp.activeTotal)) * 100) : 0
-                  const iconName = sp.terminalGame
-                    ? 'terminal'
-                    : sp.id === 'eagle-rearm'
-                      ? 'rearm'
-                      : sp.id === 'activate-seaf'
-                        ? 'seaf'
-                        : 'harvester'
-                  const tutHighlightSpecial =
-                    (tutorialStep === 2 && sp.id === 'eagle-rearm' && sp.ready) ||
-                    (tutorialStep === 3 && Boolean(sp.terminalGame) && sp.ready)
-                  return (
-                    <button
-                      key={sp.id}
-                      type="button"
-                      data-terminal-btn={sp.terminalGame ? sp.id : undefined}
-                      className={[
-                        'special-card',
-                        'instant',
-                        `src-${sp.source}`,
-                        sp.terminalGame ? 'is-terminal' : '',
-                        sp.ready ? 'ready' : sp.activeTicks > 0 ? 'rearming' : 'locked',
-                        tutHighlightSpecial ? 'tut-spotlight' : '',
-                      ].join(' ')}
-                      style={{ '--card-accent': sp.accentColor } as React.CSSProperties}
-                      disabled={!sp.ready || paused}
-                      onClick={() => {
-                        if (!sp.ready || paused) return
-                        if (sp.action.type === 'rearm') onRearmWing()
-                        else if (sp.terminalGame) onOpenTerminal(sp)
-                        else onRedeemAction(sp.action.redeemAction)
-                      }}
-                      title={`${sp.title}: ${sp.summary}`}
-                    >
-                      <span className="special-icon">
-                        <HudIcon name={iconName} size={16} />
-                      </span>
-                      <span className="special-body">
-                        <span className="special-top">
-                          <span className="special-src">{sp.sourceTag}</span>
-                          {sp.costLabel && <span className="special-count tnum">{sp.costLabel}</span>}
-                        </span>
-                        <span className="special-name">
-                          {sp.activeTicks > 0 ? `${formatSeconds(sp.activeTicks)}s` : sp.shortName}
-                        </span>
-                      </span>
-                      <span className="special-key tnum">{sp.hotkey}</span>
-                      {sp.activeTicks > 0 && (
-                        <span className="card-cd-curtain" style={{ height: `${activePct}%` }} />
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
             </div>
           )}
 
@@ -1256,7 +1383,6 @@ export function HudOverlay({
                 const ready = !depleted && activeTimerTicks <= 0 && (wingRem === null || wingRem > 0)
                 const isDragging = dragPreview?.slotIndex === idx
                 const isSelected = armedSlot === idx || isDragging
-                const lethal = def.friendlyFire === 'lethal'
 
                 const counterText =
                   def.strikeWing && wingRem !== null
@@ -1265,9 +1391,10 @@ export function HudOverlay({
                       ? `x${usesRem}`
                       : null
 
-                const tutHighlightCard =
+                const highlightCard =
                   ready &&
-                  ((tutorialStep === 1 && idx === 0) ||
+                  ((stuckHint === 'cast' && idx === 0) ||
+                    (tutorialStep === 1 && idx === 0) ||
                     (tutorialStep === 2 && idx > 0))
 
                 return (
@@ -1281,8 +1408,7 @@ export function HudOverlay({
                       depleted ? 'depleted' : '',
                       isSelected ? 'selected' : '',
                       isDragging ? 'dragging' : '',
-                      lethal ? 'danger-ff' : '',
-                      tutHighlightCard ? 'tut-spotlight' : '',
+                      highlightCard ? 'tut-spotlight' : '',
                     ].join(' ')}
                     style={{ '--card-accent': def.accentColor } as React.CSSProperties}
                     onPointerDown={(e) => {
@@ -1297,34 +1423,23 @@ export function HudOverlay({
                       if (e.pointerType === 'mouse') setHoverSlot(idx)
                     }}
                     onPointerLeave={() => setHoverSlot((h) => (h === idx ? null : h))}
-                    title={`${def.name}: ${def.summary} — Hold ${(['Q', 'E', 'R', 'F'][idx] ?? String(idx + 1))} (or ${idx + 1}) to aim & release, or drag onto battlefield`}
-                    aria-label={`${def.name}${counterText ? `, ${counterText}` : ''}${lethal ? ', friendly fire hazard' : ''}`}
+                    title={`${def.name}: ${def.summary}`}
+                    aria-label={`${def.name}${counterText ? `, ${counterText}` : ''}`}
                   >
                     <span className="card-sheen" />
                     <span className="card-hotkey tnum">{['Q', 'E', 'R', 'F'][idx] ?? idx + 1}</span>
                     {counterText && (
                       <span className={`card-count tnum ${isWing ? 'wing' : 'limited'}`}>{counterText}</span>
                     )}
-                    {lethal && state.friendlyFireEnabled && (
-                      <span className="card-ff" title="Friendly fire: lethal to allies">
-                        <HudIcon name="hazard" size={10} />
-                      </span>
-                    )}
-                    {def.occupiesPassiveSlot && (
-                      <span className="card-rig" title="Occupies Hero Passive Slot while deployed">
-                        <HudIcon name="rig" size={9} />
-                        RIG
-                      </span>
-                    )}
                     <span className="card-emblem">
                       <StratagemIcon id={def.id} size={24} />
                     </span>
-                    <span className="card-title">{def.shortName}</span>
+                    <span className="card-title">{COMPACT_CARD_NAME[def.id] ?? def.shortName}</span>
                     {(activeTimerTicks > 0 || (isWing && wingRem === 0)) && !depleted && (
                       <span className="card-cd-curtain" style={{ height: `${wingRearming || activeTimerTicks > 0 ? cdPct : 100}%` }}>
                         <span className="card-cd-text tnum">
                           {wingRearming
-                            ? `R ${formatSeconds(seat0.wingRearmTicks)}s`
+                            ? `${formatSeconds(seat0.wingRearmTicks)}s`
                             : activeTimerTicks > 0
                               ? `${formatSeconds(activeTimerTicks)}s`
                               : 'REARM'}
@@ -1339,6 +1454,75 @@ export function HudOverlay({
                   </button>
                 )
               })}
+
+              {/* Single Inline Round Gold Contextual Action Button */}
+              {activeAction && (
+                <div className="action-btn-wrap">
+                  <button
+                    type="button"
+                    data-terminal-btn={activeAction.kind === 'terminal' ? activeAction.slot.id : undefined}
+                    data-testid="hud-action-btn"
+                    className={[
+                      'action-btn',
+                      `kind-${activeAction.kind}`,
+                      activeAction.ready ? 'ready' : 'locked',
+                      activeAction.kind === 'targeted' && armedSpecialId === activeAction.stratagemId ? 'selected' : '',
+                      stuckHint === 'action' && activeAction.ready ? 'tut-spotlight' : '',
+                    ].join(' ')}
+                    style={{ '--action-accent': activeAction.accent } as React.CSSProperties}
+                    disabled={!activeAction.ready || paused}
+                    onPointerDown={(e) => {
+                      if (activeAction.kind === 'targeted' && activeAction.ready) {
+                        onStartSpecialDrag(
+                          activeAction.slot.id,
+                          activeAction.stratagemId,
+                          activeAction.slot.zoneAnchor,
+                          e,
+                        )
+                      }
+                    }}
+                    onClick={() => {
+                      if (!activeAction.ready || paused) return
+                      if (activeAction.kind === 'terminal') {
+                        onOpenTerminal(activeAction.slot)
+                      } else if (activeAction.kind === 'targeted') {
+                        onArmSpecial(armedSpecialId === activeAction.stratagemId ? null : activeAction.stratagemId)
+                      } else if (activeAction.kind === 'refinery') {
+                        setRefineryOpen((o) => !o)
+                      } else if (activeAction.slot.action.type === 'rearm') {
+                        onRearmWing()
+                      } else {
+                        onRedeemAction(activeAction.slot.action.redeemAction)
+                      }
+                    }}
+                    aria-label={activeAction.label}
+                  >
+                    <span className="action-btn-icon">
+                      {activeAction.kind === 'targeted' ? (
+                        <StratagemIcon id={activeAction.stratagemId} size={20} />
+                      ) : (
+                        <HudIcon name={activeAction.icon} size={18} />
+                      )}
+                    </span>
+                    <span className="action-btn-label">{activeAction.label}</span>
+                    {activeAction.sub && <span className="action-btn-sub tnum">{activeAction.sub}</span>}
+                  </button>
+                  {contextualActions.length > 1 && (
+                    <button
+                      type="button"
+                      className="action-cycle-pip tnum"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setActionCycleIdx((n) => (n + 1) % contextualActions.length)
+                      }}
+                      title="Switch contextual action"
+                      aria-label={`Switch action (${contextualActions.length} available)`}
+                    >
+                      +{contextualActions.length - 1}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </footer>
@@ -1355,7 +1539,7 @@ export function HudOverlay({
         />
       )}
 
-      {/* ---------------- Orbital Bridge: persistent squad hub (pre / mid / between drops) ---------------- */}
+      {/* ---------------- Orbital Bridge: 4-Tab Quiet Command Hub ---------------- */}
       {bridgeOpen && (
         <OrbitalBridge
           catalog={catalog}
@@ -1376,6 +1560,8 @@ export function HudOverlay({
           spotlightSkycall={bridgeSpotlight}
           onToggleFriendlyFire={onToggleFriendlyFire}
           onDeploy={onDeployDrop}
+          onLaunchCampaignMission={onLaunchCampaignMission}
+          onSkipCampaignToFreeDrop={onSkipCampaignToFreeDrop}
           onClose={onCloseBridge}
           onUnlockSkycall={onUnlockSkycall}
           onUpgradeCruiserModule={onUpgradeCruiserModule}

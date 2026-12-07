@@ -42,6 +42,14 @@
         "displayName": "Boot Camp Commissioning Grant Claimed"
       }
     },
+    "campaign_progress": {
+      "tags": ["career", "campaign"],
+      "clientViewable": true,
+      "neverConsumable": true,
+      "metadata": {
+        "displayName": "Operation Firstfall Campaign Progress"
+      }
+    },
     "skycall_cluster_airburst": {
       "tags": ["skycall_unlock", "skycall_card", "faction:neutral"],
       "clientViewable": true,

@@ -1,7 +1,9 @@
 import type { GeneratedSector } from './sectorGen'
 import type { HeroesFallState, TerminalMiniGameKind } from './step'
+import { getCampaignMission, type CampaignMissionId } from './campaign'
+import { POI_NAMES } from '../ui/poiNames'
 
-export type PrimaryOperationId = 'harvest-convoy' | 'monolith-purge' | 'orbital-uplink'
+export type PrimaryOperationId = 'landfall' | 'harvest-convoy' | 'monolith-purge' | 'uplink-lite' | 'orbital-uplink'
 
 export interface QuestStep {
   readonly id: string
@@ -48,21 +50,31 @@ const TERMINAL_TAG: Record<TerminalMiniGameKind, string> = {
 
 /** Static name + brief for each Primary Operation (shared by the live tracker and the Orbital Bridge preview). */
 export const PRIMARY_OPERATION_INFO: Readonly<Record<PrimaryOperationId, { readonly name: string; readonly brief: string }>> = {
+  landfall: {
+    name: 'OP-01: LANDFALL',
+    brief: 'Push east along the ridge, clear the vanguard packs with Cluster strikes, and hold the Extraction Pad.',
+  },
   'harvest-convoy': {
     name: 'OP: CRYSTAL EXTRACTION',
-    brief: 'Patch Refinery rotor bus, refine 300 crystals, and calibrate the Extraction Shuttle.',
+    brief: `Patch the ${POI_NAMES.refinery}, refine crystals, and extract.`,
   },
   'monolith-purge': {
     name: 'OP: SILENCE THE CHOIR',
-    brief: 'Breach each Monolith kill-box, purge ROM parity to arm Rift Breachers, and extract.',
+    brief: 'Shatter every Rift Monolith in the sector and extract.',
+  },
+  'uplink-lite': {
+    name: 'OP-04: DISHES IN THE ASH',
+    brief: `Align the ${POI_NAMES.watchtower}, unlock the ${POI_NAMES.seaf}, and extract.`,
   },
   'orbital-uplink': {
     name: 'OP: ORBITAL TRIANGULATION',
-    brief: 'Align a Radar Scope, unlock the Bastion Cipher, shatter 2 Monoliths, and extract.',
+    brief: `Align a ${POI_NAMES.watchtower}, unlock the ${POI_NAMES.seaf}, shatter 2 Monoliths, and extract.`,
   },
 }
 
-export function getPrimaryOperationId(seed: number): PrimaryOperationId {
+export function getPrimaryOperationId(seed: number, campaignMission: CampaignMissionId = 0): PrimaryOperationId {
+  const cm = getCampaignMission(campaignMission)
+  if (cm) return cm.sim.operation
   const m = Math.abs(seed) % 3
   if (m === 0) return 'harvest-convoy'
   if (m === 1) return 'monolith-purge'
@@ -83,23 +95,33 @@ export type QuestStateSlice = Pick<
   | 'breachesCountered'
   | 'structures'
 > & {
+  readonly campaignMission?: CampaignMissionId
+  readonly totalEldritchSlain?: number
   readonly bossesSlain?: number
   readonly units?: HeroesFallState['units']
 }
 
 /** Pure deterministic check: have all pre-extraction Primary Objective steps been completed? */
 export function isPrimaryReadyForExtraction(state: QuestStateSlice, sector: GeneratedSector): boolean {
-  const op = getPrimaryOperationId(state.seed)
-  const totalMonoliths = sector.monolithSpawns.length
-  const purged = totalMonoliths - state.monolithsRemaining
+  const cm = getCampaignMission(state.campaignMission ?? 0)
+  const op = getPrimaryOperationId(state.seed, state.campaignMission ?? 0)
+  const totalMonoliths = state.structures.filter((s) => s.kind === 'monolith').length || sector.monolithSpawns.length
+  const purged = Math.max(0, totalMonoliths - state.monolithsRemaining)
   const watchtowersOnline = state.structures.filter((s) => s.kind === 'watchtower' && s.team === 'ally').length
 
+  if (op === 'landfall') {
+    const needed = cm?.sim.landfallKillsNeeded ?? 6
+    return (state.totalEldritchSlain ?? 0) >= needed
+  }
   if (op === 'harvest-convoy') {
-    const quotaMet = state.totalHarvested >= state.resourceQuota || state.monolithsRemaining === 0
+    const quotaMet = state.totalHarvested >= state.resourceQuota || (totalMonoliths > 0 && state.monolithsRemaining === 0)
     return state.refineryOverclocked && quotaMet
   }
   if (op === 'monolith-purge') {
     return state.monolithsRemaining === 0
+  }
+  if (op === 'uplink-lite') {
+    return watchtowersOnline >= 1 && state.seafUnlocked
   }
   // orbital-uplink: align >= 1 Watchtower, bring SEAF Battery online, and purge >= 2 Monoliths (or fill resource quota)
   const strikeTargetMet = purged >= Math.min(2, totalMonoliths) || state.totalHarvested >= state.resourceQuota
@@ -108,13 +130,14 @@ export function isPrimaryReadyForExtraction(state: QuestStateSlice, sector: Gene
 
 /**
  * Pure deterministic Mission Quest resolver:
- * Every mission generates 1 Multi-Step Primary Operation + a cluster of 3 Secondary Objectives
- * directly bound to map POIs and their 5 diegetic full-screen terminal mini-games.
+ * Every mission generates 1 Multi-Step Primary Operation + contextual Secondary Objectives
+ * using the single canonical POI naming table.
  */
 export function resolveMissionQuests(state: QuestStateSlice, sector: GeneratedSector): MissionQuests {
-  const op = getPrimaryOperationId(state.seed)
-  const totalMonoliths = sector.monolithSpawns.length
-  const purged = totalMonoliths - state.monolithsRemaining
+  const cm = getCampaignMission(state.campaignMission ?? 0)
+  const op = getPrimaryOperationId(state.seed, state.campaignMission ?? 0)
+  const totalMonoliths = state.structures.filter((s) => s.kind === 'monolith').length || sector.monolithSpawns.length
+  const purged = Math.max(0, totalMonoliths - state.monolithsRemaining)
   const watchtowers = state.structures.filter((s) => s.kind === 'watchtower')
   const watchtowersOnline = watchtowers.filter((s) => s.team === 'ally').length
   const nextNeutralWatchtower = watchtowers.find((s) => s.team !== 'ally')
@@ -126,15 +149,25 @@ export function resolveMissionQuests(state: QuestStateSlice, sector: GeneratedSe
 
   type RawStep = Omit<QuestStep, 'current'>
   const rawSteps: RawStep[] = []
-  let operationName = ''
-  let operationBrief = ''
+  let operationName = cm ? `${cm.code}: ${cm.title.toUpperCase()}` : PRIMARY_OPERATION_INFO[op].name
+  let operationBrief = cm ? cm.subtitle : PRIMARY_OPERATION_INFO[op].brief
 
-  if (op === 'harvest-convoy') {
-    operationName = PRIMARY_OPERATION_INFO['harvest-convoy'].name
-    operationBrief = PRIMARY_OPERATION_INFO['harvest-convoy'].brief
+  if (op === 'landfall') {
+    const needed = cm?.sim.landfallKillsNeeded ?? 6
+    const slain = state.totalEldritchSlain ?? 0
+    const firstEnemy = state.units?.find((u) => u.team === 'eldritch' && u.hp > 0)
+    rawSteps.push({
+      id: 'clear-ridge',
+      label: `Clear Hostile Packs`,
+      done: slain >= needed,
+      progressText: `${Math.min(slain, needed)}/${needed}`,
+      targetX: firstEnemy ? firstEnemy.xFx >> 8 : Math.min(sector.extractionPad.x, sector.dropzone.x + 120),
+      targetY: firstEnemy ? firstEnemy.yFx >> 8 : sector.dropzone.y,
+    })
+  } else if (op === 'harvest-convoy') {
     rawSteps.push({
       id: 'patch-refinery',
-      label: 'Patch Refinery Rotary Bus',
+      label: `Patch ${POI_NAMES.refinery}`,
       done: state.refineryOverclocked,
       terminalGame: 'wire-patch',
       terminalTag: TERMINAL_TAG['wire-patch'],
@@ -142,21 +175,19 @@ export function resolveMissionQuests(state: QuestStateSlice, sector: GeneratedSe
       targetX: sector.refineryPad.x,
       targetY: sector.refineryPad.y,
     })
-    const quotaMet = state.totalHarvested >= state.resourceQuota || state.monolithsRemaining === 0
+    const quotaMet = state.totalHarvested >= state.resourceQuota || (totalMonoliths > 0 && state.monolithsRemaining === 0)
     rawSteps.push({
       id: 'refine-quota',
-      label: `Refine ${state.resourceQuota} Crystal Quota`,
+      label: `Refine ${state.resourceQuota} Crystals`,
       done: quotaMet,
       progressText: `${Math.min(state.totalHarvested, state.resourceQuota)}/${state.resourceQuota}`,
       targetX: sector.resourceNodes[0]?.x ?? sector.refineryPad.x,
       targetY: sector.resourceNodes[0]?.y ?? sector.refineryPad.y,
     })
   } else if (op === 'monolith-purge') {
-    operationName = PRIMARY_OPERATION_INFO['monolith-purge'].name
-    operationBrief = PRIMARY_OPERATION_INFO['monolith-purge'].brief
     rawSteps.push({
       id: 'purge-all-monoliths',
-      label: `Destroy All ${totalMonoliths} Rift Monoliths`,
+      label: `Purge ${totalMonoliths} Rift Monoliths`,
       done: state.monolithsRemaining === 0,
       terminalGame: 'signal-diff',
       terminalTag: TERMINAL_TAG['signal-diff'],
@@ -164,12 +195,10 @@ export function resolveMissionQuests(state: QuestStateSlice, sector: GeneratedSe
       targetX: nextLiveMonolith?.x ?? sector.monolithSpawns[0]?.x,
       targetY: nextLiveMonolith?.y ?? sector.monolithSpawns[0]?.y,
     })
-  } else {
-    operationName = PRIMARY_OPERATION_INFO['orbital-uplink'].name
-    operationBrief = PRIMARY_OPERATION_INFO['orbital-uplink'].brief
+  } else if (op === 'uplink-lite') {
     rawSteps.push({
       id: 'align-radar',
-      label: 'Align Radar Watchtower Scope',
+      label: `Align ${POI_NAMES.watchtower}`,
       done: watchtowersOnline >= 1,
       terminalGame: 'radar-align',
       terminalTag: TERMINAL_TAG['radar-align'],
@@ -179,7 +208,28 @@ export function resolveMissionQuests(state: QuestStateSlice, sector: GeneratedSe
     })
     rawSteps.push({
       id: 'unlock-seaf',
-      label: 'Bring Bastion Artillery Online',
+      label: `Unlock ${POI_NAMES.seaf}`,
+      done: state.seafUnlocked,
+      terminalGame: 'arrow-code',
+      terminalTag: TERMINAL_TAG['arrow-code'],
+      progressText: state.seafUnlocked ? '1/1' : '0/1',
+      targetX: sector.seafBattery.x,
+      targetY: sector.seafBattery.y,
+    })
+  } else {
+    rawSteps.push({
+      id: 'align-radar',
+      label: `Align ${POI_NAMES.watchtower}`,
+      done: watchtowersOnline >= 1,
+      terminalGame: 'radar-align',
+      terminalTag: TERMINAL_TAG['radar-align'],
+      progressText: `${Math.min(1, watchtowersOnline)}/1`,
+      targetX: nextNeutralWatchtower?.x ?? watchtowers[0]?.x,
+      targetY: nextNeutralWatchtower?.y ?? watchtowers[0]?.y,
+    })
+    rawSteps.push({
+      id: 'unlock-seaf',
+      label: `Unlock ${POI_NAMES.seaf}`,
       done: state.seafUnlocked,
       terminalGame: 'arrow-code',
       terminalTag: TERMINAL_TAG['arrow-code'],
@@ -201,14 +251,21 @@ export function resolveMissionQuests(state: QuestStateSlice, sector: GeneratedSe
     })
   }
 
-  // Final Primary Step on EVERY mission: Calibrate Extraction Beacon (freq-lock) & Hold Pad
+  // Final Primary Step on EVERY mission: Extract!
+  const needsTerminal = cm ? cm.sim.requireExtractionTerminal : true
   rawSteps.push({
     id: 'calibrate-extraction',
-    label: state.extractionArmed ? 'Hold Extraction Pad' : 'Calibrate Extraction Beacon',
+    label: state.extractionArmed || !needsTerminal ? 'Hold Extraction Pad' : `Call ${POI_NAMES.extraction}`,
     done: extracted,
-    terminalGame: state.extractionArmed ? undefined : 'freq-lock',
-    terminalTag: state.extractionArmed ? 'HOLD' : TERMINAL_TAG['freq-lock'],
-    progressText: extracted ? 'DONE' : state.extractionArmed ? 'LIVE' : 'LOCKED',
+    terminalGame: state.extractionArmed || !needsTerminal ? undefined : 'freq-lock',
+    terminalTag: state.extractionArmed || !needsTerminal ? 'HOLD' : TERMINAL_TAG['freq-lock'],
+    progressText: extracted
+      ? 'DONE'
+      : state.phase === 'extracting'
+        ? state.extractionArmed
+          ? 'LIVE'
+          : 'NOW'
+        : undefined,
     targetX: sector.extractionPad.x,
     targetY: sector.extractionPad.y,
   })
@@ -227,15 +284,17 @@ export function resolveMissionQuests(state: QuestStateSlice, sector: GeneratedSe
       ? { x: curStep.targetX, y: curStep.targetY, label: curStep.label }
       : null
 
-  // Build a cluster of 3 Secondary Objectives that complement (never duplicate) the Primary Operation!
+  // Build contextual Secondary Objectives (plain-English rewards; filtered by campaign mission terminals!)
   const secondaries: SecondaryQuest[] = []
+  const allowedTerms = cm ? cm.sim.terminals : null
+  const termAllowed = (k: TerminalMiniGameKind) => !allowedTerms || allowedTerms.includes(k)
 
-  if (op !== 'orbital-uplink') {
+  if (op !== 'orbital-uplink' && op !== 'uplink-lite' && op !== 'landfall' && termAllowed('arrow-code')) {
     secondaries.push({
       id: 'sec-seaf',
-      title: 'Activate Bastion Artillery',
+      title: `Unlock ${POI_NAMES.seaf}`,
       done: state.seafUnlocked,
-      rewardTag: '5x SHELL',
+      rewardTag: '5 Shells',
       terminalGame: 'arrow-code',
       terminalTag: TERMINAL_TAG['arrow-code'],
       progressText: state.seafUnlocked ? '1/1' : '0/1',
@@ -244,12 +303,12 @@ export function resolveMissionQuests(state: QuestStateSlice, sector: GeneratedSe
     })
   }
 
-  if (op !== 'harvest-convoy') {
+  if (op !== 'harvest-convoy' && op !== 'landfall' && termAllowed('wire-patch')) {
     secondaries.push({
       id: 'sec-refinery',
-      title: 'Overclock Refinery Bus',
+      title: `Patch ${POI_NAMES.refinery}`,
       done: state.refineryOverclocked,
-      rewardTag: '+40 SALV',
+      rewardTag: '+40 Salvage',
       terminalGame: 'wire-patch',
       terminalTag: TERMINAL_TAG['wire-patch'],
       progressText: state.refineryOverclocked ? '1/1' : '0/1',
@@ -258,13 +317,13 @@ export function resolveMissionQuests(state: QuestStateSlice, sector: GeneratedSe
     })
   }
 
-  if (watchtowers.length > 0) {
+  if (watchtowers.length > 0 && op !== 'landfall' && termAllowed('radar-align')) {
     const wtDone = watchtowersOnline >= watchtowers.length
     secondaries.push({
       id: 'sec-radars',
-      title: watchtowers.length > 1 ? `Align All ${watchtowers.length} Radar Dishes` : 'Align Radar Dish',
+      title: watchtowers.length > 1 ? `Align All ${watchtowers.length} Radar Dishes` : `Align ${POI_NAMES.watchtower}`,
       done: wtDone,
-      rewardTag: '+25/DISH',
+      rewardTag: '+25 Salvage',
       terminalGame: 'radar-align',
       terminalTag: TERMINAL_TAG['radar-align'],
       progressText: `${watchtowersOnline}/${watchtowers.length}`,
@@ -274,24 +333,24 @@ export function resolveMissionQuests(state: QuestStateSlice, sector: GeneratedSe
   }
 
   const liveBoss = state.units?.find((u) => u.hp > 0 && u.isColossal)
-  if (op === 'monolith-purge' && (liveBoss || (state.bossesSlain ?? 0) > 0)) {
+  if (op === 'monolith-purge' && (!cm || cm.sim.boss) && (liveBoss || (state.bossesSlain ?? 0) > 0)) {
     secondaries.splice(2, 0, {
       id: 'sec-apex',
-      title: 'Eliminate Colossal Apex Walker',
+      title: 'Slay Colossal Titan',
       done: (state.bossesSlain ?? 0) >= 1,
-      rewardTag: '+50 SALV',
+      rewardTag: '+50 Salvage',
       progressText: `${Math.min(1, state.bossesSlain ?? 0)}/1`,
       targetX: liveBoss ? liveBoss.xFx >> 8 : nextLiveMonolith?.x ?? sector.monolithSpawns[0]?.x,
       targetY: liveBoss ? liveBoss.yFx >> 8 : nextLiveMonolith?.y ?? sector.monolithSpawns[0]?.y,
     })
   }
 
-  if (firstMedpad && secondaries.length < 3) {
+  if (firstMedpad && op !== 'landfall' && termAllowed('freq-lock') && secondaries.length < 3) {
     secondaries.push({
       id: 'sec-medbay',
-      title: 'Calibrate Field Med-Bay',
+      title: `Calibrate ${POI_NAMES.medpad}`,
       done: state.medpadCalibrated,
-      rewardTag: '+1 REINF',
+      rewardTag: '+1 Reinforce',
       terminalGame: 'freq-lock',
       terminalTag: TERMINAL_TAG['freq-lock'],
       progressText: state.medpadCalibrated ? '1/1' : '0/1',
@@ -300,12 +359,12 @@ export function resolveMissionQuests(state: QuestStateSlice, sector: GeneratedSe
     })
   }
 
-  if (secondaries.length < 3) {
+  if ((!cm || cm.sim.breaches) && op !== 'landfall' && secondaries.length < 3) {
     secondaries.push({
       id: 'sec-breach',
-      title: 'Interrupt or Seal a Breach',
+      title: 'Interrupt a Rift Breach',
       done: state.breachesCountered >= 1,
-      rewardTag: '+35 SALV',
+      rewardTag: '+35 Salvage',
       progressText: `${Math.min(1, state.breachesCountered)}/1`,
       targetX: nextLiveMonolith?.x ?? sector.seafBattery.x,
       targetY: nextLiveMonolith?.y ?? sector.seafBattery.y,

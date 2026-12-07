@@ -11,6 +11,8 @@
 import type { PlanetThemeId } from '../catalog'
 import { computeCoopFog, FOG_UNEXPLORED, FOG_VISIBLE, type VisionEmitter } from './fogOfWar'
 import { isPrimaryReadyForExtraction } from './quests'
+import { getCampaignMission, type CampaignMissionId } from './campaign'
+import { POI_NAMES } from '../ui/poiNames'
 import {
   isSectorWalkable,
   MAP_TILES_H,
@@ -405,6 +407,8 @@ export interface HeroesFallState {
   readonly friendlyFireEnabled: boolean
   /** Safe FTUE Drill Drop mode: holds bot chaos, FF & monolith waves while player learns drag-to-drop & march */
   readonly tutorialMode: boolean
+  /** 0 = Free Drop / Co-Op; 1..5 = Operation Firstfall singleplayer campaign missions. */
+  readonly campaignMission: CampaignMissionId
   /** Primary Mission Objective: Gather resourceQuota (300) resources via protected Harvesters */
   readonly resourceQuota: number
   readonly totalHarvested: number
@@ -625,31 +629,33 @@ export function getSpecialStratagems(
   state: Pick<
     HeroesFallState,
     'seats' | 'units' | 'structures' | 'seafUnlocked' | 'salvage' | 'phase' | 'refineryOverclocked' | 'extractionArmed' | 'tutorialMode'
-  >,
+  > & { readonly campaignMission?: CampaignMissionId },
   sector: GeneratedSector,
   seatIndex = 0,
 ): readonly SpecialStratagemSlot[] {
   const seat0 = state.seats[seatIndex] ?? state.seats[0]
   if (!seat0) return []
+  const cm = getCampaignMission(state.campaignMission ?? 0)
+  const termAllowed = (k: TerminalMiniGameKind) => !cm || cm.sim.terminals.includes(k)
   const prox = getHeroProximityInfo(state, sector, seatIndex)
   const specials: SpecialStratagemSlot[] = []
 
   // 1. Extraction Shuttle Beacon Terminal (freq-lock mini-game while standing on Extraction Pad)
-  if (prox.nearExtractionPad) {
+  if (prox.nearExtractionPad && (!cm || cm.sim.requireExtractionTerminal)) {
     specials.push({
       id: 'activate-extraction',
       kind: 'instant',
       source: 'location',
       sourceTag: 'TERMINAL',
-      title: 'Extraction Beacon',
+      title: POI_NAMES.extraction,
       shortName: 'Call Shuttle',
-      summary: 'Calibrate all 3 frequency channels to call in the Extraction Shuttle (battle continues live!).',
+      summary: 'Calibrate all 4 ignition channels to call in the Extraction Shuttle (battle continues live!).',
       accentColor: '#ffd24c',
       hotkey: 'SPC',
       ready: true,
       activeTicks: 0,
       activeTotal: 1,
-      costLabel: 'HACK',
+      costLabel: 'CALL',
       terminalGame: 'freq-lock',
       terminalSubtitle: 'CALIBRATE ALL 4 TURBINE IGNITION CHANNELS TO CALL THE SHUTTLE',
       terminalTargetId: 901,
@@ -658,7 +664,7 @@ export function getSpecialStratagems(
   }
 
   // 2. Location-specific: Monolith Hellbomb (drag card OR full-screen signal-diff arming terminal!)
-  if (prox.nearMonolith) {
+  if (prox.nearMonolith && termAllowed('signal-diff')) {
     const def = STRATAGEM_BY_ID['hellbomb-nuke']
     const cd = seat0.cardCooldowns['hellbomb-nuke'] ?? 0
     specials.push({
@@ -700,37 +706,37 @@ export function getSpecialStratagems(
     })
   }
 
-  // 3. Location-specific: Bastion Artillery Uplink (directional arrow-code terminal!)
-  if (prox.nearSeaf) {
+  // 3. Location-specific: Bastion Gun Uplink (directional arrow-code terminal!)
+  if (prox.nearSeaf && termAllowed('arrow-code')) {
     specials.push({
       id: 'activate-seaf',
       kind: 'instant',
       source: 'location',
       sourceTag: 'TERMINAL',
-      title: 'Bastion Uplink',
-      shortName: 'Bastion Link',
-      summary: 'Enter the directional uplink code to bring the Bastion Artillery Battery online (grants 5 siege shells).',
+      title: POI_NAMES.seaf,
+      shortName: 'Unlock Gun',
+      summary: 'Enter the directional uplink code to bring the Bastion Gun online (grants 5 siege shells).',
       accentColor: '#ffe066',
       hotkey: 'SPC',
       ready: true,
       activeTicks: 0,
       activeTotal: 1,
-      costLabel: 'CODE',
+      costLabel: 'HACK',
       terminalGame: 'arrow-code',
-      terminalSubtitle: 'INPUT DIRECTIONAL UPLINK SEQUENCE TO ACTIVATE BASTION ARTILLERY',
+      terminalSubtitle: 'INPUT DIRECTIONAL UPLINK SEQUENCE TO ACTIVATE BASTION GUN',
       terminalTargetId: 701,
       action: { type: 'redeem', redeemAction: 'activate-seaf' },
     })
   }
 
-  // 4. Location-specific: Radar Watchtower Dish Alignment (radar-align terminal!)
-  if (prox.nearWatchtower) {
+  // 4. Location-specific: Radar Dish Alignment (radar-align terminal!)
+  if (prox.nearWatchtower && termAllowed('radar-align')) {
     specials.push({
       id: 'activate-watchtower',
       kind: 'instant',
       source: 'location',
       sourceTag: 'TERMINAL',
-      title: 'Radar Watchtower',
+      title: POI_NAMES.watchtower,
       shortName: 'Align Dish',
       summary: 'Rotate the radar dish to >=95% signal lock to permanently reveal this quadrant (+25 Salvage).',
       accentColor: '#5fe7ff',
@@ -738,7 +744,7 @@ export function getSpecialStratagems(
       ready: true,
       activeTicks: 0,
       activeTotal: 1,
-      costLabel: 'DISH',
+      costLabel: 'HACK',
       terminalGame: 'radar-align',
       terminalSubtitle: 'TUNE AZIMUTH & ELEVATION UNTIL BOTH AXES LOCK GREEN',
       terminalTargetId: prox.nearWatchtower.id,
@@ -746,22 +752,22 @@ export function getSpecialStratagems(
     })
   }
 
-  // 5. Location-specific: Field Refinery Surge (wire-patch terminal right at Dropzone — instant +40 Salvage & +30 Res!)
-  if (prox.nearRefinery && !state.refineryOverclocked) {
+  // 5. Location-specific: Refinery Rotor Surge (wire-patch terminal right at Dropzone — instant +40 Salvage & +30 Res!)
+  if (prox.nearRefinery && !state.refineryOverclocked && termAllowed('wire-patch')) {
     specials.push({
       id: 'refinery-overclock',
       kind: 'instant',
       source: 'location',
       sourceTag: 'TERMINAL',
-      title: 'Refinery Circuit',
-      shortName: 'Patch Grid',
-      summary: 'Patch all 6 Refinery circuit wires for an immediate +40 Salvage & +30 Resource surge.',
+      title: POI_NAMES.refinery,
+      shortName: 'Patch Rotor',
+      summary: 'Patch all 6 Refinery Rotor wires for an immediate +40 Salvage & +30 Crystal surge.',
       accentColor: '#4df5b4',
       hotkey: 'SPC',
       ready: true,
       activeTicks: 0,
       activeTotal: 1,
-      costLabel: '+40',
+      costLabel: 'HACK',
       terminalGame: 'wire-patch',
       terminalSubtitle: 'MATCH ALL 6 MONOCHROME BRASS SHAPES — ROTOR BUS SHIFTS EVERY 5s',
       terminalTargetId: 501,
@@ -769,15 +775,15 @@ export function getSpecialStratagems(
     })
   }
 
-  // 6. Location-specific: Med-Pad Overcharge (freq-lock terminal for full-squad Nano-Heal burst!)
-  if (prox.nearMedpad && prox.nearMedpad.ready) {
+  // 6. Location-specific: Med-Bay Overcharge (freq-lock terminal for full-squad Nano-Heal burst!)
+  if (prox.nearMedpad && prox.nearMedpad.ready && termAllowed('freq-lock')) {
     specials.push({
       id: 'activate-medpad',
       kind: 'instant',
       source: 'location',
       sourceTag: 'TERMINAL',
-      title: 'Med-Bay Link',
-      shortName: 'Nano Surge',
+      title: POI_NAMES.medpad,
+      shortName: 'Med-Bay',
       summary: 'Lock 4 turbine frequency channels to trigger an instant +120 HP squad-wide heal burst.',
       accentColor: '#5ee88d',
       hotkey: 'SPC',
@@ -793,7 +799,7 @@ export function getSpecialStratagems(
   }
 
   // 7. Location-specific: Call Replacement Harvester (wire-patch relay at empty deposit)
-  if (prox.nearDownedNode) {
+  if (prox.nearDownedNode && termAllowed('wire-patch')) {
     specials.push({
       id: 'rebuild-harvester',
       kind: 'instant',
@@ -971,7 +977,7 @@ function hashAscii(h: number, text: string): number {
 
 function computeStateChecksum(state: Omit<HeroesFallState, 'runningChecksum'>): number {
   const phaseCode = state.phase === 'active' ? 1 : state.phase === 'extracting' ? 2 : state.phase === 'victory' ? 3 : 4
-  let h = (0x811c9dc5 ^ state.frame ^ (phaseCode << 24) ^ ((state.outcomeFrame ?? 0) << 3)) >>> 0
+  let h = (0x811c9dc5 ^ state.frame ^ (phaseCode << 24) ^ ((state.outcomeFrame ?? 0) << 3) ^ ((state.campaignMission ?? 0) << 26)) >>> 0
   h = Math.imul(h ^ state.rngState, 0x01000193) >>> 0
   h = Math.imul(
     h ^ state.monolithsRemaining ^ (state.extractTicksLeft << 4) ^ (state.totalHarvested << 12) ^ (state.salvage << 20),
@@ -1183,8 +1189,12 @@ export function createInitialGameState(
   playerDeck?: readonly StratagemId[],
   cruiserModules?: Readonly<Partial<Record<CruiserModuleId, number>>>,
   seatConfigs?: readonly SeatSpawnConfig[],
+  campaignMission: CampaignMissionId = 0,
 ): HeroesFallState {
   let nextId = 1
+  const cm = getCampaignMission(campaignMission)
+  const effectiveBotCount = cm ? cm.sim.botAllies : coopBotCount
+  const effectiveFF = cm ? cm.sim.friendlyFire : friendlyFireEnabled
   const hostMods = seatConfigs?.[0]?.cruiserModules ?? cruiserModules
   const modHullTier = Math.max(0, Math.min(2, Math.trunc(hostMods?.['hull-plating'] ?? 0)))
   const modOrdnanceTier = Math.max(0, Math.min(2, Math.trunc(hostMods?.['ordnance-bay'] ?? 0)))
@@ -1198,7 +1208,7 @@ export function createInitialGameState(
     return pool[(sector.seed + i) % pool.length]!.id
   })
   const chassisOrder: HeroChassisId[] = [p0Chassis, ...botChassis]
-  const seatCount = seatConfigs && seatConfigs.length > 0 ? Math.max(1, Math.min(4, seatConfigs.length)) : Math.max(1, Math.min(4, 1 + coopBotCount))
+  const seatCount = seatConfigs && seatConfigs.length > 0 ? Math.max(1, Math.min(4, seatConfigs.length)) : Math.max(1, Math.min(4, 1 + effectiveBotCount))
 
   const seats: SeatState[] = []
   const units: SimUnit[] = []
@@ -1227,11 +1237,13 @@ export function createInitialGameState(
     const heroId = nextId++
     const heroMaxHp = ch.maxHp + passive.bonusHp + seatBonusHp
 
-    const rawDeck = cfg?.deck ?? (s === 0 ? playerDeck : undefined)
+    const rawDeck = s === 0 && cm?.sim.deck ? cm.sim.deck : (cfg?.deck ?? (s === 0 ? playerDeck : undefined))
     const loadout: readonly StratagemId[] =
-      rawDeck && rawDeck.length === 4
-        ? [rawDeck[0]!, rawDeck[1]!, rawDeck[2]!, rawDeck[3]!]
-        : [ch.defaultDeck[0], ch.defaultDeck[1], ch.defaultDeck[2], ch.defaultDeck[3]]
+      s === 0 && cm?.sim.deck
+        ? [...cm.sim.deck]
+        : rawDeck && rawDeck.length === 4
+          ? [rawDeck[0]!, rawDeck[1]!, rawDeck[2]!, rawDeck[3]!]
+          : [ch.defaultDeck[0], ch.defaultDeck[1], ch.defaultDeck[2], ch.defaultDeck[3]]
     const usesLeft: Record<string, number> = {}
     const wingCharges: Record<string, number> = {}
     for (const sid of loadout) {
@@ -1328,9 +1340,10 @@ export function createInitialGameState(
   const enemySpriteFor = (k: EldritchUnitKind): string =>
     isColossalBossKind(k) ? k : front.troopSpriteMap[k]
 
-  // Spawn 3 Awakening Rift Monoliths + Gaze Obelisk guards + Capturable Watchtowers & Medpads
+  // Spawn Awakening Rift Monoliths (capped by campaign mission when active) + Gaze Obelisk guards
   const structures: SimStructure[] = []
-  for (let m = 0; m < sector.monolithSpawns.length; m++) {
+  const monoCount = cm ? Math.min(cm.sim.monolithCap, sector.monolithSpawns.length) : sector.monolithSpawns.length
+  for (let m = 0; m < monoCount; m++) {
     const mp = sector.monolithSpawns[m]!
     structures.push({
       id: nextId++,
@@ -1477,7 +1490,7 @@ export function createInitialGameState(
 
   // Initial Wandering Midfield Patrol (Herald Caller + 2 escorts sweeping Route 1)
   const initRoute = sector.patrolRoutes[1] ?? sector.patrolRoutes[0]
-  if (initRoute && initRoute.length > 0) {
+  if ((!cm || cm.sim.patrols) && initRoute && initRoute.length > 0) {
     const wp0 = initRoute[0]!
     const patrolPack: ReadonlyArray<readonly ['E04' | 'E01' | 'E02', number, number]> = [
       ['E04', 0, 0],
@@ -1519,8 +1532,8 @@ export function createInitialGameState(
   }
 
   // Place 1 Roaming Sector Apex Boss Walker guarding the far Monolith approach on live missions!
-  if (!tutorialMode && sector.monolithSpawns.length > 0) {
-    const anchorMono = sector.monolithSpawns[sector.monolithSpawns.length - 1]!
+  if (!tutorialMode && (!cm || cm.sim.boss) && monoCount > 0) {
+    const anchorMono = sector.monolithSpawns[monoCount - 1]!
     const bossKind = front.bosses[Math.abs(sector.seed) & 1]
     const bSpec = ELDRITCH_SPECS[bossKind]
     const bMeta = COLOSSAL_BOSS_META[bossKind]
@@ -1559,6 +1572,47 @@ export function createInitialGameState(
         ? { bossShieldHp: bMeta.shieldHp, bossMaxShieldHp: bMeta.shieldHp, bossShieldRegenDelay: 0 }
         : {}),
     })
+  }
+
+  // In Campaign M1 (Landfall), place 2 crisp vanguard packs along the east ridge so the player immediately practices Cluster Airburst!
+  if (cm && cm.sim.operation === 'landfall') {
+    const ridgePacks: ReadonlyArray<readonly ['E01' | 'E02' | 'E03', number, number]> = [
+      ['E01', dz.x + 88, dz.y - 10],
+      ['E01', dz.x + 96, dz.y + 8],
+      ['E02', dz.x + 104, dz.y - 2],
+      ['E01', dz.x + 148, dz.y - 14],
+      ['E03', dz.x + 158, dz.y + 6],
+      ['E02', dz.x + 166, dz.y - 6],
+    ]
+    for (const [k, rx, ry] of ridgePacks) {
+      const spec = ELDRITCH_SPECS[k]
+      const rp = snapWalkableSpawn(sector, Math.min(WORLD_W - 40, rx), ry, dz.x + 80, dz.y)
+      units.push({
+        id: nextId++,
+        team: 'eldritch',
+        seatIndex: -1,
+        kind: k,
+        spriteId: enemySpriteFor(k),
+        twoLayer: spec.twoLayer,
+        isAir: spec.isAir,
+        armor: spec.armor,
+        xFx: rp.x * FX,
+        yFx: rp.y * FX,
+        hp: spec.hp,
+        maxHp: spec.hp,
+        hullDir: 6,
+        turretDir: 6,
+        atkCd: 18,
+        atkAnim: 0,
+        hitFlash: 0,
+        lastDamagedFrame: -999,
+        empStunTicks: 0,
+        markedTicks: 0,
+        lifespanTicks: -1,
+        orderXFx: -1,
+        orderYFx: -1,
+      })
+    }
   }
 
   // In Boot Camp tutorialMode, place a crisp Eldritch target pack outside rifle auto-fire range (70px)
@@ -1648,36 +1702,38 @@ export function createInitialGameState(
       atkCd: 0,
       destroyed: false,
     })
-    // Spawn 1 allied Automated Hover-Mule Harvester per Resource Deposit!
-    const harvPt = snapWalkableSpawn(sector, rn.x - 10, rn.y + 8, rn.x, rn.y)
-    units.push({
-      id: nextId++,
-      team: 'ally',
-      seatIndex: 0,
-      kind: 'harvester',
-      spriteId: 'V02',
-      twoLayer: false,
-      isAir: false,
-      armor: 'medium',
-      xFx: harvPt.x * FX,
-      yFx: harvPt.y * FX,
-      hp: 260,
-      maxHp: 260,
-      hullDir: 2,
-      turretDir: 2,
-      atkCd: 0,
-      atkAnim: 0,
-      hitFlash: 0,
-      lastDamagedFrame: -999,
-      empStunTicks: 0,
-      markedTicks: 0,
-      lifespanTicks: -1,
-      orderXFx: -1,
-      orderYFx: -1,
-      homeNodeIndex: nIdx,
-      carryResources: 0,
-      miningTicks: 0,
-    })
+    // Spawn 1 allied Automated Hover-Mule Harvester per Resource Deposit (skipped in Campaign M1 Landfall)!
+    if (!cm || cm.sim.spawnHarvesters) {
+      const harvPt = snapWalkableSpawn(sector, rn.x - 10, rn.y + 8, rn.x, rn.y)
+      units.push({
+        id: nextId++,
+        team: 'ally',
+        seatIndex: 0,
+        kind: 'harvester',
+        spriteId: 'V02',
+        twoLayer: false,
+        isAir: false,
+        armor: 'medium',
+        xFx: harvPt.x * FX,
+        yFx: harvPt.y * FX,
+        hp: 260,
+        maxHp: 260,
+        hullDir: 2,
+        turretDir: 2,
+        atkCd: 0,
+        atkAnim: 0,
+        hitFlash: 0,
+        lastDamagedFrame: -999,
+        empStunTicks: 0,
+        markedTicks: 0,
+        lifespanTicks: -1,
+        orderXFx: -1,
+        orderYFx: -1,
+        homeNodeIndex: nIdx,
+        carryResources: 0,
+        miningTicks: 0,
+      })
+    }
   }
 
   for (const wt of sector.watchtowers) {
@@ -1744,11 +1800,12 @@ export function createInitialGameState(
     nextEntityId: nextId,
     phase: 'active',
     threatLevel: 1,
-    extractTicksLeft: 35 * SIM_TICK_RATE,
+    extractTicksLeft: (cm ? cm.sim.extractDurationSec : 35) * SIM_TICK_RATE,
     reinforceCharges: 6 + modHullTier,
-    friendlyFireEnabled,
+    friendlyFireEnabled: effectiveFF,
     tutorialMode,
-    resourceQuota: MISSION_RESOURCE_QUOTA,
+    campaignMission,
+    resourceQuota: cm && cm.sim.resourceQuota > 0 ? cm.sim.resourceQuota : MISSION_RESOURCE_QUOTA,
     totalHarvested: 0,
     salvage: 20 + modOrdnanceTier * 35,
     seafUnlocked: false,
@@ -1762,7 +1819,7 @@ export function createInitialGameState(
       'rearm-bay': false,
       'hero-overdrive': false,
     },
-    monolithsRemaining: sector.monolithSpawns.length,
+    monolithsRemaining: monoCount,
     totalEldritchSlain: 0,
     bossesSlain: 0,
     seats,
@@ -2102,7 +2159,9 @@ export function stepHeroesFall(
       text: 'LIVE DROP ENGAGED!',
     })
   }
-  const effectiveFriendlyFire = friendlyFireEnabled && !tutorialMode
+  const campaignMission: CampaignMissionId = prev.campaignMission ?? 0
+  const cm = getCampaignMission(campaignMission)
+  const effectiveFriendlyFire = friendlyFireEnabled && !tutorialMode && (!cm || cm.sim.friendlyFire)
 
   if (inputsBySeat[0]?.toggleFriendlyFire) {
     friendlyFireEnabled = !friendlyFireEnabled
@@ -2197,6 +2256,7 @@ export function stepHeroesFall(
   const countColossalBosses = () => units.reduce((acc, u) => acc + (u.hp > 0 && u.isColossal ? 1 : 0), 0)
 
   const trySpawnColossalBoss = (x: number, y: number, preferred?: ColossalBossId) => {
+    if (cm && !cm.sim.boss) return false
     const cap = prev.threatLevel >= 3 ? 2 : 1
     if (countColossalBosses() >= cap) return false
     const [bA, bB] = front.bosses
@@ -3021,13 +3081,15 @@ export function stepHeroesFall(
     }
   }
 
-  // Threat level escalates as Resources are gathered or Monoliths fall (1 -> 2 -> 3)
-  const purged = sector.monolithSpawns.length - monolithsAlive
-  const threatLevel: 1 | 2 | 3 =
+  // Threat level escalates as Resources are gathered or Monoliths fall (1 -> 2 -> 3), clamped by campaign mission
+  const totalMonos = structures.filter((s) => s.kind === 'monolith').length || sector.monolithSpawns.length
+  const purged = Math.max(0, totalMonos - monolithsAlive)
+  const rawThreat: 1 | 2 | 3 =
     purged >= 2 || totalHarvested >= 200 ? 3 : purged === 1 || totalHarvested >= 100 ? 2 : 1
+  const threatLevel: 1 | 2 | 3 = cm ? (Math.min(rawThreat, cm.sim.maxThreat) as 1 | 2 | 3) : rawThreat
 
-  // 3b. Helldivers-2 Wandering Midfield Patrols & Active Rift Breach Showdown Waves!
-  if (!tutorialMode && prev.phase === 'active' && monolithsAlive > 0 && prev.frame >= nextPatrolFrame && sector.patrolRoutes.length > 0) {
+  // 3b. Wandering Midfield Patrols & Active Rift Breach Showdown Waves!
+  if (!tutorialMode && (!cm || cm.sim.patrols) && prev.phase === 'active' && monolithsAlive > 0 && prev.frame >= nextPatrolFrame && sector.patrolRoutes.length > 0) {
     const patrolInterval = threatLevel === 3 ? 16 * SIM_TICK_RATE : threatLevel === 2 ? 20 * SIM_TICK_RATE : 24 * SIM_TICK_RATE
     nextPatrolFrame = prev.frame + patrolInterval
     const livePatrolUnits = units.filter((u) => u.team === 'eldritch' && u.hp > 0 && u.patrolRouteIdx !== undefined).length
@@ -3126,6 +3188,8 @@ export function stepHeroesFall(
       {
         seed: prev.seed,
         phase,
+        campaignMission,
+        totalEldritchSlain,
         totalHarvested,
         resourceQuota: prev.resourceQuota,
         monolithsRemaining: monolithsAlive,
@@ -3140,7 +3204,12 @@ export function stepHeroesFall(
     )
   ) {
     phase = 'extracting'
-    events.push({ kind: 'pod-land', x: sector.extractionPad.x, y: sector.extractionPad.y, text: 'PRIMARY COMPLETE — CALIBRATE EXTRACTION!' })
+    if (cm && !cm.sim.requireExtractionTerminal) {
+      extractionArmed = true
+      events.push({ kind: 'pod-land', x: sector.extractionPad.x, y: sector.extractionPad.y, text: 'HOLD EXTRACTION PAD!' })
+    } else {
+      events.push({ kind: 'pod-land', x: sector.extractionPad.x, y: sector.extractionPad.y, text: 'CALL EXTRACTION SHUTTLE!' })
+    }
   }
   if (phase === 'extracting') {
     const heroOnPad = units.some(
@@ -3565,6 +3634,7 @@ export function stepHeroesFall(
     // Trigger interruptible Rift Breach call-in when an Eldritch caller engages allies!
     if (
       !tutorialMode &&
+      (!cm || cm.sim.breaches) &&
       u.team === 'eldritch' &&
       phase === 'active' &&
       targetU !== null &&
@@ -4300,6 +4370,7 @@ export function stepHeroesFall(
     reinforceCharges,
     friendlyFireEnabled,
     tutorialMode,
+    campaignMission,
     resourceQuota: prev.resourceQuota,
     totalHarvested,
     salvage,

@@ -8,9 +8,11 @@ import {
   type RosterUnitEntry,
 } from '../catalog'
 import { FOG_EXPLORED, FOG_UNEXPLORED, FOG_VISIBLE } from '../sim/fogOfWar'
+import { resolveMissionQuests } from '../sim/quests'
 import { isSectorWalkable, MAP_TILES_H, MAP_TILES_W, TILE_PX, WORLD_H, WORLD_W, type GeneratedSector } from '../sim/sectorGen'
 import { ENEMY_FRONT_BY_THEME, isWorldPxExplored, resolveHeroThrowInfo, type HeroesFallState, type SimUnit } from '../sim/step'
 import { CHASSIS_BY_ID, clampStratagemTarget, HERO_CHASSIS, STRATAGEM_BY_ID, type StratagemId } from '../sim/stratagems'
+import { POI_NAMES } from '../ui/poiNames'
 import {
   buildPixelCursorCss,
   drawPixelCircle,
@@ -623,7 +625,12 @@ export const BattleCanvas = memo(function BattleCanvas({
             playBossCrackSfx()
           }
           if (ev.text) {
-            fxRef.current.push({ kind: 'text', x: ev.x, y: ev.y - 14, radius: 0, text: ev.text, age: 0, duration: 1.55 })
+            const suppressRoutine =
+              /^(SQUAD|MARINES|SENTRY|TESLA|TANK|TURRET|POD) DROPPED$/i.test(ev.text.trim()) ||
+              /^REINFORCED$/i.test(ev.text.trim())
+            if (!suppressRoutine) {
+              fxRef.current.push({ kind: 'text', x: ev.x, y: ev.y - 14, radius: 0, text: ev.text, age: 0, duration: 1.55 })
+            }
           }
         }
 
@@ -875,9 +882,10 @@ export const BattleCanvas = memo(function BattleCanvas({
         )
         ctx.font = 'bold 6px monospace'
         ctx.fillStyle = st.extractionArmed ? '#5ee88d' : '#ffd24c'
+        const padLabel = st.extractionArmed ? 'HOLD PAD' : POI_NAMES.extraction.toUpperCase()
         ctx.fillText(
-          st.extractionArmed ? 'HOLD PAD' : 'BEACON [TERM]',
-          sector.extractionPad.x - (st.extractionArmed ? 15 : 24),
+          padLabel,
+          sector.extractionPad.x - Math.round(padLabel.length * 1.8),
           sector.extractionPad.y - 18,
         )
       }
@@ -1051,27 +1059,35 @@ export const BattleCanvas = memo(function BattleCanvas({
             st.seafUnlocked ? 'rgba(94, 232, 141, 0.78)' : 'rgba(255, 210, 76, 0.78)',
             { progress: st.seafUnlocked ? 1 : Math.max(0.12, st.seafProgress / 60), shadowColor: 'rgba(6, 8, 14, 0.6)' },
           )
-          drawPixelTag(
-            ctx,
-            s.x,
-            s.y - 16,
-            st.seafUnlocked ? 'BASTION READY' : 'BASTION [TERM]',
-            st.seafUnlocked ? '#98f5be' : '#ffe88a',
-            st.seafUnlocked ? '#5ee88d' : '#ffd24c',
-            'rgba(8, 12, 20, 0.88)',
-          )
+          const nearHero = p0Hero && Math.hypot((p0Hero.xFx >> 8) - s.x, (p0Hero.yFx >> 8) - s.y) <= 64
+          if (nearHero || !st.seafUnlocked) {
+            drawPixelTag(
+              ctx,
+              s.x,
+              s.y - 16,
+              nearHero ? (st.seafUnlocked ? `${POI_NAMES.seaf.toUpperCase()} READY` : POI_NAMES.seaf.toUpperCase()) : '>_',
+              st.seafUnlocked ? '#98f5be' : '#ffe88a',
+              st.seafUnlocked ? '#5ee88d' : '#ffd24c',
+              'rgba(8, 12, 20, 0.88)',
+            )
+          }
           return
         }
         if (s.kind === 'refinery') {
-          drawPixelTag(
-            ctx,
-            s.x,
-            s.y - 16,
-            !st.refineryOverclocked && !st.tutorialMode ? 'REFINERY [TERM]' : 'REFINERY',
-            '#9effd8',
-            '#4df5b4',
-            'rgba(6, 18, 16, 0.88)',
-          )
+          if (st.campaignMission === 1) return
+          const nearHero = p0Hero && Math.hypot((p0Hero.xFx >> 8) - s.x, (p0Hero.yFx >> 8) - s.y) <= 64
+          const needsHack = !st.refineryOverclocked && !st.tutorialMode
+          if (nearHero || needsHack) {
+            drawPixelTag(
+              ctx,
+              s.x,
+              s.y - 16,
+              nearHero ? POI_NAMES.refinery.toUpperCase() : '>_',
+              '#9effd8',
+              '#4df5b4',
+              'rgba(6, 18, 16, 0.88)',
+            )
+          }
           return
         }
         if (!s.destroyed) {
@@ -1594,18 +1610,23 @@ export const BattleCanvas = memo(function BattleCanvas({
 
       // 8. Juicy Inbound Stratagem Beacons, Aircraft, Falling Hellpods & Signature Impact VFX!
       // De-stack countdown pills when two beacons land close together so labels never overlap.
+      // World-tag budget: bot / remote ally beacons render crisp ring + beam only (no text spam!).
+      const noopTag: typeof drawPixelTag = () => {}
       const placedBeaconTags: Array<{ x: number; y: number }> = []
       for (const b of st.beacons) {
-        const baseY = b.y - (b.stratagemId === 'hellbomb-nuke' ? 16 : 8)
+        const isLocalCast = b.seatIndex === mySeatIdx || b.stratagemId === 'hellbomb-nuke'
         let offsetY = 0
-        for (let tries = 0; tries < 4; tries++) {
-          const yTry = baseY - offsetY
-          const collides = placedBeaconTags.some((pt) => Math.abs(pt.x - b.x) < 42 && Math.abs(pt.y - yTry) < 11)
-          if (!collides) break
-          offsetY += 11
+        if (isLocalCast) {
+          const baseY = b.y - (b.stratagemId === 'hellbomb-nuke' ? 16 : 8)
+          for (let tries = 0; tries < 4; tries++) {
+            const yTry = baseY - offsetY
+            const collides = placedBeaconTags.some((pt) => Math.abs(pt.x - b.x) < 42 && Math.abs(pt.y - yTry) < 11)
+            if (!collides) break
+            offsetY += 11
+          }
+          placedBeaconTags.push({ x: b.x, y: baseY - offsetY })
         }
-        placedBeaconTags.push({ x: b.x, y: baseY - offsetY })
-        drawJuicyStratagemBeacon(ctx, b, now, marchPhase, drawPixelTag, offsetY)
+        drawJuicyStratagemBeacon(ctx, b, now, marchPhase, isLocalCast ? drawPixelTag : noopTag, offsetY)
       }
       stratVfx.drawWorld(ctx, m2, now)
 
@@ -1670,11 +1691,12 @@ export const BattleCanvas = memo(function BattleCanvas({
           })
         }
       }
-      // De-stack overlapping floating combat tags so simultaneous callouts never obscure each other!
+      // De-stack overlapping floating combat tags (budget capped at 4 simultaneous tags so screen stays calm!)
       if (pendingTags.length > 0) {
         pendingTags.sort((a, b) => b.y - a.y)
+        const budgeted = pendingTags.slice(0, 4)
         const placed: Array<{ x: number; y: number }> = []
-        for (const tag of pendingTags) {
+        for (const tag of budgeted) {
           let y = tag.y
           for (let tries = 0; tries < 5; tries++) {
             const collides = placed.some((p) => Math.abs(p.x - tag.x) < 52 && Math.abs(p.y - y) < 11)
@@ -2006,36 +2028,37 @@ export const BattleCanvas = memo(function BattleCanvas({
           if (hoverExplored) {
             if (
               !st.refineryOverclocked &&
+              st.campaignMission !== 1 &&
               isWorldPxExplored(st, sector.refineryPad.x, sector.refineryPad.y) &&
               Math.hypot(hx - sector.refineryPad.x, hy - sector.refineryPad.y) <= 22
             ) {
-              hoverPoiLabel = 'REFINERY TERMINAL'
+              hoverPoiLabel = POI_NAMES.refinery.toUpperCase()
             } else if (
               !st.seafUnlocked &&
               isWorldPxExplored(st, sector.seafBattery.x, sector.seafBattery.y) &&
               Math.hypot(hx - sector.seafBattery.x, hy - sector.seafBattery.y) <= 22
             ) {
-              hoverPoiLabel = 'BASTION TERMINAL'
+              hoverPoiLabel = POI_NAMES.seaf.toUpperCase()
             } else if (
               st.phase === 'extracting' &&
               !st.extractionArmed &&
               isWorldPxExplored(st, sector.extractionPad.x, sector.extractionPad.y) &&
               Math.hypot(hx - sector.extractionPad.x, hy - sector.extractionPad.y) <= 24
             ) {
-              hoverPoiLabel = 'EXTRACTION BEACON'
+              hoverPoiLabel = POI_NAMES.extraction.toUpperCase()
             } else {
               for (const s of st.structures) {
                 if (s.destroyed || !isWorldPxExplored(st, s.x, s.y)) continue
                 if (s.kind === 'watchtower' && s.team !== 'ally' && Math.hypot(hx - s.x, hy - s.y) <= 18) {
-                  hoverPoiLabel = 'RADAR TERMINAL'
+                  hoverPoiLabel = POI_NAMES.watchtower.toUpperCase()
                   break
                 }
                 if (s.kind === 'medpad' && s.atkCd <= 0 && Math.hypot(hx - s.x, hy - s.y) <= 18) {
-                  hoverPoiLabel = 'MED-BAY TERMINAL'
+                  hoverPoiLabel = POI_NAMES.medpad.toUpperCase()
                   break
                 }
                 if (s.kind === 'monolith' && Math.hypot(hx - s.x, hy - s.y) <= 22) {
-                  hoverPoiLabel = 'HELLBOMB SITE'
+                  hoverPoiLabel = POI_NAMES.monolith.toUpperCase()
                   break
                 }
               }
@@ -2076,6 +2099,68 @@ export const BattleCanvas = memo(function BattleCanvas({
 
       ctx.restore()
       stratVfx.drawScreenFlash(ctx, canvas.width, canvas.height, reducedMotion)
+
+      // Off-Screen Active Objective Edge Pointer (16px gold arrow on safe screen perimeter!)
+      if (st.phase !== 'victory' && st.phase !== 'defeat') {
+        const activeTarget = resolveMissionQuests(st, sector).activePrimaryTarget
+        if (activeTarget) {
+          const sx = (activeTarget.x - ox) * cam.zoom
+          const sy = (activeTarget.y - oy) * cam.zoom
+          const padX = 28
+          const padTop = canvas.height < 460 ? 52 : 66
+          const padBottom = canvas.height < 460 ? 94 : 118
+          const inView =
+            sx >= padX && sx <= canvas.width - padX && sy >= padTop && sy <= canvas.height - padBottom
+          if (!inView) {
+            const cx = canvas.width * 0.5
+            const cy = canvas.height * 0.5
+            const dx = sx - cx
+            const dy = sy - cy
+            const angle = Math.atan2(dy, dx)
+            const halfW = Math.max(24, canvas.width * 0.5 - padX)
+            const halfHTop = Math.max(24, cy - padTop)
+            const halfHBot = Math.max(24, canvas.height - padBottom - cy)
+            const cos = Math.cos(angle)
+            const sin = Math.sin(angle)
+            const txScale = Math.abs(cos) > 0.001 ? halfW / Math.abs(cos) : 1e6
+            const tyScale =
+              Math.abs(sin) > 0.001 ? (sin < 0 ? halfHTop : halfHBot) / Math.abs(sin) : 1e6
+            const tEdge = Math.min(txScale, tyScale)
+            const ax = Math.max(padX, Math.min(canvas.width - padX, cx + cos * tEdge))
+            const ay = Math.max(padTop, Math.min(canvas.height - padBottom, cy + sin * tEdge))
+            const distM = Math.max(1, Math.round(Math.hypot(activeTarget.x - (p0Hero ? p0Hero.xFx / 256 : cam.x), activeTarget.y - (p0Hero ? p0Hero.yFx / 256 : cam.y)) / 8))
+            const pulse = reducedMotion ? 1 : 0.8 + 0.2 * Math.sin(now * 0.008)
+            ctx.save()
+            ctx.globalAlpha = pulse
+            ctx.translate(ax, ay)
+            ctx.rotate(angle)
+            ctx.beginPath()
+            ctx.moveTo(10, 0)
+            ctx.lineTo(-7, -7)
+            ctx.lineTo(-4, 0)
+            ctx.lineTo(-7, 7)
+            ctx.closePath()
+            ctx.fillStyle = '#ffd24c'
+            ctx.fill()
+            ctx.lineWidth = 1.5
+            ctx.strokeStyle = '#070a14'
+            ctx.stroke()
+            ctx.restore()
+            ctx.save()
+            ctx.font = '700 9.5px monospace'
+            ctx.textAlign = 'center'
+            ctx.textBaseline = 'middle'
+            const label = `${distM}m`
+            const lx = Math.max(24, Math.min(canvas.width - 24, ax - cos * 18))
+            const ly = Math.max(padTop, Math.min(canvas.height - padBottom, ay - sin * 16))
+            ctx.fillStyle = 'rgba(7, 10, 18, 0.82)'
+            ctx.fillRect(lx - 15, ly - 7, 30, 14)
+            ctx.fillStyle = '#ffe588'
+            ctx.fillText(label, lx, ly + 0.5)
+            ctx.restore()
+          }
+        }
+      }
 
       // Subtle peripheral Low-HP / Fresh-Hit crimson edge vignette (non-blocking, screen space!)
       if (p0Hero && st.phase !== 'victory' && st.phase !== 'defeat') {

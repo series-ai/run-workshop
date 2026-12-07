@@ -155,6 +155,7 @@ export type HudIconName =
   | 'drop'
   | 'menu'
   | 'crystal'
+  | 'salvage'
   | 'harvester'
   | 'rearm'
   | 'rig'
@@ -351,6 +352,13 @@ const HUD_PATHS: Record<HudIconName, ReactNode> = {
     <>
       <path d="M8 1 13.5 6.5 8 15 2.5 6.5z" fill="currentColor" stroke="none" />
       <path d="M8 1v14M2.5 6.5h11" stroke="#080a12" strokeWidth={1} />
+    </>
+  ),
+  // Spendable Salvage alloy nut/gear (distinct from objective crystal!)
+  salvage: (
+    <>
+      <path d="M8 1.5 13.5 4.7v6.6L8 14.5 2.5 11.3V4.7z" {...S} strokeWidth={1.5} />
+      <circle cx="8" cy="8" r="2.2" fill="currentColor" stroke="none" />
     </>
   ),
   // Hover-Mule Harvester icon

@@ -36,6 +36,56 @@
       ],
       "metadata": { "displayName": "Claim Boot Camp Commissioning Grant" }
     },
+    "claim_campaign_m1": {
+      "duration": 0,
+      "scope": "player",
+      "clientViewable": true,
+      "guards": { "stage": { "formula": "entities.campaign_progress == 0" } },
+      "inputs": {},
+      "outputs": { "currency_marks": 40, "campaign_progress": 1 },
+      "beginEffects": [{ "type": "disable_recipe", "selector": "claim_campaign_m1" }],
+      "metadata": { "displayName": "Clear Campaign OP-01: Landfall" }
+    },
+    "claim_campaign_m2": {
+      "duration": 0,
+      "scope": "player",
+      "clientViewable": true,
+      "guards": { "stage": { "formula": "entities.campaign_progress == 1" } },
+      "inputs": {},
+      "outputs": { "currency_marks": 60, "campaign_progress": 1 },
+      "beginEffects": [{ "type": "disable_recipe", "selector": "claim_campaign_m2" }],
+      "metadata": { "displayName": "Clear Campaign OP-02: Harvest Line" }
+    },
+    "claim_campaign_m3": {
+      "duration": 0,
+      "scope": "player",
+      "clientViewable": true,
+      "guards": { "stage": { "formula": "entities.campaign_progress == 2" } },
+      "inputs": {},
+      "outputs": { "currency_marks": 80, "currency_shards": 1, "campaign_progress": 1 },
+      "beginEffects": [{ "type": "disable_recipe", "selector": "claim_campaign_m3" }],
+      "metadata": { "displayName": "Clear Campaign OP-03: Silent Choir" }
+    },
+    "claim_campaign_m4": {
+      "duration": 0,
+      "scope": "player",
+      "clientViewable": true,
+      "guards": { "stage": { "formula": "entities.campaign_progress == 3" } },
+      "inputs": {},
+      "outputs": { "currency_marks": 100, "currency_shards": 2, "campaign_progress": 1 },
+      "beginEffects": [{ "type": "disable_recipe", "selector": "claim_campaign_m4" }],
+      "metadata": { "displayName": "Clear Campaign OP-04: Dishes in the Ash" }
+    },
+    "claim_campaign_m5": {
+      "duration": 0,
+      "scope": "player",
+      "clientViewable": true,
+      "guards": { "stage": { "formula": "entities.campaign_progress == 4" } },
+      "inputs": {},
+      "outputs": { "currency_marks": 150, "currency_shards": 3, "campaign_progress": 1 },
+      "beginEffects": [{ "type": "disable_recipe", "selector": "claim_campaign_m5" }],
+      "metadata": { "displayName": "Clear Campaign OP-05: Titanfall" }
+    },
     "unlock_skycall_recon_flare": {
       "duration": 0,
       "scope": "player",

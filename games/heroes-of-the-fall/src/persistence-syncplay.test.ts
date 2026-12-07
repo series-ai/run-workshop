@@ -3,6 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { validateSyncplayUnifiedRoomConfig } from '@series-inc/rundot-syncplay/node'
+import { detectDeployedCdnLocation } from './assetSource'
 import {
   ACTIVE_DECK_CONTAINER_ID,
   CRUISER_ENTITY_BY_ID,
@@ -500,5 +501,34 @@ describe('HotfSquadCoordinator (local fallback & roster assembly)', () => {
     expect(normalizeSectorSeed(Infinity)).toBe(17)
     expect(normalizeSectorSeed(12345678)).toBe(999999)
     expect(normalizeSectorSeed('42')).toBe(42)
+  })
+
+  it('parses campaign_progress entity from server state and detects deployed CDN URLs cleanly', () => {
+    const parsedWithCamp = parseSimulationPersonalState({
+      campaign_progress: 3,
+      currency_marks: 140,
+    })
+    expect(parsedWithCamp.campaignCleared).toBe(3)
+    expect(parsedWithCamp.marks).toBe(140)
+
+    const parsedLegacy = parseSimulationPersonalState({
+      currency_marks: 50,
+    })
+    expect(parsedLegacy.campaignCleared).toBe(0)
+
+    // Deployed CDN fallback detects per-app subdomain & legacy bucket URLs, returns null for localhost
+    expect(detectDeployedCdnLocation('https://biwvnsjyal2ufjjvpdrp.h5-apps.getreel.com/1.21.0/index.html')).toEqual({
+      cdnAssetsBaseUrl: 'https://biwvnsjyal2ufjjvpdrp.h5-apps.getreel.com/cdn-assets',
+      version: '1.21.0',
+    })
+    expect(detectDeployedCdnLocation('https://olns36zeiajwrvkynb1r.h5-apps.development.getreel.com/1.8.0/')).toEqual({
+      cdnAssetsBaseUrl: 'https://olns36zeiajwrvkynb1r.h5-apps.development.getreel.com/cdn-assets',
+      version: '1.8.0',
+    })
+    expect(detectDeployedCdnLocation('https://h5-apps.getreel.com/production/biwvnsjyal2ufjjvpdrp/1.21.0/index.html')).toEqual({
+      cdnAssetsBaseUrl: 'https://h5-apps.getreel.com/production/biwvnsjyal2ufjjvpdrp/cdn-assets',
+      version: '1.21.0',
+    })
+    expect(detectDeployedCdnLocation('http://localhost:5199/')).toBeNull()
   })
 })

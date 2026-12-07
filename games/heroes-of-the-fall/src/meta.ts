@@ -21,7 +21,7 @@ import {
  * Nothing here feeds the deterministic SyncPlay sim. All math stays in integers.
  */
 
-export type BridgeTab = 'mission' | 'hero' | 'armory' | 'cruiser' | 'comms'
+export type BridgeTab = 'mission' | 'loadout' | 'upgrades' | 'squad'
 
 /**
  * - `pre`: a fresh drop that has not started yet (frame <= 90) or Boot Camp.
@@ -278,7 +278,7 @@ export function computeHeroStatBars(
     {
       key: 'attack',
       label: 'Attack',
-      value: `${Math.floor(effDps / 10)}.${effDps % 10} DPS`,
+      value: `${Math.round(effDps / 10)} DPS`,
       pct: pctOf(baseDps, ROSTER_MAX.maxDps),
       bonusPct: pctOf(effDps - baseDps, ROSTER_MAX.maxDps),
     },
