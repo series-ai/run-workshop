@@ -1,0 +1,12 @@
+{
+  "id": "wreck-yard.session.v1",
+  "version": 1,
+  "maxBytes": 64,
+  "fields": {
+    "playerCount": {
+      "type": "integer",
+      "min": 1,
+      "max": 4
+    }
+  }
+}

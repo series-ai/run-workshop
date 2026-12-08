@@ -1,0 +1,12 @@
+{
+  "format": "wreck-yard.identity.v1",
+  "runtimeIdentity": {
+    "abiVersion": 1,
+    "tickRate": 30,
+    "inputSchemaId": "a87d8e9ebd8357560302a02a77e6ef2a0b247d9cbe0ef592c605c68d3cd6b646",
+    "stateSchemaId": "c6baf3ab085abea9fd8e92f6d225653754f95f51b061ac6494398877dc8116be",
+    "deterministicVersion": "wreck-yard@1+syncplay@6.0.0-rc.181",
+    "engineIdentityHash": "a07e34f9ee4ce109962b1c8580436a0c957817c149859da94e3d973e1e53b97d",
+    "stateDigestDomain": "syncplay.state-report/2"
+  }
+}
