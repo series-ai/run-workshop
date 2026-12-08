@@ -286,6 +286,7 @@ export function stepRoadCourse(w: RoadContext): void {
   const targets = w.bodies.filter((body) => ids.has(body.id) && body.motion === 'dynamic' && body.material === 'steel'
     && body.id !== ROAD.workerId && body.id !== 'vehicle-chassis' && !heldByPlayer(w, body.id))
     .map((body) => ({ body, view: physicsBodyById(w.physics, body.id)! }))
+    .filter(({ view }) => view.y < magnet[1])
     .sort((a, b) => length(sub([a.view.x, a.view.y, a.view.z], magnet)) - length(sub([b.view.x, b.view.y, b.view.z], magnet)) || (a.body.id < b.body.id ? -1 : 1))
     .slice(0, ROAD.magnetTargets);
   for (const { body } of targets) {
