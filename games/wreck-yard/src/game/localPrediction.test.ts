@@ -356,7 +356,7 @@ describe('local-only 3D prediction', () => {
     expect(afterMount.display.z).toBe(-7.6);
   });
 
-  it('clears confirmed grabbing immediately on a predicted portal crossing', () => {
+  it('keeps confirmed grabbing on a predicted portal crossing', () => {
     const { physics, game: initial } = createInitialYard(1);
     try {
       const stepped = stepYard(physics, initial, [NEUTRAL_INPUT], []).game;
@@ -365,7 +365,7 @@ describe('local-only 3D prediction', () => {
         world: readWorldState(physics),
         players: stepped.players.map((p) => (p.slot === 0 ? {
           ...p,
-          grab: { bodyId: 'crate-0', distance: 3, target: [0, 0, 0] as const, targetVelocity: [0, 0, 0] as const },
+          grab: { bodyId: 'crate-0', distance: 3, target: [0, 0, 0] as const, targetVelocity: [0, 0, 0] as const, portal: null },
         } : p)),
       };
       const render = projectYard(grabbingState, { localSlot: 0, status: 'live' });
@@ -383,7 +383,7 @@ describe('local-only 3D prediction', () => {
       });
 
       const local = overlaid.players.find((p) => p.slot === 0)!;
-      expect(local.grabbing).toBeNull();
+      expect(local.grabbing).toBe('crate-0');
       expect(local.portalTeleports).toBe(base.portalTeleports + 1);
     } finally {
       physics.world.dispose();

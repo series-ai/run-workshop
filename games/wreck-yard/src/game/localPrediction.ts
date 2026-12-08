@@ -111,7 +111,7 @@ export function stepYardLocalPose(
     jetpackActive: moved.jetpackActive,
     activeTool: TOOL_BY_CODE[input.tool],
     ridingVehicle: false,
-    portalTeleports: (state.portalTeleports + (moved.portalCrossed ? 1 : 0)) >>> 0,
+    portalTeleports: (state.portalTeleports + (moved.portalEntered ? 1 : 0)) >>> 0,
   };
 }
 
@@ -145,7 +145,6 @@ export function applyYardLocalPrediction(
   const current = render.players[index]!;
   const display = view.display;
 
-  const predictedPortalCrossed = display.portalTeleports !== (current.portalTeleports ?? 0);
   const updated = current.ridingVehicle
     ? {
         ...current,
@@ -163,7 +162,6 @@ export function applyYardLocalPrediction(
         fuel: display.fuel,
         jetpackActive: display.jetpackActive,
         activeTool: display.activeTool,
-        grabbing: predictedPortalCrossed ? null : current.grabbing,
         portalTeleports: display.portalTeleports,
       };
 

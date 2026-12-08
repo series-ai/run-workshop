@@ -1,5 +1,5 @@
 import { ELEVATOR } from './attractions';
-import { returnsCrossing } from './returns';
+import { returnsCrossing, type PortalEndName } from './returns';
 import { clipVector3D, meters, solvePlanes3D, vec3 } from '@series-inc/rundot-syncplay/physics/3d';
 import type { PhysicsCollisionPlane3D, PhysicsPlaneResult3D, PhysicsQueryView3D, PhysicsWorld3D } from '@series-inc/rundot-syncplay/physics/3d';
 import {
@@ -73,7 +73,8 @@ export interface FootMotionResult extends FootMotionState {
   readonly yaw: number;
   readonly pitch: number;
   readonly jetpackActive: boolean;
-  readonly portalCrossed: boolean;
+  /** The Returns end that the player entered this tick, or null. */
+  readonly portalEntered: PortalEndName | null;
 }
 
 /**
@@ -154,7 +155,7 @@ export function stepPlayerFootMotion(
     grounded,
     fuel,
     jetpackActive,
-    portalCrossed: moved.portalCrossed,
+    portalEntered: moved.portalEntered,
   };
 }
 
@@ -178,8 +179,9 @@ export function movePlayerInWorld(
     moved.velocity,
     returnsOpenWhenUnlisted,
   );
-  if (!crossing) return { ...moved, portalCrossed: false };
-  return { x: crossing.position[0], y: crossing.position[1] - HALF_HEIGHT, z: crossing.position[2], grounded: false, velocity: crossing.velocity, portalCrossed: crossing.kind === 'crossed' };
+  if (!crossing) return { ...moved, portalEntered: null };
+  return { x: crossing.position[0], y: crossing.position[1] - HALF_HEIGHT, z: crossing.position[2], grounded: false, velocity: crossing.velocity,
+    portalEntered: crossing.kind === 'crossed' ? crossing.entered : null };
 }
 
 function moveOnSurfaces(world: MovementQueryWorld, player: PlayerPose, velocity: Vec3) {

@@ -5,6 +5,11 @@ voxel shapes, hit objects with the sledgehammer, and spray paint on yard surface
 Drive the buggy and move through the portals.
 Each station shows a physics interaction.
 
+The gravity gun beam goes through an open portal. You can carry a held object
+through the portal, or walk through while you hold it. The beam goes through
+one portal at a time. You cannot start a grab through a portal. The torch,
+punt, and paint stop at a portal opening.
+
 ## Local play
 
 Use Node.js 22 or later.

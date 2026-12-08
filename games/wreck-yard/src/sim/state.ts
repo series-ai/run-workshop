@@ -4,6 +4,7 @@ import { INITIAL_ROAD_COURSE, type RoadCourseState } from './roadCourse';
 import type { DeterministicVehicleState3D } from '@series-inc/rundot-syncplay/physics/3d';
 import type { VoxelDims } from 'voxel-kit';
 import type { Vec3 } from './math';
+import type { BeamPortal } from './returns';
 import type { YardMaterial } from './materials';
 import { FLOODLIGHT_MASTS, floodlightLensId } from './setPieces';
 import type { YardPhysicsWorldState } from './physics';
@@ -85,6 +86,11 @@ export interface GrabState {
   readonly target: Vec3;
   /** Hold point motion in meters per tick; the spring damps relative to it. */
   readonly targetVelocity: Vec3;
+  /**
+   * The portal end that the beam enters from its front face, or null for a
+   * straight beam. `target` is in the held body's space, past the linked end.
+   */
+  readonly portal: BeamPortal;
 }
 
 export interface TorchState {
