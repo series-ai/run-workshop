@@ -187,6 +187,18 @@ export function routeAfterBodyCrossings(
   return { kind: 'held', portal, target };
 }
 
+/**
+ * Applies a player crossing to the beam route. A crossing that needs a
+ * second hop ends the hold; its cue shows at the end the player came out of.
+ */
+export function routeAfterEyeCrossing(
+  portal: BeamPortal,
+  entered: PortalEndName,
+): { readonly kind: 'held'; readonly portal: BeamPortal } | { readonly kind: 'lost'; readonly cueAt: PortalEndName } {
+  const next = nextBeamPortal(portal, { mover: 'eye', entered });
+  return next === 'lost' ? { kind: 'lost', cueAt: linkedEnd(entered) } : { kind: 'held', portal: next };
+}
+
 /** The held body point as the eye sees it: before the beam's entry end. */
 export function beamEyeSpace(point: Vec3, portal: BeamPortal): Vec3 {
   return portal === null ? point : throughPortal(point, linkedEnd(portal));
@@ -246,6 +258,17 @@ export function beamPath(world: PhysicsWorld3D, eye: Vec3, target: Vec3): BeamPa
 /** True when the beam reaches an eye-space target along the route `portal`. */
 export function beamFollows(path: BeamPath, portal: BeamPortal): boolean {
   return path.kind === 'clear' ? portal === null : path.kind === 'through' && path.end === portal;
+}
+
+/** The center of an end's opening. */
+export function portalEndCenter(end: PortalEndName): Vec3 {
+  const { position } = endState(end);
+  return [position.x, position.y, position.z];
+}
+
+/** True when a point is behind the plane of an end, measured from its front face. */
+export function behindEnd(end: PortalEndName, point: Vec3): boolean {
+  return signedDistance(endState(end), point) < 0;
 }
 
 /** Moves a point behind the entry end onto its plane. Other points do not move. */

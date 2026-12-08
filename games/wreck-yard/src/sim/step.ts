@@ -73,10 +73,11 @@ import {
   beamFollows,
   beamOpeningPoint,
   beamPath,
-  nextBeamPortal,
-  RETURNS_PAIR,
+  behindEnd,
+  portalEndCenter,
   RETURNS_PAIR_ID,
   routeAfterBodyCrossings,
+  routeAfterEyeCrossing,
   toolPortalBlock,
   type PortalEndName,
 } from './returns';
@@ -354,6 +355,7 @@ function stepPlayerMovement(player: PlayerState, input: YardInput, w: Working, b
 
   const moved = stepPlayerFootMotion(w.physics.world, player, input);
   const activeTool = ACTIVE_TOOL[input.tool];
+  const eyeCrossing = grabAfterEyeCrossing(player.grab, moved.portalEntered);
 
   return {
     ...player,
@@ -361,7 +363,7 @@ function stepPlayerMovement(player: PlayerState, input: YardInput, w: Working, b
     y: moved.y,
     z: moved.z,
     portalTeleports: (player.portalTeleports + (moved.portalEntered ? 1 : 0)) >>> 0,
-    grab: grabAfterEyeCrossing(player.grab, moved.portalEntered),
+    grab: eyeCrossing.grab,
     torch: moved.portalEntered ? null : player.torch,
     vx: moved.vx,
     vy: moved.vy,
@@ -372,7 +374,9 @@ function stepPlayerMovement(player: PlayerState, input: YardInput, w: Working, b
     fuel: moved.fuel,
     jetpackActive: moved.jetpackActive,
     activeTool,
-    feedback: (activeTool === 'hammer' || activeTool === 'spray') && player.activeTool !== activeTool ? null : player.feedback,
+    feedback: eyeCrossing.lostAt !== null
+      ? toolFeedback(w, 'blocked', portalEndCenter(eyeCrossing.lostAt))
+      : (activeTool === 'hammer' || activeTool === 'spray') && player.activeTool !== activeTool ? null : player.feedback,
     ridingVehicle: false,
   };
 }
@@ -384,11 +388,14 @@ function grabAim(body: YardBody, ray: { origin: Vec3; direction: Vec3 }, distanc
   return [aim[0], Math.max(aim[1], floorY), aim[2]];
 }
 
-/** The player crossed a portal: the beam route changes, or the hold ends. */
-function grabAfterEyeCrossing(grab: GrabState | null, entered: PortalEndName | null): GrabState | null {
-  if (!grab || entered === null) return grab;
-  const portal = nextBeamPortal(grab.portal, { mover: 'eye', entered });
-  return portal === 'lost' ? null : { ...grab, portal };
+/**
+ * The player crossed a portal: the beam route changes, or the hold ends.
+ * `lostAt` is the end the player came out of, where the blocked cue shows.
+ */
+function grabAfterEyeCrossing(grab: GrabState | null, entered: PortalEndName | null): { readonly grab: GrabState | null; readonly lostAt: PortalEndName | null } {
+  if (!grab || entered === null) return { grab, lostAt: null };
+  const route = routeAfterEyeCrossing(grab.portal, entered);
+  return route.kind === 'lost' ? { grab: null, lostAt: route.cueAt } : { grab: { ...grab, portal: route.portal }, lostAt: null };
 }
 
 /** The aim point in the held body's space. */
@@ -412,9 +419,14 @@ function grabBeamBlock(w: Working, ray: { origin: Vec3 }, grab: GrabState, holdP
     return { point: grab.portal === null ? heldPoint : beamOpeningPoint(grab.portal, ray.origin, heldEye) };
   }
   for (const point of holdPoints) {
-    const toHold = beamPath(w.physics.world, ray.origin, beamEyeSpace(point, grab.portal));
+    const holdEye = beamEyeSpace(point, grab.portal);
+    const toHold = beamPath(w.physics.world, ray.origin, holdEye);
     if (toHold.kind === 'blocked') return toHold;
     if (toHold.kind === 'through' && grab.portal !== null && toHold.end !== grab.portal) return toHold;
+    // A routed hold point past the entry plane must pass through the opening, not beside it.
+    if (toHold.kind === 'clear' && grab.portal !== null && behindEnd(grab.portal, holdEye)) {
+      return { point: beamOpeningPoint(grab.portal, ray.origin, holdEye) };
+    }
   }
   return null;
 }
@@ -1666,8 +1678,7 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardGameState, in
       if (crossings.length > 0) {
         const route = routeAfterBodyCrossings(p.grab, crossings.map((crossing) => crossing.enteredEnd));
         if (route.kind === 'lost') {
-          const end = route.end === 'A' ? RETURNS_PAIR.portalA : RETURNS_PAIR.portalB;
-          w.players[slot] = { ...p, grab: null, feedback: toolFeedback(w, 'blocked', [end.position.x, end.position.y, end.position.z]) };
+          w.players[slot] = { ...p, grab: null, feedback: toolFeedback(w, 'blocked', portalEndCenter(route.end)) };
         } else {
           w.players[slot] = { ...p, grab: { ...p.grab, portal: route.portal, target: route.target } };
         }

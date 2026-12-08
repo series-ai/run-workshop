@@ -213,6 +213,17 @@ describe('tool rays at open portal apertures', () => {
       expect(player.feedback?.result).not.toBe('blocked');
     });
 
+    it(`drops a routed hold when its hold point passes beside ${side}`, () => {
+      const { sim, input, origin, direction } = fixture(side, 'before');
+      sim.step([input]);
+      patchPlayer(sim, { grab: { ...sim.state.players[0]!.grab!, distance: 4 } });
+      for (let tick = 0; tick < 90 && sim.state.players[0]!.grab?.portal === null; tick++) sim.step([input]);
+      expect(sim.state.players[0]!.grab?.portal).toBe(side);
+      // The aim crosses the entry plane 3.24 m to the side, outside the 2.5 m half width.
+      patchPlayer(sim, { grab: { ...sim.state.players[0]!.grab!, distance: 6 } });
+      blockedHoldWithoutImpulse(sim, { ...input, ...aimFrom(origin, [1.2, 0, direction]) });
+    });
+
     it(`drops a routed hold without an impulse when ${side} closes`, () => {
       const { sim, input } = fixture(side, 'before');
       sim.step([input]);

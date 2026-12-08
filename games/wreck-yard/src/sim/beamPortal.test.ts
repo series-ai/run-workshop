@@ -10,7 +10,9 @@ import {
   nearestBeamPortal,
   nextBeamPortal,
   RETURNS_PAIR,
+  portalEndCenter,
   routeAfterBodyCrossings,
+  routeAfterEyeCrossing,
   throughPortal,
 } from './returns';
 import { testSim } from './testSim';
@@ -32,6 +34,14 @@ describe('gravity beam portal route', () => {
     ['A', 'eye', 'B', 'lost'],
   ] as const)('route %s, %s enters %s -> %s', (current, mover, entered, expected) => {
     expect(nextBeamPortal(current, { mover, entered })).toBe(expected);
+  });
+
+  it('cues a player crossing that needs a second hop at the end the player came out of', () => {
+    expect(routeAfterEyeCrossing(null, 'A')).toEqual({ kind: 'held', portal: 'B' });
+    expect(routeAfterEyeCrossing('A', 'A')).toEqual({ kind: 'held', portal: null });
+    expect(routeAfterEyeCrossing('A', 'B')).toEqual({ kind: 'lost', cueAt: 'A' });
+    expect(routeAfterEyeCrossing('B', 'A')).toEqual({ kind: 'lost', cueAt: 'B' });
+    expect(portalEndCenter('A')).toEqual([A.x, A.y, A.z]);
   });
 
   it('applies every body crossing of one tick in order', () => {
