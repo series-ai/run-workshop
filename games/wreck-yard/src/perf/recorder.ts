@@ -93,6 +93,7 @@ export const COUNTER_LABELS = [
   'syncplay.replayedTicks',
   'syncplay.queuedConfirmedFrames',
   'syncplay.ownInputSubstitutions',
+  'syncplay.localPredictionDroppedTicks',
 ] as const;
 
 export const INPUT_STAGES = ['event', 'sample', 'apply', 'renderSubmission'] as const;

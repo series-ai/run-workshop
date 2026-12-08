@@ -81,6 +81,7 @@ describe('local-only 3D prediction', () => {
         display: { ...predicted, x: 99, y: 99, z: 99 },
         confirmedThrough: 1,
         pendingCount: 1,
+        droppedTicks: 0,
         correctionDistance: 0,
       });
 
@@ -246,6 +247,7 @@ describe('local-only 3D prediction', () => {
             nowMs,
             tickRateHz: TICK_RATE,
           });
+          expect(view.droppedTicks).toBe(0);
           if (prevZ !== null && headTick >= 1) {
             const dz = view.display.z - prevZ;
             if (Math.abs(dz) < 1e-5) zeroMovingSteps += 1;
@@ -376,12 +378,90 @@ describe('local-only 3D prediction', () => {
         display: crossed,
         confirmedThrough: 1,
         pendingCount: 1,
+        droppedTicks: 0,
         correctionDistance: 0,
       });
 
       const local = overlaid.players.find((p) => p.slot === 0)!;
       expect(local.grabbing).toBeNull();
       expect(local.portalTeleports).toBe(base.portalTeleports + 1);
+    } finally {
+      physics.world.dispose();
+    }
+  });
+
+  it('inherits Syncplay default maxReplayTicks (32), tracks droppedTicks, and smooths rest-start movement', () => {
+    const { physics, game: initial } = createInitialYard(1);
+    try {
+      const settled = stepYard(physics, initial, [NEUTRAL_INPUT], []).game;
+      const queryWorld = createPhysicsQueryView3D(physics.world);
+      const base = extractYardLocalBase(settled, 0);
+      const walkInput: YardInput = { ...NEUTRAL_INPUT, moveZ: 1 };
+
+      const prediction = createYardLocalPrediction();
+      expect(prediction.maxReplayTicks).toBe(32);
+
+      // Idle frames at rest keep smoothing armed so starting movement interpolates from frame 1.
+      const rest1 = prediction.predictLocal({
+        base,
+        confirmedThrough: 10,
+        localSlot: 0,
+        pending: [],
+        pendingVersion: 0,
+        queryWorld,
+        nowMs: 0,
+        tickRateHz: TICK_RATE,
+      });
+      expect(rest1.droppedTicks).toBe(0);
+      expect(prediction.hasActiveSmoothing?.()).toBe(true);
+
+      prediction.predictLocal({
+        base,
+        confirmedThrough: 10,
+        localSlot: 0,
+        pending: [],
+        pendingVersion: 0,
+        queryWorld,
+        nowMs: 16.67,
+        tickRateHz: TICK_RATE,
+      });
+
+      // First moving tick at 60Hz (16.67ms after rest): display advances partially, not a full-tick snap.
+      const firstMove = prediction.predictLocal({
+        base,
+        confirmedThrough: 10,
+        localSlot: 0,
+        pending: [{ tick: 11, input: walkInput }],
+        pendingTotal: 1,
+        pendingVersion: 1,
+        queryWorld,
+        nowMs: 33.34,
+        tickRateHz: TICK_RATE,
+      });
+      expect(firstMove.droppedTicks).toBe(0);
+      const fullTickDelta = Math.abs(firstMove.predicted.z - base.z);
+      const firstFrameDelta = Math.abs(firstMove.display.z - base.z);
+      expect(fullTickDelta).toBeGreaterThan(0.01);
+      expect(firstFrameDelta).toBeLessThan(fullTickDelta * 0.8);
+
+      // 12 unconfirmed inputs in flight (typical 200-300ms mobile RTT at 30Hz): zero clipped ticks.
+      const highRttPending = Array.from({ length: 12 }, (_, idx) => ({
+        tick: 11 + idx,
+        input: walkInput,
+      }));
+      const highRtt = prediction.predictLocal({
+        base,
+        confirmedThrough: 10,
+        localSlot: 0,
+        pending: highRttPending,
+        pendingTotal: 12,
+        pendingVersion: 2,
+        queryWorld,
+        nowMs: 50,
+        tickRateHz: TICK_RATE,
+      });
+      expect(highRtt.pendingCount).toBe(12);
+      expect(highRtt.droppedTicks).toBe(0);
     } finally {
       physics.world.dispose();
     }
