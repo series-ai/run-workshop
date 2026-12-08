@@ -1,6 +1,6 @@
 import { createDeterministicBotBlackboard, tickDeterministicHfsm } from '@series-inc/rundot-syncplay/browser';
 import { meters, metersPerSecond, newtonMeters, newtons, ORIENTATION_HOLD_DEFAULT_GAINS, orientationHoldTorque3D, perSecond, vec3 } from '@series-inc/rundot-syncplay/physics/3d';
-import { DT, VOXEL_SIZE } from './constants';
+import { DT, GRAVITY, VOXEL_SIZE } from './constants';
 import { fragmentVoxelBody } from './fracture';
 import { grabServo } from './grab';
 import { add, clamp, length, rotate, sub, type Vec3 } from './math';
@@ -217,6 +217,51 @@ function stepWorker(w: RoadContext): void {
   driveWorker(w, target, facingYaw);
 }
 
+/**
+ * Gentle upward magnetic attraction toward the magnet's flat underside plate.
+ * Uses bounded physical forces instead of stiff position-servo slots so multiple steel props
+ * rest against the magnet face and stack naturally on top of each other via Box3D contacts
+ * without swapping slots or crushing into each other.
+ */
+const MAGNET_PLATE_INSET = 0.35;
+const MAGNET_APPROACH_SPEED = 2.0;
+const MAGNET_HOLD_ACCEL = 9.0;
+const MAGNET_HORIZONTAL_ACCEL = 14.0;
+
+function attractToMagnet(
+  world: OpenYardPhysicsWorld['world'],
+  handle: ReturnType<typeof physicsBodyHandle>,
+  magnet: Vec3,
+  magnetStepDelta: Vec3,
+): void {
+  const motion = world.readMotion(handle);
+  if (motion.position.y >= magnet[1]) return;
+  const plateHalfX = ROAD.magnetSize[0] / 2 - MAGNET_PLATE_INSET;
+  const plateHalfZ = ROAD.magnetSize[2] / 2 - MAGNET_PLATE_INSET;
+  const relX = motion.position.x - magnet[0];
+  const relZ = motion.position.z - magnet[2];
+  const inwardX = clamp(relX, -plateHalfX, plateHalfX) - relX;
+  const inwardZ = clamp(relZ, -plateHalfZ, plateHalfZ) - relZ;
+  const relVx = motion.linearVelocity.x - magnetStepDelta[0] / DT;
+  const relVy = motion.linearVelocity.y - magnetStepDelta[1] / DT;
+  const relVz = motion.linearVelocity.z - magnetStepDelta[2] / DT;
+
+  const ax = clamp(inwardX * 14 - relVx * 8, -MAGNET_HORIZONTAL_ACCEL, MAGNET_HORIZONTAL_ACCEL);
+  const ay = GRAVITY + clamp((MAGNET_APPROACH_SPEED - relVy) * 5, -GRAVITY, MAGNET_HOLD_ACCEL);
+  const az = clamp(inwardZ * 14 - relVz * 8, -MAGNET_HORIZONTAL_ACCEL, MAGNET_HORIZONTAL_ACCEL);
+
+  const inertia = Math.min(motion.inertia.xx, motion.inertia.yy, motion.inertia.zz);
+  const spinDamp = inertia * 6;
+  const maxTorque = spinDamp * 6;
+  const torque = vec3(
+    newtonMeters,
+    clamp(-motion.angularVelocity.x * spinDamp, -maxTorque, maxTorque),
+    clamp(-motion.angularVelocity.y * spinDamp, -maxTorque, maxTorque),
+    clamp(-motion.angularVelocity.z * spinDamp, -maxTorque, maxTorque),
+  );
+  world.applyForce(handle, vec3(newtons, ax * motion.mass, ay * motion.mass, az * motion.mass), torque);
+}
+
 /** Update physical equipment before the native step. */
 export function stepRoadCourse(w: RoadContext): void {
   stepWorker(w);
@@ -243,8 +288,7 @@ export function stepRoadCourse(w: RoadContext): void {
     .map((body) => ({ body, view: physicsBodyById(w.physics, body.id)! }))
     .sort((a, b) => length(sub([a.view.x, a.view.y, a.view.z], magnet)) - length(sub([b.view.x, b.view.y, b.view.z], magnet)) || (a.body.id < b.body.id ? -1 : 1))
     .slice(0, ROAD.magnetTargets);
-  for (const [index, { body }] of targets.entries()) {
-    const point: Vec3 = [magnet[0] + (index % 2 ? 0.65 : -0.65), magnet[1] - ROAD.magnetSize[1] / 2 - body.dims.y * 0.04 - 0.03, magnet[2] + (index < 2 ? -0.55 : 0.55)];
-    grabServo(w.physics.world, physicsBodyHandle(w.physics, body.id), { point, velocity });
+  for (const { body } of targets) {
+    attractToMagnet(w.physics.world, physicsBodyHandle(w.physics, body.id), magnet, velocity);
   }
 }
