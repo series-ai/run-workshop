@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { cyclePlayTool, isThrusterHeld, toolForKey } from './keyBindings';
+import {
+  cyclePlayTool,
+  isThrusterHeld,
+  shouldBlockTabDuringPlay,
+  shouldYieldSpaceToButton,
+  toolForKey,
+} from './keyBindings';
 
 describe('key bindings', () => {
   it('fires the thruster from Space and both delete keys', () => {
@@ -18,6 +24,25 @@ describe('key bindings', () => {
   it('toggles orbit with O and returns to the last play tool', () => {
     expect(toolForKey('KeyO', 'torch', 'torch')).toBe('orbit');
     expect(toolForKey('KeyO', 'orbit', 'torch')).toBe('torch');
+  });
+
+  it('ignores tool and orbit hotkeys while driving the buggy', () => {
+    expect(toolForKey('KeyO', 'hand', 'hand', true)).toBeNull();
+    expect(toolForKey('Digit2', 'hand', 'hand', true)).toBeNull();
+  });
+
+  it('yields Space to focused buttons only behind menus, never during live play', () => {
+    expect(shouldYieldSpaceToButton('Space', true, false)).toBe(true);
+    expect(shouldYieldSpaceToButton('Space', true, true)).toBe(false);
+    expect(shouldYieldSpaceToButton('Space', false, false)).toBe(false);
+    expect(shouldYieldSpaceToButton('KeyO', true, false)).toBe(false);
+  });
+
+  it('blocks Tab during pointer-locked gameplay so focus cannot walk onto the Orbit button', () => {
+    expect(shouldBlockTabDuringPlay('Tab', true, 'playing', 'capture')).toBe(true);
+    expect(shouldBlockTabDuringPlay('Tab', true, 'playing', 'drag')).toBe(false);
+    expect(shouldBlockTabDuringPlay('Tab', false, 'paused', 'capture')).toBe(false);
+    expect(shouldBlockTabDuringPlay('KeyW', true, 'playing', 'capture')).toBe(false);
   });
 
   it('cycles all play tools and wraps in both directions', () => {

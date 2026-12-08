@@ -332,7 +332,7 @@ export class MatchController {
       presentation: { project: projectYard, interpolate: interpolateYard },
       // Runner settings. Each one that is not a Syncplay default has a reason. Pacing, step
       // budgets, input history, 60/120Hz local prediction smoothing, and hidden-tab quorum
-      // relief / in-place snapshot resync all use Syncplay defaults (6.0.0-rc.181). Do not set
+      // relief / in-place snapshot resync all use Syncplay defaults (6.0.0-rc.182). Do not set
       // maxConfirmedFramesPerTurn: it turns off the confirmed frame time budget.
       //
       // Networked rooms run `predictionMode: "local-only"` so heavy 3D physics collapses advance
@@ -382,9 +382,20 @@ export class MatchController {
       },
     });
     let previousNetStats: NetStats = null;
+    let previousDroppedTicks = 0;
     this.runner.subscribe((snapshot) => {
       if (perfActive()) recordNetworkWork(snapshot.netStats, previousNetStats);
       previousNetStats = snapshot.netStats;
+      const droppedTicks = snapshot.localView?.droppedTicks ?? 0;
+      if (droppedTicks > 0) {
+        if (perfActive()) perfCount("syncplay.localPredictionDroppedTicks", droppedTicks);
+        if (import.meta.env.DEV && droppedTicks !== previousDroppedTicks) {
+          console.warn(
+            `[wreck-yard] local prediction clipped ${droppedTicks} unconfirmed input ticks (pending=${snapshot.localView!.pendingCount})`,
+          );
+        }
+      }
+      previousDroppedTicks = droppedTicks;
       const previous = this.view;
       const status = matchStatus(snapshot, previous.status);
       const selected = snapshot.interpolatedRenderState ?? snapshot.renderState;

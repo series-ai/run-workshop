@@ -119,7 +119,6 @@ export function createYardLocalPrediction() {
   return createLocalPrediction3D<YardState, YardInput, YardLocalPose>({
     extractLocalBase: extractYardLocalBase,
     stepLocal: stepYardLocalPose,
-    maxReplayTicks: 8,
     remoteInterpolationTicks: 2,
     snapDistance: LOCAL_SNAP_DISTANCE,
     shouldSnap: (previous, next) =>

@@ -15,7 +15,16 @@ import type { YardRender } from './presentation';
 import { bodyGeometryChanged, wrapYaw } from './inputPresentation';
 import { CHASE_FOLLOW_RATE, chaseCameraPose, recenterChaseView } from './chaseCamera';
 import { updateReturnsCameraNear } from './portalScene';
-import { cyclePlayTool, isGameKey, isThrusterHeld, toolForKey, type PlayTool, type UiTool } from './keyBindings';
+import {
+  cyclePlayTool,
+  isGameKey,
+  isThrusterHeld,
+  shouldBlockTabDuringPlay,
+  shouldYieldSpaceToButton,
+  toolForKey,
+  type PlayTool,
+  type UiTool,
+} from './keyBindings';
 import { engageCall, inputLive } from '../game/playGate';
 import type { PlayGateApi } from '../ui/usePlayGate';
 import { applyLook, BUTTONS_UP, createLookFilter, ignoreUntilRelease, pausedInput, pressButton } from './pointerMapping';
@@ -28,6 +37,12 @@ const DRAG_SENSITIVITY = 0.003;
 
 function toSimTool(tool: UiTool): Tool {
   return tool === 'orbit' ? TOOL.none : TOOL[tool];
+}
+
+function blurFocusedButton(): void {
+  if (document.activeElement instanceof HTMLButtonElement) {
+    document.activeElement.blur();
+  }
 }
 
 /**
@@ -110,6 +125,8 @@ export function PointerInput({
     if (tool === 'orbit') {
       camera.position.set(CAMERA_BASE[0], CAMERA_BASE[1] + 2, CAMERA_BASE[2] + 4);
       controls.update();
+    } else {
+      blurFocusedButton();
     }
   }, [camera, controls, tool, setOrbit]);
 
@@ -146,11 +163,15 @@ export function PointerInput({
     let lastX = 0;
     let lastY = 0;
     const lookFilter = createLookFilter();
-    const onLockChange = () => lookFilter.lockChanged();
+    const onLockChange = () => {
+      lookFilter.lockChanged();
+      if (document.pointerLockElement === dom) blurFocusedButton();
+    };
     document.addEventListener('pointerlockchange', onLockChange);
 
     const onPointerDown = (event: MouseEvent) => {
       recordInputEvent();
+      blurFocusedButton();
       const current = gateRef.current;
       if (tool !== 'orbit' && current.state.view === 'free-cursor' && engageCall(current.state) !== 'none') {
         // "Click to look" after orbit: this click captures; it must not also fire the tool.
@@ -204,15 +225,24 @@ export function PointerInput({
         return;
       }
       if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
-      if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return;
+      const live = inputLive(gateRef.current.state);
+      if (shouldBlockTabDuringPlay(event.code, live, gateRef.current.state.view, gateRef.current.state.look)) {
+        event.preventDefault();
+        return;
+      }
+      if (shouldYieldSpaceToButton(event.code, event.target instanceof HTMLButtonElement, live)) return;
+      if (live && event.target instanceof HTMLButtonElement && (event.code === 'Space' || event.code === 'Enter')) {
+        event.preventDefault();
+        event.target.blur();
+      }
       if (isGameKey(event.code)) event.preventDefault();
       keys.current.add(event.code);
       if (event.code === 'KeyE' || event.code === 'KeyF') {
         keyUse.current = true;
-        if (!event.repeat && inputLive(gateRef.current.state)) keyUseQueued.current = true;
+        if (!event.repeat && live) keyUseQueued.current = true;
       }
       // Behind the gate or the pause menu the tool does not change (no "resume with orbit on").
-      if (event.repeat || !inputLive(gateRef.current.state)) return;
+      if (event.repeat || !live) return;
       const render = renderRef.current;
       const player = render?.players.find((p) => p.slot === render.localSlot);
       if (attractionInput && player && render && !player.ridingVehicle) {
@@ -224,8 +254,11 @@ export function PointerInput({
           return;
         }
       }
-      const nextTool = toolForKey(event.code, tool, lastPlayTool.current);
-      if (nextTool) onToolChange?.(nextTool);
+      const nextTool = toolForKey(event.code, tool, lastPlayTool.current, Boolean(player?.ridingVehicle));
+      if (nextTool) {
+        blurFocusedButton();
+        onToolChange?.(nextTool);
+      }
     };
 
     const onKeyUp = (event: KeyboardEvent) => {

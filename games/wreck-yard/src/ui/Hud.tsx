@@ -133,7 +133,7 @@ export function Hud({ snapshot, tool, onTool, quality, onQuality, onStart, onRet
                 className={`yard-tab${tool === entry ? ' yard-tab--on' : ''}${entry === 'orbit' ? ' yard-tab--small' : ''}`}
                 aria-label={keyLabel ? `${name} (${keyLabel})` : name}
                 aria-pressed={tool === entry}
-                onClick={() => onTool(entry)}
+                onClick={(event) => { event.currentTarget.blur(); onTool(entry); }}
                 disabled={isRiding}
               >
                 {keyLabel ? <Key>{keyLabel}</Key> : null}
@@ -147,14 +147,14 @@ export function Hud({ snapshot, tool, onTool, quality, onQuality, onStart, onRet
         {live && !behindGate ? (
           <div className="yard-corner">
             {offerCapture ? (
-              <button type="button" className="yard-button" onClick={() => { void gate.chooseCapture(); }}>Capture mouse</button>
+              <button type="button" className="yard-button" onClick={(event) => { event.currentTarget.blur(); void gate.chooseCapture(); }}>Capture mouse</button>
             ) : null}
             {!touchControls && fullscreenToggle !== 'none' && (!controllerActive || fullscreenToggle === 'exit-fullscreen') ? (
-              <button type="button" className="yard-button" aria-pressed={fullscreenToggle === 'exit-fullscreen'} onClick={() => { void gate.toggleFullscreen(); }}>
+              <button type="button" className="yard-button" aria-pressed={fullscreenToggle === 'exit-fullscreen'} onClick={(event) => { event.currentTarget.blur(); void gate.toggleFullscreen(); }}>
                 {fullscreenToggle === 'exit-fullscreen' ? 'Exit fullscreen' : 'Fullscreen'}
               </button>
             ) : null}
-            {!touchControls ? <button type="button" className="yard-switch" aria-pressed={quality === 'high'} onClick={() => onQuality(quality === 'high' ? 'low' : 'high')}>
+            {!touchControls ? <button type="button" className="yard-switch" aria-pressed={quality === 'high'} onClick={(event) => { event.currentTarget.blur(); onQuality(quality === 'high' ? 'low' : 'high'); }}>
               <span className="yard-switch__label">Graphics</span>
               <span className="yard-switch__track"><span className={quality === 'high' ? 'is-on' : ''}>Hi</span><span className={quality === 'low' ? 'is-on' : ''}>Lo</span></span>
             </button> : null}
