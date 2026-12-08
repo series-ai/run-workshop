@@ -1,5 +1,17 @@
 import { useRef, useState } from 'react';
 
+const ROOM_CODE_PATTERN = /^[A-Z0-9]{6}$/;
+
+function codeFromRoomLink(text: string): string | null {
+  if (!/^https?:\/\//i.test(text)) return null;
+  try {
+    const code = new URL(text).searchParams.get('room')?.replace(/\s/g, '').toUpperCase();
+    return code && ROOM_CODE_PATTERN.test(code) ? code : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Room codes remain selectable when clipboard access is unavailable. */
 export function RoomControls({ roomCode = null, disabled = false, onJoin, controllerActive = false }: {
   readonly roomCode?: string | null;
@@ -49,6 +61,12 @@ export function RoomControls({ roomCode = null, disabled = false, onJoin, contro
           <input id="yard-join-room" className="yard-input" value={code} disabled={disabled}
             onClick={() => { if (controllerActive) setKeypad(true); }}
             onChange={(event) => setCode(event.target.value.toUpperCase().replace(/\s/g, ''))}
+            onPaste={(event) => {
+              const pastedCode = codeFromRoomLink(event.clipboardData.getData('text/plain').trim());
+              if (!pastedCode) return;
+              event.preventDefault();
+              setCode(pastedCode);
+            }}
             placeholder="ROOM CODE" autoComplete="off" autoCapitalize="characters" spellCheck={false} />
           <button type="submit" className="yard-button" disabled={disabled || !normalized || normalized === roomCode}>Join</button>
         </div>
@@ -67,7 +85,7 @@ export function RoomControls({ roomCode = null, disabled = false, onJoin, contro
             <button type="button" className="yard-button" disabled={disabled} onClick={() => setCode(value => value.slice(0, -1))}>Delete</button>
             <button type="button" className="yard-button" disabled={disabled} onClick={() => setCode('')}>Clear</button>
           </div>
-          <button type="button" className="yard-button yard-button--primary" disabled={disabled || !/^[A-Z0-9]{6}$/.test(normalized) || normalized === roomCode}
+          <button type="button" className="yard-button yard-button--primary" disabled={disabled || !ROOM_CODE_PATTERN.test(normalized) || normalized === roomCode}
             onClick={() => { setKeypad(false); onJoin(normalized); }}>Join</button>
           <button type="button" className="yard-button" data-controller-back onClick={() => setKeypad(false)}>Back</button>
           <small>Dpad Navigate · A Select · B Back</small>

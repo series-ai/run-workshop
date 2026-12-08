@@ -90,12 +90,6 @@ async function roomCode(page: Page) {
   return code;
 }
 
-async function join(page: Page, code: string) {
-  await page.getByRole('textbox', { name: /^Join (?:another room|a room)$/ }).fill(code);
-  await page.getByRole('button', { name: 'Join', exact: true }).tap();
-  await touchLive(page);
-}
-
 async function holdTouch<T>(page: Page, context: BrowserContext, label: string, whileHeld: () => Promise<T>): Promise<T> {
   const box = await page.getByLabel(label, { exact: true }).boundingBox();
   if (!box) throw new Error(`Control is not visible: ${label}`);
@@ -271,7 +265,17 @@ test('a desktop room accepts a touch peer, releases Jet, and supports leave and 
     await expect(host.locator('.yard-crew')).toHaveText('Crew 1/4', { timeout: 45_000 });
     await expect.poll(() => playerAvatarSlots(host)).toEqual([hostSlot]);
     await expect.poll(() => playerAvatarSlots(host, true)).toEqual([]);
-    await join(guest, code);
+    const joinInput = guest.getByRole('textbox', { name: 'Join a room', exact: true });
+    await joinInput.press('ControlOrMeta+V');
+    await expect(joinInput).toHaveValue(code);
+
+    const roomLink = new URL(url, guest.url()).href;
+    await guest.evaluate(link => navigator.clipboard.writeText(link), roomLink);
+    await joinInput.clear();
+    await joinInput.press('ControlOrMeta+V');
+    await expect(joinInput).toHaveValue(code);
+    await guest.getByRole('button', { name: 'Join', exact: true }).tap();
+    await touchLive(guest);
     await expect(host.locator('.yard-crew')).toHaveText('Crew 2/4', { timeout: 30_000 });
     await expect.poll(() => playerAvatarSlots(host)).toHaveLength(2);
     await pause(guest);
