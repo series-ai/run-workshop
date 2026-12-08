@@ -4,9 +4,9 @@ import { FLOOR_Y, PLAYER_EYE_OFFSET, PLAYER_RADIUS } from './constants';
 import { LIGHT_FACES } from './crateArt';
 import { NEUTRAL_INPUT, TOOL, type YardInput } from './input';
 import { addPhysicsBodies, makePhysicsBody, physicsBodyById, physicsStateBodyById, } from './physics';
-import { RETURNS_PAIR } from './returns';
+import { RETURNS_PAIR, throughPortal } from './returns';
 import type { YardBody } from './state';
-import { replacePhysicsPose, aimFrom, patchPlayer, patchState, testSim, type YardFixture } from './testSim';
+import { replacePhysicsPose, aimFrom, patchPlayer, patchState, testSim, type FixtureInput, type YardFixture } from './testSim';
 import type { Vec3 } from './math';
 
 const TARGET = 'portal-tool-target';
@@ -54,7 +54,7 @@ function blockedHoldWithoutImpulse(sim: YardFixture, input: YardInput): void {
   } finally { sim.release(save); }
 }
 
-describe('tool rays stop at open portal apertures', () => {
+describe('tool rays at open portal apertures', () => {
   it('blocks a grab through A toward its real linked target', () => {
     const { sim, origin, direction, input } = fixture('A', 'linked');
     const linked = sim.physics.world.raycast({ x: meters(origin[0]), y: meters(origin[1]), z: meters(origin[2]),
@@ -127,42 +127,46 @@ describe('tool rays stop at open portal apertures', () => {
       } finally { sim.release(save); }
     });
 
-    it(`drops a near-side hold before its desired point crosses ${side}`, () => {
-      const { sim, origin, position, direction, input, entry } = fixture(side, 'before');
-      const from: Vec3 = [origin[0] - 3.3, origin[1], origin[2]];
-      patchPlayer(sim, { x: from[0] });
-      const acquire = { ...input, ...aimFrom(from, [position[0] - from[0], 0, position[2] - from[2]]) };
-      sim.step([acquire]);
-      const grab = sim.state.players[0]!.grab;
-      expect(grab?.bodyId).toBe(TARGET);
-      expect(grab!.distance).toBeGreaterThan(Math.hypot(1, 2.9) * 2.7 / 2.9);
-      expect((physicsBodyById(sim.physics, TARGET)!.z - entry.position.z) * direction).toBeLessThan(0);
-      const aimAcross = { ...input, ...aimFrom(from, [1, 0, direction * 2.9]) };
-      const save = sim.save();
-      try {
-        sim.step([aimAcross]);
-        const player = sim.state.players[0]!;
-        const actual = physicsBodyById(sim.physics, TARGET)!;
-        const throws = sim.state.stats.throws;
-        sim.restore(save);
-        sim.step([{ ...aimAcross, drop: true }]);
-        const control = physicsBodyById(sim.physics, TARGET)!;
-        expect(player.grab).toBeNull();
-        expect(player.feedback?.result).toBe('blocked');
-        expect(throws).toBe(save.state.stats.throws);
-        for (const field of ['vx', 'vy', 'vz', 'x', 'y', 'z'] as const) expect(actual[field], field).toBeCloseTo(control[field], 8);
-      } finally { sim.release(save); }
+    it(`carries a held body through ${side} and back when the hold point crosses`, () => {
+      const { sim, origin, direction, input } = fixture(side, 'before');
+      const exit = side === 'A' ? RETURNS_PAIR.portalB : RETURNS_PAIR.portalA;
+      sim.step([input]);
+      const grab = sim.state.players[0]!.grab!;
+      expect(grab.bodyId).toBe(TARGET);
+      expect(grab.portal).toBeNull();
+      patchPlayer(sim, { grab: { ...grab, distance: 4 } });
+      let tick = 0;
+      for (; tick < 90 && sim.state.players[0]!.grab?.portal === null; tick++) sim.step([input]);
+      const carried = sim.state.players[0]!.grab;
+      expect(carried?.bodyId).toBe(TARGET);
+      expect(carried?.portal).toBe(side);
+      expect(sim.state.players[0]!.feedback?.result).not.toBe('blocked');
+      for (let settle = 0; settle < 90; settle++) sim.step([input]);
+      const held = physicsBodyById(sim.physics, TARGET)!;
+      const expected = throughPortal([origin[0], origin[1], origin[2] + direction * 4], side);
+      expect(sim.state.players[0]!.grab?.portal).toBe(side);
+      expect(Math.hypot(held.x - expected[0], held.z - expected[2])).toBeLessThan(.25);
+      expect((held.z - exit.position.z) * direction).toBeGreaterThan(0);
+      expect(sim.state.stats.throws).toBe(0);
+
+      patchPlayer(sim, { grab: { ...sim.state.players[0]!.grab!, distance: 2 } });
+      for (tick = 0; tick < 90 && sim.state.players[0]!.grab?.portal !== null; tick++) sim.step([input]);
+      expect(sim.state.players[0]!.grab?.bodyId).toBe(TARGET);
+      expect(sim.state.players[0]!.grab?.portal).toBeNull();
+      expect((physicsBodyById(sim.physics, TARGET)!.z - origin[2]) * direction).toBeGreaterThan(0);
     });
 
-    it.each(['release', 'secondary'] as const)(`detaches a held crate after native crossing ${side}, then %s adds no boost`, action => {
+    it(`keeps the hold after a native crossing ${side} and replays it`, () => {
       const { sim, entry, direction, origin, input } = fixture(side, 'before');
       const exit = side === 'A' ? RETURNS_PAIR.portalB : RETURNS_PAIR.portalA;
       sim.step([input]);
       expect(sim.state.players[0]!.grab?.bodyId).toBe(TARGET);
+      patchPlayer(sim, { grab: { ...sim.state.players[0]!.grab!, distance: 3.5 } });
       sim.edit(physics => replacePhysicsPose(physics, TARGET, {
         x: entry.position.x, y: origin[1], z: entry.position.z - direction * .6,
         vx: 0, vy: 0, vz: direction * 2,
       }));
+      const before = sim.state.players[0]!.grab!;
       const counter = physicsStateBodyById(sim.state.world, TARGET)!.teleportCounter!;
       const saved = sim.save();
       try {
@@ -171,27 +175,64 @@ describe('tool rays stop at open portal apertures', () => {
           const body = physicsBodyById(sim.physics, TARGET)!;
           expect(sim.physics.world.latest().portalCrossings?.some(row => row.bodyId === sim.physics.bodyIds.get(TARGET))).toBe(true);
           expect(physicsStateBodyById(sim.state.world, TARGET)!.teleportCounter).toBe(counter + 1);
-          expect(body.x).toBeCloseTo(exit.position.x, 2);
-          expect(sim.state.players[0]!.grab).toBeNull();
-          expect(sim.state.players[0]!.feedback?.result).toBe('blocked');
+          expect(body.x).toBeCloseTo(exit.position.x, 1);
+          const grab = sim.state.players[0]!.grab!;
+          expect(grab.bodyId).toBe(TARGET);
+          expect(grab.portal).toBe(side);
+          // The hold point moves with the body to the linked end.
+          expect(Math.abs(grab.target[2] - exit.position.z)).toBeLessThan(3);
+          expect(Math.abs(grab.target[2] - before.target[2])).toBeGreaterThan(30);
           expect(sim.state.stats.throws).toBe(0);
           return { body, player: sim.state.players[0], digest: sim.physics.world.digest() };
         };
         const expected = cross();
         sim.restore(saved);
         expect(cross()).toEqual(expected);
-        const afterCrossing = sim.save();
-        try {
-          sim.step([{ ...input, pressed: false, secondary: action === 'secondary' }]);
-          const actual = physicsBodyById(sim.physics, TARGET)!;
-          expect(sim.state.players[0]!.grab).toBeNull();
-          expect(sim.state.stats.throws).toBe(0);
-          sim.restore(afterCrossing);
-          sim.step([{ ...input, drop: true }]);
-          const control = physicsBodyById(sim.physics, TARGET)!;
-          for (const field of ['vx', 'vy', 'vz', 'x', 'y', 'z'] as const) expect(actual[field], field).toBeCloseTo(control[field], 8);
-        } finally { sim.release(afterCrossing); }
       } finally { sim.release(saved); }
+    });
+
+    it(`keeps the hold while the player walks through ${side} behind the body`, () => {
+      const { sim, input } = fixture(side, 'before');
+      sim.step([input]);
+      expect(sim.state.players[0]!.grab?.bodyId).toBe(TARGET);
+      // Without a test eye, the player walks instead of staying at a fixed eye point.
+      const { testEye: _eye, ...aim } = input as FixtureInput;
+      const walk = { ...aim, moveZ: 1 };
+      const teleports = sim.state.players[0]!.portalTeleports;
+      let sawRoute = false;
+      for (let tick = 0; tick < 150 && sim.state.players[0]!.portalTeleports === teleports; tick++) {
+        sim.step([walk]);
+        expect(sim.state.players[0]!.grab?.bodyId).toBe(TARGET);
+        sawRoute ||= sim.state.players[0]!.grab?.portal === side;
+      }
+      expect(sim.state.players[0]!.portalTeleports).toBe(teleports + 1);
+      expect(sawRoute).toBe(true);
+      const player = sim.state.players[0]!;
+      expect(player.grab?.bodyId).toBe(TARGET);
+      expect(player.grab?.portal).toBeNull();
+      expect(player.feedback?.result).not.toBe('blocked');
+    });
+
+    it(`drops a routed hold without an impulse when ${side} closes`, () => {
+      const { sim, input } = fixture(side, 'before');
+      sim.step([input]);
+      patchPlayer(sim, { grab: { ...sim.state.players[0]!.grab!, distance: 4 } });
+      for (let tick = 0; tick < 90 && sim.state.players[0]!.grab?.portal === null; tick++) sim.step([input]);
+      expect(sim.state.players[0]!.grab?.portal).toBe(side);
+      sim.edit(physics => physics.world.edit(ops => ops.setPortalOpen({ id: RETURNS_PAIR.id }, false)));
+      // The blocked cue shows at the player's entry end, not at the remote body.
+      const entry = side === 'A' ? RETURNS_PAIR.portalA : RETURNS_PAIR.portalB;
+      const save = sim.save();
+      try {
+        sim.step([input]);
+        expect(sim.state.players[0]!.grab).toBeNull();
+        expect(sim.state.players[0]!.feedback?.result).toBe('blocked');
+        expect(sim.state.players[0]!.feedback?.point[2]).toBeCloseTo(entry.position.z, 5);
+      } finally {
+        sim.restore(save);
+        sim.release(save);
+      }
+      blockedHoldWithoutImpulse(sim, input);
     });
 
     it(`keeps ordinary grab rays usable when ${side} is closed`, () => {
@@ -207,31 +248,6 @@ describe('tool rays stop at open portal apertures', () => {
       patchPlayer(sim, { x: from[0], z: from[2] });
       sim.step([{ ...input, ...aimFrom(from, [1, 0, 0]) }]);
       expect(sim.state.players[0]!.grab?.bodyId).toBe(TARGET);
-    });
-
-    it(`stops saved hold-point inertia from crossing ${side}`, () => {
-      const { sim, input, origin, entry, direction } = fixture(side, 'before');
-      sim.step([input]);
-      const grab = sim.state.players[0]!.grab!;
-      expect(grab.bodyId).toBe(TARGET);
-      sim.edit(physics => replacePhysicsPose(physics, TARGET, {
-        x: entry.position.x, y: origin[1], z: entry.position.z - direction * .1,
-        vx: 0, vy: 0, vz: 0,
-      }));
-      patchPlayer(sim, { grab: { ...grab, distance: 2.5,
-        target: [entry.position.x, origin[1], entry.position.z - direction * .05],
-        targetVelocity: [0, 0, direction * .1] } });
-      blockedHoldWithoutImpulse(sim, input);
-    });
-
-    it(`blocks a floor-clamped hold point beyond ${side}`, () => {
-      const { sim, input, origin, direction } = fixture(side, 'before');
-      sim.step([input]);
-      const grab = sim.state.players[0]!.grab!;
-      expect(grab.bodyId).toBe(TARGET);
-      patchPlayer(sim, { grab: { ...grab, distance: Math.hypot(3.5, 3.59) } });
-      const downward = { ...input, ...aimFrom(origin, [0, -3.59, direction * 3.5]) };
-      blockedHoldWithoutImpulse(sim, downward);
     });
   }
 });

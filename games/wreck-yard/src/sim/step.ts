@@ -67,7 +67,19 @@ import { stepBuggy } from './vehicle';
 import { isRoadBarrel, resetRoadCar, stepRoadCourse, wreckRoadCar } from './roadRuntime';
 import { ROAD } from './roadCourse';
 import { stepPlayerFootMotion } from './movement';
-import { toolPortalBlock } from './returns';
+import {
+  beamBodySpace,
+  beamEyeSpace,
+  beamFollows,
+  beamOpeningPoint,
+  beamPath,
+  nextBeamPortal,
+  RETURNS_PAIR,
+  RETURNS_PAIR_ID,
+  routeAfterBodyCrossings,
+  toolPortalBlock,
+  type PortalEndName,
+} from './returns';
 import { ANGLE_SCALE, LOOK_PITCH_LIMIT, TOOL, type Tool, type YardInput } from './input';
 import { advanceHoldPoint, grabServo } from './grab';
 import { add, clamp, dot, normalize, rotate, rotateInverse, scale, sub, type Vec3 } from './math';
@@ -348,9 +360,9 @@ function stepPlayerMovement(player: PlayerState, input: YardInput, w: Working, b
     x: moved.x,
     y: moved.y,
     z: moved.z,
-    portalTeleports: (player.portalTeleports + (moved.portalCrossed ? 1 : 0)) >>> 0,
-    grab: moved.portalCrossed ? null : player.grab,
-    torch: moved.portalCrossed ? null : player.torch,
+    portalTeleports: (player.portalTeleports + (moved.portalEntered ? 1 : 0)) >>> 0,
+    grab: grabAfterEyeCrossing(player.grab, moved.portalEntered),
+    torch: moved.portalEntered ? null : player.torch,
     vx: moved.vx,
     vy: moved.vy,
     vz: moved.vz,
@@ -372,10 +384,39 @@ function grabAim(body: YardBody, ray: { origin: Vec3; direction: Vec3 }, distanc
   return [aim[0], Math.max(aim[1], floorY), aim[2]];
 }
 
-function grabPortalBlock(w: Working, ray: { origin: Vec3; direction: Vec3 }, grab: GrabState, includeAim: boolean) {
+/** The player crossed a portal: the beam route changes, or the hold ends. */
+function grabAfterEyeCrossing(grab: GrabState | null, entered: PortalEndName | null): GrabState | null {
+  if (!grab || entered === null) return grab;
+  const portal = nextBeamPortal(grab.portal, { mover: 'eye', entered });
+  return portal === 'lost' ? null : { ...grab, portal };
+}
+
+/** The aim point in the held body's space. */
+function grabAimInBodySpace(w: Working, ray: { origin: Vec3; direction: Vec3 }, grab: GrabState): Vec3 {
+  return beamBodySpace(grabAim(findBody(w.bodies, grab.bodyId)!, ray, grab.distance), grab.portal);
+}
+
+/**
+ * The point where the beam breaks, or null. The beam must reach the held body
+ * along its route. Each body-space hold point must be reachable straight or
+ * through the route's end; a point beside the opening or behind a face blocks.
+ */
+function grabBeamBlock(w: Working, ray: { origin: Vec3 }, grab: GrabState, holdPoints: readonly Vec3[]): { readonly point: Vec3 } | null {
   const held = physicsBodyById(w.physics, grab.bodyId)!;
-  return toolPortalBlock(w.physics.world, ray.origin, [held.x, held.y, held.z])
-    ?? (includeAim ? toolPortalBlock(w.physics.world, ray.origin, grabAim(findBody(w.bodies, grab.bodyId)!, ray, grab.distance)) : null);
+  const heldPoint: Vec3 = [held.x, held.y, held.z];
+  const heldEye = beamEyeSpace(heldPoint, grab.portal);
+  const toBody = beamPath(w.physics.world, ray.origin, heldEye);
+  if (!beamFollows(toBody, grab.portal)) {
+    if (toBody.kind !== 'clear') return toBody;
+    // A routed beam that misses the opening breaks at the player's entry end, in view.
+    return { point: grab.portal === null ? heldPoint : beamOpeningPoint(grab.portal, ray.origin, heldEye) };
+  }
+  for (const point of holdPoints) {
+    const toHold = beamPath(w.physics.world, ray.origin, beamEyeSpace(point, grab.portal));
+    if (toHold.kind === 'blocked') return toHold;
+    if (toHold.kind === 'through' && grab.portal !== null && toHold.end !== grab.portal) return toHold;
+  }
+  return null;
 }
 
 function shortestAngleDelta(from: number, to: number): number {
@@ -403,7 +444,7 @@ function stepHand(
   }
 
   if (grab) {
-    const portal = grabPortalBlock(w, ray, grab, input.pressed);
+    const portal = grabBeamBlock(w, ray, grab, input.pressed ? [grabAimInBodySpace(w, ray, grab)] : []);
     if (portal) {
       return { ...player, grab: null, torch: null, torchTicks: 0,
         wasPressed: input.pressed, wasSecondaryPressed: input.secondary,
@@ -464,8 +505,9 @@ function stepHand(
         distance: portal ? Math.max(0, portal.distance - 0.01) : distance,
         target: [physics.x, physics.y, physics.z],
         targetVelocity: [0, 0, 0],
+        portal: null,
       };
-      const blocked = grabPortalBlock(w, ray, grab, true);
+      const blocked = grabBeamBlock(w, ray, grab, [grabAimInBodySpace(w, ray, grab)]);
       if (blocked) {
         grab = null;
         feedback = toolFeedback(w, 'blocked', blocked.point);
@@ -480,9 +522,8 @@ function stepHand(
   }
 
   if (grab && input.pressed) {
-    const body = findBody(w.bodies, grab.bodyId)!;
-    const hold = advanceHoldPoint({ point: grab.target, velocity: grab.targetVelocity }, grabAim(body, ray, grab.distance));
-    const portal = toolPortalBlock(w.physics.world, ray.origin, hold.point);
+    const hold = advanceHoldPoint({ point: grab.target, velocity: grab.targetVelocity }, grabAimInBodySpace(w, ray, grab));
+    const portal = grabBeamBlock(w, ray, grab, [hold.point]);
     if (portal) {
       grab = null;
       feedback = toolFeedback(w, 'blocked', portal.point);
@@ -1609,7 +1650,7 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardGameState, in
   w.attractions = finishElevatorStep(w.physics, w.attractions, w.players);
   stepContraptions(w, hoopBodies);
 
-  // Release teleported holds and move riders to the post-step chassis position.
+  // Carry holds across portal crossings and move riders to the post-step chassis position.
   const needsPortalCrossings = w.players.some((player) => player.active && (player.grab !== null || player.ridingVehicle))
     && (w.physics.world.portalPairs?.some((pair) => pair.open) ?? false);
   const portalCrossings = needsPortalCrossings ? w.physics.world.latest().portalCrossings : undefined;
@@ -1618,12 +1659,18 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardGameState, in
     if (!p?.active) continue;
     if (p?.grab) {
       const heldId = w.physics.bodyIds.get(p.grab.bodyId);
-      const crossing = portalCrossings?.find((entry) => entry.bodyId === heldId);
-      if (crossing) {
-        const pair = w.physics.world.portalPairs?.find((entry) => entry.id === crossing.portalId);
-        const end = crossing.enteredEnd === 'A' ? pair?.portalA : pair?.portalB;
-        w.players[slot] = { ...p, grab: null,
-          feedback: end ? toolFeedback(w, 'blocked', [end.position.x, end.position.y, end.position.z]) : p.feedback };
+      const crossings = portalCrossings?.filter((entry) => entry.bodyId === heldId) ?? [];
+      for (const crossing of crossings) {
+        if (crossing.portalId !== RETURNS_PAIR_ID) throw new Error(`WRECK_YARD_UNKNOWN_PORTAL_PAIR_${crossing.portalId}`);
+      }
+      if (crossings.length > 0) {
+        const route = routeAfterBodyCrossings(p.grab, crossings.map((crossing) => crossing.enteredEnd));
+        if (route.kind === 'lost') {
+          const end = route.end === 'A' ? RETURNS_PAIR.portalA : RETURNS_PAIR.portalB;
+          w.players[slot] = { ...p, grab: null, feedback: toolFeedback(w, 'blocked', [end.position.x, end.position.y, end.position.z]) };
+        } else {
+          w.players[slot] = { ...p, grab: { ...p.grab, portal: route.portal, target: route.target } };
+        }
       }
     }
     if (p?.ridingVehicle) {

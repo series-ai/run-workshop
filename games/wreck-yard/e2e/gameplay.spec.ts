@@ -413,3 +413,90 @@ test('a controller enters play, changes tools, and pauses without mouse capture'
     .toEqual({ fullscreen: false, pointer: false });
   expect(errors).toEqual([]);
 });
+
+test('the gravity beam carries a held crate through the portal while the player walks through', async ({ browser, baseURL }) => {
+  const errors: string[] = [];
+  const context = await browser.newContext({ ...touchOptions, baseURL });
+  const page = await context.newPage();
+  watch(page, errors);
+  try {
+    await page.route((url) => url.pathname === '/src/main.tsx', async (route) => {
+      const response = await route.fetch();
+      // scrap-15 starts at (-2, 13), in line with DELIVERY (end A, x = -2, z = 20).
+      const spawn = "import { PLAYER_SPAWN_POINTS } from '/src/sim/state.ts'; PLAYER_SPAWN_POINTS[0] = [-2, -0.46, 9.5];\n";
+      await route.fulfill({ response, body: spawn + await response.text() });
+    });
+    await page.route((url) => url.pathname === '/src/render/PointerInput.tsx', async (route) => {
+      const response = await route.fetch();
+      // Face +Z toward the portal and look down at the crate.
+      const body = (await response.text())
+        .replace('const yaw = useRef(0);', 'const yaw = useRef(Math.PI);')
+        .replace('const pitch = useRef(0);', 'const pitch = useRef(-0.43);');
+      expect(body).toContain('useRef(Math.PI)');
+      await route.fulfill({ response, body });
+    });
+    await page.goto('/?controls=touch&quality=low');
+    await touchLive(page);
+    const beamScene = () => page.evaluate(async () => {
+      const moduleUrl = performance.getEntriesByType('resource')
+        .find((entry) => entry.name.includes('/@react-three_fiber.js'))?.name;
+      if (!moduleUrl) throw new Error('The scene module is not loaded.');
+      const { _roots } = await import(/* @vite-ignore */ moduleUrl);
+      const scene = _roots.get(document.querySelector('canvas'))?.store.getState().scene;
+      const position = (name: string): number[] | null => scene?.getObjectByName(name)?.position.toArray() ?? null;
+      const glow = scene?.getObjectByName('tractor-beam-end-0');
+      return {
+        player: position('player-robot-0'),
+        // The beam end glow sits on the held body.
+        crate: glow?.visible ? glow.position.toArray() as number[] : null,
+        beamSegments: (scene?.getObjectByName('tractor-beam-core') as { count?: number } | undefined)?.count ?? 0,
+      // The nearest beam segment to the RETURNS opening (end B at x = 7, z = -21), in the XZ plane.
+      beamToReturns: (() => {
+        const core = scene?.getObjectByName('tractor-beam-core') as
+          { count: number; instanceMatrix: { array: ArrayLike<number> } } | undefined;
+        let nearest = Infinity;
+        for (let index = 0; index < (core?.count ?? 0); index += 1) {
+          const x = core!.instanceMatrix.array[index * 16 + 12]!;
+          const z = core!.instanceMatrix.array[index * 16 + 14]!;
+          nearest = Math.min(nearest, Math.hypot(x - 7, z + 21));
+        }
+        return nearest;
+      })(),
+      };
+    });
+    await page.getByRole('button', { name: 'Grab', exact: true }).tap();
+    await expect(page.getByRole('button', { name: 'Throw', exact: true })).toBeVisible();
+    await expect.poll(async () => (await beamScene()).beamSegments).toBeGreaterThan(0);
+    expect((await beamScene()).crate![2]).toBeCloseTo(13, 0);
+
+    // Walk at about half speed so the held crate stays ahead and crosses first.
+    // The player walks faster than the hold point moves.
+    const walkPulse = async () => {
+      await page.keyboard.down('KeyW');
+      await page.waitForTimeout(90);
+      await page.keyboard.up('KeyW');
+      await page.waitForTimeout(110);
+    };
+    for (let pulse = 0; pulse < 100 && ((await beamScene()).crate?.[2] ?? 13) > 0; pulse++) await walkPulse();
+    await page.waitForTimeout(500);
+    // The beam goes into DELIVERY and comes out of RETURNS at the crate.
+    const split = await beamScene();
+    expect(split.player![2]).toBeGreaterThan(0);
+    expect(split.crate![2]).toBeLessThan(0);
+    expect(split.beamSegments).toBeGreaterThan(0);
+    expect(split.beamToReturns).toBeLessThan(0.5);
+    await expect(page.getByRole('button', { name: 'Throw', exact: true })).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath('beam-through-portal.png') });
+
+    // The player follows the crate and keeps the hold.
+    for (let pulse = 0; pulse < 100 && ((await beamScene()).player?.[2] ?? 21) > 0; pulse++) await walkPulse();
+    await expect(page.getByRole('button', { name: 'Throw', exact: true })).toBeVisible();
+    const after = await beamScene();
+    expect(after.beamSegments).toBeGreaterThan(0);
+    expect(Math.hypot(after.crate![0]! - after.player![0]!, after.crate![2]! - after.player![2]!)).toBeLessThan(7);
+    await page.screenshot({ path: test.info().outputPath('beam-after-crossing.png') });
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
