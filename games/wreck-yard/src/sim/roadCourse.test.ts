@@ -35,8 +35,17 @@ function waitUntil(sim: YardFixture, ticks: number, condition: () => boolean): v
   for (let tick = 0; tick < ticks && !condition(); tick++) advance(sim, 1);
 }
 
-function addMagnetProbe(sim: YardFixture, id: string, material: YardBody['material'], position: Vec3): void {
-  const body: YardBody = { id, label: id, material, dims: { x: 6, y: 6, z: 6 }, voxels: new Uint8Array(216).fill(1), motion: 'dynamic', buoyancy: 0.1, anchorFaces: [], impactCooldownUntil: 0, heat: null };
+function addMagnetProbe(
+  sim: YardFixture,
+  id: string,
+  material: YardBody['material'],
+  position: Vec3,
+  dims: { readonly x: number; readonly y: number; readonly z: number } = { x: 6, y: 6, z: 6 },
+): void {
+  const body: YardBody = {
+    id, label: id, material, dims, voxels: new Uint8Array(dims.x * dims.y * dims.z).fill(1),
+    motion: 'dynamic', buoyancy: 0.1, anchorFaces: [], impactCooldownUntil: 0, heat: null,
+  };
   sim.edit((physics) => addPhysicsBodies(physics, [makePhysicsBody(body, { position, rotation: [0, 0, 0, 1], linearVelocity: [0, 0, 0], angularVelocity: [0, 0, 0] })]));
   const save = sim.save();
   try { sim.restore({ ...save, state: { ...save.state, bodies: [...save.state.bodies, body] } }); }
@@ -368,6 +377,77 @@ describe('Road Test with native physics', () => {
     advance(sim, 60);
     const later = physicsStateBodyById(sim.state.world, 'magnet-steel-probe')!;
     expect(Math.hypot(later.x - steel.x, later.y - steel.y, later.z - steel.z)).toBeLessThan(0.2);
+  });
+
+  it('stacks multiple steel props under the magnet without pulling them into each other', () => {
+    const sim = testSim();
+    const [x, y, z] = ROAD.magnetPark;
+    const faceY = y - ROAD.magnetSize[1] / 2;
+    // Use real scrap-bale-scale steel props (1.28m x 0.96m x 1.28m) and a long beam (0.48m x 0.40m x 2.16m):
+    // wide enough that fixed 1.1m x 1.3m quadrant slots overlap and pull them into each other.
+    const baleDims = { x: 16, y: 12, z: 16 } as const; // 1.28m x 0.96m x 1.28m
+    const baleHalfX = baleDims.x * VOXEL_SIZE / 2;
+    const baleHalfY = baleDims.y * VOXEL_SIZE / 2;
+    const baleHalfZ = baleDims.z * VOXEL_SIZE / 2;
+
+    const ids = ['magnet-bale-a', 'magnet-bale-b', 'magnet-bale-c'] as const;
+    addMagnetProbe(sim, ids[0], 'steel', [x - 0.65, y - 0.9, z - 0.55], baleDims);
+    addMagnetProbe(sim, ids[1], 'steel', [x - 0.65, y - 1.95, z - 0.55], baleDims);
+    addMagnetProbe(sim, ids[2], 'steel', [x + 0.75, y - 1.0, z + 0.55], baleDims);
+
+    let maxBoxOverlap = 0;
+    let maxTopPenetration = -Infinity;
+    for (let tick = 0; tick < 120; tick++) {
+      advance(sim, 1);
+      const views = ids.map((id) => physicsStateBodyById(sim.state.world, id)!);
+      for (const view of views) {
+        maxTopPenetration = Math.max(maxTopPenetration, (view.y + baleHalfY) - faceY);
+      }
+      for (let i = 0; i < views.length; i++) {
+        for (let j = i + 1; j < views.length; j++) {
+          const a = views[i]!;
+          const b = views[j]!;
+          const ox = (baleHalfX * 2) - Math.abs(a.x - b.x);
+          const oy = (baleHalfY * 2) - Math.abs(a.y - b.y);
+          const oz = (baleHalfZ * 2) - Math.abs(a.z - b.z);
+          if (ox > 0 && oy > 0 && oz > 0) {
+            maxBoxOverlap = Math.max(maxBoxOverlap, Math.min(ox, oy, oz));
+          }
+        }
+      }
+    }
+
+    const settled = ids.map((id) => physicsStateBodyById(sim.state.world, id)!);
+    for (const view of settled) {
+      expect(view.y).toBeGreaterThan(y - 2.6);
+    }
+    // Props must stack/rest cleanly against the magnet and each other without deep interpenetration.
+    expect(maxTopPenetration, 'penetration into magnet plate').toBeLessThan(0.08);
+    expect(maxBoxOverlap, 'interpenetration between attracted steel props').toBeLessThan(0.10);
+
+    // Must remain calm and settled over another 60 ticks (no slot-swap thrashing).
+    advance(sim, 60);
+    const later = ids.map((id) => physicsStateBodyById(sim.state.world, id)!);
+    for (let i = 0; i < ids.length; i++) {
+      const drift = Math.hypot(later[i]!.x - settled[i]!.x, later[i]!.y - settled[i]!.y, later[i]!.z - settled[i]!.z);
+      expect(drift, `${ids[i]} drift after settling`).toBeLessThan(0.15);
+    }
+
+    // Two fuel drums attracted directly under each other stack cleanly without exploding.
+    const simDrums = testSim();
+    const d0 = simDrums.state.contraptions.roadCourse.slots[0]!;
+    const d1 = simDrums.state.contraptions.roadCourse.slots[1]!;
+    simDrums.edit((physics) => {
+      replacePhysicsPose(physics, d0, { x, y: y - 1.0, z, vx: 0, vy: 0, vz: 0 });
+      replacePhysicsPose(physics, d1, { x, y: y - 2.1, z, vx: 0, vy: 0, vz: 0 });
+    });
+    advance(simDrums, 90);
+    expect(simDrums.state.stats.explosions).toBe(0);
+    const topDrum = physicsStateBodyById(simDrums.state.world, d0)!;
+    const botDrum = physicsStateBodyById(simDrums.state.world, d1)!;
+    expect(topDrum.y).toBeGreaterThan(y - 0.9);
+    expect(botDrum.y).toBeGreaterThan(y - 2.0);
+    expect(topDrum.y - botDrum.y).toBeGreaterThan(0.85);
   });
 
   it('lets a gravity-gun grab remove a captured steel prop', () => {
