@@ -344,17 +344,28 @@ test('a touch peer can join a room after its first minute', async ({ page: host,
   } finally { await context.close(); }
 });
 
-test('an invalid URL join retries and recovers to a new room', async ({ browser, baseURL }) => {
+test('an invalid URL join offers the code for correction and recovers to a new room', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ ...touchOptions, baseURL });
   const errors: string[] = [];
   try {
     const page = await context.newPage();
     watch(page, errors);
     await page.goto('/?room=INVALID&controls=touch&quality=low');
-    const error = page.getByRole('alertdialog');
+    const error = page.getByRole('alertdialog', { name: 'Room Not Found' });
     await expect(error).toBeVisible({ timeout: 45_000 });
-    await error.getByRole('button', { name: 'Retry', exact: true }).tap();
+    await expect(error.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
+    const field = error.getByRole('textbox', { name: 'Room code', exact: true });
+    await expect(field).toHaveValue('INVALID');
+    await expect(field).toBeFocused();
+    await expect(error.getByRole('button', { name: 'Join', exact: true })).toBeDisabled();
+    await expect(error).toContainText('A room code has 6 letters or digits.');
+
+    await field.fill('zzzzz9');
+    await expect(field).toHaveValue('ZZZZZ9');
+    await error.getByRole('button', { name: 'Join', exact: true }).tap();
     await expect(error).toBeVisible({ timeout: 45_000 });
+    await expect(field).toHaveValue('ZZZZZ9');
+    await expect(error).toContainText('No open room has the code ZZZZZ9.');
     await error.getByRole('button', { name: 'New room', exact: true }).tap();
     await touchLive(page);
     await expect(error).toHaveCount(0);

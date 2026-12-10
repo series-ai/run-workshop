@@ -179,6 +179,7 @@ export default function App({ capture, onFirstPaint }: {
           details={snapshot.errorDetails}
           onNewRoom={() => start({ kind: 'create' })}
           onRetry={retry}
+          onJoin={(code) => start({ kind: 'join', code })}
           onDismiss={dismissError}
         />
       ) : null}

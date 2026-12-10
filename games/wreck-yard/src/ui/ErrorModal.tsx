@@ -1,16 +1,52 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import './Hud.css';
 import type { MatchErrorDetails } from '../game/match';
+import { ROOM_CODE_PATTERN, roomCodeFromText } from './roomCodeText';
 
 export interface ErrorModalProps {
   readonly details: MatchErrorDetails;
   readonly onNewRoom: () => void;
   readonly onRetry: () => void;
   readonly onDismiss: () => void;
+  /** Joins a corrected code; offered when a join found no room. */
+  readonly onJoin: (code: string) => void;
 }
 
-export function ErrorModal({ details, onNewRoom, onRetry, onDismiss }: ErrorModalProps) {
+/** The mistyped code, selected so the player can type over it or fix one character. */
+function CorrectCode({ wrongCode, onJoin }: { wrongCode: string; onJoin: (code: string) => void }) {
+  const [code, setCode] = useState(wrongCode);
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    field.current?.focus();
+    field.current?.select();
+  }, []);
+  const valid = ROOM_CODE_PATTERN.test(code);
+  return (
+    <form className="yard-modal__join" onSubmit={(event) => {
+      event.preventDefault();
+      if (valid) onJoin(code);
+    }}>
+      <label htmlFor="yard-correct-room">Room code</label>
+      <div className="yard-gate__row">
+        <input id="yard-correct-room" ref={field} className="yard-input yard-room-code" value={code}
+          onChange={(event) => setCode(event.target.value.toUpperCase().replace(/\s/g, ''))}
+          onPaste={(event) => {
+            const pasted = roomCodeFromText(event.clipboardData.getData('text/plain'));
+            if (!pasted) return;
+            event.preventDefault();
+            setCode(pasted);
+          }}
+          aria-invalid={!valid} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+        <button type="submit" data-controller-default className="yard-button yard-button--primary" disabled={!valid}>Join</button>
+      </div>
+      <small>{valid ? 'Check each character. O and 0, and I and 1, look alike.' : 'A room code has 6 letters or digits.'}</small>
+    </form>
+  );
+}
+
+export function ErrorModal({ details, onNewRoom, onRetry, onDismiss, onJoin }: ErrorModalProps) {
   const [copied, setCopied] = useState(false);
+  const notFound = details.kind === 'room-not-found';
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -60,6 +96,8 @@ export function ErrorModal({ details, onNewRoom, onRetry, onDismiss }: ErrorModa
           <button type="button" aria-label="Dismiss error modal" className="yard-modal__close" onClick={onDismiss}>✕</button>
         </div>
 
+        {notFound ? <CorrectCode key={details.roomCode ?? ''} wrongCode={details.roomCode ?? ''} onJoin={onJoin} /> : null}
+
         <details className="yard-modal__details">
           <summary>Technical Details</summary>
           <pre>
@@ -77,7 +115,8 @@ export function ErrorModal({ details, onNewRoom, onRetry, onDismiss }: ErrorModa
           {details.hideRetry ? null : (
             <button type="button" data-controller-default className={details.isServerError ? 'yard-button' : 'yard-button yard-button--primary'} onClick={onRetry}>Retry</button>
           )}
-          <button type="button" data-controller-default={details.hideRetry ? true : undefined} className="yard-button yard-button--primary" onClick={onNewRoom}>New room</button>
+          <button type="button" data-controller-default={details.hideRetry && !notFound ? true : undefined}
+            className={notFound ? 'yard-button' : 'yard-button yard-button--primary'} onClick={onNewRoom}>New room</button>
         </div>
       </div>
     </div>
