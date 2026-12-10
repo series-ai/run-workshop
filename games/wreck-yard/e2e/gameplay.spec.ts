@@ -284,6 +284,43 @@ test('a desktop room accepts a touch peer, releases Jet, and supports leave and 
   } finally { await context.close(); }
 });
 
+test('the start plate shares its room and joins a pasted room', async ({ page: host, browser, baseURL }) => {
+  const errors: string[] = [];
+  watch(host, errors);
+  await host.goto('/?quality=low');
+  await expect(host.locator('[data-match-status="live"]')).toBeVisible({ timeout: 45_000 });
+  const code = (await host.locator('.yard-tape').innerText()).trim();
+  expect(code).toMatch(/^[A-Z0-9]{6}$/);
+  const start = host.getByRole('region', { name: 'Start', exact: true });
+  await expect(start.getByRole('button', { name: 'Click to play', exact: true })).toBeVisible();
+  await expect(start.getByRole('textbox', { name: 'Your room code', exact: true })).toHaveValue(code);
+
+  const context = await browser.newContext({ baseURL, viewport: { width: 1100, height: 720 }, permissions: ['clipboard-read', 'clipboard-write'] });
+  try {
+    const guest = await context.newPage();
+    watch(guest, errors);
+    await guest.goto('/?quality=low');
+    await expect(guest.locator('[data-match-status="live"]')).toBeVisible({ timeout: 45_000 });
+    const guestStart = guest.getByRole('region', { name: 'Start', exact: true });
+    const joinInput = guestStart.getByRole('textbox', { name: 'Join another room', exact: true });
+    const paste = guestStart.getByRole('button', { name: 'Paste', exact: true });
+
+    await guest.evaluate(() => navigator.clipboard.writeText('no code here'));
+    await paste.click();
+    await expect(guestStart.getByRole('status').filter({ hasText: 'The clipboard has no room code or room link.' })).toBeVisible();
+    await expect(joinInput).toHaveValue('');
+
+    await guest.evaluate(link => navigator.clipboard.writeText(link), new URL(`/?room=${code.toLowerCase()}`, guest.url()).href);
+    await paste.click();
+    await expect(joinInput).toHaveValue(code);
+    await expect(joinInput).toBeFocused();
+    await guestStart.getByRole('button', { name: 'Join', exact: true }).click();
+    await expect(guest.locator('.yard-tape')).toHaveText(code, { timeout: 45_000 });
+    await expect(host.locator('.yard-crew')).toHaveText('Crew 2/4', { timeout: 30_000 });
+    expect(errors).toEqual([]);
+  } finally { await context.close(); }
+});
+
 test('a touch peer can join a room after its first minute', async ({ page: host, browser, baseURL }) => {
   test.setTimeout(150_000);
   const errors: string[] = [];
