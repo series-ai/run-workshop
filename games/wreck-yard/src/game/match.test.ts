@@ -573,6 +573,18 @@ describe('MatchController', () => {
     expect(formatMatchError(refused, { roomCode: 'LNAS5P', openingRoom: true }).details.title).toBe('Multiplayer Connection Failed');
     const full = Object.assign(new Error('Room is full'), { code: 'transport.room-refused' });
     expect(formatMatchError(full, { roomCode: 'LNAS5T', openingRoom: true, joiningByCode: true }).details.title).toBe('Multiplayer Connection Failed');
+
+    // A room that existed but ended or is closing is not a mistyped code, so Retry stays.
+    for (const endedCode of ['ROOM_ENDED', 'ROOM_CLOSING']) {
+      const ended = Object.assign(new Error('transport refused'), {
+        code: 'transport.room-refused',
+        cause: Object.assign(new Error(endedCode), { code: endedCode }),
+      });
+      const formatted = formatMatchError(ended, { roomCode: 'LNAS5T', openingRoom: true, joiningByCode: true });
+      expect(formatted.details.title).toBe('Multiplayer Connection Failed');
+      expect(formatted.details.kind).toBeUndefined();
+      expect(formatted.details.hideRetry).toBeUndefined();
+    }
   });
 
   it('keeps a hidden multiplayer tab connected for Syncplay in-place resync without dropping its seat', async () => {

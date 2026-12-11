@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import './Hud.css';
 import type { MatchErrorDetails } from '../game/match';
 import { ROOM_CODE_PATTERN, roomCodeFromText } from './roomCodeText';
+import { RoomCodeKeypad } from './RoomControls';
 
 export interface ErrorModalProps {
   readonly details: MatchErrorDetails;
@@ -10,11 +11,17 @@ export interface ErrorModalProps {
   readonly onDismiss: () => void;
   /** Joins a corrected code; offered when a join found no room. */
   readonly onJoin: (code: string) => void;
+  readonly controllerActive?: boolean;
 }
 
 /** The mistyped code, selected so the player can type over it or fix one character. */
-function CorrectCode({ wrongCode, onJoin }: { wrongCode: string; onJoin: (code: string) => void }) {
+function CorrectCode({ wrongCode, onJoin, controllerActive = false }: {
+  wrongCode: string;
+  onJoin: (code: string) => void;
+  controllerActive?: boolean;
+}) {
   const [code, setCode] = useState(wrongCode);
+  const [keypad, setKeypad] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
     field.current?.focus();
@@ -29,6 +36,7 @@ function CorrectCode({ wrongCode, onJoin }: { wrongCode: string; onJoin: (code: 
       <label htmlFor="yard-correct-room">Room code</label>
       <div className="yard-gate__row">
         <input id="yard-correct-room" ref={field} className="yard-input yard-room-code" value={code}
+          onClick={() => { if (controllerActive) setKeypad(true); }}
           onChange={(event) => setCode(event.target.value.toUpperCase().replace(/\s/g, ''))}
           onPaste={(event) => {
             const pasted = roomCodeFromText(event.clipboardData.getData('text/plain'));
@@ -40,11 +48,16 @@ function CorrectCode({ wrongCode, onJoin }: { wrongCode: string; onJoin: (code: 
         <button type="submit" data-controller-default className="yard-button yard-button--primary" disabled={!valid}>Join</button>
       </div>
       <small>{valid ? 'Check each character. O and 0, and I and 1, look alike.' : 'A room code has 6 letters or digits.'}</small>
+      {controllerActive ? <button type="button" className="yard-button" onClick={() => setKeypad(true)}>Enter code</button> : null}
+      {keypad ? <RoomCodeKeypad code={code} canJoin={valid}
+        onChange={setCode}
+        onJoin={() => { setKeypad(false); onJoin(code); }}
+        onBack={() => setKeypad(false)} /> : null}
     </form>
   );
 }
 
-export function ErrorModal({ details, onNewRoom, onRetry, onDismiss, onJoin }: ErrorModalProps) {
+export function ErrorModal({ details, onNewRoom, onRetry, onDismiss, onJoin, controllerActive = false }: ErrorModalProps) {
   const [copied, setCopied] = useState(false);
   const notFound = details.kind === 'room-not-found';
 
@@ -96,7 +109,7 @@ export function ErrorModal({ details, onNewRoom, onRetry, onDismiss, onJoin }: E
           <button type="button" aria-label="Dismiss error modal" className="yard-modal__close" onClick={onDismiss}>✕</button>
         </div>
 
-        {notFound ? <CorrectCode key={details.roomCode ?? ''} wrongCode={details.roomCode ?? ''} onJoin={onJoin} /> : null}
+        {notFound ? <CorrectCode key={details.roomCode ?? ''} wrongCode={details.roomCode ?? ''} onJoin={onJoin} controllerActive={controllerActive} /> : null}
 
         <details className="yard-modal__details">
           <summary>Technical Details</summary>

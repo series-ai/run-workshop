@@ -181,6 +181,7 @@ export default function App({ capture, onFirstPaint }: {
           onRetry={retry}
           onJoin={(code) => start({ kind: 'join', code })}
           onDismiss={dismissError}
+          controllerActive={gamepad.active}
         />
       ) : null}
     </div>
