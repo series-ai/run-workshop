@@ -174,19 +174,22 @@ def _smooth_ease(u):
     return u * u * (3.0 - 2.0 * u)
 
 
-def _add_bucket_seat(part, x, y_floor, z_center):
-    """Sculpted cyberpunk bucket seat with side bolsters, reclined backrest & headrest."""
-    # Seat base cushion + raised side bolsters (aligned to UAL1 Driving_Loop seated hip height)
-    part.box(V(x, y_floor + 0.16, z_center + 0.04), (0.48, 0.12, 0.50), 'secondary', bevel=0.02, ao=-0.04)
+def _add_bucket_seat(part, x, y_floor, z_center, cushion_top=0.55):
+    """Sculpted cyberpunk bucket seat with pedestal riser, bolsters, reclined backrest & headrest."""
+    # Pedestal riser + seat base cushion aligned to UAL1 Driving_Loop seated buttocks (seat_y + 0.52m)
+    c_mid = cushion_top - 0.05
+    riser_h = max(0.08, (c_mid - 0.05) - y_floor)
+    part.box(V(x, y_floor + riser_h * 0.5, z_center + 0.02), (0.34, riser_h, 0.36), 'metal', bevel=0.015, ao=-0.10)
+    part.box(V(x, c_mid, z_center + 0.04), (0.48, 0.10, 0.50), 'secondary', bevel=0.02, ao=-0.04)
     for sx in (-1, 1):
-        part.box(V(x + sx * 0.22, y_floor + 0.24, z_center + 0.02), (0.07, 0.12, 0.46), 'secondary', bevel=0.015, ao=0.02)
+        part.box(V(x + sx * 0.22, c_mid + 0.07, z_center + 0.02), (0.07, 0.11, 0.46), 'secondary', bevel=0.015, ao=0.02)
     # Contoured reclined backrest + accent stitch strip + headrest
-    with part.placed(Matrix.Translation(V(x, y_floor + 0.48, z_center - 0.22)) @ Matrix.Rotation(math.radians(-16.0), 4, 'X')):
-        part.box(V(0, 0, 0), (0.46, 0.54, 0.10), 'secondary', bevel=0.02, ao=0.0)
-        part.box(V(0, 0.02, 0.052), (0.28, 0.38, 0.02), 'accent', ao=0.04)
+    with part.placed(Matrix.Translation(V(x, cushion_top + 0.28, z_center - 0.22)) @ Matrix.Rotation(math.radians(-16.0), 4, 'X')):
+        part.box(V(0, 0, 0), (0.46, 0.52, 0.10), 'secondary', bevel=0.02, ao=0.0)
+        part.box(V(0, 0.02, 0.052), (0.28, 0.36, 0.02), 'accent', ao=0.04)
         for sx in (-1, 1):
-            part.box(V(sx * 0.21, -0.02, 0.03), (0.07, 0.46, 0.09), 'secondary', bevel=0.015, ao=0.02)
-        part.box(V(0, 0.36, 0.01), (0.24, 0.18, 0.09), 'secondary', bevel=0.02, ao=0.04)
+            part.box(V(sx * 0.21, -0.02, 0.03), (0.07, 0.44, 0.09), 'secondary', bevel=0.015, ao=0.02)
+        part.box(V(0, 0.34, 0.01), (0.24, 0.16, 0.09), 'secondary', bevel=0.02, ao=0.04)
 
 
 def _add_hover_thruster_pod(part, side, z_pos):
@@ -222,14 +225,14 @@ def prop_hover_car(part):
             'body': [0.0, 0.56, 0.0],
             'door_l': [0.54, 1.46, -0.02],
             'door_r': [-0.54, 1.46, -0.02],
-            'steering': [0.38, 0.94, 0.42],
+            'steering': [0.38, 0.96, 0.40],
             'thruster_fl': [0.84, 0.26, 1.24],
             'thruster_fr': [-0.84, 0.26, 1.24],
             'thruster_rl': [0.84, 0.26, -1.24],
             'thruster_rr': [-0.84, 0.26, -1.24],
-            # Floor-pan footwell anchors aligned directly with UAL1 Driving_Loop (pelvis y+0.608, z-0.338)
-            'seat_driver': [0.38, 0.14, 0.28],
-            'seat_passenger': [-0.38, 0.14, 0.28],
+            # Root anchors aligned directly with UAL1 Driving_Loop (buttocks y+0.52 = 0.56m on 0.55m cushion, feet y+0.15 = 0.19m on floor pan)
+            'seat_driver': [0.38, 0.04, 0.28],
+            'seat_passenger': [-0.38, 0.04, 0.28],
             'entry_l': [1.38, 0.0, -0.04],
             'entry_r': [-1.38, 0.0, -0.04],
         },
@@ -264,9 +267,9 @@ def prop_hover_car(part):
         part.box(V(0.0, 0.64, 0.24), (0.16, 0.03, 0.32), 'eye', ao=0.22)
         # Rear bulkhead behind seats
         part.box(V(0.0, 0.68, -0.84), (1.56, 0.68, 0.14), 'secondary', bevel=0.02, ao=-0.06)
-        # Driver (+X left) and Passenger (-X right) usable bucket seats
-        _add_bucket_seat(part, 0.38, 0.20, -0.10)
-        _add_bucket_seat(part, -0.38, 0.20, -0.10)
+        # Driver (+X left) and Passenger (-X right) usable bucket seats (cushion top 0.55m matches Driving_Loop hips)
+        _add_bucket_seat(part, 0.38, 0.20, -0.10, cushion_top=0.55)
+        _add_bucket_seat(part, -0.38, 0.20, -0.10, cushion_top=0.55)
 
         # Angled windshield + A-pillars + central gull-wing roof spine + rear C-pillars
         for side in (-1, 1):
@@ -380,13 +383,14 @@ def prop_hover_coupe(part):
             'body': [0.0, 0.50, 0.0],
             'door_l': [0.88, 0.72, 0.64],
             'door_r': [-0.88, 0.72, 0.64],
-            'steering': [0.38, 0.90, 0.44],
+            'steering': [0.38, 0.92, 0.42],
             'thruster_fl': [0.88, 0.22, 1.34],
             'thruster_fr': [-0.88, 0.22, 1.34],
             'thruster_rl': [0.88, 0.22, -1.34],
             'thruster_rr': [-0.88, 0.22, -1.34],
-            'seat_driver': [0.38, 0.12, 0.30],
-            'seat_passenger': [-0.38, 0.12, 0.30],
+            # Root anchors aligned directly with UAL1 Driving_Loop (buttocks y+0.52 = 0.52m on 0.51m cushion)
+            'seat_driver': [0.38, 0.0, 0.30],
+            'seat_passenger': [-0.38, 0.0, 0.30],
             'entry_l': [1.44, 0.0, -0.02],
             'entry_r': [-1.44, 0.0, -0.02],
         },
@@ -421,8 +425,8 @@ def prop_hover_coupe(part):
         part.box(V(0.0, 0.40, 0.04), (0.24, 0.34, 1.40), 'secondary', bevel=0.02, ao=-0.04)
         part.box(V(0.0, 0.58, 0.24), (0.14, 0.03, 0.34), 'eye', ao=0.24)
         part.box(V(0.0, 0.64, -0.86), (1.60, 0.62, 0.14), 'secondary', bevel=0.02, ao=-0.06)
-        _add_bucket_seat(part, 0.38, 0.18, -0.08)
-        _add_bucket_seat(part, -0.38, 0.18, -0.08)
+        _add_bucket_seat(part, 0.38, 0.18, -0.08, cushion_top=0.51)
+        _add_bucket_seat(part, -0.38, 0.18, -0.08, cushion_top=0.51)
 
         # Sleek swept windshield + targa roll-bar arch (open roof-edge sides for scissor doors!)
         for side in (-1, 1):
@@ -571,7 +575,8 @@ def prop_cyber_bike(part):
 
 def _cyber_bike_clips(contract):
     from build_props import sample_prop_clip
-    stand_up = math.radians(-68.0)
+    # Positive +X swings the rearward-angled kickstand BACKWARD and UPWARD (y_tip ~0.27m); -Z tucks it inward
+    stand_up = (math.radians(78.0), 0.0, math.radians(-18.0))
 
     return [
         sample_prop_clip(contract, 'Idle', 2.0, 16, lambda u, _t: {
@@ -584,27 +589,27 @@ def _cyber_bike_clips(contract):
             'fork': {'rot': (0.0, math.radians(4.0 * math.sin(u * math.tau)), 0.0)},
             'wheel_front': {'rot': (u * math.tau * 2.0, 0.0, 0.0)},
             'wheel_rear': {'rot': (u * math.tau * 2.0, 0.0, 0.0)},
-            'kickstand': {'rot': (stand_up, 0.0, 0.0)},
+            'kickstand': {'rot': stand_up},
         }),
         sample_prop_clip(contract, 'Lean_L', 1.4, 24, lambda u, _t: {
             'body': {'rot': (math.radians(2.0), 0.0, math.radians(18.0 + 3.0 * math.sin(u * math.tau)))},
             'fork': {'rot': (0.0, math.radians(10.0), 0.0)},
             'wheel_front': {'rot': (u * math.tau * 2.0, 0.0, 0.0)},
             'wheel_rear': {'rot': (u * math.tau * 2.0, 0.0, 0.0)},
-            'kickstand': {'rot': (stand_up, 0.0, 0.0)},
+            'kickstand': {'rot': stand_up},
         }),
         sample_prop_clip(contract, 'Lean_R', 1.4, 24, lambda u, _t: {
             'body': {'rot': (math.radians(2.0), 0.0, math.radians(-18.0 - 3.0 * math.sin(u * math.tau)))},
             'fork': {'rot': (0.0, math.radians(-10.0), 0.0)},
             'wheel_front': {'rot': (u * math.tau * 2.0, 0.0, 0.0)},
             'wheel_rear': {'rot': (u * math.tau * 2.0, 0.0, 0.0)},
-            'kickstand': {'rot': (stand_up, 0.0, 0.0)},
+            'kickstand': {'rot': stand_up},
         }),
         sample_prop_clip(contract, 'Boost', 1.0, 24, lambda u, _t: {
             'body': {'pos': (0.0, 0.04 + 0.02 * math.sin(u * math.tau * 3.0), 0.0), 'rot': (math.radians(-8.5), 0.0, 0.0)},
             'wheel_front': {'rot': (u * math.tau * 3.0, 0.0, 0.0)},
             'wheel_rear': {'rot': (u * math.tau * 3.0, 0.0, 0.0)},
-            'kickstand': {'rot': (stand_up, 0.0, 0.0)},
+            'kickstand': {'rot': stand_up},
         }),
     ]
 
