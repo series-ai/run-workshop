@@ -13,7 +13,7 @@
       "nodeName": "torso_school_sailor",
       "slot": "torso",
       "label": "Sailor Uniform Top",
-      "triangles": 354,
+      "triangles": 396,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -37,30 +37,30 @@
         "spine_03": {
           "type": "capsule",
           "a": [
-            -0.0338,
-            0.0096,
-            0.0316
+            -0.0385,
+            0.0099,
+            0.0216
           ],
           "b": [
-            0.0338,
-            0.0096,
-            0.0316
+            0.0385,
+            0.0099,
+            0.0216
           ],
-          "radius": 0.1378
+          "radius": 0.1324
         },
         "spine_01": {
           "type": "capsule",
           "a": [
             0,
-            0.0714,
-            0.0395
+            0.103,
+            0.0361
           ],
           "b": [
             0,
-            0.0714,
-            0.0395
+            0.103,
+            0.0361
           ],
-          "radius": 0.0986
+          "radius": 0.084
         },
         "Head": {
           "type": "capsule",
@@ -142,7 +142,7 @@
       "nodeName": "torso_school_blazer",
       "slot": "torso",
       "label": "Prep School Blazer",
-      "triangles": 338,
+      "triangles": 346,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -152,16 +152,16 @@
         "pelvis": {
           "type": "capsule",
           "a": [
-            -0.0494,
+            -0.0505,
             0.1455,
             0.0303
           ],
           "b": [
-            0.0494,
+            0.0505,
             0.1455,
             0.0303
           ],
-          "radius": 0.1383
+          "radius": 0.1365
         },
         "spine_03": {
           "type": "capsule",
@@ -180,16 +180,16 @@
         "spine_01": {
           "type": "capsule",
           "a": [
-            0,
-            0.0714,
-            0.0395
+            -0.0266,
+            0.0969,
+            0.0364
           ],
           "b": [
-            0,
-            0.0714,
-            0.0395
+            0.0266,
+            0.0969,
+            0.0364
           ],
-          "radius": 0.0939
+          "radius": 0.0942
         },
         "Head": {
           "type": "capsule",
@@ -400,7 +400,7 @@
       "nodeName": "torso_school_cardigan",
       "slot": "torso",
       "label": "Knit School Cardigan",
-      "triangles": 308,
+      "triangles": 318,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -410,16 +410,16 @@
         "pelvis": {
           "type": "capsule",
           "a": [
-            -0.0271,
+            -0.0379,
             0.1398,
             0.0284
           ],
           "b": [
-            0.0271,
+            0.0379,
             0.1398,
             0.0284
           ],
-          "radius": 0.1227
+          "radius": 0.1104
         },
         "spine_03": {
           "type": "capsule",
@@ -663,7 +663,7 @@
             0.2731,
             -0.0266
           ],
-          "radius": 0.1525
+          "radius": 0.1526
         },
         "calf_l": {
           "type": "capsule",
@@ -705,7 +705,7 @@
             0.2731,
             -0.0266
           ],
-          "radius": 0.1525
+          "radius": 0.1526
         },
         "calf_r": {
           "type": "capsule",
@@ -975,99 +975,6 @@
       "nodeName": "headwear_school_ribbon_bob",
       "slot": "headwear",
       "label": "Anime Ribbon Hair",
-      "triangles": 86,
-      "rigId": "ual1",
-      "rules": {
-        "hidesHair": true,
-        "hidesLegsUpper": false
-      },
-      "ragdollColliders": {
-        "Head": {
-          "type": "capsule",
-          "a": [
-            0,
-            0.1448,
-            0.0114
-          ],
-          "b": [
-            0,
-            0.2414,
-            0.0082
-          ],
-          "radius": 0.1471
-        }
-      }
-    },
-    {
-      "id": "headwear_school_spiky_cut",
-      "pack": "school",
-      "leaf": "characters",
-      "relativePath": "school-parts.glb",
-      "nodeName": "headwear_school_spiky_cut",
-      "slot": "headwear",
-      "label": "Anime Spiky Hair",
-      "triangles": 116,
-      "rigId": "ual1",
-      "rules": {
-        "hidesHair": true,
-        "hidesLegsUpper": false
-      },
-      "ragdollColliders": {
-        "Head": {
-          "type": "capsule",
-          "a": [
-            0,
-            0.1555,
-            0.0033
-          ],
-          "b": [
-            0,
-            0.2452,
-            0.0004
-          ],
-          "radius": 0.134
-        }
-      }
-    },
-    {
-      "id": "headwear_school_twintails",
-      "pack": "school",
-      "leaf": "characters",
-      "relativePath": "school-parts.glb",
-      "nodeName": "headwear_school_twintails",
-      "slot": "headwear",
-      "label": "Anime Twin-Tails",
-      "triangles": 116,
-      "rigId": "ual1",
-      "rules": {
-        "hidesHair": true,
-        "hidesLegsUpper": false
-      },
-      "ragdollColliders": {
-        "Head": {
-          "type": "capsule",
-          "a": [
-            0,
-            0.1727,
-            0.0039
-          ],
-          "b": [
-            0,
-            0.2341,
-            0.0019
-          ],
-          "radius": 0.1489
-        }
-      }
-    },
-    {
-      "id": "headwear_school_headband",
-      "pack": "school",
-      "leaf": "characters",
-      "relativePath": "school-parts.glb",
-      "nodeName": "headwear_school_headband",
-      "slot": "headwear",
-      "label": "Sports Headband Hair",
       "triangles": 120,
       "rigId": "ual1",
       "rules": {
@@ -1079,15 +986,108 @@
           "type": "capsule",
           "a": [
             0,
-            0.1596,
-            -0.0319
+            0.141,
+            0.0115
           ],
           "b": [
             0,
-            0.2019,
-            -0.0333
+            0.2485,
+            0.008
           ],
-          "radius": 0.1457
+          "radius": 0.1408
+        }
+      }
+    },
+    {
+      "id": "headwear_school_spiky_cut",
+      "pack": "school",
+      "leaf": "characters",
+      "relativePath": "school-parts.glb",
+      "nodeName": "headwear_school_spiky_cut",
+      "slot": "headwear",
+      "label": "Anime Spiky Hair",
+      "triangles": 120,
+      "rigId": "ual1",
+      "rules": {
+        "hidesHair": true,
+        "hidesLegsUpper": false
+      },
+      "ragdollColliders": {
+        "Head": {
+          "type": "capsule",
+          "a": [
+            0,
+            0.1542,
+            0.0071
+          ],
+          "b": [
+            0,
+            0.2467,
+            0.0041
+          ],
+          "radius": 0.1318
+        }
+      }
+    },
+    {
+      "id": "headwear_school_twintails",
+      "pack": "school",
+      "leaf": "characters",
+      "relativePath": "school-parts.glb",
+      "nodeName": "headwear_school_twintails",
+      "slot": "headwear",
+      "label": "Anime Twin-Tails",
+      "triangles": 140,
+      "rigId": "ual1",
+      "rules": {
+        "hidesHair": true,
+        "hidesLegsUpper": false
+      },
+      "ragdollColliders": {
+        "Head": {
+          "type": "capsule",
+          "a": [
+            0,
+            0.1691,
+            0.0064
+          ],
+          "b": [
+            0,
+            0.2379,
+            0.0042
+          ],
+          "radius": 0.1429
+        }
+      }
+    },
+    {
+      "id": "headwear_school_headband",
+      "pack": "school",
+      "leaf": "characters",
+      "relativePath": "school-parts.glb",
+      "nodeName": "headwear_school_headband",
+      "slot": "headwear",
+      "label": "Sports Headband Hair",
+      "triangles": 132,
+      "rigId": "ual1",
+      "rules": {
+        "hidesHair": true,
+        "hidesLegsUpper": false
+      },
+      "ragdollColliders": {
+        "Head": {
+          "type": "capsule",
+          "a": [
+            0,
+            0.1625,
+            -0.0276
+          ],
+          "b": [
+            0,
+            0.1993,
+            -0.0288
+          ],
+          "radius": 0.1501
         }
       }
     },
@@ -1163,7 +1163,7 @@
       "nodeName": "held_school_book_bag",
       "label": "Leather Student Bookbag",
       "hand": "hand_l",
-      "triangles": 126
+      "triangles": 128
     },
     {
       "id": "held_school_textbook",
@@ -1173,7 +1173,7 @@
       "nodeName": "held_school_textbook",
       "label": "Study Textbook",
       "hand": "hand_l",
-      "triangles": 36
+      "triangles": 74
     },
     {
       "id": "held_school_bento",
@@ -1183,7 +1183,7 @@
       "nodeName": "held_school_bento",
       "label": "Wrapped Bento Lunchbox",
       "hand": "hand_l",
-      "triangles": 72
+      "triangles": 92
     },
     {
       "id": "held_school_chalk_pointer",
@@ -1193,7 +1193,7 @@
       "nodeName": "held_school_chalk_pointer",
       "label": "Teacher Chalk Pointer",
       "hand": "hand_r",
-      "triangles": 60
+      "triangles": 92
     },
     {
       "id": "held_school_basketball",
@@ -1213,7 +1213,7 @@
       "nodeName": "held_school_notebook",
       "label": "Class Notebook",
       "hand": "hand_l",
-      "triangles": 36
+      "triangles": 116
     },
     {
       "id": "held_school_milk_carton",
@@ -1223,7 +1223,7 @@
       "nodeName": "held_school_milk_carton",
       "label": "School Milk Carton",
       "hand": "hand_r",
-      "triangles": 72
+      "triangles": 88
     }
   ],
   "props": [
@@ -1234,7 +1234,7 @@
       "relativePath": "props/prop_school_classroom_floor.glb",
       "nodeName": "prop_school_classroom_floor",
       "label": "Classroom Wood Floor Tile",
-      "triangles": 92,
+      "triangles": 252,
       "bounds": {
         "min": [
           -2,
@@ -1260,22 +1260,22 @@
       "relativePath": "props/prop_school_classroom_wall_window.glb",
       "nodeName": "prop_school_classroom_wall_window",
       "label": "Classroom Window Wall",
-      "triangles": 280,
+      "triangles": 822,
       "bounds": {
         "min": [
           -2.02,
           0,
-          -0.265
+          -0.269
         ],
         "max": [
           2.02,
           3.4,
-          0.265
+          0.269
         ],
         "size": [
           4.04,
           3.4,
-          0.53
+          0.538
         ]
       }
     },
@@ -1286,22 +1286,22 @@
       "relativePath": "props/prop_school_classroom_wall_front.glb",
       "nodeName": "prop_school_classroom_wall_front",
       "label": "Classroom Front Wall",
-      "triangles": 172,
+      "triangles": 400,
       "bounds": {
         "min": [
           -2.02,
           0,
-          -0.20875
+          -0.221
         ],
         "max": [
           2.02,
           3.4,
-          0.20875
+          0.221
         ],
         "size": [
           4.04,
           3.4,
-          0.4175
+          0.442
         ]
       }
     },
@@ -1312,22 +1312,22 @@
       "relativePath": "props/prop_school_chalkboard.glb",
       "nodeName": "prop_school_chalkboard",
       "label": "Classroom Chalkboard",
-      "triangles": 252,
+      "triangles": 618,
       "bounds": {
         "min": [
-          -1.64,
+          -1.655,
           0,
-          -0.145
+          -0.1965
         ],
         "max": [
-          1.64,
-          2.54,
-          0.145
+          1.655,
+          2.56,
+          0.1965
         ],
         "size": [
-          3.28,
-          2.54,
-          0.29
+          3.31,
+          2.56,
+          0.393
         ]
       }
     },
@@ -1338,22 +1338,22 @@
       "relativePath": "props/prop_school_student_desk.glb",
       "nodeName": "prop_school_student_desk",
       "label": "Student Desk & Chair Set",
-      "triangles": 314,
+      "triangles": 626,
       "bounds": {
         "min": [
-          -0.3575,
+          -0.401,
           0,
-          -0.47709
+          -0.48418
         ],
         "max": [
-          0.3575,
-          0.79,
-          0.47709
+          0.401,
+          0.80172,
+          0.48418
         ],
         "size": [
-          0.715,
-          0.79,
-          0.95417
+          0.802,
+          0.80172,
+          0.96835
         ]
       }
     },
@@ -1364,21 +1364,21 @@
       "relativePath": "props/prop_school_student_desk_solo.glb",
       "nodeName": "prop_school_student_desk_solo",
       "label": "Student Desk",
-      "triangles": 156,
+      "triangles": 206,
       "bounds": {
         "min": [
-          -0.3575,
+          -0.3635,
           0,
           -0.23
         ],
         "max": [
-          0.3575,
-          0.72232,
+          0.3635,
+          0.72502,
           0.23
         ],
         "size": [
-          0.715,
-          0.72232,
+          0.727,
+          0.72502,
           0.46
         ]
       }
@@ -1390,22 +1390,22 @@
       "relativePath": "props/prop_school_student_chair.glb",
       "nodeName": "prop_school_student_chair",
       "label": "Student Chair",
-      "triangles": 134,
+      "triangles": 222,
       "bounds": {
         "min": [
-          -0.2,
+          -0.20377,
           0,
-          -0.20709
+          -0.21418
         ],
         "max": [
-          0.2,
-          0.79,
-          0.20709
+          0.20377,
+          0.80172,
+          0.21418
         ],
         "size": [
-          0.4,
-          0.79,
-          0.41417
+          0.40753,
+          0.80172,
+          0.42835
         ]
       }
     },
@@ -1416,22 +1416,22 @@
       "relativePath": "props/prop_school_teacher_podium.glb",
       "nodeName": "prop_school_teacher_podium",
       "label": "Teacher Podium Desk",
-      "triangles": 124,
+      "triangles": 182,
       "bounds": {
         "min": [
           -0.49,
           0,
-          -0.345
+          -0.335
         ],
         "max": [
           0.49,
-          1.16,
-          0.345
+          1.24198,
+          0.335
         ],
         "size": [
           0.98,
-          1.16,
-          0.69
+          1.24198,
+          0.67
         ]
       }
     },
@@ -1442,22 +1442,22 @@
       "relativePath": "props/prop_school_bookshelf.glb",
       "nodeName": "prop_school_bookshelf",
       "label": "Classroom Storage Cabinet",
-      "triangles": 192,
+      "triangles": 492,
       "bounds": {
         "min": [
           -0.88,
           0,
-          -0.225
+          -0.22
         ],
         "max": [
           0.88,
-          1.04,
-          0.225
+          1.45343,
+          0.22
         ],
         "size": [
           1.76,
-          1.04,
-          0.45
+          1.45343,
+          0.44
         ]
       }
     },
@@ -1468,7 +1468,7 @@
       "relativePath": "props/prop_school_hallway_floor.glb",
       "nodeName": "prop_school_hallway_floor",
       "label": "School Hallway Tile",
-      "triangles": 172,
+      "triangles": 190,
       "bounds": {
         "min": [
           -2,
@@ -1477,12 +1477,12 @@
         ],
         "max": [
           2,
-          0.116,
+          0.122,
           2
         ],
         "size": [
           4,
-          0.116,
+          0.122,
           4
         ]
       }
@@ -1494,22 +1494,22 @@
       "relativePath": "props/prop_school_hallway_wall_door.glb",
       "nodeName": "prop_school_hallway_wall_door",
       "label": "Hallway Classroom Door Wall",
-      "triangles": 172,
+      "triangles": 532,
       "bounds": {
         "min": [
-          -2.01,
+          -2.02,
           0,
-          -0.175
+          -0.38
         ],
         "max": [
-          2.01,
+          2.02,
           3.4,
-          0.175
+          0.38
         ],
         "size": [
-          4.02,
+          4.04,
           3.4,
-          0.35
+          0.76
         ]
       }
     },
@@ -1520,22 +1520,22 @@
       "relativePath": "props/prop_school_locker_bank.glb",
       "nodeName": "prop_school_locker_bank",
       "label": "Student Locker Bank",
-      "triangles": 182,
+      "triangles": 402,
       "bounds": {
         "min": [
           -0.78,
           0,
-          -0.2765
+          -0.275
         ],
         "max": [
           0.78,
-          1.96,
-          0.2765
+          2.20162,
+          0.275
         ],
         "size": [
           1.56,
-          1.96,
-          0.553
+          2.20162,
+          0.55
         ]
       }
     },
@@ -1546,22 +1546,22 @@
       "relativePath": "props/prop_school_shoe_cubby.glb",
       "nodeName": "prop_school_shoe_cubby",
       "label": "Entrance Shoe Lockers",
-      "triangles": 220,
+      "triangles": 618,
       "bounds": {
         "min": [
           -0.94,
           0,
-          -0.24
+          -0.24132
         ],
         "max": [
           0.94,
-          1.48,
-          0.24
+          1.85967,
+          0.24132
         ],
         "size": [
           1.88,
-          1.48,
-          0.48
+          1.85967,
+          0.48265
         ]
       }
     },
@@ -1572,22 +1572,22 @@
       "relativePath": "props/prop_school_notice_board.glb",
       "nodeName": "prop_school_notice_board",
       "label": "Club Bulletin Board",
-      "triangles": 156,
+      "triangles": 353,
       "bounds": {
         "min": [
-          -0.885,
+          -0.93,
           0,
-          -0.074
+          -0.17
         ],
         "max": [
-          0.885,
-          1.94,
-          0.074
+          0.93,
+          1.965,
+          0.17
         ],
         "size": [
-          1.77,
-          1.94,
-          0.148
+          1.86,
+          1.965,
+          0.34
         ]
       }
     },
@@ -1598,7 +1598,7 @@
       "relativePath": "props/prop_school_water_fountain.glb",
       "nodeName": "prop_school_water_fountain",
       "label": "Hallway Drinking Fountain",
-      "triangles": 136,
+      "triangles": 390,
       "bounds": {
         "min": [
           -0.76,
@@ -1607,12 +1607,12 @@
         ],
         "max": [
           0.76,
-          1.28,
+          1.3,
           0.29
         ],
         "size": [
           1.52,
-          1.28,
+          1.3,
           0.58
         ]
       }
@@ -1624,7 +1624,7 @@
       "relativePath": "props/prop_school_rooftop_floor.glb",
       "nodeName": "prop_school_rooftop_floor",
       "label": "Rooftop Concrete Slab",
-      "triangles": 62,
+      "triangles": 78,
       "bounds": {
         "min": [
           -2,
@@ -1633,12 +1633,12 @@
         ],
         "max": [
           2,
-          0.152,
+          0.155,
           2
         ],
         "size": [
           4,
-          0.152,
+          0.155,
           4
         ]
       }
@@ -1650,22 +1650,22 @@
       "relativePath": "props/prop_school_rooftop_fence.glb",
       "nodeName": "prop_school_rooftop_fence",
       "label": "Rooftop Chain-Link Fence",
-      "triangles": 188,
+      "triangles": 434,
       "bounds": {
         "min": [
           -2,
           0,
-          -0.17
+          -0.2
         ],
         "max": [
           2,
-          2.38,
-          0.17
+          2.402,
+          0.2
         ],
         "size": [
           4,
-          2.38,
-          0.34
+          2.402,
+          0.4
         ]
       }
     },
@@ -1676,22 +1676,22 @@
       "relativePath": "props/prop_school_rooftop_access.glb",
       "nodeName": "prop_school_rooftop_access",
       "label": "Rooftop Stairwell Penthouse",
-      "triangles": 134,
+      "triangles": 565,
       "bounds": {
         "min": [
-          -1.52,
+          -1.55,
           0,
-          -1.735
+          -1.75
         ],
         "max": [
-          1.52,
-          3.64,
-          1.735
+          1.55,
+          3.69,
+          1.75
         ],
         "size": [
-          3.04,
-          3.64,
-          3.47
+          3.1,
+          3.69,
+          3.5
         ]
       }
     },
@@ -1702,22 +1702,22 @@
       "relativePath": "props/prop_school_rooftop_bench.glb",
       "nodeName": "prop_school_rooftop_bench",
       "label": "Rooftop Lunch Bench",
-      "triangles": 184,
+      "triangles": 716,
       "bounds": {
         "min": [
           -0.84,
           0,
-          -0.23
+          -0.2628
         ],
         "max": [
           0.84,
-          0.61,
-          0.23
+          0.8658,
+          0.2628
         ],
         "size": [
           1.68,
-          0.61,
-          0.46
+          0.8658,
+          0.52561
         ]
       }
     },
@@ -1728,22 +1728,22 @@
       "relativePath": "props/prop_school_water_tower.glb",
       "nodeName": "prop_school_water_tower",
       "label": "Rooftop Water Tank",
-      "triangles": 276,
+      "triangles": 743,
       "bounds": {
         "min": [
-          -0.84,
+          -0.96723,
           0,
-          -0.881
+          -1.0585
         ],
         "max": [
-          0.84,
-          2.86645,
-          0.881
+          0.96723,
+          3.10645,
+          1.0585
         ],
         "size": [
-          1.68,
-          2.86645,
-          1.762
+          1.93445,
+          3.10645,
+          2.117
         ]
       }
     },
@@ -1754,7 +1754,7 @@
       "relativePath": "props/prop_school_gym_floor.glb",
       "nodeName": "prop_school_gym_floor",
       "label": "Gymnasium Court Floor",
-      "triangles": 50,
+      "triangles": 94,
       "bounds": {
         "min": [
           -2,
@@ -1763,12 +1763,12 @@
         ],
         "max": [
           2,
-          0.138,
+          0.136,
           2
         ],
         "size": [
           4,
-          0.138,
+          0.136,
           4
         ]
       }
@@ -1780,22 +1780,22 @@
       "relativePath": "props/prop_school_gym_wall.glb",
       "nodeName": "prop_school_gym_wall",
       "label": "Gymnasium Clerestory Wall",
-      "triangles": 148,
+      "triangles": 712,
       "bounds": {
         "min": [
-          -2,
+          -2.01,
           0,
-          -0.24
+          -0.255
         ],
         "max": [
-          2,
+          2.01,
           3.8,
-          0.24
+          0.255
         ],
         "size": [
-          4,
+          4.02,
           3.8,
-          0.48
+          0.51
         ]
       }
     },
@@ -1806,22 +1806,22 @@
       "relativePath": "props/prop_school_basketball_hoop.glb",
       "nodeName": "prop_school_basketball_hoop",
       "label": "Gym Basketball Hoop",
-      "triangles": 182,
+      "triangles": 540,
       "bounds": {
         "min": [
-          -0.86,
+          -0.89,
           0,
-          -1.01
+          -1.03637
         ],
         "max": [
-          0.86,
-          3.68,
-          1.01
+          0.89,
+          3.68467,
+          1.03637
         ],
         "size": [
-          1.72,
-          3.68,
-          2.02
+          1.78,
+          3.68467,
+          2.07273
         ]
       }
     },
@@ -1832,22 +1832,22 @@
       "relativePath": "props/prop_school_vaulting_box.glb",
       "nodeName": "prop_school_vaulting_box",
       "label": "Gym Vaulting Box",
-      "triangles": 196,
+      "triangles": 306,
       "bounds": {
         "min": [
           -0.55731,
           0,
-          -0.86735
+          -0.9389
         ],
         "max": [
           0.55731,
-          1.18,
-          0.86735
+          1.184,
+          0.9389
         ],
         "size": [
           1.11462,
-          1.18,
-          1.73471
+          1.184,
+          1.87779
         ]
       }
     },
@@ -1858,22 +1858,22 @@
       "relativePath": "props/prop_school_gym_mat.glb",
       "nodeName": "prop_school_gym_mat",
       "label": "Gym Landing Mat",
-      "triangles": 80,
+      "triangles": 340,
       "bounds": {
         "min": [
-          -1.05,
+          -1.0175,
           0,
-          -0.59
+          -0.61339
         ],
         "max": [
-          1.05,
-          0.26,
-          0.59
+          1.0175,
+          0.3775,
+          0.61339
         ],
         "size": [
-          2.1,
-          0.26,
-          1.18
+          2.035,
+          0.3775,
+          1.22677
         ]
       }
     },
@@ -1884,22 +1884,22 @@
       "relativePath": "props/prop_school_ball_cage.glb",
       "nodeName": "prop_school_ball_cage",
       "label": "Rolling Gym Ball Cage",
-      "triangles": 552,
+      "triangles": 644,
       "bounds": {
         "min": [
-          -0.47196,
+          -0.52479,
           0,
-          -0.4
+          -0.3985
         ],
         "max": [
-          0.47196,
-          0.96,
-          0.4
+          0.52479,
+          1.0598,
+          0.3985
         ],
         "size": [
-          0.94392,
-          0.96,
-          0.8
+          1.04959,
+          1.0598,
+          0.79699
         ]
       }
     },
@@ -1910,22 +1910,22 @@
       "relativePath": "props/prop_school_bleacher_bench.glb",
       "nodeName": "prop_school_bleacher_bench",
       "label": "Gym Spectator Bleachers",
-      "triangles": 168,
+      "triangles": 424,
       "bounds": {
         "min": [
-          -1.23,
+          -1.24,
           0,
-          -0.95
+          -0.955
         ],
         "max": [
-          1.23,
-          1.18,
-          0.95
+          1.24,
+          1.606,
+          0.955
         ],
         "size": [
-          2.46,
-          1.18,
-          1.9
+          2.48,
+          1.606,
+          1.91
         ]
       }
     },
@@ -1936,22 +1936,22 @@
       "relativePath": "props/prop_school_sakura_tree.glb",
       "nodeName": "prop_school_sakura_tree",
       "label": "Cherry Blossom Sakura Tree",
-      "triangles": 252,
+      "triangles": 824,
       "bounds": {
         "min": [
-          -1.21433,
+          -1.57306,
           0,
-          -0.88692
+          -1.62777
         ],
         "max": [
-          1.21433,
-          3.34,
-          0.88692
+          1.57306,
+          3.94086,
+          1.62777
         ],
         "size": [
-          2.42866,
-          3.34,
-          1.77385
+          3.14612,
+          3.94086,
+          3.25554
         ]
       }
     },
@@ -1962,22 +1962,22 @@
       "relativePath": "props/prop_pickup_school_notebook.glb",
       "nodeName": "prop_pickup_school_notebook",
       "label": "Class Notebook Pickup",
-      "triangles": 52,
+      "triangles": 128,
       "bounds": {
         "min": [
-          -0.017,
+          -0.012,
           0,
-          -0.0715
+          -0.07
         ],
         "max": [
-          0.017,
+          0.012,
           0.19,
-          0.0715
+          0.07
         ],
         "size": [
-          0.034,
+          0.024,
           0.19,
-          0.143
+          0.14
         ]
       }
     },
@@ -1988,22 +1988,22 @@
       "relativePath": "props/prop_pickup_school_milk_carton.glb",
       "nodeName": "prop_pickup_school_milk_carton",
       "label": "School Milk Carton Pickup",
-      "triangles": 52,
+      "triangles": 68,
       "bounds": {
         "min": [
-          -0.034,
+          -0.0335,
           0,
-          -0.034
+          -0.0345
         ],
         "max": [
-          0.034,
-          0.147,
-          0.034
+          0.0335,
+          0.16567,
+          0.0345
         ],
         "size": [
-          0.068,
-          0.147,
-          0.068
+          0.067,
+          0.16567,
+          0.069
         ]
       }
     },
@@ -2014,7 +2014,7 @@
       "relativePath": "props/prop_school_hallway_sliding_door.glb",
       "nodeName": "prop_school_hallway_sliding_door",
       "label": "Sliding Classroom Door",
-      "triangles": 160,
+      "triangles": 272,
       "bounds": {
         "min": [
           -1.2,
@@ -2045,22 +2045,22 @@
       "relativePath": "props/prop_school_locker_animated.glb",
       "nodeName": "prop_school_locker_animated",
       "label": "Interactive Student Locker",
-      "triangles": 150,
+      "triangles": 428,
       "bounds": {
         "min": [
           -0.27,
           0,
-          -0.2775
+          -0.275
         ],
         "max": [
           0.27,
           1.96,
-          0.2775
+          0.275
         ],
         "size": [
           0.54,
           1.96,
-          0.555
+          0.55
         ]
       },
       "clips": [
@@ -2076,22 +2076,22 @@
       "relativePath": "props/prop_school_vending_machine.glb",
       "nodeName": "prop_school_vending_machine",
       "label": "School Drinks Vending Machine",
-      "triangles": 316,
+      "triangles": 793,
       "bounds": {
         "min": [
           -0.53,
           0,
-          -0.395
+          -0.4185
         ],
         "max": [
           0.53,
           1.94,
-          0.395
+          0.4185
         ],
         "size": [
           1.06,
           1.94,
-          0.79
+          0.837
         ]
       },
       "clips": [
@@ -2106,22 +2106,22 @@
       "relativePath": "props/prop_school_scoreboard.glb",
       "nodeName": "prop_school_scoreboard",
       "label": "Gym Flip Scoreboard",
-      "triangles": 132,
+      "triangles": 480,
       "bounds": {
         "min": [
           -0.62,
           0,
-          -0.31
+          -0.33362
         ],
         "max": [
           0.62,
           1.66,
-          0.31
+          0.33362
         ],
         "size": [
           1.24,
           1.66,
-          0.62
+          0.66724
         ]
       },
       "clips": [
@@ -2219,7 +2219,7 @@
                 0.0635,
                 0.0142
               ],
-              "radius": 0.0816
+              "radius": 0.0695
             },
             "joint": {
               "type": "cone_twist",
@@ -2258,16 +2258,16 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0349,
+                -0.0398,
                 0.0094,
                 0.0222
               ],
               "b": [
-                0.0349,
+                0.0398,
                 0.0094,
                 0.0222
               ],
-              "radius": 0.1315
+              "radius": 0.1264
             },
             "joint": {
               "type": "cone_twist",
@@ -2312,10 +2312,10 @@
               ],
               "b": [
                 0,
-                0.2747,
-                -0.0065
+                0.2828,
+                -0.0067
               ],
-              "radius": 0.1677
+              "radius": 0.1605
             },
             "joint": {
               "type": "cone_twist",
@@ -2651,7 +2651,7 @@
                 0.2777,
                 -0.0047
               ],
-              "radius": 0.1472
+              "radius": 0.1473
             },
             "joint": {
               "type": "cone_twist",
@@ -2795,7 +2795,7 @@
                 0.2777,
                 -0.0047
               ],
-              "radius": 0.1472
+              "radius": 0.1473
             },
             "joint": {
               "type": "cone_twist",
@@ -3168,10 +3168,10 @@
               ],
               "b": [
                 0,
-                0.2744,
+                0.276,
                 -0.0072
               ],
-              "radius": 0.1501
+              "radius": 0.1476
             },
             "joint": {
               "type": "cone_twist",
@@ -3896,12 +3896,12 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0463,
+                -0.0473,
                 0.0844,
                 0.0173
               ],
               "b": [
-                0.0463,
+                0.0473,
                 0.0844,
                 0.0173
               ],
@@ -3922,16 +3922,16 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0051,
+                -0.0234,
                 0.0673,
                 0.0138
               ],
               "b": [
-                0.0051,
+                0.0234,
                 0.0673,
                 0.0138
               ],
-              "radius": 0.0802
+              "radius": 0.0804
             },
             "joint": {
               "type": "cone_twist",
@@ -4024,10 +4024,10 @@
               ],
               "b": [
                 0,
-                0.2666,
-                -0.0063
+                0.2709,
+                -0.0064
               ],
-              "radius": 0.1697
+              "radius": 0.1629
             },
             "joint": {
               "type": "cone_twist",
@@ -4363,7 +4363,7 @@
                 0.2869,
                 -0.0048
               ],
-              "radius": 0.1499
+              "radius": 0.15
             },
             "joint": {
               "type": "cone_twist",
@@ -4507,7 +4507,7 @@
                 0.2869,
                 -0.0048
               ],
-              "radius": 0.1499
+              "radius": 0.15
             },
             "joint": {
               "type": "cone_twist",
@@ -5734,10 +5734,10 @@
               ],
               "b": [
                 0,
-                0.2271,
-                -0.0053
+                0.2241,
+                -0.0052
               ],
-              "radius": 0.1632
+              "radius": 0.1681
             },
             "joint": {
               "type": "cone_twist",
@@ -6461,16 +6461,16 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0494,
+                -0.0505,
                 0.0862,
                 0.02
               ],
               "b": [
-                0.0494,
+                0.0505,
                 0.0862,
                 0.02
               ],
-              "radius": 0.1371
+              "radius": 0.1353
             },
             "joint": null,
             "collisionGroup": 1
@@ -6487,16 +6487,16 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0054,
+                -0.0267,
                 0.074,
                 0.0185
               ],
               "b": [
-                0.0054,
+                0.0267,
                 0.074,
                 0.0185
               ],
-              "radius": 0.0897
+              "radius": 0.0899
             },
             "joint": {
               "type": "cone_twist",
@@ -6589,10 +6589,10 @@
               ],
               "b": [
                 0,
-                0.2698,
-                -0.0071
+                0.2778,
+                -0.0073
               ],
-              "radius": 0.1648
+              "radius": 0.1577
             },
             "joint": {
               "type": "cone_twist",

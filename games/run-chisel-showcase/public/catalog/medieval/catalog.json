@@ -1337,7 +1337,7 @@
       "nodeName": "torso_medieval_prince_doublet",
       "slot": "torso",
       "label": "Prince Court Doublet",
-      "triangles": 360,
+      "triangles": 420,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -1361,16 +1361,16 @@
         "spine_03": {
           "type": "capsule",
           "a": [
-            -0.0383,
-            0.002,
-            0.0353
+            -0.04,
+            0.0019,
+            0.0388
           ],
           "b": [
-            0.0383,
-            0.002,
-            0.0353
+            0.04,
+            0.0019,
+            0.0388
           ],
-          "radius": 0.1334
+          "radius": 0.1307
         },
         "spine_01": {
           "type": "capsule",
@@ -1431,16 +1431,16 @@
         "upperarm_l": {
           "type": "capsule",
           "a": [
-            -0.0208,
-            0.0838,
-            -0.0055
+            -0.0251,
+            0.0745,
+            -0.0059
           ],
           "b": [
-            -0.0209,
-            0.2362,
-            -0.0029
+            -0.0252,
+            0.2343,
+            -0.0032
           ],
-          "radius": 0.0599
+          "radius": 0.062
         },
         "lowerarm_l": {
           "type": "capsule",
@@ -1459,16 +1459,16 @@
         "upperarm_r": {
           "type": "capsule",
           "a": [
-            0.0208,
-            0.0838,
-            -0.0055
+            0.0251,
+            0.0745,
+            -0.0059
           ],
           "b": [
-            0.0209,
-            0.2362,
-            -0.0029
+            0.0252,
+            0.2343,
+            -0.0032
           ],
-          "radius": 0.0599
+          "radius": 0.062
         },
         "lowerarm_r": {
           "type": "capsule",
@@ -2495,7 +2495,7 @@
       "nodeName": "headwear_royal_crown",
       "slot": "headwear",
       "label": "Royal Crown",
-      "triangles": 136,
+      "triangles": 154,
       "rigId": "ual1",
       "rules": {
         "hidesHair": true,
@@ -2506,15 +2506,15 @@
           "type": "capsule",
           "a": [
             0,
-            0.1371,
-            0.001
+            0.1355,
+            0.0063
           ],
           "b": [
             0,
-            0.228,
-            -0.0019
+            0.2554,
+            0.0024
           ],
-          "radius": 0.1303
+          "radius": 0.1274
         }
       }
     },
@@ -2526,7 +2526,7 @@
       "nodeName": "headwear_princess_tiara",
       "slot": "headwear",
       "label": "Princess Jeweled Tiara",
-      "triangles": 132,
+      "triangles": 138,
       "rigId": "ual1",
       "rules": {
         "hidesHair": true,
@@ -2537,15 +2537,15 @@
           "type": "capsule",
           "a": [
             0,
-            0.16,
-            0.0137
+            0.103,
+            0.0185
           ],
           "b": [
             0,
-            0.2237,
-            0.0117
+            0.2197,
+            0.0147
           ],
-          "radius": 0.1242
+          "radius": 0.1354
         }
       }
     },
@@ -2743,7 +2743,7 @@
       "nodeName": "back_medieval_royal_mantle",
       "slot": "back",
       "label": "Royal Mantle",
-      "triangles": 98,
+      "triangles": 118,
       "rigId": "ual1",
       "rules": {
         "hidesHair": false,
@@ -2753,16 +2753,16 @@
         "spine_03": {
           "type": "capsule",
           "a": [
-            -0.0671,
+            -0.0374,
             0.0373,
             0.0115
           ],
           "b": [
-            0.0671,
+            0.0374,
             0.0373,
             0.0115
           ],
-          "radius": 0.1401
+          "radius": 0.1325
         },
         "Head": {
           "type": "capsule",
@@ -14120,22 +14120,22 @@
       "relativePath": "props/prop_royal_throne.glb",
       "nodeName": "prop_royal_throne",
       "label": "Royal Golden Throne",
-      "triangles": 434,
+      "triangles": 1469,
       "bounds": {
         "min": [
           -0.59,
           0,
-          -0.52
+          -0.52913
         ],
         "max": [
           0.59,
-          2.52,
-          0.52
+          2.54,
+          0.52913
         ],
         "size": [
           1.18,
-          2.52,
-          1.04
+          2.54,
+          1.05826
         ]
       }
     },
@@ -14146,22 +14146,22 @@
       "relativePath": "props/prop_royal_throne_dais.glb",
       "nodeName": "prop_royal_throne_dais",
       "label": "Throne Room Dais",
-      "triangles": 304,
+      "triangles": 1072,
       "bounds": {
         "min": [
           -2,
           0,
-          -1.605
+          -1.6375
         ],
         "max": [
           2,
-          1.24,
-          1.605
+          1.30997,
+          1.6375
         ],
         "size": [
           4,
-          1.24,
-          3.21
+          1.30997,
+          3.275
         ]
       }
     },
@@ -14172,22 +14172,22 @@
       "relativePath": "props/prop_royal_throne_canopy.glb",
       "nodeName": "prop_royal_throne_canopy",
       "label": "Royal Throne Canopy",
-      "triangles": 448,
+      "triangles": 1834,
       "bounds": {
         "min": [
-          -1.44,
+          -1.433,
           0,
-          -1.2
+          -1.193
         ],
         "max": [
-          1.44,
-          3.88,
-          1.2
+          1.433,
+          4.0698,
+          1.193
         ],
         "size": [
-          2.88,
-          3.88,
-          2.4
+          2.866,
+          4.0698,
+          2.386
         ]
       }
     },
@@ -14198,7 +14198,7 @@
       "relativePath": "props/prop_royal_carpet_runner.glb",
       "nodeName": "prop_royal_carpet_runner",
       "label": "Royal Carpet Runner",
-      "triangles": 76,
+      "triangles": 348,
       "bounds": {
         "min": [
           -0.94,
@@ -14207,12 +14207,12 @@
         ],
         "max": [
           0.94,
-          0.034,
+          0.036,
           2
         ],
         "size": [
           1.88,
-          0.034,
+          0.036,
           4
         ]
       }
@@ -14224,22 +14224,22 @@
       "relativePath": "props/prop_royal_throne_pillar.glb",
       "nodeName": "prop_royal_throne_pillar",
       "label": "Throne Hall Column",
-      "triangles": 225,
+      "triangles": 477,
       "bounds": {
         "min": [
           -0.47,
           0,
-          -0.485
+          -0.515
         ],
         "max": [
           0.47,
           3.8,
-          0.485
+          0.515
         ],
         "size": [
           0.94,
           3.8,
-          0.97
+          1.03
         ]
       }
     },
@@ -14250,7 +14250,7 @@
       "relativePath": "props/prop_royal_throne_wall.glb",
       "nodeName": "prop_royal_throne_wall",
       "label": "Throne Hall Arch Wall",
-      "triangles": 232,
+      "triangles": 720,
       "bounds": {
         "min": [
           -2.02,
@@ -14276,22 +14276,22 @@
       "relativePath": "props/prop_royal_candelabra.glb",
       "nodeName": "prop_royal_candelabra",
       "label": "Standing Royal Candelabra",
-      "triangles": 363,
+      "triangles": 702,
       "bounds": {
         "min": [
-          -0.32763,
+          -0.36062,
           0,
-          -0.335
+          -0.37165
         ],
         "max": [
-          0.32763,
-          2.1,
-          0.335
+          0.36062,
+          2.09527,
+          0.37165
         ],
         "size": [
-          0.65526,
-          2.1,
-          0.67
+          0.72124,
+          2.09527,
+          0.7433
         ]
       }
     },
@@ -14302,22 +14302,22 @@
       "relativePath": "props/prop_royal_banner_tall.glb",
       "nodeName": "prop_royal_banner_tall",
       "label": "Tall Royal Standard Banner",
-      "triangles": 164,
+      "triangles": 497,
       "bounds": {
         "min": [
-          -0.58,
+          -0.66523,
           0,
-          -0.2716
+          -0.27716
         ],
         "max": [
-          0.58,
-          3.6,
-          0.2716
+          0.66523,
+          3.38777,
+          0.27716
         ],
         "size": [
-          1.16,
-          3.6,
-          0.5432
+          1.33045,
+          3.38777,
+          0.55433
         ]
       }
     },
@@ -14328,22 +14328,22 @@
       "relativePath": "props/prop_royal_wall_tapestry.glb",
       "nodeName": "prop_royal_wall_tapestry",
       "label": "Royal Court Wall Tapestry",
-      "triangles": 128,
+      "triangles": 559,
       "bounds": {
         "min": [
-          -1.04062,
+          -1.04784,
           0,
-          -0.079
+          -0.09408
         ],
         "max": [
-          1.04062,
-          2.32,
-          0.079
+          1.04784,
+          2.26796,
+          0.09408
         ],
         "size": [
-          2.08124,
-          2.32,
-          0.158
+          2.09569,
+          2.26796,
+          0.18817
         ]
       }
     },
@@ -14354,22 +14354,22 @@
       "relativePath": "props/prop_royal_pennant_pair.glb",
       "nodeName": "prop_royal_pennant_pair",
       "label": "Crossed Royal Pennants",
-      "triangles": 108,
+      "triangles": 219,
       "bounds": {
         "min": [
-          -1.50212,
+          -1.64097,
           0,
-          -0.31412
+          -0.3326
         ],
         "max": [
-          1.50212,
-          2.67862,
-          0.31412
+          1.64097,
+          2.7547,
+          0.3326
         ],
         "size": [
-          3.00425,
-          2.67862,
-          0.62824
+          3.28194,
+          2.7547,
+          0.66519
         ]
       }
     },
@@ -14380,22 +14380,22 @@
       "relativePath": "props/prop_treasure_vault_arch.glb",
       "nodeName": "prop_treasure_vault_arch",
       "label": "Treasure Hall Vault Arch",
-      "triangles": 262,
+      "triangles": 732,
       "bounds": {
         "min": [
           -2.04,
           0,
-          -0.49
+          -0.645
         ],
         "max": [
           2.04,
           3.6,
-          0.49
+          0.645
         ],
         "size": [
           4.08,
           3.6,
-          0.98
+          1.29
         ]
       }
     },
@@ -14406,22 +14406,22 @@
       "relativePath": "props/prop_treasure_gold_mound.glb",
       "nodeName": "prop_treasure_gold_mound",
       "label": "Hoard of Gold Coins",
-      "triangles": 248,
+      "triangles": 699,
       "bounds": {
         "min": [
-          -0.95045,
+          -0.93105,
           0,
-          -0.96511
+          -0.94542
         ],
         "max": [
-          0.95045,
-          0.84,
-          0.96511
+          0.93105,
+          1.02987,
+          0.94542
         ],
         "size": [
-          1.9009,
-          0.84,
-          1.93022
+          1.8621,
+          1.02987,
+          1.89083
         ]
       }
     },
@@ -14432,7 +14432,7 @@
       "relativePath": "props/prop_treasure_pedestal_crown.glb",
       "nodeName": "prop_treasure_pedestal_crown",
       "label": "Crown Display Pedestal",
-      "triangles": 202,
+      "triangles": 702,
       "bounds": {
         "min": [
           -0.36,
@@ -14441,12 +14441,12 @@
         ],
         "max": [
           0.36,
-          1.48,
+          1.5304,
           0.36
         ],
         "size": [
           0.72,
-          1.48,
+          1.5304,
           0.72
         ]
       }
@@ -14458,7 +14458,7 @@
       "relativePath": "props/prop_treasure_ingot_rack.glb",
       "nodeName": "prop_treasure_ingot_rack",
       "label": "Gold Bullion Rack",
-      "triangles": 896,
+      "triangles": 640,
       "bounds": {
         "min": [
           -0.8,
@@ -14484,7 +14484,7 @@
       "relativePath": "props/prop_treasure_trophy_stand.glb",
       "nodeName": "prop_treasure_trophy_stand",
       "label": "Royal Reliquary Stand",
-      "triangles": 236,
+      "triangles": 733,
       "bounds": {
         "min": [
           -0.64,
@@ -14493,12 +14493,12 @@
         ],
         "max": [
           0.64,
-          1.78,
+          1.854,
           0.36
         ],
         "size": [
           1.28,
-          1.78,
+          1.854,
           0.72
         ]
       }
@@ -15332,22 +15332,22 @@
       "relativePath": "props/prop_royal_carriage.glb",
       "nodeName": "prop_royal_carriage",
       "label": "Royal State Carriage",
-      "triangles": 1382,
+      "triangles": 2476,
       "bounds": {
         "min": [
-          -0.906,
+          -0.9066,
           0,
-          -1.90271
+          -1.91336
         ],
         "max": [
-          0.906,
-          2.9,
-          1.90271
+          0.9066,
+          2.77489,
+          1.91336
         ],
         "size": [
-          1.812,
-          2.9,
-          3.80542
+          1.81321,
+          2.77489,
+          3.82672
         ]
       },
       "clips": [
@@ -15364,22 +15364,22 @@
       "relativePath": "props/prop_treasure_vault_door.glb",
       "nodeName": "prop_treasure_vault_door",
       "label": "Treasure Vault Gate",
-      "triangles": 256,
+      "triangles": 1384,
       "bounds": {
         "min": [
-          -1.06,
+          -1.09,
           0,
-          -0.30087
+          -0.24
         ],
         "max": [
-          1.06,
+          1.09,
           2.58,
-          0.30087
+          0.24
         ],
         "size": [
-          2.12,
+          2.18,
           2.58,
-          0.60173
+          0.48
         ]
       },
       "clips": [
@@ -15395,22 +15395,22 @@
       "relativePath": "props/prop_treasure_chest_royal.glb",
       "nodeName": "prop_treasure_chest_royal",
       "label": "Gilded Royal Treasure Chest",
-      "triangles": 246,
+      "triangles": 818,
       "bounds": {
         "min": [
-          -0.5,
+          -0.519,
           0,
-          -0.305
+          -0.312
         ],
         "max": [
-          0.5,
-          0.735,
-          0.305
+          0.519,
+          0.73098,
+          0.312
         ],
         "size": [
-          1,
-          0.735,
-          0.61
+          1.038,
+          0.73098,
+          0.624
         ]
       },
       "clips": [
@@ -20249,16 +20249,16 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.084,
+                -0.0567,
                 0.0102,
                 0.0352
               ],
               "b": [
-                0.084,
+                0.0567,
                 0.0102,
                 0.0352
               ],
-              "radius": 0.1629
+              "radius": 0.154
             },
             "joint": {
               "type": "cone_twist",
@@ -20303,10 +20303,10 @@
               ],
               "b": [
                 0,
-                0.2461,
-                -0.0059
+                0.2755,
+                -0.0068
               ],
-              "radius": 0.1407
+              "radius": 0.1376
             },
             "joint": {
               "type": "cone_twist",
@@ -20995,7 +20995,7 @@
       "heldLeft": "held_royal_orb",
       "palette": {
         "skin": "#ecc8aa",
-        "hair": "#d8b46c",
+        "hair": "#7a4428",
         "primary": "#8e2430",
         "secondary": "#e2d2b5",
         "accent": "#e8b63e",
@@ -21108,16 +21108,16 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0733,
+                -0.0475,
                 0.0098,
                 0.0245
               ],
               "b": [
-                0.0733,
+                0.0475,
                 0.0098,
                 0.0245
               ],
-              "radius": 0.1441
+              "radius": 0.1363
             },
             "joint": {
               "type": "cone_twist",
@@ -21162,10 +21162,10 @@
               ],
               "b": [
                 0,
-                0.2552,
-                -0.0059
+                0.2857,
+                -0.0068
               ],
-              "radius": 0.1459
+              "radius": 0.1427
             },
             "joint": {
               "type": "cone_twist",
@@ -21967,16 +21967,16 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0422,
+                -0.0441,
                 0.0095,
                 0.0269
               ],
               "b": [
-                0.0422,
+                0.0441,
                 0.0095,
                 0.0269
               ],
-              "radius": 0.136
+              "radius": 0.1332
             },
             "joint": {
               "type": "cone_twist",
@@ -22072,7 +22072,7 @@
                 0.2118,
                 -0.0036
               ],
-              "radius": 0.0624
+              "radius": 0.0646
             },
             "joint": {
               "type": "cone_twist",
@@ -22216,7 +22216,7 @@
                 0.2118,
                 -0.0036
               ],
-              "radius": 0.0624
+              "radius": 0.0646
             },
             "joint": {
               "type": "cone_twist",
@@ -22713,7 +22713,7 @@
       "heldLeft": null,
       "palette": {
         "skin": "#f0ceb2",
-        "hair": "#dfb558",
+        "hair": "#b5562e",
         "primary": "#a8365e",
         "secondary": "#ece0cc",
         "accent": "#eab842",
@@ -22826,16 +22826,16 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0693,
+                -0.0449,
                 0.0095,
                 0.0231
               ],
               "b": [
-                0.0693,
+                0.0449,
                 0.0095,
                 0.0231
               ],
-              "radius": 0.1378
+              "radius": 0.1303
             },
             "joint": {
               "type": "cone_twist",
@@ -22880,10 +22880,10 @@
               ],
               "b": [
                 0,
-                0.2411,
-                -0.0056
+                0.2366,
+                -0.0055
               ],
-              "radius": 0.1341
+              "radius": 0.1462
             },
             "joint": {
               "type": "cone_twist",

@@ -9,6 +9,7 @@ import math
 from mathutils import Matrix
 import polykit as pk
 from polykit import X, Y, Z, V
+from softkit import aim, decal
 from medieval_characters import (
     _torso_stack,
     _arm_stack,
@@ -193,10 +194,12 @@ def headwear_space_bubble_helm(part, shape=ENVELOPE):
         (0.162 * s, cy + 0.098),
         (0.088 * s, cy + 0.164),
     ]
-    part.lathe(profile, 7, 'primary', center=(0.0, 0.0, cz), cap_start=True, cap_end=True,
+    part.lathe(profile, 8, 'primary', center=(0.0, 0.0, cz), cap_start=True, cap_end=True,
                band_regions=['metal', 'primary', 'primary', 'accent'],
                band_ao=[0.06, 0.08, 0.10, 0.08])
-    part.plate(V(0.0, cy + 0.006, cz + 0.174 * s), Z, Y, 0.210 * s, 0.156, 0.028, 'eye', shrink=0.72, ao=0.22)
+    # Round glass face dome that bulges out of the front side.
+    with part.placed(aim(V(0.0, cy + 0.010, cz + 0.158 * s), Z)):
+        part.lathe([(0.112 * s, 0.0), (0.094 * s, 0.034), (0.050 * s, 0.050)], 6, 'eye', cap_end=True, band_ao=[0.16, 0.24])
     with part.mirrored():
         part.box(V(0.186 * s, cy, cz), (0.044, 0.084, 0.084), 'accent', ao=0.10)
     part.tube([V(0.14 * s, cy + 0.11, cz), V(0.17 * s, cy + 0.21, cz)], [0.010, 0.008], 4, 'metal', up=Z)
@@ -216,7 +219,7 @@ def headwear_space_alien_antennae(part, shape=ENVELOPE):
         (0.164 * s, cy + 0.034),
         (0.114 * s, cy + 0.138),
     ]
-    part.lathe(profile, 7, 'skin', center=(0.0, 0.0, cz), cap_start=True, cap_end=True, ao=0.08)
+    part.lathe(profile, 8, 'skin', center=(0.0, 0.0, cz), cap_start=True, cap_end=True, ao=0.08)
     with part.mirrored():
         part.plate(V(0.066 * s, cy + 0.004, cz + 0.152 * s), V(0.28, 0.0, 0.96), Y, 0.072, 0.082, 0.016, 'eye', shrink=0.68, ao=0.22)
         part.tube([V(0.064 * s, cy + 0.125, cz), V(0.108 * s, cy + 0.225, cz + 0.020)], [0.013, 0.010], 4, 'skin', up=Z)
@@ -265,7 +268,7 @@ def back_space_jetpack(part, body):
     """Chunky toy-proportioned twin-thruster rocket jetpack with glowing exhaust cones."""
     cz = pk.torso_point(body, 1.38, 0.0, 0.034, 'back').z
     with part.skinned(SKIN_BACK), part.anchored(pk.torso_point(body, 1.38, 0.0, 0.0, 'back')):
-        part.box(V(0.0, 1.38, cz - 0.046), (0.28, 0.24, 0.10), 'metal', ao=0.04)
+        part.box(V(0.0, 1.38, cz - 0.046), (0.28, 0.24, 0.10), 'metal', bevel=0.024, ao=0.04)
         for sx in (-0.11, 0.11):
             part.lathe([(0.054, 1.18), (0.074, 1.24), (0.074, 1.52), (0.048, 1.58)], 5, 'primary',
                        center=(sx, 0.0, cz - 0.095), cap_start=True, cap_end=True,
@@ -308,7 +311,7 @@ def held_space_raygun(part):
              @ Matrix.Rotation(math.radians(-22), 4, 'X'))
     with part.placed(xform):
         part.tube([V(0, -0.042, -0.006), V(0, 0.072, 0.006)], [0.012, 0.013], 5, 'secondary', up=Z, cap_start=True)
-        part.box(V(0, 0.102, 0.048), (0.062, 0.072, 0.145), 'primary', ao=0.06)
+        part.box(V(0, 0.102, 0.048), (0.062, 0.072, 0.145), 'primary', bevel=0.016, ao=0.06)
         with part.placed(Matrix.Translation(V(0, 0.106, 0.120)) @ Matrix.Rotation(math.radians(90), 4, 'X')):
             part.lathe([(0.030, 0.0), (0.042, 0.032), (0.020, 0.054), (0.034, 0.082),
                         (0.015, 0.110)], 6, 'accent',
@@ -329,12 +332,18 @@ def held_space_plasma_blaster(part):
 
 
 def held_space_flag(part):
-    """Astronaut lunar mission flag with top crossbar and faceted star banner."""
+    """Astronaut lunar mission flag with top crossbar, a waving cloth, and a square mission badge."""
     part.tube([V(0, -0.22, 0), V(0, 0.78, 0)], [0.015, 0.014], 6, 'metal', up=Z, cap_start=True, cap_end=True, ao=0.08)
+    part.prism(V(0, 0.78, 0), V(0, 0.815, 0), 0.020, 0.004, 4, 'accent', up=Z, cap_start=False, ao=0.14)
     part.box(V(0, 0.76, 0.17), (0.016, 0.018, 0.34), 'metal', ao=0.08)
-    part.box(V(0, 0.62, 0.17), (0.016, 0.24, 0.32), 'accent', bevel=0.004, ao=0.10)
-    part.plate(V(0.010, 0.62, 0.17), X, Y, 0.12, 0.12, 0.006, 'primary', shrink=0.58, ao=0.14)
-    part.plate(V(-0.010, 0.62, 0.17), -X, Y, 0.12, 0.12, 0.006, 'primary', shrink=0.58, ao=0.14)
+    # The cloth waves along +Z. The middle bay is flat, so the badge sits on it.
+    bays = [(0.012, 0.000, 0.620, 0.120), (0.110, 0.007, 0.620, 0.120), (0.230, 0.007, 0.620, 0.120),
+            (0.330, -0.004, 0.613, 0.112)]
+    part.loft([pk.rect_ring(V(x, y, z), Y, X, half, 0.005) for z, x, y, half in bays], 'accent',
+              cap_start=True, cap_end=True, band_ao=[0.04, 0.12, 0.06])
+    for side in (-1, 1):
+        decal(part, (0.007 + side * 0.005, 0.620, 0.170), X * side, Y, 0.104, 0.104, 'primary', ao=0.14, lift=0.0010)
+        decal(part, (0.007 + side * 0.005, 0.620, 0.170), X * side, Y + Z, 0.046, 0.046, 'eye', ao=0.22, lift=0.0018)
 
 
 def held_space_scanner(part):
@@ -342,6 +351,9 @@ def held_space_scanner(part):
     part.tube([V(0, -0.065, 0), V(0, 0.086, 0)], [0.016, 0.018], 6, 'secondary', up=Z, cap_start=True)
     part.box(V(0, 0.144, 0.020), (0.095, 0.115, 0.055), 'primary', bevel=0.014, ao=0.06)
     part.plate(V(0, 0.148, 0.048), Z, Y, 0.068, 0.064, 0.008, 'eye', shrink=0.86, ao=0.22)
+    # Two buttons below the screen.
+    decal(part, (-0.018, 0.108, 0.0475), Z, Y, 0.016, 0.008, 'accent', ao=0.14, lift=0.0010)
+    decal(part, (0.018, 0.108, 0.0475), Z, Y, 0.016, 0.008, 'eye', ao=0.22, lift=0.0010)
     part.lathe([(0.018, 0.200), (0.044, 0.232)], 8, 'accent', center=(0, 0, 0.015), cap_end=True, ao=0.12)
 
 

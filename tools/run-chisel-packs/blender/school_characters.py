@@ -8,6 +8,7 @@ import math
 from mathutils import Matrix
 import polykit as pk
 from polykit import X, Y, Z, V
+from softkit import decal
 from medieval_characters import (
     _torso_stack,
     _arm_stack,
@@ -23,6 +24,53 @@ from medieval_characters import (
     ENVELOPE,
     BROW,
 )
+
+
+# --------------------------------------------------------------------------
+# Shared anime detail helpers
+# --------------------------------------------------------------------------
+
+def _hairline(shape, height, grow, t):
+    """A point on the front hairline. `t` is -1 at the right temple, 0 at the face centre, and +1 at the left temple."""
+    ring = pk.head_ring(shape, height, grow)
+    path = [ring[3], ring[2], ring[1], ring[0]]
+    u = (t + 1.0) * 1.5
+    index = min(int(u), 2)
+    point = path[index].lerp(path[index + 1], u - index)
+    tangent = (path[index + 1] - path[index]).normalized()
+    return point, tangent, tangent.cross(Y).normalized()
+
+
+def _bangs(part, shape, locks, *, base=BROW + 0.040, grow=0.018, region='hair', ao=0.07):
+    """Crisp pointed bangs. Each lock is (t, width, drop, lean): position on the hairline, base width, length, and side lean."""
+    for t, width, drop, lean in locks:
+        point, tangent, outward = _hairline(shape, base, grow, t)
+        tip, _, tip_out = _hairline(shape, base - drop, 0.020, max(-1.0, min(1.0, t + lean)))
+        part.loft([pk.ring(point, tangent, outward, width / 2, 0.012, 4)], region, tip_end=tip + tip_out * 0.004, ao=ao)
+
+
+def _bow(part, centre, across, up, out, size, region, *, tails=True, ao=0.12):
+    """A ribbon bow: a knot, two loops that get wider, and two tails."""
+    part.box(centre + out * size * 0.10, (size * 0.34, size * 0.40, size * 0.30), region, right=across, up=up, ao=ao + 0.02)
+    for side in (-1, 1):
+        end = centre + across * (side * size) + up * (size * 0.16) + out * (size * 0.06)
+        part.loft([pk.ring(centre + across * (side * size * 0.14), up, out, size * 0.14, size * 0.10, 4),
+                   pk.ring(end, up, out, size * 0.46, size * 0.16, 4)], region, cap_end=True, ao=ao)
+        if tails:
+            part.loft([pk.ring(centre + across * (side * size * 0.10) - up * (size * 0.12), across, out, size * 0.16, size * 0.07, 4)],
+                      region, tip_end=centre + across * (side * size * 0.46) - up * (size * 1.05) + out * (size * 0.05), ao=ao - 0.04)
+
+
+def _chest_bow(part, body, height, grow, size, region, **options):
+    center, normal, _ = pk.facet(pk.torso_ring(body, height, grow), 2)
+    with part.skinned(pk.SKIN_TORSO), part.anchored(pk.facet(pk.torso_ring(body, height), 2)[0]):
+        _bow(part, center, X, Y, normal, size, region, **options)
+
+
+def _chest_mark(part, body, height, half, grow, width, tall, region, *, up=Y, ao=0.10):
+    """A flat mark (two triangles) on the chest front: a button, a pocket line, or a lapel edge."""
+    with part.skinned(pk.SKIN_TORSO), part.anchored(pk.torso_point(body, height, half)):
+        decal(part, pk.torso_point(body, height, half, grow), Z, up, width, tall, region, ao=ao, lift=0.0)
 
 
 # --------------------------------------------------------------------------
@@ -50,9 +98,18 @@ def torso_school_sailor(part, body):
     with part.skinned(SKIN_BACK):
         part.box(V(0.0, 1.465, cz_back - 0.012), (0.31, 0.19, 0.022), 'primary', bevel=0.006, ao=0.04)
         part.box(V(0.0, 1.385, cz_back - 0.022), (0.29, 0.022, 0.008), 'secondary', ao=0.10)
-    # Knotted crimson sailor scarf ribbon bow on chest!
-    _torso_plate(part, body, 1.410, 2, 0.056, 0.056, 0.036, 0.014, 'accent', shrink=0.72, ao=0.10)
-    _front_strip(part, body, [(1.280, 0.024, 0.048), (1.355, 0.028, 0.050), (1.405, 0.022, 0.054)], 'accent', ao=0.08)
+    # Sailor collar front: two navy bands that meet in a V at the chest, each with a white stripe.
+    collar = [(1.484, 0.070, 0.034, 0.040), (1.444, 0.052, 0.018, 0.041), (1.400, 0.028, 0.002, 0.042)]
+    with part.mirrored(), part.skinned(pk.SKIN_TORSO):
+        part.loft([[pk.torso_point(body, h, outer, g), pk.torso_point(body, h, inner, g)] for h, outer, inner, g in collar], 'primary',
+                  refs=[[pk.torso_point(body, h, outer), pk.torso_point(body, h, inner)] for h, outer, inner, _ in collar],
+                  closed=False, toward=Z, ao=0.06)
+        part.loft([[pk.torso_point(body, h, outer - 0.006, g + 0.003), pk.torso_point(body, h, outer - 0.014, g + 0.003)]
+                   for h, outer, inner, g in collar], 'secondary',
+                  refs=[[pk.torso_point(body, h, outer - 0.006), pk.torso_point(body, h, outer - 0.014)] for h, outer, inner, _ in collar],
+                  closed=False, toward=Z, ao=0.14)
+    # Knotted scarf bow with tails at the point of the V.
+    _chest_bow(part, body, 1.385, 0.044, 0.050, 'accent')
     with part.mirrored():
         _arm_stack(part, body, [(0, 0.010), (1.0, 0.015), (2.0, 0.013), (3.0, 0.010), (4.0, 0.011),
                                 (5.4, 0.014), (6.0, 0.011), (6.0, 0.000, 0.654)], 'secondary', armhole=armhole,
@@ -83,6 +140,10 @@ def torso_school_blazer(part, body):
     _torso_plate(part, body, 1.410, 1, 0.058, 0.042, 0.048, 0.008, 'accent', shrink=0.76, ao=0.12)
     for by in (1.165, 1.245):
         _torso_plate(part, body, by, 2, 0.052, 0.018, 0.018, 0.007, 'metal', shrink=0.72, ao=0.12)
+    # Notched lapels (a darker edge on each side of the shirt front), and a pocket line on each hip.
+    for side in (-1, 1):
+        _chest_mark(part, body, 1.385, side * 0.060, 0.046, 0.024, 0.100, 'primary', up=V(side * 0.28, 1.0, 0.0), ao=-0.12)
+        _chest_mark(part, body, 1.180, side * 0.056, 0.025, 0.046, 0.012, 'primary', ao=-0.14)
     with part.mirrored():
         _arm_stack(part, body, [(0, 0.010), (1.0, 0.017), (2.0, 0.014), (3.0, 0.011), (4.0, 0.012),
                                 (5.4, 0.013), (6.0, 0.011), (6.0, 0.000, 0.654)], 'primary', armhole=armhole,
@@ -135,6 +196,11 @@ def torso_school_cardigan(part, body):
         band_ao=[-0.02, 0.02, 0.04, 0.06, 0.04, 0.04, 0.10])
     _front_strip(part, body, [(1.280, 0.032, 0.046), (1.400, 0.046, 0.050), (1.510, 0.050, 0.048)], 'secondary', ao=0.10)
     _front_strip(part, body, [(1.250, 0.018, 0.052), (1.390, 0.020, 0.054), (1.480, 0.016, 0.054)], 'accent', ao=0.10)
+    # Three buttons below the V neck, and a knit pocket line on each hip.
+    for by in (1.120, 1.165, 1.210):
+        _chest_mark(part, body, by, 0.0, 0.025, 0.016, 0.016, 'metal', up=V(1, 1, 0), ao=0.14)
+    for side in (-1, 1):
+        _chest_mark(part, body, 1.170, side * 0.056, 0.025, 0.046, 0.012, 'accent', ao=0.06)
     with part.mirrored():
         _arm_stack(part, body, [(0, 0.010), (1.0, 0.017), (2.0, 0.015), (3.0, 0.012), (4.0, 0.013),
                                 (5.4, 0.016), (6.0, 0.012), (6.0, 0.000, 0.654)], 'primary', armhole=armhole,
@@ -184,6 +250,15 @@ def legs_school_pleated_skirt(part, body):
     ], two_sided_margin=0.0045)
     skirt_cells = pk.skirt_cell_skins(
         [1.0, 0.32, 0.0], [1.0, 0.92, 0.0], [1.0, 0.18, 0.0])
+    # Pleats: every second hem point moves, so the flat facets alternate between light and shade.
+    # Front and back points move out. Side points move in, because a held item swings next to the hip.
+    for ring, push in ((skirt_rings[1], 0.008), (skirt_rings[2], 0.018)):
+        centre_z = sum(point.z for point in ring) / len(ring)
+        for index, point in enumerate(ring):
+            if index % 2 == 1 and index < len(ring) - 1:
+                out = V(point.x, 0.0, point.z - centre_z).normalized()
+                front = min(max((0.50 - abs(out.x)) / 0.20, 0.0), 1.0)
+                ring[index] = point + out * (push * front - push * 0.40 * (1.0 - front))
     with part.mirrored():
         part.loft(skirt_rings, 'primary', cell_skins=skirt_cells, closed=False,
                   band_regions=['primary', 'accent'], band_ao=[0.02, 0.08],
@@ -228,11 +303,11 @@ def headwear_school_ribbon_bob(part, shape=ENVELOPE):
     part.skin = pk.SKIN_HEAD
     pk.head_shell(part, 'hair', 0.024, front=BROW + 0.014, temple=BROW - 0.048, side=BROW - 0.095,
                   back=BROW - 0.145, top_lift=0.026, flare=0.018, ao=0.04, shape=shape)
-    fz = pk.head_front_z(shape, BROW + 0.036, 0.026)
-    for bx, h in ((-0.044, 0.056), (0.044, 0.056)):
-        part.prism(V(bx, BROW + 0.046, fz), V(bx * 0.95, BROW + 0.046 - h, fz + 0.016),
-                   0.028, 0.004, 3, 'hair', up=Z, cap_start=False, ao=0.06)
-    part.box(V(0.122, BROW + 0.092, pk.HEAD_Z + 0.02), (0.032, 0.054, 0.135), 'accent', ao=0.14)
+    # Crisp bangs: a centre lock, two inner locks, and two long side locks that frame the face.
+    _bangs(part, shape, [(0.0, 0.050, 0.056, 0.0), (-0.32, 0.052, 0.070, -0.03), (0.32, 0.052, 0.070, 0.03),
+                         (-0.72, 0.056, 0.150, -0.02), (0.72, 0.056, 0.150, 0.02)], grow=0.022)
+    # Large ribbon bow on the left side of the head.
+    _bow(part, V(0.118, BROW + 0.100, pk.HEAD_Z + 0.012), Z, Y, X, 0.060, 'accent')
 
 
 def headwear_school_spiky_cut(part, shape=ENVELOPE):
@@ -246,10 +321,11 @@ def headwear_school_spiky_cut(part, shape=ENVELOPE):
         (-0.05, crown + 0.01, pk.HEAD_Z + 0.02, -0.11, crown + 0.09, pk.HEAD_Z + 0.06, 0.038),
         (0.05, crown + 0.01, pk.HEAD_Z + 0.02, 0.11, crown + 0.09, pk.HEAD_Z + 0.06, 0.038),
         (0.0, crown + 0.01, pk.HEAD_Z - 0.03, 0.0, crown + 0.10, pk.HEAD_Z - 0.12, 0.040),
-        (-0.06, BROW + 0.04, pk.HEAD_Z + 0.08, -0.08, BROW - 0.02, pk.HEAD_Z + 0.12, 0.028),
-        (0.06, BROW + 0.04, pk.HEAD_Z + 0.08, 0.08, BROW - 0.02, pk.HEAD_Z + 0.12, 0.028),
     ):
         part.prism(V(bx, by, bz), V(tx, ty, tz), r, 0.005, 4, 'hair', up=Z, cap_start=False, ao=0.08)
+    # Sharp bangs that sweep to one side, and one sideburn lock at each temple.
+    _bangs(part, shape, [(-0.42, 0.050, 0.060, 0.16), (-0.06, 0.054, 0.074, 0.18), (0.30, 0.052, 0.062, 0.18),
+                         (0.62, 0.044, 0.046, 0.10), (-0.84, 0.040, 0.085, 0.0), (0.88, 0.040, 0.085, 0.0)], grow=0.020)
 
 
 def headwear_school_twintails(part, shape=ENVELOPE):
@@ -257,6 +333,9 @@ def headwear_school_twintails(part, shape=ENVELOPE):
     part.skin = pk.SKIN_HEAD
     pk.head_shell(part, 'hair', 0.022, front=BROW + 0.014, temple=BROW - 0.030, side=BROW - 0.064,
                   back=BROW - 0.118, top_lift=0.022, ao=0.04, shape=shape)
+    # Crisp bangs with a centre part, and a long side lock at each temple.
+    _bangs(part, shape, [(-0.18, 0.050, 0.062, -0.10), (0.18, 0.050, 0.062, 0.10), (-0.50, 0.050, 0.070, -0.06),
+                         (0.50, 0.050, 0.070, 0.06), (-0.84, 0.046, 0.130, 0.0), (0.84, 0.046, 0.130, 0.0)], grow=0.020)
     with part.mirrored():
         part.box(V(0.132, BROW + 0.062, pk.HEAD_Z - 0.018), (0.040, 0.046, 0.046), 'accent', ao=0.14)
         part.tube([
@@ -273,6 +352,9 @@ def headwear_school_headband(part, shape=ENVELOPE):
     y_lo = BROW + 0.018
     y_hi = BROW + 0.056
     part.loft([pk.head_ring(shape, y_lo, 0.020), pk.head_ring(shape, y_hi, 0.020)], 'accent', band_ao=[0.12])
+    # Short bangs below the band.
+    _bangs(part, shape, [(-0.30, 0.050, 0.040, 0.06), (0.06, 0.054, 0.048, 0.08), (0.42, 0.048, 0.038, 0.06)], base=y_lo + 0.004,
+           grow=0.012)
     # Tied trailing cloth tails behind head
     bz = pk.HEAD_Z - 0.138
     part.box(V(0.0, y_lo + 0.018, bz), (0.044, 0.040, 0.028), 'accent', bevel=0.006, ao=0.12)
@@ -322,15 +404,42 @@ def held_school_book_bag(part):
         ], 'secondary', cap_start=True, cap_end=True)
     # Classic flat school satchel hanging cleanly along +Z (outward at +X, clear of pleated skirt)
     part.box(V(cx, 0.024, 0.195), (0.24, 0.19, 0.056), 'primary', right=Y, up=Z, bevel=0.010, ao=0.04)
-    part.plate(V(cx + 0.030, 0.024, 0.205), X, Y, 0.17, 0.12, 0.008, 'secondary', shrink=0.88, ao=0.06)
-    part.box(V(cx + 0.036, 0.105, 0.145), (0.022, 0.024, 0.036), 'accent', bevel=0.005, ao=0.14)
+    # Front flap across the full width, with two straps, two buckles, and a name tag.
+    face = cx + 0.028
+    part.plate(V(face, 0.024, 0.160), X, Y, 0.110, 0.222, 0.007, 'primary', shrink=0.94, ao=0.11)
+    for sy in (-0.046, 0.094):
+        decal(part, (face + 0.007, sy, 0.178), X, Y, 0.150, 0.020, 'secondary', ao=0.02, lift=0.0010)
+        part.box(V(face + 0.008, sy, 0.226), (0.030, 0.024, 0.006), 'accent', right=Y, up=Z, ao=0.14)
+    decal(part, (face + 0.007, 0.024, 0.150), X, Y, 0.034, 0.050, 'metal', ao=0.10, lift=0.0010)
+
+
+def _hardcover(part, center, thick, height, width):
+    """A bound book. It is thin on X and tall on Y. The spine is on the -Z edge. All parts stay inside the box."""
+    cx, cy, cz = center
+    board = 0.003
+    spine = 0.006
+    part.box(V(cx, cy, cz - width / 2 + spine / 2), (thick, height, spine), 'primary', ao=0.02)
+    for sx in (-1, 1):
+        part.box(V(cx + sx * (thick - board) / 2, cy, cz + spine / 2), (board, height, width - spine), 'primary', ao=0.05)
+    part.box(V(cx, cy, cz + 0.001), (thick - 2 * board, height - 0.012, width - spine - 0.004), 'secondary', ao=0.10)
+    face = thick / 2
+    # Title plate, two text lines, and an emblem on the front board.
+    decal(part, (cx + face, cy + height * 0.22, cz + 0.004), X, Y, width * 0.56, 0.044, 'secondary', ao=0.10, lift=0.0010)
+    for dy in (0.008, -0.008):
+        decal(part, (cx + face, cy + height * 0.22 + dy, cz + 0.004), X, Y, width * 0.40, 0.0045, 'accent',
+              ao=0.06, lift=0.0016)
+    decal(part, (cx + face, cy - height * 0.16, cz + 0.004), X, Y + Z, 0.040, 0.040, 'accent', ao=0.12, lift=0.0010)
+    decal(part, (cx - face, cy, cz + 0.004), -X, Y, width * 0.50, 0.060, 'secondary', ao=0.04, lift=0.0010)
+    # Two bands on the spine.
+    for dy in (0.30, -0.30):
+        decal(part, (cx, cy + height * dy, cz - width / 2), -Z, Y, thick * 0.9, 0.010, 'accent', ao=0.10, lift=0.0010)
 
 
 def held_school_textbook(part):
     """Thick bound study textbook held cleanly outward on hand_l (like held_sim_clipboard)."""
-    part.box(V(0.022, 0.042, 0.020), (0.145, 0.210, 0.016), 'primary', right=Z, up=Y, ao=0.06)
-    part.box(V(0.023, 0.042, 0.024), (0.132, 0.194, 0.012), 'secondary', right=Z, up=Y, ao=0.10)
-    part.box(V(0.024, 0.142, 0.042), (0.022, 0.046, 0.006), 'accent', right=Z, up=Y, ao=0.14)
+    _hardcover(part, (0.022, 0.042, 0.020), 0.016, 0.210, 0.145)
+    # Bookmark tab above the pages.
+    part.box(V(0.022, 0.146, 0.046), (0.020, 0.022, 0.004), 'accent', right=Z, up=Y, ao=0.14)
 
 
 def held_school_bento(part):
@@ -341,15 +450,23 @@ def held_school_bento(part):
     part.tube([V(0.008, 0.0, 0.0), V(cx, 0.0, 0.095)], [0.012, 0.014], 4, 'accent', up=Y, ao=0.12)
     for sy in (-0.024, 0.024):
         part.prism(V(cx, sy * 0.4, 0.092), V(cx + 0.018, sy * 1.5, 0.068), 0.012, 0.005, 4, 'accent', up=Z, ao=0.14)
-    part.box(V(cx, 0.0, 0.165), (0.16, 0.11, 0.13), 'accent', right=Y, up=Z, bevel=0.014, ao=0.08)
+    # Two stacked lacquer tiers with a pale seam, inside a cloth wrap band and a knot pad.
+    part.box(V(cx, 0.0, 0.1385), (0.154, 0.051, 0.124), 'primary', right=Y, up=Z, ao=0.05)
+    part.box(V(cx, 0.0, 0.1650), (0.158, 0.006, 0.128), 'secondary', right=Y, up=Z, cap_start=False, cap_end=False, ao=0.10)
+    part.box(V(cx, 0.0, 0.1925), (0.154, 0.051, 0.124), 'primary', right=Y, up=Z, ao=0.00)
+    part.box(V(cx, 0.0, 0.1650), (0.060, 0.110, 0.130), 'accent', right=Y, up=Z, ao=0.08)
+    for sx in (-1, 1):
+        decal(part, (cx + sx * 0.065, 0.0, 0.165), X * sx, Y + Z, 0.026, 0.026, 'secondary', ao=0.12, lift=0.0010)
 
 
 def held_school_chalk_pointer(part):
     """Teacher wooden classroom chalkboard pointer wand angled cleanly from hand_r."""
     part.tube([V(-0.008, -0.026, 0.0), V(-0.010, 0.080, 0.002)], [0.012, 0.011], 6, 'secondary',
               up=Z, cap_start=True, ao=0.06)
+    part.prism(V(-0.008, -0.026, 0.0), V(-0.008, -0.036, 0.0), 0.0135, 0.009, 6, 'accent', up=Z, cap_start=False, ao=0.12)
     xform = Matrix.Translation(V(-0.010, 0.080, 0.002)) @ Matrix.Rotation(math.radians(14), 4, 'Z') @ Matrix.Rotation(math.radians(-14), 4, 'X')
     with part.placed(xform):
+        part.tube([V(0, -0.004, 0), V(0, 0.022, 0)], [0.0135, 0.0125], 6, 'metal', up=Z, cap_end=True, ao=0.10)
         part.tube([V(0, 0.0, 0), V(0, 0.36, 0)], [0.011, 0.007], 6, 'secondary', up=Z, cap_end=True, ao=0.06)
         part.box(V(0, 0.375, 0), (0.020, 0.024, 0.020), 'accent', bevel=0.005, ao=0.14)
 

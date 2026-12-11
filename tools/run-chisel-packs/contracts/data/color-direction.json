@@ -415,7 +415,8 @@
             "skin": "#cec6b6",
             "primary": "#9c9484",
             "accent": "#9e242c",
-            "metal": "#d8a83c"
+            "metal": "#d8a83c",
+            "eye": "#ffb84c"
           },
           "prop_treasure_vault_door": {
             "skin": "#c8c0b0",
@@ -450,7 +451,8 @@
             "skin": "#dcd4c2",
             "primary": "#6e442c",
             "accent": "#eab838",
-            "metal": "#e0b03c"
+            "metal": "#e0b03c",
+            "eye": "#9e242c"
           },
           "prop_moat_water_tile": {
             "accent": "#9e332d",
@@ -12247,6 +12249,14 @@
             "metal": "#a8b4cc",
             "eye": "#64d8f2"
           },
+          "prop_space_planet_orrery": {
+            "skin": "#e8b97c",
+            "primary": "#d97a54",
+            "secondary": "#66486e",
+            "accent": "#f2d68a",
+            "metal": "#a8b4cc",
+            "eye": "#64d8f2"
+          },
           "prop_space_mini_moon": {
             "skin": "#c8cedb",
             "primary": "#9fa7ba",
@@ -12423,7 +12433,8 @@
             "hair": "#f2a8be",
             "primary": "#74523c",
             "secondary": "#523828",
-            "accent": "#f8cad8"
+            "accent": "#fbd9e3",
+            "eye": "#dc7c9e"
           },
           "prop_school_basketball_hoop": {
             "skin": "#e8ecf0",
@@ -12446,6 +12457,17 @@
             "accent": "#f06444",
             "metal": "#96a6b8",
             "eye": "#68e8a8"
+          },
+          "prop_pickup_school_notebook": {
+            "primary": "#2f4a7a",
+            "secondary": "#f2ead6",
+            "accent": "#d94a56",
+            "metal": "#b4c0cc"
+          },
+          "prop_pickup_school_milk_carton": {
+            "primary": "#3f7fc4",
+            "secondary": "#f2f1ea",
+            "accent": "#d94a56"
           }
         }
       },
