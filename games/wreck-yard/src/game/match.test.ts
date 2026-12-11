@@ -586,8 +586,10 @@ describe('MatchController', () => {
     expect(fullFormatted.details.message).toContain('LNAS5T');
     expect(fullFormatted.details.message).toContain('4/4');
     expect(fullFormatted.details.hideRetry).toBeUndefined();
-    expect(resolveRetryRequest({ kind: 'create' }, fullFormatted.details)).toEqual({ kind: 'join', code: 'LNAS5T' });
-    expect(resolveRetryRequest({ kind: 'quick' }, fullFormatted.details)).toEqual({ kind: 'join', code: 'LNAS5T' });
+    expect(resolveRetryRequest({ kind: 'create' }, fullFormatted.details)).toEqual({ kind: 'join', code: 'LNAS5T', fallbackToCreate: true });
+    expect(resolveRetryRequest({ kind: 'quick' }, fullFormatted.details)).toEqual({ kind: 'join', code: 'LNAS5T', fallbackToCreate: true });
+    expect(resolveRetryRequest({ kind: 'join', code: 'LNAS5T', fallbackToCreate: true }, fullFormatted.details)).toEqual({ kind: 'join', code: 'LNAS5T', fallbackToCreate: true });
+    expect(resolveRetryRequest({ kind: 'join', code: 'LNAS5T' }, fullFormatted.details)).toEqual({ kind: 'join', code: 'LNAS5T' });
 
     const seatUnavailable = Object.assign(new Error('transport refused'), {
       code: 'transport.room-refused',
@@ -634,7 +636,22 @@ describe('MatchController', () => {
       isServerError: false,
     });
     expect(seatLostFormatted.details.hideRetry).toBeUndefined();
-    expect(resolveRetryRequest({ kind: 'create' }, seatLostFormatted.details)).toEqual({ kind: 'join', code: 'LNAS5T' });
+    expect(resolveRetryRequest({ kind: 'create' }, seatLostFormatted.details)).toEqual({ kind: 'join', code: 'LNAS5T', fallbackToCreate: true });
+
+    // Host ROOM_ENDED with "has no seat for this player (gone)" means the room actually ended -> Room Closed (hideRetry), NOT Seat Expired.
+    const roomGone = Object.assign(new Error('Room room-1 has no seat for this player (gone)'), {
+      code: 'transport.room-refused',
+      cause: Object.assign(new Error('Room room-1 has no seat for this player (gone)'), { code: 'ROOM_ENDED', reason: 'gone' }),
+    });
+    expect(isRoomExpiredError(roomGone)).toBe(true);
+    const roomGoneFormatted = formatMatchError(roomGone, { roomCode: 'LNAS5T', openingRoom: true, joiningByCode: true });
+    expect(roomGoneFormatted.details).toMatchObject({
+      title: 'Room Closed',
+      roomCode: 'LNAS5T',
+      isServerError: false,
+      hideRetry: true,
+    });
+    expect(roomGoneFormatted.details.retryRoomCode).toBeUndefined();
 
     // Temporary history-unavailable refusal (even when host sends ROOM_CLOSING) keeps Retry targeting that code.
     const historyUnavailable = Object.assign(new Error('Room room-1 refused the join (history-unavailable)'), {
@@ -836,6 +853,241 @@ describe('MatchController', () => {
     } finally {
       controller.stop();
       vi.useRealTimers();
+    }
+  });
+
+  it('preserves new-room idle fallback after Retry rejoins a created room, while keeping explicit joins on expiry modal', async () => {
+    const makeMatch = (seed: number) => createSimulatedSyncplayMatch({
+      roomConfig: {
+        ...yardRoomOptions(4),
+        playerCount: 4,
+        seed,
+        tickRateHz: TICK_RATE,
+        hardToleranceTicks: 2,
+        redundancyWindowTicks: 8,
+        neutralInput: encodeYardInput(NEUTRAL_INPUT),
+      },
+    });
+    const firstMatch = makeMatch(121);
+    const secondMatch = makeMatch(122);
+    let activeMatch = firstMatch;
+    let disconnect!: () => void;
+    let seq = 0;
+    const open = (match: ReturnType<typeof makeMatch>, code: string): SyncplayRunnerTransport => {
+      activeMatch = match;
+      const raw = match.openTransport(`retry-owner-${seq += 1}`);
+      return {
+        ...raw,
+        roomCode: code,
+        occupancy: { occupied: 1, maxPlayers: 4, full: false, locked: false },
+        onConnectionEvent: (handler) => {
+          disconnect = () => handler({ kind: 'disconnected', reason: 'lost', detail: 'ended' });
+        },
+      };
+    };
+
+    let createCalls = 0;
+    let joinCalls = 0;
+    const created = vi.fn(async () => {
+      createCalls += 1;
+      return createCalls === 1 ? open(firstMatch, 'CR0001') : open(secondMatch, 'CR0002');
+    });
+    const joined = vi.fn(async (code: string) => {
+      joinCalls += 1;
+      if (joinCalls === 1) {
+        // First auto-rejoin fails with temporary history-unavailable, surfacing Retry targeting CR0001.
+        const cause = Object.assign(new Error('Room CR0001 refused the join (history-unavailable)'), { code: 'ROOM_CLOSING' });
+        throw Object.assign(new Error('Room CR0001 refused the join (history-unavailable)'), { code: 'transport.room-refused', cause });
+      }
+      if (joinCalls === 2) {
+        // User clicks Retry -> rejoins CR0001.
+        return open(firstMatch, code);
+      }
+      // Later CR0001 expires -> ROOM_NOT_FOUND must fall back to creating CR0002.
+      const cause = Object.assign(new Error('Room not found'), { code: 'ROOM_NOT_FOUND' });
+      throw Object.assign(new Error('Room not found'), { code: 'transport.room-refused', cause });
+    });
+
+    const controller = new MatchController(deps({
+      createRoomTransport: created,
+      joinRoomTransport: joined,
+      visibilitySource: createVisibility(true),
+    }));
+    let now = 0;
+    const pumpLive = async () => {
+      for (let i = 0; i < 30; i += 1) {
+        activeMatch.advance(1);
+        now += 1000 / TICK_RATE;
+        controller.pump(now);
+        await Promise.resolve();
+      }
+    };
+    try {
+      const initialRequest = { kind: 'create' as const };
+      const first = controller.start(initialRequest);
+      await pumpLive();
+      await first;
+      expect(controller.snapshot().roomCode).toBe('CR0001');
+
+      disconnect();
+      await Promise.resolve();
+      await Promise.resolve();
+      await pumpLive();
+      expect(controller.snapshot().status).toBe('error');
+      expect(controller.snapshot().errorDetails?.title).toBe('Room Catch-Up Unavailable');
+      expect(controller.snapshot().errorDetails?.retryRoomCode).toBe('CR0001');
+
+      const retryReq = resolveRetryRequest(initialRequest, controller.snapshot().errorDetails);
+      expect(retryReq).toEqual({ kind: 'join', code: 'CR0001', fallbackToCreate: true });
+      const retried = controller.start(retryReq);
+      await pumpLive();
+      await retried;
+      expect(controller.snapshot().status).toBe('live');
+      expect(controller.snapshot().roomCode).toBe('CR0001');
+
+      // Now CR0001 expires while idle -> created-room policy must still create CR0002.
+      disconnect();
+      await pumpLive();
+      expect(created).toHaveBeenCalledTimes(2);
+      expect(controller.snapshot().status).toBe('live');
+      expect(controller.snapshot().roomCode).toBe('CR0002');
+    } finally {
+      controller.stop();
+    }
+  });
+
+  it('keeps explicit friend joins on the expiry modal after Retry rejoins the same code', async () => {
+    const friendMatch = createSimulatedSyncplayMatch({
+      roomConfig: {
+        ...yardRoomOptions(4),
+        playerCount: 4,
+        seed: 124,
+        tickRateHz: TICK_RATE,
+        hardToleranceTicks: 2,
+        redundancyWindowTicks: 8,
+        neutralInput: encodeYardInput(NEUTRAL_INPUT),
+      },
+    });
+    let disconnect!: () => void;
+    let seq = 0;
+    const openFriend = (code: string): SyncplayRunnerTransport => {
+      const raw = friendMatch.openTransport(`friend-retry-${seq += 1}`);
+      return {
+        ...raw,
+        roomCode: code,
+        occupancy: { occupied: 2, maxPlayers: 4, full: false, locked: false },
+        onConnectionEvent: (handler) => {
+          disconnect = () => handler({ kind: 'disconnected', reason: 'lost', detail: 'ended' });
+        },
+      };
+    };
+
+    let joinCalls = 0;
+    const created = vi.fn(async () => openFriend('UNEXPECTED'));
+    const joined = vi.fn(async (code: string) => {
+      joinCalls += 1;
+      if (joinCalls === 1) return openFriend(code);
+      if (joinCalls === 2) {
+        const cause = Object.assign(new Error('Room FRND01 refused the join (history-unavailable)'), { code: 'ROOM_CLOSING' });
+        throw Object.assign(new Error('Room FRND01 refused the join (history-unavailable)'), { code: 'transport.room-refused', cause });
+      }
+      if (joinCalls === 3) return openFriend(code);
+      const cause = Object.assign(new Error('Room not found'), { code: 'ROOM_NOT_FOUND' });
+      throw Object.assign(new Error('Room not found'), { code: 'transport.room-refused', cause });
+    });
+
+    const controller = new MatchController(deps({
+      createRoomTransport: created,
+      joinRoomTransport: joined,
+      visibilitySource: createVisibility(true),
+    }));
+    let now = 0;
+    const pumpLive = async () => {
+      for (let i = 0; i < 30; i += 1) {
+        friendMatch.advance(1);
+        now += 1000 / TICK_RATE;
+        controller.pump(now);
+        await Promise.resolve();
+      }
+    };
+    try {
+      const explicitJoin = { kind: 'join' as const, code: 'FRND01' };
+      const first = controller.start(explicitJoin);
+      await pumpLive();
+      await first;
+
+      disconnect();
+      await Promise.resolve();
+      await Promise.resolve();
+      await pumpLive();
+      expect(controller.snapshot().errorDetails?.title).toBe('Room Catch-Up Unavailable');
+
+      const retryReq = resolveRetryRequest(explicitJoin, controller.snapshot().errorDetails);
+      expect(retryReq).toEqual({ kind: 'join', code: 'FRND01' });
+      const retried = controller.start(retryReq);
+      await pumpLive();
+      await retried;
+      expect(controller.snapshot().status).toBe('live');
+
+      // Explicit join must NOT auto-create a new room when FRND01 later expires.
+      disconnect();
+      await Promise.resolve();
+      await Promise.resolve();
+      await pumpLive();
+      expect(created).not.toHaveBeenCalled();
+      expect(controller.snapshot().status).toBe('error');
+      expect(controller.snapshot().errorDetails?.title).toBe('Session Expired While Idle');
+      expect(controller.snapshot().errorDetails?.hideRetry).toBe(true);
+    } finally {
+      controller.stop();
+    }
+  });
+
+  it('targets the new room code when leaving one live room to join a full room', async () => {
+    const match = createSimulatedSyncplayMatch({
+      roomConfig: {
+        ...yardRoomOptions(4),
+        playerCount: 4,
+        seed: 123,
+        tickRateHz: TICK_RATE,
+        hardToleranceTicks: 2,
+        redundancyWindowTicks: 8,
+        neutralInput: encodeYardInput(NEUTRAL_INPUT),
+      },
+    });
+    const controller = new MatchController(deps({
+      createRoomTransport: async () => ({
+        ...match.openTransport('owner-old'),
+        roomCode: 'OLD001',
+        occupancy: { occupied: 1, maxPlayers: 4, full: false, locked: false },
+      }),
+      joinRoomTransport: async (code) => {
+        const cause = Object.assign(new Error(`Room ${code} is full`), { code: 'ROOM_FULL' });
+        throw Object.assign(new Error(`Room ${code} is full`), { code: 'transport.room-refused', cause });
+      },
+    }));
+    let now = 0;
+    try {
+      const startOld = controller.start({ kind: 'create' });
+      for (let i = 0; i < 20; i += 1) {
+        match.advance(1);
+        now += 1000 / TICK_RATE;
+        controller.pump(now);
+        await Promise.resolve();
+      }
+      await startOld;
+      expect(controller.snapshot().roomCode).toBe('OLD001');
+
+      await controller.start({ kind: 'join', code: 'FULL02' });
+      expect(controller.snapshot().status).toBe('error');
+      expect(controller.snapshot().errorDetails?.roomCode).toBe('FULL02');
+      expect(controller.snapshot().errorDetails?.retryRoomCode).toBe('FULL02');
+      expect(resolveRetryRequest({ kind: 'join', code: 'FULL02' }, controller.snapshot().errorDetails)).toEqual({
+        kind: 'join',
+        code: 'FULL02',
+      });
+    } finally {
+      controller.stop();
     }
   });
 });

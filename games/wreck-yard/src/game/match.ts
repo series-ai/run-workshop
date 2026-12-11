@@ -34,7 +34,7 @@ export type MatchRequest =
   | { readonly kind: "solo" }
   | { readonly kind: "quick" }
   | { readonly kind: "create" }
-  | { readonly kind: "join"; readonly code: string };
+  | { readonly kind: "join"; readonly code: string; readonly fallbackToCreate?: boolean };
 
 export type RoomRequest = Exclude<MatchRequest, { readonly kind: "solo" }>;
 
@@ -54,8 +54,16 @@ export interface MatchErrorDetails {
   readonly kind?: "room-not-found" | "room-full";
 }
 
+function shouldFallbackToCreate(request: MatchRequest | null): boolean {
+  if (!request) return true;
+  return request.kind === "join" ? request.fallbackToCreate === true : true;
+}
+
 export function resolveRetryRequest(lastRequest: RoomRequest, errorDetails: MatchErrorDetails | null): RoomRequest {
-  return errorDetails?.retryRoomCode ? { kind: "join", code: errorDetails.retryRoomCode } : lastRequest;
+  if (!errorDetails?.retryRoomCode) return lastRequest;
+  return shouldFallbackToCreate(lastRequest)
+    ? { kind: "join", code: errorDetails.retryRoomCode, fallbackToCreate: true }
+    : { kind: "join", code: errorDetails.retryRoomCode };
 }
 
 export interface MatchSnapshot {
@@ -139,6 +147,23 @@ function errorCodeOf(cause: unknown): string | undefined {
     : undefined;
 }
 
+function errorReasonOf(cause: unknown): string | undefined {
+  return cause && typeof cause === "object" && "reason" in cause && typeof cause.reason === "string"
+    ? cause.reason
+    : undefined;
+}
+
+function errorRoomCodeOf(cause: unknown): string | undefined {
+  let current: unknown = cause;
+  for (let depth = 0; depth < 4 && current; depth += 1) {
+    if (typeof current === "object" && "roomCode" in current && typeof current.roomCode === "string" && current.roomCode) {
+      return current.roomCode;
+    }
+    current = typeof current === "object" && "cause" in current ? current.cause : undefined;
+  }
+  return undefined;
+}
+
 export function isIdleDisconnectError(cause: unknown): boolean {
   const code = errorCodeOf(cause);
   return code !== undefined && IDLE_DISCONNECT_CODES.has(code);
@@ -149,6 +174,8 @@ function roomErrorMatches(cause: unknown, codes: ReadonlySet<string>, messagePat
   for (let depth = 0; depth < 4 && current; depth += 1) {
     const code = errorCodeOf(current);
     if (code !== undefined && codes.has(code)) return true;
+    const reason = errorReasonOf(current);
+    if (reason !== undefined && codes.has(reason)) return true;
     const message = current instanceof Error ? current.message : typeof current === "string" ? current : undefined;
     if (message && messagePattern.test(message)) return true;
     current = typeof current === "object" && "cause" in current ? current.cause : undefined;
@@ -200,7 +227,7 @@ export function isSeatReassignedError(cause: unknown): boolean {
 }
 
 export function isSeatLostError(cause: unknown): boolean {
-  return roomErrorMatches(cause, SEAT_LOST_CODES, /\bseat_lost\b|\bhas no seat for this player\b/i);
+  return roomErrorMatches(cause, SEAT_LOST_CODES, /\bseat_lost\b/i);
 }
 
 export function isHistoryUnavailableError(cause: unknown): boolean {
@@ -538,7 +565,7 @@ export class MatchController {
           reconnect: async ({ roomCode }, signal) => {
             this.rejoiningAfterIdle = true;
             const targetCode = roomCode ?? (this.request?.kind === "join" ? this.request.code : undefined);
-            const fallbackToCreate = this.request?.kind !== "join";
+            const fallbackToCreate = shouldFallbackToCreate(this.request);
             if (targetCode) {
               try {
                 return await this.deps.joinRoomTransport(targetCode);
@@ -606,7 +633,7 @@ export class MatchController {
       ) {
         const target = {
           roomCode: roomCode ?? previous.roomCode ?? (this.request?.kind === "join" ? this.request.code : null),
-          fallbackToCreate: this.request?.kind !== "join",
+          fallbackToCreate: shouldFallbackToCreate(this.request),
           revision: this.sessionRevision,
         };
         this.pendingIdleRejoin = target;
@@ -633,7 +660,9 @@ export class MatchController {
 
       const failure = snapshot.lifecycle.state === "failed"
         ? formatMatchError(snapshot.lifecycle.error, {
-            roomCode: roomCode ?? previous.roomCode ?? (this.request?.kind === "join" ? this.request.code : null),
+            roomCode: roomCode
+              ?? errorRoomCodeOf(snapshot.lifecycle.error)
+              ?? (this.request?.kind === "join" ? this.request.code : previous.roomCode),
             openingRoom: previous.status === "connecting" && this.request?.kind !== "solo",
             rejoiningAfterIdle: wasRejoining,
             joiningByCode: this.request?.kind === "join",
