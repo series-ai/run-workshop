@@ -2,7 +2,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { validateSyncplayUnifiedRoomConfig } from '@series-inc/rundot-syncplay/node'
+import {
+  createDeterministicAuthorityRoom,
+  parseSyncplayRuntimeRoomMetadata,
+  validateSyncplayUnifiedRoomConfig,
+} from '@series-inc/rundot-syncplay/node'
+import type { NetworkedClientTransport } from '@series-inc/rundot-syncplay'
 import { detectDeployedCdnLocation } from './assetSource'
 import {
   ACTIVE_DECK_CONTAINER_ID,
@@ -16,8 +21,19 @@ import {
   SKYCALL_ENTITY_BY_ID,
   SKYCALL_UNLOCK_RECIPE_BY_ID,
 } from './persist'
-import { buildAiCompanionSeats, HotfSquadCoordinator } from './squadRoom'
-import { createHeroesFallRuntime, decodeHotfInput, encodeHotfInput, encodeHotfSessionConfig, hydrateGameState, serializeGameState } from './sim/runtime'
+import { buildAiCompanionSeats, buildSyncplayRuntimeMetadata, HotfSquadCoordinator } from './squadRoom'
+import {
+  createHeroesFallRuntime,
+  createNetworkedHotfSession,
+  decodeHotfInput,
+  encodeHotfInput,
+  encodeHotfSessionConfig,
+  HOTF_RUNTIME_IDENTITY,
+  HOTF_SYNCPLAY_INPUT_OWNERSHIP,
+  hydrateGameState,
+  serializeGameState,
+  type HotfSessionConfig,
+} from './sim/runtime'
 import { generateSectorMap, isSectorWalkable } from './sim/sectorGen'
 import { createInitialGameState, EMPTY_INPUT, stepHeroesFall, type HeroesFallInput, type SeatSpawnConfig } from './sim/step'
 import { CHASSIS_BY_ID, CRUISER_MODULES, LOADOUT_SKYCALL_IDS, STARTER_SKYCALL_IDS } from './sim/stratagems'
@@ -530,5 +546,87 @@ describe('HotfSquadCoordinator (local fallback & roster assembly)', () => {
       version: '1.21.0',
     })
     expect(detectDeployedCdnLocation('http://localhost:5199/')).toBeNull()
+  })
+
+  it('completes SyncPlay authority-to-client handshake with matching inputOwnership and advances confirmed ticks', async () => {
+    const sector = generateSectorMap('temperate', 17, [])
+    const cfg: HotfSessionConfig = {
+      seed: 17,
+      theme: 'temperate',
+      friendlyFireEnabled: false,
+      seats: [
+        {
+          isHuman: true,
+          chassis: 'marshal',
+          passive: 'command-aura',
+          deck: [...STARTER_SKYCALL_IDS],
+          cruiserModules: {},
+        },
+        ...buildAiCompanionSeats('marshal', 17, 1).map((m) => ({
+          isHuman: false,
+          chassis: m.chassis,
+          passive: m.passive,
+          deck: [...m.deck],
+          cruiserModules: m.cruiserModules,
+        })),
+      ],
+    }
+    const { bytes } = encodeHotfSessionConfig(cfg)
+    const metadata = buildSyncplayRuntimeMetadata(HOTF_RUNTIME_IDENTITY, bytes)
+    const resolved = parseSyncplayRuntimeRoomMetadata(metadata.syncplayRuntime, { missingSchema: 'json-only' })
+    expect(resolved.inputOwnership).toBe(HOTF_SYNCPLAY_INPUT_OWNERSHIP)
+
+    let messageHandler: ((text: string) => void) | undefined
+    const pendingMessages: string[] = []
+    const deliver = (payload: string) => {
+      if (messageHandler) messageHandler(payload)
+      else pendingMessages.push(payload)
+    }
+
+    const authority = createDeterministicAuthorityRoom(
+      {
+        broadcast: (_msgType, payload) => deliver(payload),
+        sendTo: (_playerId, _msgType, payload) => deliver(payload),
+      },
+      {
+        playerCount: 4,
+        seed: 17,
+        hardToleranceTicks: 2,
+        tickRateHz: 30,
+        redundancyWindowTicks: 8,
+        inputOwnership: resolved.inputOwnership ?? 'copy',
+        runtimeIdentity: resolved.runtimeIdentity,
+        sessionConfigBytes: resolved.sessionConfigBytes,
+        sessionConfigDigest: resolved.sessionConfigDigest,
+        neutralInput: null,
+      },
+    )
+
+    const transport: NetworkedClientTransport = {
+      playerId: 'p1',
+      send(text) {
+        authority.onPlayerMessage('p1', text)
+      },
+      onMessage(handler) {
+        messageHandler = handler
+        while (pendingMessages.length > 0) handler(pendingMessages.shift()!)
+      },
+    }
+
+    const sessionPromise = createNetworkedHotfSession(transport, sector, cfg, 'p1')
+    const joinRes = authority.onPlayerJoin('p1', { capabilities: ['syncplay-input-adopt-v1'] })
+    expect(joinRes.accepted).toBe(true)
+    const session = await sessionPromise
+    try {
+      expect(session.isNetworked).toBe(true)
+      expect(session.localSeatIndex).toBe(0)
+      for (let i = 0; i < 6; i++) {
+        session.stepWithLocalInput(EMPTY_INPUT, i * 34)
+        authority.onTick()
+      }
+      expect(session.networkedClient?.appliedThrough ?? -1).toBeGreaterThanOrEqual(3)
+    } finally {
+      session.dispose()
+    }
   })
 })

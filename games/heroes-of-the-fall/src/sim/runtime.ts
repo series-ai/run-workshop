@@ -265,6 +265,8 @@ export interface HotfSyncplaySession {
 
 const ENGINE_IDENTITY_HASH = sha256Hex(encodeUtf8('heroes-of-the-fall.fixedpoint-sim.v1'))
 
+export const HOTF_SYNCPLAY_INPUT_OWNERSHIP = 'adopt' as const
+
 export const HOTF_RUNTIME_IDENTITY: KinetixRuntimeIdentity = {
   abiVersion: kinetixRuntimeAbiVersion,
   tickRate: SIM_TICK_RATE as 30,
@@ -478,6 +480,7 @@ export function createHotfSyncplaySession(
   const session = createSyncplaySession<HeroesFallState, HeroesFallInput, unknown, HeroesFallState>(runtime, {
     playerCount,
     defaultInput: EMPTY_INPUT,
+    inputOwnership: HOTF_SYNCPLAY_INPUT_OWNERSHIP,
     snapshotBufferSize: 32,
     checksumIntervalFrames: 30,
   })
@@ -554,6 +557,7 @@ export async function createNetworkedHotfSession(
     transport,
     playerId,
     defaultInput: EMPTY_INPUT,
+    inputOwnership: HOTF_SYNCPLAY_INPUT_OWNERSHIP,
     encodeInput: encodeHotfInput,
     decodeInput: decodeHotfInput,
     // Neutral remote prediction ensures one-shot Skycalls / terminal actions are never double-predicted!

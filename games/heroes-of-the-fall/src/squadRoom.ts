@@ -34,6 +34,7 @@ import {
 import {
   encodeHotfSessionConfig,
   HOTF_RUNTIME_IDENTITY,
+  HOTF_SYNCPLAY_INPUT_OWNERSHIP,
   type HotfSessionConfig,
 } from './sim/runtime'
 import { decodeHotfPlatformCommand, type HotfPlatformCommand } from './sim/platformCommands'
@@ -208,7 +209,7 @@ export function buildSyncplayRuntimeMetadata(
 ): Record<string, unknown> {
   return {
     syncplayRuntime: {
-      inputOwnership: 'adopt',
+      inputOwnership: HOTF_SYNCPLAY_INPUT_OWNERSHIP,
       runtimeIdentity: { ...identity },
       sessionConfigBytes: bytesToBase64(sessionConfigBytes),
       sessionConfigDigest: kinetixSessionConfigDigest(sessionConfigBytes),
@@ -730,6 +731,7 @@ export class HotfSquadCoordinator {
       transport,
       playerId: selfId,
       defaultInput: null,
+      inputOwnership: HOTF_SYNCPLAY_INPUT_OWNERSHIP,
       encodeInput: (inp) => (inp ? (inp as unknown as CanonicalValue) : null),
       decodeInput: (enc) => (enc && typeof enc === 'object' && !Array.isArray(enc) ? (enc as unknown as BridgeWireMessage) : null),
       remoteInputPrediction: 'neutral',
@@ -849,6 +851,7 @@ export class HotfSquadCoordinator {
     void client
       .whenReady()
       .then(() => {
+        if (this.bridgeClient !== client) return
         this.broadcastLocalKit()
         if (this.isLocalHost()) {
           this.enqueueBridgeWire({
@@ -859,7 +862,18 @@ export class HotfSquadCoordinator {
         }
         this.emit()
       })
-      .catch(() => {})
+      .catch((err) => {
+        if (this.bridgeClient !== client) return
+        console.warn('[hotf] Bridge SyncPlay handshake failed; falling back to Solo Bridge:', err)
+        this.teardownBridgeClient()
+        if (this.bridgeRoom?.roomId === room.roomId) {
+          this.bridgeRoom = null
+        }
+        safeLeaveRoom(room)
+        this.peerKits.clear()
+        this.statusText = 'Solo Bridge (live room unavailable)'
+        this.emit()
+      })
 
     room.on({
       onPlayerJoined: () => {
