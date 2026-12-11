@@ -569,21 +569,66 @@ describe('MatchController', () => {
     });
     expect(joining.details.message).toContain('LNAS5P');
 
-    // A new room that cannot open, and a refusal that is not "not found", stay connection failures.
+    // A new room that cannot open stays a connection failure.
     expect(formatMatchError(refused, { roomCode: 'LNAS5P', openingRoom: true }).details.title).toBe('Multiplayer Connection Failed');
-    const full = Object.assign(new Error('Room is full'), { code: 'transport.room-refused' });
-    expect(formatMatchError(full, { roomCode: 'LNAS5T', openingRoom: true, joiningByCode: true }).details.title).toBe('Multiplayer Connection Failed');
 
-    // A room that existed but ended or is closing is not a mistyped code, so Retry stays.
+    // Room-full, room-locked, and room-ended refusals explain the actual room state instead of blaming the network.
+    const full = Object.assign(new Error('Room is full'), { code: 'transport.room-refused' });
+    const fullFormatted = formatMatchError(full, { roomCode: 'LNAS5T', openingRoom: true, joiningByCode: true });
+    expect(fullFormatted.details).toMatchObject({
+      title: 'Room Is Full',
+      kind: 'room-full',
+      roomCode: 'LNAS5T',
+      isServerError: false,
+    });
+    expect(fullFormatted.details.message).toContain('LNAS5T');
+    expect(fullFormatted.details.message).toContain('4/4');
+    expect(fullFormatted.details.hideRetry).toBeUndefined();
+
+    const seatUnavailable = Object.assign(new Error('transport refused'), {
+      code: 'transport.room-refused',
+      cause: Object.assign(new Error('No seat available'), { code: 'seat-unavailable' }),
+    });
+    expect(formatMatchError(seatUnavailable, { roomCode: 'LNAS5T', openingRoom: true, joiningByCode: true }).details.title).toBe('Room Is Full');
+
+    const locked = Object.assign(new Error('Room is locked'), {
+      code: 'transport.room-refused',
+      cause: Object.assign(new Error('Room is locked'), { code: 'ROOM_LOCKED' }),
+    });
+    expect(formatMatchError(locked, { roomCode: 'LNAS5T', openingRoom: true, joiningByCode: true }).details).toMatchObject({
+      title: 'Room Is Locked',
+      roomCode: 'LNAS5T',
+      isServerError: false,
+      hideRetry: true,
+    });
+
+    // A room that existed but ended or is closing is not a mistyped code, and clearly states the room closed.
     for (const endedCode of ['ROOM_ENDED', 'ROOM_CLOSING']) {
       const ended = Object.assign(new Error('transport refused'), {
         code: 'transport.room-refused',
         cause: Object.assign(new Error(endedCode), { code: endedCode }),
       });
       const formatted = formatMatchError(ended, { roomCode: 'LNAS5T', openingRoom: true, joiningByCode: true });
-      expect(formatted.details.title).toBe('Multiplayer Connection Failed');
+      expect(formatted.details).toMatchObject({
+        title: 'Room Closed',
+        roomCode: 'LNAS5T',
+        isServerError: false,
+        hideRetry: true,
+      });
       expect(formatted.details.kind).toBeUndefined();
-      expect(formatted.details.hideRetry).toBeUndefined();
+    }
+
+    // Reconnect seat loss / reassignment also surfaces a clear non-network refusal.
+    for (const lostReason of ['seat_lost', 'seat-reassigned', 'E_PARTICIPANT_EVACUATED']) {
+      const lost = Object.assign(new Error(`Room has no seat (${lostReason})`), {
+        code: 'transport.room-refused',
+        cause: Object.assign(new Error(lostReason), { code: lostReason }),
+      });
+      expect(formatMatchError(lost, { roomCode: 'LNAS5T' }).details).toMatchObject({
+        title: 'Room Closed',
+        isServerError: false,
+        hideRetry: true,
+      });
     }
   });
 

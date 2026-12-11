@@ -48,8 +48,8 @@ export interface MatchErrorDetails {
   readonly isServerError: boolean;
   readonly roomCode?: string | null;
   readonly hideRetry?: boolean;
-  /** A join by code found no open room: the error offers the code again for correction. */
-  readonly kind?: "room-not-found";
+  /** Refusal subtype used by ErrorModal to pick recovery controls (code input or button emphasis). */
+  readonly kind?: "room-not-found" | "room-full";
 }
 
 export interface MatchSnapshot {
@@ -159,6 +159,40 @@ export function isRoomNotFoundError(cause: unknown): boolean {
   return roomErrorMatches(cause, new Set(["ROOM_NOT_FOUND"]), /\bROOM_NOT_FOUND\b|\broom not found\b/i);
 }
 
+const ROOM_FULL_CODES = new Set([
+  "ROOM_FULL",
+  "SYNCPLAY_ROOM_FULL",
+  "seat-unavailable",
+]);
+
+const ROOM_LOCKED_CODES = new Set([
+  "ROOM_LOCKED",
+]);
+
+const ROOM_CLOSED_CODES = new Set([
+  "ROOM_ENDED",
+  "ROOM_CLOSING",
+  "seat_lost",
+  "seat-reassigned",
+  "E_PARTICIPANT_EVACUATED",
+]);
+
+export function isRoomFullError(cause: unknown): boolean {
+  return roomErrorMatches(cause, ROOM_FULL_CODES, /\b(?:ROOM_FULL|seat-unavailable)\b|\broom is full\b|\bno seat available\b/i);
+}
+
+export function isRoomLockedError(cause: unknown): boolean {
+  return roomErrorMatches(cause, ROOM_LOCKED_CODES, /\bROOM_LOCKED\b|\broom is locked\b/i);
+}
+
+export function isRoomClosedError(cause: unknown): boolean {
+  return roomErrorMatches(
+    cause,
+    ROOM_CLOSED_CODES,
+    /\b(?:ROOM_ENDED|ROOM_CLOSING|seat_lost|seat-reassigned|E_PARTICIPANT_EVACUATED)\b|\broom has no seat\b|\broom is shutting down\b/i,
+  );
+}
+
 export function formatMatchError(
   cause: unknown,
   context?: { roomCode?: string | null; openingRoom?: boolean; rejoiningAfterIdle?: boolean; joiningByCode?: boolean },
@@ -195,6 +229,54 @@ export function formatMatchError(
         roomCode: context.roomCode,
         hideRetry: true,
         kind: "room-not-found",
+      },
+    };
+  }
+
+  if (isRoomFullError(cause)) {
+    const roomLabel = context?.roomCode ? `Room ${context.roomCode}` : "This room";
+    return {
+      error: technical,
+      details: {
+        title: "Room Is Full",
+        message: `${roomLabel} is full (${MAX_PLAYERS}/${MAX_PLAYERS} players). Retry if a spot opens, or start a new room.`,
+        technical,
+        code,
+        isServerError: false,
+        roomCode: context?.roomCode,
+        kind: "room-full",
+      },
+    };
+  }
+
+  if (isRoomLockedError(cause)) {
+    const roomLabel = context?.roomCode ? `Room ${context.roomCode}` : "This room";
+    return {
+      error: technical,
+      details: {
+        title: "Room Is Locked",
+        message: `${roomLabel} is locked and not accepting new players. Start a new room, or dismiss to join another code.`,
+        technical,
+        code,
+        isServerError: false,
+        roomCode: context?.roomCode,
+        hideRetry: true,
+      },
+    };
+  }
+
+  if (isRoomClosedError(cause)) {
+    const roomLabel = context?.roomCode ? `Room ${context.roomCode}` : "This room";
+    return {
+      error: technical,
+      details: {
+        title: "Room Closed",
+        message: `${roomLabel} has already closed. Start a new room, or dismiss to join another code.`,
+        technical,
+        code,
+        isServerError: false,
+        roomCode: context?.roomCode,
+        hideRetry: true,
       },
     };
   }

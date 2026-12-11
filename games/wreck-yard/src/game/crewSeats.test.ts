@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { parseSyncplayFillPolicy } from '@series-inc/rundot-syncplay/node';
 import { createSimulatedSyncplayMatch, type SimulatedSyncplayMatch, type SimulatedSyncplayTransport } from '@series-inc/rundot-syncplay/testing';
 import type { SyncplayRunnerTransport } from '@series-inc/rundot-syncplay/browser';
 import { describe, expect, it } from 'vitest';
@@ -262,5 +263,23 @@ describe('crew seats with the real SDK authority and Yard runtime', () => {
       expect(solo.crew).toEqual({ occupied: 1, capacity: 1 });
       expect(solo.avatarSlots).toBe(1);
     } finally { owner.controller.stop(); }
+  });
+
+  it('rundot/rooms.config.json configures fillPolicy.seats to recycle vacated seats (matching SEAT_POLICY)', async () => {
+    const raw = JSON.parse(await readFile(new URL('../../rundot/rooms.config.json', import.meta.url), 'utf8')) as {
+      rooms: Array<Record<string, unknown>>;
+    };
+    const deterministicRoom = raw.rooms.find((entry) => entry.type === 'deterministic');
+    expect(deterministicRoom).toBeDefined();
+    const parsed = parseSyncplayFillPolicy({
+      room: deterministicRoom!,
+      tickRateHz: TICK_RATE,
+      removedKeys: 'refuse',
+    });
+    expect(parsed.directory).toBe('private');
+    expect(parsed.admission).toBe('direct');
+    expect(parsed.queue).toBe('pair');
+    expect(parsed.start).toEqual({ kind: 'immediate' });
+    expect(parsed.seatPolicy).toEqual(SEAT_POLICY);
   });
 });

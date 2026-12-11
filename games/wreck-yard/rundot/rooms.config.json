@@ -9,7 +9,16 @@
         "reconnectTimeout": 180,
         "idleTimeout": 600
       },
-      "deterministic": true
+      "deterministic": true,
+      "fillPolicy": {
+        "queue": "pair",
+        "start": "immediate",
+        "seats": {
+          "vacancies": {
+            "kind": "recycle"
+          }
+        }
+      }
     }
   ]
 }
