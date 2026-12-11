@@ -85,11 +85,12 @@ export function PlayGate({ audio, gate, roomCode, onJoin, quality, onQuality, on
           </p>
           <NoticeLine notice={state.notice} action="Play" />
           <button type="button" data-controller-default className="yard-button yard-button--primary yard-button--big" disabled={busy} onClick={() => { void gate.engage(); }}>
-            {busy ? <><span className="yard-spinner" aria-hidden="true" />Going fullscreen…</> : 'Click to play'}
+            {busy ? <><span className="yard-spinner" aria-hidden="true" />{state.matchStarting ? 'Connecting…' : 'Going fullscreen…'}</> : 'Click to play'}
           </button>
           {showDragFallback(state.notice) ? (
             <button type="button" className="yard-button" onClick={gate.chooseDrag}>Play in a window (drag to look)</button>
           ) : null}
+          <RoomControls key={roomCode} roomCode={roomCode} disabled={busy} onJoin={onJoin} controllerActive={controllerActive} />
           {controllerConnected ? <div className="yard-gate__hint">A Play · Dpad Navigate</div> : <ControlsHint />}
         </section>
       </div>

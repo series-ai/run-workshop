@@ -1,15 +1,11 @@
 import { useRef, useState } from 'react';
+import { ROOM_CODE_PATTERN, roomCodeFromText } from './roomCodeText';
 
-const ROOM_CODE_PATTERN = /^[A-Z0-9]{6}$/;
+type PasteStatus = 'ready' | 'manual' | 'no-code';
 
-function codeFromRoomLink(text: string): string | null {
-  if (!/^https?:\/\//i.test(text)) return null;
-  try {
-    const code = new URL(text).searchParams.get('room')?.replace(/\s/g, '').toUpperCase();
-    return code && ROOM_CODE_PATTERN.test(code) ? code : null;
-  } catch {
-    return null;
-  }
+/** The Paste button needs the async clipboard API; without it, keyboard paste still works. */
+function canReadClipboard(): boolean {
+  return typeof navigator !== 'undefined' && typeof navigator.clipboard?.readText === 'function';
 }
 
 /** Room codes remain selectable when clipboard access is unavailable. */
@@ -21,9 +17,28 @@ export function RoomControls({ roomCode = null, disabled = false, onJoin, contro
 }) {
   const [code, setCode] = useState('');
   const [copyStatus, setCopyStatus] = useState<'ready' | 'copied' | 'manual'>('ready');
+  const [pasteStatus, setPasteStatus] = useState<PasteStatus>('ready');
   const [keypad, setKeypad] = useState(false);
   const ownCode = useRef<HTMLInputElement>(null);
+  const joinCode = useRef<HTMLInputElement>(null);
   const normalized = code.trim().toUpperCase();
+  const canJoin = !disabled && ROOM_CODE_PATTERN.test(normalized) && normalized !== roomCode;
+
+  /** Fills the field only: Join stays a separate click, so it can still capture the mouse. */
+  async function pasteCode() {
+    let text: string;
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      setPasteStatus('manual');
+      joinCode.current?.focus();
+      return;
+    }
+    const pasted = roomCodeFromText(text);
+    setPasteStatus(pasted ? 'ready' : 'no-code');
+    if (pasted) setCode(pasted);
+    joinCode.current?.focus();
+  }
 
   async function copyCode() {
     if (!roomCode) return;
@@ -54,22 +69,35 @@ export function RoomControls({ roomCode = null, disabled = false, onJoin, contro
       ) : null}
       <form className="yard-room-controls__group" onSubmit={(event) => {
         event.preventDefault();
-        if (!disabled && normalized && normalized !== roomCode) onJoin(normalized);
+        if (canJoin) onJoin(normalized);
       }}>
         <label htmlFor="yard-join-room">{roomCode ? 'Join another room' : 'Join a room'}</label>
         <div className="yard-gate__row">
-          <input id="yard-join-room" className="yard-input" value={code} disabled={disabled}
+          <input id="yard-join-room" ref={joinCode} className="yard-input" value={code} disabled={disabled}
             onClick={() => { if (controllerActive) setKeypad(true); }}
-            onChange={(event) => setCode(event.target.value.toUpperCase().replace(/\s/g, ''))}
+            onChange={(event) => { setPasteStatus('ready'); setCode(event.target.value.toUpperCase().replace(/\s/g, '')); }}
             onPaste={(event) => {
-              const pastedCode = codeFromRoomLink(event.clipboardData.getData('text/plain').trim());
+              const pastedCode = roomCodeFromText(event.clipboardData.getData('text/plain'));
               if (!pastedCode) return;
               event.preventDefault();
+              setPasteStatus('ready');
               setCode(pastedCode);
             }}
             placeholder="ROOM CODE" autoComplete="off" autoCapitalize="characters" spellCheck={false} />
-          <button type="submit" className="yard-button" disabled={disabled || !normalized || normalized === roomCode}>Join</button>
+          {!controllerActive && canReadClipboard() ? (
+            <button type="button" className="yard-button" disabled={disabled} onClick={() => { void pasteCode(); }}>Paste</button>
+          ) : null}
+          <button type="submit" className="yard-button" disabled={!canJoin}>Join</button>
         </div>
+        {normalized.length > 6 || (normalized.length === 6 && !ROOM_CODE_PATTERN.test(normalized))
+          ? <small role="status">A room code has 6 letters or digits.</small> : null}
+        {pasteStatus !== 'ready' ? (
+          <small role="status">
+            {pasteStatus === 'manual'
+              ? 'Clipboard access is unavailable. Paste into the field with Ctrl+V or ⌘V.'
+              : 'The clipboard has no room code or room link.'}
+          </small>
+        ) : null}
         {controllerActive ? <button type="button" className="yard-button" disabled={disabled} onClick={() => setKeypad(true)}>Enter code</button> : null}
       </form>
       {keypad ? <div className="yard-controller-keypad" data-controller-keypad role="dialog" aria-modal="true" aria-label="Room code keypad">
