@@ -1189,4 +1189,107 @@ describe('MatchController', () => {
       controller.stop();
     }
   });
+
+  it('repeats create on Retry when an idle-recovery replacement room fails before its first sync', async () => {
+    const makeMatch = (seed: number) => createSimulatedSyncplayMatch({
+      roomConfig: {
+        ...yardRoomOptions(4),
+        playerCount: 4,
+        seed,
+        tickRateHz: TICK_RATE,
+        hardToleranceTicks: 2,
+        redundancyWindowTicks: 8,
+        neutralInput: encodeYardInput(NEUTRAL_INPUT),
+      },
+    });
+    const firstMatch = makeMatch(126);
+    const secondMatch = makeMatch(127);
+    const thirdMatch = makeMatch(128);
+    let activeMatch = firstMatch;
+    let disconnect!: () => void;
+    let createCalls = 0;
+    const joinedCodes: string[] = [];
+
+    const created = vi.fn(async (): Promise<SyncplayRunnerTransport> => {
+      createCalls += 1;
+      if (createCalls === 1) {
+        activeMatch = firstMatch;
+        const raw = firstMatch.openTransport('rep-1');
+        return {
+          ...raw,
+          roomCode: 'CR0001',
+          occupancy: { occupied: 1, maxPlayers: 4, full: false, locked: false },
+          onConnectionEvent: (handler) => {
+            disconnect = () => handler({ kind: 'disconnected', reason: 'lost', detail: 'ended' });
+          },
+        };
+      }
+      if (createCalls === 2) {
+        activeMatch = secondMatch;
+        const raw = secondMatch.openTransport('rep-2');
+        return {
+          ...raw,
+          roomCode: 'CR0002',
+          occupancy: { occupied: 1, maxPlayers: 4, full: false, locked: false },
+          onConnectionEvent: (handler) => {
+            queueMicrotask(() => handler({ kind: 'disconnected', reason: 'lost', detail: 'socket-failed' }));
+          },
+        };
+      }
+      activeMatch = thirdMatch;
+      const raw = thirdMatch.openTransport('rep-3');
+      return {
+        ...raw,
+        roomCode: 'CR0003',
+        occupancy: { occupied: 1, maxPlayers: 4, full: false, locked: false },
+      };
+    });
+
+    const joined = vi.fn(async (code: string) => {
+      joinedCodes.push(code);
+      const cause = Object.assign(new Error('Room not found'), { code: 'ROOM_NOT_FOUND' });
+      throw Object.assign(new Error('Room not found'), { code: 'transport.room-refused', cause });
+    });
+
+    const controller = new MatchController(deps({
+      createRoomTransport: created,
+      joinRoomTransport: joined,
+      visibilitySource: createVisibility(true),
+    }));
+    let now = 0;
+    const pumpLive = async () => {
+      for (let i = 0; i < 30; i += 1) {
+        activeMatch.advance(1);
+        now += 1000 / TICK_RATE;
+        controller.pump(now);
+        await Promise.resolve();
+      }
+    };
+    try {
+      const initialRequest = { kind: 'create' as const };
+      const first = controller.start(initialRequest);
+      await pumpLive();
+      await first;
+      expect(controller.snapshot().roomCode).toBe('CR0001');
+
+      // CR0001 disconnects -> ROOM_NOT_FOUND -> fallback creates CR0002 -> CR0002 fails before first sync.
+      disconnect();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(created).toHaveBeenCalledTimes(2);
+      expect(controller.snapshot().status).toBe('error');
+      expect(controller.snapshot().errorDetails?.retryRoomCode).toBeUndefined();
+
+      const retryReq = resolveRetryRequest(initialRequest, controller.snapshot().errorDetails);
+      expect(retryReq).toEqual({ kind: 'create' });
+      const retryStart = controller.start(retryReq);
+      await pumpLive();
+      await retryStart;
+      expect(joinedCodes).toEqual(['CR0001']);
+      expect(created).toHaveBeenCalledTimes(3);
+      expect(controller.snapshot().status).toBe('live');
+      expect(controller.snapshot().roomCode).toBe('CR0003');
+    } finally {
+      controller.stop();
+    }
+  });
 });

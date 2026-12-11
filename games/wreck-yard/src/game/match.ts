@@ -402,7 +402,9 @@ export function formatMatchError(
   if (isIdleDisconnectError(cause)) {
     const message = code === "client.confirmed-queue-overflow"
       ? "Your session fell too far behind while idle. Retry to rejoin or start a new room."
-      : "Your connection to the room closed while idle. Retry to rejoin or start a new room.";
+      : context?.openingRoom && !context.rejoiningAfterIdle && !context.joiningByCode
+        ? "Your connection to the room closed before the match started. Retry or start a new room."
+        : "Your connection to the room closed while idle. Retry to rejoin or start a new room.";
     return {
       error: technical,
       details: {
@@ -535,6 +537,7 @@ export class MatchController {
     readonly revision: number;
   } | null = null;
   private rejoiningAfterIdle = false;
+  private creatingReplacementRoom = false;
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly deps: MatchDeps) {
@@ -579,6 +582,7 @@ export class MatchController {
           soloAfterMs: SOLO_HIDDEN_SUSPEND_MS,
           reconnect: async ({ roomCode }, signal) => {
             this.rejoiningAfterIdle = true;
+            this.creatingReplacementRoom = false;
             const targetCode = roomCode ?? (this.request?.kind === "join" ? this.request.code : undefined);
             const fallbackToCreate = shouldFallbackToCreate(this.request);
             if (targetCode) {
@@ -591,6 +595,8 @@ export class MatchController {
               }
             }
             if (!signal.aborted) {
+              this.rejoiningAfterIdle = false;
+              this.creatingReplacementRoom = true;
               this.request = { kind: "create" };
               this.view = { ...this.view, roomCode: null };
             }
@@ -673,9 +679,15 @@ export class MatchController {
         return;
       }
 
-      if (status === "live") this.rejoiningAfterIdle = false;
+      if (status === "live") {
+        this.rejoiningAfterIdle = false;
+        this.creatingReplacementRoom = false;
+      }
       const wasRejoining = snapshot.lifecycle.state === "failed" ? this.rejoiningAfterIdle : false;
-      if (snapshot.lifecycle.state === "failed") this.rejoiningAfterIdle = false;
+      if (snapshot.lifecycle.state === "failed") {
+        this.rejoiningAfterIdle = false;
+        this.creatingReplacementRoom = false;
+      }
 
       const failure = snapshot.lifecycle.state === "failed"
         ? formatMatchError(snapshot.lifecycle.error, {
@@ -689,7 +701,7 @@ export class MatchController {
         : null;
 
       const reconnecting = status === "connecting"
-        && (this.rejoiningAfterIdle || this.pendingIdleRejoin !== null || snapshot.connection === "reconnecting");
+        && (this.rejoiningAfterIdle || this.creatingReplacementRoom || this.pendingIdleRejoin !== null || snapshot.connection === "reconnecting");
       this.view = {
         status,
         render: reconnecting ? (previous.render ?? render) : render,
@@ -743,6 +755,7 @@ export class MatchController {
   async start(request: MatchRequest): Promise<void> {
     this.pendingIdleRejoin = null;
     this.rejoiningAfterIdle = false;
+    this.creatingReplacementRoom = false;
     this.resetControls();
     this.request = request;
     // restart() replaces any active or in-flight run without emitting intermediate 'idle'/'stopped' states.
@@ -769,6 +782,7 @@ export class MatchController {
     this.resetControls();
     const attemptRevision = this.sessionRevision;
     this.rejoiningAfterIdle = true;
+    this.creatingReplacementRoom = false;
     const connect = async (): Promise<SyncplayRunnerTransport> => {
       if (target.roomCode) {
         try {
@@ -780,6 +794,8 @@ export class MatchController {
         }
       }
       if (this.sessionRevision === attemptRevision) {
+        this.rejoiningAfterIdle = false;
+        this.creatingReplacementRoom = true;
         this.request = { kind: "create" };
         this.view = { ...this.view, roomCode: null };
       }
@@ -854,6 +870,7 @@ export class MatchController {
   stop(): void {
     this.pendingIdleRejoin = null;
     this.rejoiningAfterIdle = false;
+    this.creatingReplacementRoom = false;
     this.resetControls();
     this.request = null;
     this.runner.stop();
