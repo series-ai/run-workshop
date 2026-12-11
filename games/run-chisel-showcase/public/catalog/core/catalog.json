@@ -99,7 +99,19 @@
     "Downed_Idle_Loop",
     "Drag_Ally_Loop",
     "Bow_Draw_Hold",
-    "Bow_Shoot"
+    "Bow_Shoot",
+    "Vehicle_Enter_L",
+    "Vehicle_Exit_L",
+    "Bike_Ride_Loop",
+    "Drive_Shoot_L",
+    "Drive_Shoot_R",
+    "Vault_Low",
+    "Climb_Vault_High",
+    "HandsUp_Enter",
+    "HandsUp_Idle_Loop",
+    "Shopkeeper_Idle_Loop",
+    "Shopkeeper_Beckon",
+    "Shopkeeper_Serve"
   ],
   "parts": [
     {

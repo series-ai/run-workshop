@@ -788,6 +788,7 @@ def main():
     import argparse
     import retarget
     import tactical_anims
+    import extra_anims
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, required=True)
@@ -835,6 +836,8 @@ def main():
         builder.add_mesh(mesh)
         entries.append(pk.part_entry(mesh, PACK, 'body', body.label, RIG_FILE))
     for clip in tactical_anims.build_tactical_shooter_clips(u1_state, athletic_mesh):
+        builder.add_clip(clip)
+    for clip in extra_anims.build_extra_action_clips(u1_state, athletic_mesh):
         builder.add_clip(clip)
     all_clip_names = [c['name'] for c in builder.doc.get('animations', ())]
     head_morph_axes = {

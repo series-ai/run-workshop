@@ -29,6 +29,8 @@ export const VEHICLE_ENVELOPES: Readonly<Partial<Record<string, PropEnvelope>>> 
   prop_delivery_van: { min: [1.6, 1.75, 3.3], max: [2.2, 2.7, 5.1] },
   prop_city_bus: { min: [1.9, 2.3, 4.8], max: [2.55, 3.35, 7.5] },
   prop_hover_car: { min: [1.55, 1.23, 3.2], max: [2.3, 1.9, 5.2] },
+  prop_hover_coupe: { min: [1.65, 1.2, 3.4], max: [2.35, 1.8, 5.2] },
   prop_cargo_loader: { min: [1.3, 1.75, 2.1], max: [2, 2.9, 3.5] },
   prop_cyber_bike: { min: [0.58, 0.75, 1.65], max: [1.05, 1.45, 2.65] },
+  prop_hover_bike: { min: [0.65, 0.8, 1.8], max: [1.15, 1.45, 2.7] },
 }

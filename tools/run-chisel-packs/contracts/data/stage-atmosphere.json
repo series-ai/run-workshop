@@ -2686,6 +2686,414 @@
           "style": "sign"
         }
       ]
+    },
+    "cyberpunk/mercy_line_open": {
+      "lights": [
+        {
+          "position": [
+            -10,
+            3.6,
+            -8
+          ],
+          "color": "#ff42c8",
+          "intensity": 16,
+          "distance": 26
+        },
+        {
+          "position": [
+            10,
+            3.6,
+            8
+          ],
+          "color": "#38f4ff",
+          "intensity": 16,
+          "distance": 26
+        },
+        {
+          "position": [
+            0,
+            3.4,
+            -14
+          ],
+          "color": "#ff9c38",
+          "intensity": 12,
+          "distance": 22
+        }
+      ],
+      "particles": {
+        "center": [
+          0,
+          3.2,
+          0
+        ],
+        "spread": [
+          27,
+          3.6,
+          27
+        ],
+        "count": 72,
+        "color": "#6cf6ff",
+        "size": 7,
+        "opacity": 0.36,
+        "riseSpeed": 0.34,
+        "additive": true
+      },
+      "volumetrics": {
+        "center": [
+          0,
+          2.2,
+          0
+        ],
+        "spread": [
+          20,
+          2.6,
+          20
+        ],
+        "count": 28,
+        "color": "#ff5ec8",
+        "baseSize": 108,
+        "opacity": 0.065
+      }
+    },
+    "cyberpunk/kettle_row_open": {
+      "lights": [
+        {
+          "position": [
+            -10,
+            3.6,
+            -8
+          ],
+          "color": "#ff42c8",
+          "intensity": 16,
+          "distance": 26
+        },
+        {
+          "position": [
+            10,
+            3.6,
+            8
+          ],
+          "color": "#38f4ff",
+          "intensity": 16,
+          "distance": 26
+        },
+        {
+          "position": [
+            0,
+            3.4,
+            -14
+          ],
+          "color": "#ff9c38",
+          "intensity": 12,
+          "distance": 22
+        }
+      ],
+      "particles": {
+        "center": [
+          0,
+          3.2,
+          0
+        ],
+        "spread": [
+          25,
+          3.6,
+          24
+        ],
+        "count": 72,
+        "color": "#6cf6ff",
+        "size": 7,
+        "opacity": 0.36,
+        "riseSpeed": 0.34,
+        "additive": true
+      },
+      "volumetrics": {
+        "center": [
+          0,
+          2.2,
+          0
+        ],
+        "spread": [
+          19,
+          2.6,
+          18
+        ],
+        "count": 28,
+        "color": "#ff5ec8",
+        "baseSize": 108,
+        "opacity": 0.065
+      }
+    },
+    "cyberpunk/spillway_dispatch_open": {
+      "lights": [
+        {
+          "position": [
+            -10,
+            3.6,
+            -8
+          ],
+          "color": "#ff42c8",
+          "intensity": 16,
+          "distance": 26
+        },
+        {
+          "position": [
+            10,
+            3.6,
+            8
+          ],
+          "color": "#38f4ff",
+          "intensity": 16,
+          "distance": 26
+        },
+        {
+          "position": [
+            0,
+            3.4,
+            -14
+          ],
+          "color": "#ff9c38",
+          "intensity": 12,
+          "distance": 22
+        }
+      ],
+      "particles": {
+        "center": [
+          0,
+          3.2,
+          0
+        ],
+        "spread": [
+          29,
+          3.6,
+          25
+        ],
+        "count": 72,
+        "color": "#6cf6ff",
+        "size": 7,
+        "opacity": 0.36,
+        "riseSpeed": 0.34,
+        "additive": true
+      },
+      "volumetrics": {
+        "center": [
+          0,
+          2.2,
+          0
+        ],
+        "spread": [
+          22,
+          2.6,
+          19
+        ],
+        "count": 28,
+        "color": "#ff5ec8",
+        "baseSize": 108,
+        "opacity": 0.065
+      }
+    },
+    "cyberpunk/kettle_court_open": {
+      "lights": [
+        {
+          "position": [
+            -10,
+            3.6,
+            -8
+          ],
+          "color": "#ff42c8",
+          "intensity": 16,
+          "distance": 26
+        },
+        {
+          "position": [
+            10,
+            3.6,
+            8
+          ],
+          "color": "#38f4ff",
+          "intensity": 16,
+          "distance": 26
+        },
+        {
+          "position": [
+            0,
+            3.4,
+            -14
+          ],
+          "color": "#ff9c38",
+          "intensity": 12,
+          "distance": 22
+        }
+      ],
+      "particles": {
+        "center": [
+          0,
+          3.2,
+          0
+        ],
+        "spread": [
+          25,
+          3.6,
+          25
+        ],
+        "count": 72,
+        "color": "#6cf6ff",
+        "size": 7,
+        "opacity": 0.36,
+        "riseSpeed": 0.34,
+        "additive": true
+      },
+      "volumetrics": {
+        "center": [
+          0,
+          2.2,
+          0
+        ],
+        "spread": [
+          19,
+          2.6,
+          19
+        ],
+        "count": 28,
+        "color": "#ff5ec8",
+        "baseSize": 108,
+        "opacity": 0.065
+      }
+    },
+    "cyberpunk/floodline_interchange_open": {
+      "lights": [
+        {
+          "position": [
+            -10,
+            3.6,
+            -8
+          ],
+          "color": "#ff42c8",
+          "intensity": 16,
+          "distance": 26
+        },
+        {
+          "position": [
+            10,
+            3.6,
+            8
+          ],
+          "color": "#38f4ff",
+          "intensity": 16,
+          "distance": 26
+        },
+        {
+          "position": [
+            0,
+            3.4,
+            -14
+          ],
+          "color": "#ff9c38",
+          "intensity": 12,
+          "distance": 22
+        }
+      ],
+      "particles": {
+        "center": [
+          0,
+          3.2,
+          0
+        ],
+        "spread": [
+          29,
+          3.6,
+          27
+        ],
+        "count": 72,
+        "color": "#6cf6ff",
+        "size": 7,
+        "opacity": 0.36,
+        "riseSpeed": 0.34,
+        "additive": true
+      },
+      "volumetrics": {
+        "center": [
+          0,
+          2.2,
+          0
+        ],
+        "spread": [
+          22,
+          2.6,
+          20
+        ],
+        "count": 28,
+        "color": "#ff5ec8",
+        "baseSize": 108,
+        "opacity": 0.065
+      }
+    },
+    "cyberpunk/quay_aid_post_open": {
+      "lights": [
+        {
+          "position": [
+            -10,
+            3.6,
+            -8
+          ],
+          "color": "#ff42c8",
+          "intensity": 16,
+          "distance": 26
+        },
+        {
+          "position": [
+            10,
+            3.6,
+            8
+          ],
+          "color": "#38f4ff",
+          "intensity": 16,
+          "distance": 26
+        },
+        {
+          "position": [
+            0,
+            3.4,
+            -14
+          ],
+          "color": "#ff9c38",
+          "intensity": 12,
+          "distance": 22
+        }
+      ],
+      "particles": {
+        "center": [
+          0,
+          3.2,
+          0
+        ],
+        "spread": [
+          24,
+          3.6,
+          24
+        ],
+        "count": 72,
+        "color": "#6cf6ff",
+        "size": 7,
+        "opacity": 0.36,
+        "riseSpeed": 0.34,
+        "additive": true
+      },
+      "volumetrics": {
+        "center": [
+          0,
+          2.2,
+          0
+        ],
+        "spread": [
+          18,
+          2.6,
+          18
+        ],
+        "count": 28,
+        "color": "#ff5ec8",
+        "baseSize": 108,
+        "opacity": 0.065
+      }
     }
   }
 }
