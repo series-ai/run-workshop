@@ -191,13 +191,17 @@ function roomErrorMatches(cause: unknown, codes: ReadonlySet<string>, messagePat
 }
 
 function isExplicitTransportRoomClosed(cause: unknown): boolean {
+  let hasRoomClosedCode = false;
   let current: unknown = cause;
   for (let depth = 0; depth < 4 && current; depth += 1) {
+    if (errorCodeOf(current) === "transport.room-closed") {
+      hasRoomClosedCode = true;
+    }
     if (typeof current === "object") {
       const kind = "kind" in current && typeof current.kind === "string" ? current.kind : undefined;
       const detail = "detail" in current && typeof current.detail === "string" ? current.detail : undefined;
       const reason = errorReasonOf(current);
-      if (kind === "disconnected" && (detail === "closed" || (detail === undefined && reason === "closed"))) {
+      if ((hasRoomClosedCode || kind === "disconnected") && (detail === "closed" || (detail === undefined && reason === "closed"))) {
         return true;
       }
     }

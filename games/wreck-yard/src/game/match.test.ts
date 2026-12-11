@@ -1,5 +1,9 @@
 import { createSimulatedSyncplayMatch } from '@series-inc/rundot-syncplay/testing';
-import type { SyncplayRunnerTransport, SyncplayRunnerVisibilitySource } from '@series-inc/rundot-syncplay/browser';
+import {
+  SyncplayError,
+  type SyncplayRunnerTransport,
+  type SyncplayRunnerVisibilitySource,
+} from '@series-inc/rundot-syncplay/browser';
 import { describe, expect, it, vi } from 'vitest';
 import { perfRecorder } from '../perf/recorder';
 import { TICK_RATE } from '../sim/constants';
@@ -1479,7 +1483,14 @@ describe('MatchController', () => {
       joinRoomTransport: async (code) => ({
         ...open(code),
         onConnectionEvent: (handler) => {
-          queueMicrotask(() => handler({ kind: 'disconnected', reason: 'closed', detail: 'closed' }));
+          queueMicrotask(() => {
+            const error = new SyncplayError('SYNCPLAY_TRANSPORT_DISCONNECTED', {
+              code: 'transport.room-closed',
+              roomCode: code,
+              cause: Object.freeze({ reason: 'closed', detail: 'closed' }),
+            });
+            handler({ kind: 'disconnected', reason: 'closed', detail: 'closed', roomCode: code, error });
+          });
         },
       }),
       visibilitySource: visibility,
