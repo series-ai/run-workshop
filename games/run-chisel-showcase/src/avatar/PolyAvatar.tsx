@@ -387,6 +387,11 @@ function LoadedAvatar({
   const mixer = useMemo(() => new AnimationMixer(rig.root), [rig])
   const action = useRef<AnimationAction | null>(null)
   useEffect(() => {
+    const ONE_SHOT_AVATAR_CLIPS = new Set(['Vehicle_Enter_L', 'Vehicle_Exit_L', 'HandsUp_Enter'])
+    const FOLLOW_UP_AVATAR_CLIP: Readonly<Record<string, string>> = {
+      Vehicle_Enter_L: 'Driving_Loop',
+      HandsUp_Enter: 'HandsUp_Idle_Loop',
+    }
     const baseClip = core.clips.get(selection.clip) ?? core.clips.values().next().value
     if (!baseClip) throw new Error(`The ${plan.rigId} rig has no clip "${selection.clip}".`)
     const clip = plan.rigId === 'ual1'
@@ -394,33 +399,69 @@ function LoadedAvatar({
       : baseClip
     const next = mixer.clipAction(clip)
     const previous = action.current
-    if (previous === next) return
-    next.reset()
-    if (clip.name === 'Death' || clip.name.startsWith('Death')) {
-      next.setLoop(LoopOnce, 1)
-      next.clampWhenFinished = true
-      if (clip.duration > 0) next.time = Math.min(clip.duration, timeOffset % clip.duration)
-    } else {
-      next.setLoop(LoopRepeat, Infinity)
-      next.clampWhenFinished = false
-      if (clip.duration > 0) {
-        next.time = previous?.getClip().name === clip.name ? previous.time : timeOffset % clip.duration
+    const isOneShot = clip.name === 'Death' || clip.name.startsWith('Death') || ONE_SHOT_AVATAR_CLIPS.has(clip.name)
+    if (previous !== next) {
+      next.reset()
+      if (isOneShot) {
+        next.setLoop(LoopOnce, 1)
+        next.clampWhenFinished = true
+        if (clip.duration > 0) next.time = holdPhase !== null ? holdPhase * clip.duration : 0
+      } else {
+        next.setLoop(LoopRepeat, Infinity)
+        next.clampWhenFinished = false
+        if (clip.duration > 0) {
+          next.time = previous?.getClip().name === clip.name ? previous.time : timeOffset % clip.duration
+        }
       }
-    }
-    next.play()
-    if (previous) {
-      next.crossFadeFrom(previous, CROSS_FADE_SECONDS, false)
-    } else {
-      // Apply the first posed frame immediately so avatars never flash a bind T-pose on frame 0.
-      if (holdPhase !== null) {
-        next.paused = true
-        next.time = holdPhase * clip.duration
+      next.play()
+      if (previous) {
+        next.crossFadeFrom(previous, CROSS_FADE_SECONDS, false)
+      } else {
+        // Apply the first posed frame immediately so avatars never flash a bind T-pose on frame 0.
+        if (holdPhase !== null) {
+          next.paused = true
+          next.time = holdPhase * clip.duration
+        }
+        unscaleAnimatedPelvis(rig.pelvis, rig.restPelvis, pelvisScaleRef.current)
+        mixer.update(0)
+        scaleAnimatedPelvis(rig.pelvis, rig.restPelvis, proportionsRef.current, plan.rigId, pelvisScaleRef.current)
       }
-      unscaleAnimatedPelvis(rig.pelvis, rig.restPelvis, pelvisScaleRef.current)
-      mixer.update(0)
-      scaleAnimatedPelvis(rig.pelvis, rig.restPelvis, proportionsRef.current, plan.rigId, pelvisScaleRef.current)
+      action.current = next
+    } else if (holdPhase !== null) {
+      next.paused = true
+      if (clip.duration > 0) next.time = holdPhase * clip.duration
+    } else {
+      next.paused = false
     }
-    action.current = next
+
+    const followUpName = FOLLOW_UP_AVATAR_CLIP[clip.name]
+    if (!followUpName || holdPhase !== null) return
+    const startFollowUp = () => {
+      const followBase = core.clips.get(followUpName)
+      if (!followBase) return
+      const followClip = plan.rigId === 'ual1'
+        ? heldCarryClip(followBase, core.template, selection.heldLeft, selection.heldRight)
+        : followBase
+      const followAction = mixer.clipAction(followClip)
+      followAction.reset()
+      followAction.setLoop(LoopRepeat, Infinity)
+      followAction.clampWhenFinished = false
+      followAction.play()
+      followAction.crossFadeFrom(next, 0.12, false)
+      action.current = followAction
+    }
+    if (clip.duration > 0 && next.time >= clip.duration - 1e-4) {
+      startFollowUp()
+      return
+    }
+    const onFinished = (event: { action: AnimationAction }) => {
+      if (event.action !== next) return
+      startFollowUp()
+    }
+    mixer.addEventListener('finished', onFinished)
+    return () => {
+      mixer.removeEventListener('finished', onFinished)
+    }
   }, [mixer, core, plan.rigId, selection.clip, selection.heldLeft, selection.heldRight, timeOffset, holdPhase, rig])
   useEffect(
     () => () => {

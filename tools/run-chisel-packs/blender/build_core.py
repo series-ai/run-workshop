@@ -837,7 +837,7 @@ def main():
         entries.append(pk.part_entry(mesh, PACK, 'body', body.label, RIG_FILE))
     for clip in tactical_anims.build_tactical_shooter_clips(u1_state, athletic_mesh):
         builder.add_clip(clip)
-    for clip in extra_anims.build_extra_action_clips(u1_state, athletic_mesh):
+    for clip in extra_anims.build_extra_action_clips(u1_state, athletic_mesh, args.source):
         builder.add_clip(clip)
     all_clip_names = [c['name'] for c in builder.doc.get('animations', ())]
     head_morph_axes = {
