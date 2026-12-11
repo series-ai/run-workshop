@@ -524,7 +524,7 @@ type PolyPropLook =
   | { material: MeshStandardMaterial; palette?: undefined }
 
 const ONE_SHOT_PROP_CLIPS = new Set([
-  'Close', 'Deploy', 'Disable', 'Dispense', 'Drop', 'Erupt', 'Hatch', 'Hit', 'Land',
+  'Close', 'Deploy', 'Disable', 'Dispense', 'Door_L_Opening', 'Door_R_Opening', 'Drop', 'Erupt', 'Hatch', 'Hit', 'Land',
   'Launch', 'Opening', 'Pop', 'Raise', 'Reset', 'Score', 'Shatter', 'SlideOpen', 'Snap',
 ])
 const ONE_SHOT_PROP_CLIPS_BY_ASSET = new Set([
