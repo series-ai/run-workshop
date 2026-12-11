@@ -576,6 +576,11 @@ def _mothership_clips(contract):
             'hatch': {'rot': (_MOTHERSHIP_DOOR_OPEN, 0.0, 0.0)},
             'beam': hidden,
         }),
+        sample_prop_clip(contract, 'Close', 1.4, 20, lambda u, _t: {
+            'outer_ring': {'rot': (0.0, u * math.tau, 0.0)},
+            'hatch': {'rot': (_MOTHERSHIP_DOOR_OPEN * (1.0 - ease(u)), 0.0, 0.0)},
+            'beam': hidden,
+        }),
         sample_prop_clip(contract, 'Beam', 2.2, 24, lambda u, _t: {
             'hull': {'pos': (0.0, 0.12 * math.sin(u * math.tau), 0.0)},
             'outer_ring': {'rot': (0.0, u * math.tau * 2.0, 0.0)},

@@ -3348,6 +3348,801 @@
           "shade": 0.46
         }
       ]
+    },
+    {
+      "id": "royal-throne-hall",
+      "title": "Royal Throne & Treasure Hall",
+      "width": 16,
+      "depth": 16,
+      "view": [
+        0.72,
+        0.82,
+        0.96
+      ],
+      "route": [
+        [
+          0,
+          0.135,
+          6.0
+        ],
+        [
+          0,
+          0.135,
+          2.0
+        ],
+        [
+          0,
+          0.135,
+          -1.6
+        ]
+      ],
+      "routeEndTargets": {
+        "main": [
+          0,
+          1.6,
+          -6.0
+        ]
+      },
+      "props": [
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -7,
+            0,
+            -7
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -7,
+            0,
+            -5
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -7,
+            0,
+            -3
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -7,
+            0,
+            -1
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -7,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -7,
+            0,
+            3
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -7,
+            0,
+            5
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -7,
+            0,
+            7
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -5,
+            0,
+            -7
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -5,
+            0,
+            -5
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -5,
+            0,
+            -3
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -5,
+            0,
+            -1
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -5,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -5,
+            0,
+            3
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -5,
+            0,
+            5
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -5,
+            0,
+            7
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -3,
+            0,
+            -7
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -3,
+            0,
+            -5
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -3,
+            0,
+            -3
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -3,
+            0,
+            -1
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -3,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -3,
+            0,
+            3
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -3,
+            0,
+            5
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -3,
+            0,
+            7
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -1,
+            0,
+            -7
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -1,
+            0,
+            -5
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -1,
+            0,
+            -3
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -1,
+            0,
+            -1
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -1,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -1,
+            0,
+            3
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -1,
+            0,
+            5
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            -1,
+            0,
+            7
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            1,
+            0,
+            -7
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            1,
+            0,
+            -5
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            1,
+            0,
+            -3
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            1,
+            0,
+            -1
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            1,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            1,
+            0,
+            3
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            1,
+            0,
+            5
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            1,
+            0,
+            7
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            3,
+            0,
+            -7
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            3,
+            0,
+            -5
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            3,
+            0,
+            -3
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            3,
+            0,
+            -1
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            3,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            3,
+            0,
+            3
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            3,
+            0,
+            5
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            3,
+            0,
+            7
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            5,
+            0,
+            -7
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            5,
+            0,
+            -5
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            5,
+            0,
+            -3
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            5,
+            0,
+            -1
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            5,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            5,
+            0,
+            3
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            5,
+            0,
+            5
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            5,
+            0,
+            7
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            7,
+            0,
+            -7
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            7,
+            0,
+            -5
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            7,
+            0,
+            -3
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            7,
+            0,
+            -1
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            7,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            7,
+            0,
+            3
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            7,
+            0,
+            5
+          ]
+        },
+        {
+          "id": "prop_stone_floor_tile",
+          "position": [
+            7,
+            0,
+            7
+          ]
+        },
+        {
+          "id": "prop_royal_throne_wall",
+          "position": [
+            -4.0,
+            0.135,
+            -7.5
+          ]
+        },
+        {
+          "id": "prop_royal_throne_wall",
+          "position": [
+            0.0,
+            0.135,
+            -7.5
+          ]
+        },
+        {
+          "id": "prop_royal_throne_wall",
+          "position": [
+            4.0,
+            0.135,
+            -7.5
+          ]
+        },
+        {
+          "id": "prop_royal_wall_tapestry",
+          "position": [
+            -4.0,
+            0.55,
+            -7.12
+          ]
+        },
+        {
+          "id": "prop_royal_wall_tapestry",
+          "position": [
+            4.0,
+            0.55,
+            -7.12
+          ]
+        },
+        {
+          "id": "prop_royal_throne_dais",
+          "position": [
+            0.0,
+            0.135,
+            -5.4
+          ]
+        },
+        {
+          "id": "prop_royal_throne_canopy",
+          "position": [
+            0.0,
+            0.615,
+            -5.6
+          ]
+        },
+        {
+          "id": "prop_royal_throne",
+          "position": [
+            0.0,
+            0.615,
+            -5.8
+          ]
+        },
+        {
+          "id": "prop_royal_carpet_runner",
+          "position": [
+            0.0,
+            0.135,
+            -1.6
+          ]
+        },
+        {
+          "id": "prop_royal_carpet_runner",
+          "position": [
+            0.0,
+            0.135,
+            2.4
+          ]
+        },
+        {
+          "id": "prop_royal_throne_pillar",
+          "position": [
+            -3.8,
+            0.135,
+            -3.4
+          ]
+        },
+        {
+          "id": "prop_royal_throne_pillar",
+          "position": [
+            3.8,
+            0.135,
+            -3.4
+          ]
+        },
+        {
+          "id": "prop_royal_throne_pillar",
+          "position": [
+            -3.8,
+            0.135,
+            1.0
+          ]
+        },
+        {
+          "id": "prop_royal_throne_pillar",
+          "position": [
+            3.8,
+            0.135,
+            1.0
+          ]
+        },
+        {
+          "id": "prop_royal_candelabra",
+          "position": [
+            -2.4,
+            0.135,
+            -3.4
+          ]
+        },
+        {
+          "id": "prop_royal_candelabra",
+          "position": [
+            2.4,
+            0.135,
+            -3.4
+          ]
+        },
+        {
+          "id": "prop_royal_candelabra",
+          "position": [
+            -2.4,
+            0.135,
+            2.2
+          ]
+        },
+        {
+          "id": "prop_royal_candelabra",
+          "position": [
+            2.4,
+            0.135,
+            2.2
+          ]
+        },
+        {
+          "id": "prop_royal_banner_tall",
+          "position": [
+            -2.5,
+            0.135,
+            -6.2
+          ]
+        },
+        {
+          "id": "prop_royal_banner_tall",
+          "position": [
+            2.5,
+            0.135,
+            -6.2
+          ]
+        },
+        {
+          "id": "prop_royal_pennant_pair",
+          "position": [
+            -2.2,
+            0.135,
+            5.4
+          ]
+        },
+        {
+          "id": "prop_royal_pennant_pair",
+          "position": [
+            2.2,
+            0.135,
+            5.4
+          ]
+        },
+        {
+          "id": "prop_royal_carriage",
+          "position": [
+            -5.8,
+            0.135,
+            2.6
+          ],
+          "rotationY": 0.42
+        },
+        {
+          "id": "prop_treasure_trophy_stand",
+          "position": [
+            -5.6,
+            0.135,
+            -4.6
+          ],
+          "rotationY": 0.45
+        },
+        {
+          "id": "prop_treasure_vault_arch",
+          "position": [
+            6.8,
+            0.135,
+            -2.6
+          ],
+          "rotationY": -1.5708
+        },
+        {
+          "id": "prop_treasure_vault_door",
+          "position": [
+            6.8,
+            0.135,
+            -2.6
+          ],
+          "rotationY": -1.5708
+        },
+        {
+          "id": "prop_treasure_gold_mound",
+          "position": [
+            5.8,
+            0.135,
+            0.8
+          ]
+        },
+        {
+          "id": "prop_treasure_pedestal_crown",
+          "position": [
+            5.8,
+            0.135,
+            3.0
+          ]
+        },
+        {
+          "id": "prop_treasure_ingot_rack",
+          "position": [
+            6.4,
+            0.135,
+            5.2
+          ],
+          "rotationY": -1.5708
+        },
+        {
+          "id": "prop_treasure_chest_royal",
+          "position": [
+            4.5,
+            0.135,
+            3.4
+          ],
+          "rotationY": -0.55
+        }
+      ]
     }
   ]
 }

@@ -7453,6 +7453,22 @@
             ]
           },
           {
+            "id": "prop_school_bookshelf",
+            "position": [
+              -4.4,
+              0.12,
+              -7.45
+            ]
+          },
+          {
+            "id": "prop_school_bookshelf",
+            "position": [
+              4.4,
+              0.12,
+              -7.45
+            ]
+          },
+          {
             "id": "prop_school_teacher_podium",
             "position": [
               0,
@@ -7561,20 +7577,20 @@
           {
             "id": "prop_school_vending_machine",
             "position": [
-              5.2,
+              5.4,
               0.12,
-              3.6
+              1.05
             ],
-            "rotationY": -1.5708
+            "rotationY": 0
           },
           {
             "id": "prop_school_shoe_cubby",
             "position": [
-              5.2,
+              -5.2,
               0.12,
-              5.8
+              1.8
             ],
-            "rotationY": -1.5708
+            "rotationY": 1.5708
           },
           {
             "id": "prop_school_notice_board",
@@ -8122,6 +8138,22 @@
             ]
           },
           {
+            "id": "prop_school_bookshelf",
+            "position": [
+              -4.4,
+              0.12,
+              -7.45
+            ]
+          },
+          {
+            "id": "prop_school_bookshelf",
+            "position": [
+              4.4,
+              0.12,
+              -7.45
+            ]
+          },
+          {
             "id": "prop_school_teacher_podium",
             "position": [
               0,
@@ -8230,20 +8262,20 @@
           {
             "id": "prop_school_vending_machine",
             "position": [
-              5.2,
+              5.4,
               0.12,
-              3.6
+              1.05
             ],
-            "rotationY": -1.5708
+            "rotationY": 0
           },
           {
             "id": "prop_school_shoe_cubby",
             "position": [
-              5.2,
+              -5.2,
               0.12,
-              5.8
+              1.8
             ],
-            "rotationY": -1.5708
+            "rotationY": 1.5708
           },
           {
             "id": "prop_school_notice_board",
