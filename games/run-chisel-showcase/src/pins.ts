@@ -1,6 +1,6 @@
 /**
  * Jam-ready-assets content versions per leaf ID.
- * Generated via `npm run sync-pins` (manifest commit: 38907ecaf31d91fa36ceeed0d2d42902e868fd33).
+ * Generated via `npm run sync-pins` (manifest commit: 22579af2d662809018de18657f55c0ac33a9f78a).
  */
 export const PINS: Readonly<Record<string, string>> = {
   'run-chisel-core/3D/characters': 'fcc250a9e944',
@@ -11,7 +11,7 @@ export const PINS: Readonly<Record<string, string>> = {
   'run-chisel-sim/3D/characters': 'c4964a3a2a64',
   'run-chisel-sim/3D/sim': '102e2eff761c',
   'run-chisel-cyberpunk/3D/characters': '150494355477',
-  'run-chisel-cyberpunk/3D/cyberpunk': '36f925fc1cd1',
+  'run-chisel-cyberpunk/3D/cyberpunk': 'f45912f8b230',
   'run-chisel-monsters/3D/characters': 'c3abc71daacb',
   'run-chisel-monsters/3D/monsters': 'a06edbe13bf3',
   'run-chisel-space/3D/characters': '0d979792d5b4',

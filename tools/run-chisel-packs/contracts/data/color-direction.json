@@ -8187,12 +8187,13 @@
             "eye": "#59f6d1"
           },
           "prop_cyber_bike": {
-            "skin": "#73778e",
-            "primary": "#6769aa",
-            "secondary": "#48376d",
-            "accent": "#e3a85b",
-            "metal": "#80939d",
-            "eye": "#4dd0c0"
+            "skin": "#f2f2f2",
+            "hair": "#0f1820",
+            "primary": "#a6e22e",
+            "secondary": "#1b1d22",
+            "accent": "#f2f2f2",
+            "metal": "#7a828e",
+            "eye": "#ff3fa4"
           },
           "prop_metal_grate_tile": {
             "skin": "#827554",
@@ -10054,6 +10055,33 @@
             "accent": "#ff4c44",
             "metal": "#768499",
             "eye": "#ffbe4a"
+          },
+          "prop_hover_car": {
+            "skin": "#f4f1e6",
+            "hair": "#14222e",
+            "primary": "#f2b21c",
+            "secondary": "#1c1e24",
+            "accent": "#e8483a",
+            "metal": "#6d7480",
+            "eye": "#ffc247"
+          },
+          "prop_hover_coupe": {
+            "skin": "#ff4a5f",
+            "hair": "#121a26",
+            "primary": "#e8ecf1",
+            "secondary": "#1b1d23",
+            "accent": "#ff2e88",
+            "metal": "#707783",
+            "eye": "#7ff6ff"
+          },
+          "prop_hover_bike": {
+            "skin": "#e9edf2",
+            "hair": "#101a26",
+            "primary": "#6f42e8",
+            "secondary": "#1a1b22",
+            "accent": "#ffb22e",
+            "metal": "#7a828e",
+            "eye": "#5ff6ff"
           }
         }
       },
