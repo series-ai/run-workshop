@@ -23,6 +23,8 @@ export const STAGE_LOOK: Record<StageContext, StageLook> = {
   sim: { title: 'The Corner Café', view: [0.45, 0.75, 1], ...COLOR_DIRECTION.packs.sim.stage.look },
   cyberpunk: { title: 'Lantern Exchange', view: [-0.4, 0.75, 1], ...COLOR_DIRECTION.packs.cyberpunk.stage.look },
   monsters: { title: 'The Brood Mine', view: [0.4, 0.85, 1], ...COLOR_DIRECTION.packs.monsters.stage.look },
+  space: { title: 'Cosmic Starbase', view: [0.45, 0.82, 1], ...COLOR_DIRECTION.packs.space.stage.look },
+  school: { title: 'Sakura High School', view: [0.45, 0.78, 1], ...COLOR_DIRECTION.packs.school.stage.look },
 }
 
 type PropPalette = 'base' | 'floor' | 'structure' | 'life'
@@ -65,5 +67,13 @@ export const SCENE_CAMERAS: Record<ContextPackKey, SceneCamera> = {
   monsters: {
     position: [1.54, 2.96, 7.35], target: [-0.75, 1.2, -0.78],
     portrait: { position: [0.64, 2.74, 7.55], target: [0.42, 1.17, -0.83], halfAngle: 25 },
+  },
+  space: {
+    position: [2.4, 3.1, 8.2], target: [0.0, 1.35, -0.6],
+    portrait: { position: [1.2, 2.9, 8.6], target: [0.0, 1.35, -0.8], halfAngle: 25 },
+  },
+  school: {
+    position: [2.2, 2.8, 7.8], target: [0.0, 1.25, -0.8],
+    portrait: { position: [1.1, 2.7, 8.2], target: [0.0, 1.25, -1.0], halfAngle: 25 },
   },
 }

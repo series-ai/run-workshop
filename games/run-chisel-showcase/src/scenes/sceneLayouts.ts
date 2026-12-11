@@ -226,6 +226,48 @@ export const SCENE_LAYOUTS: Readonly<Record<ContextPackKey, ContextSceneLayout>>
       { id: 'prop_bone_pile', position: [3.42, 0, 3.14], rotationY: 0.12 },
     ],
   },
+  space: {
+    width: 12,
+    depth: SCENE_DEPTH,
+    avatars: [
+      { presetId: 'space_astronaut', position: [-1.4, 0, 2.4], rotationY: 0.45, clip: 'Idle_Loop' },
+      { presetId: 'space_cute_alien', position: [1.5, 0, 2.5], rotationY: -0.55, clip: 'Dance_Loop' },
+      { presetId: 'space_blob_king', position: [-2.8, 0, 1.0], rotationY: 0.75, clip: 'Roar' },
+    ],
+    props: [
+      { id: 'prop_space_dome_base', position: [-3.3, 0, -2.4], rotationY: 0.35 },
+      { id: 'prop_space_ufo_saucer', position: [1.3, 0, -2.4], clip: 'Beam' },
+      { id: 'prop_space_soft_rocket', position: [4.6, 0, -2.8], clip: 'Idle' },
+      { id: 'prop_space_rover', position: [4.0, 0, 0.9], rotationY: -0.65, clip: 'Idle' },
+      { id: 'prop_space_satellite', position: [-4.1, 0, 3.0], rotationY: 0.5, clip: 'Idle' },
+      { id: 'prop_space_ringed_planet', position: [4.0, 0, 3.8] },
+      { id: 'prop_space_beacon_lamp', position: [-1.2, 0, 4.0] },
+      { id: 'prop_space_beacon_lamp', position: [1.8, 0, 4.0] },
+      { id: 'prop_space_energy_crystal', position: [0.3, 0, 4.0] },
+      { id: 'prop_space_cargo_pod', position: [-2.8, 0, 3.6], rotationY: 0.3 },
+    ],
+  },
+  school: {
+    width: 12,
+    depth: SCENE_DEPTH,
+    avatars: [
+      { presetId: 'school_sailor_student', position: [-1.2, 0, 2.3], rotationY: 0.35, clip: 'Idle_Loop' },
+      { presetId: 'school_gakuran_hero', position: [1.2, 0, 2.3], rotationY: -0.4, clip: 'Walk_Loop' },
+      { presetId: 'school_gym_ace', position: [3.4, 0, 2.1], rotationY: -0.75, clip: 'Jog_Fwd_Loop' },
+    ],
+    props: [
+      { id: 'prop_school_chalkboard', position: [0.0, 0, -3.9] },
+      { id: 'prop_school_teacher_podium', position: [0.0, 0, -2.2] },
+      { id: 'prop_school_student_desk', position: [-1.8, 0, -0.4] },
+      { id: 'prop_school_student_desk', position: [1.8, 0, -0.4] },
+      { id: 'prop_school_locker_bank', position: [-4.8, 0, -1.2], rotationY: 1.5708 },
+      { id: 'prop_school_vending_machine', position: [4.8, 0, -1.6], rotationY: -1.5708, clip: 'Idle' },
+      { id: 'prop_school_shoe_cubby', position: [-4.6, 0, 2.0], rotationY: 1.5708 },
+      { id: 'prop_school_basketball_hoop', position: [4.4, 0, -3.4], rotationY: -0.4 },
+      { id: 'prop_school_sakura_tree', position: [-4.6, 0, -3.6] },
+      { id: 'prop_school_rooftop_bench', position: [4.2, 0, 3.5], rotationY: -0.5 },
+    ],
+  },
 }
 
 
@@ -298,5 +340,22 @@ export const SCENE_BACKDROPS: Readonly<Record<ContextPackKey, readonly PropPlace
     { id: 'prop_basalt_cliff_block', position: [0.12, 1.44, -5.10], rotationY: 0.16 },
     { id: 'prop_basalt_cliff_block', position: [1.88, 1.03, -5.30], rotationY: 0.36 },
     { id: 'prop_quarry_rock_shelf', position: [3.92, 1.08, -5.76], rotationY: -0.21 },
+  ],
+  space: [
+    { id: 'prop_space_station_bay', position: [-4.2, 0, -8.5] },
+    { id: 'prop_space_station_bay', position: [0.0, 0, -8.5] },
+    { id: 'prop_space_station_bay', position: [4.2, 0, -8.5] },
+    { id: 'prop_space_comm_tower', position: [-7.2, 0, -6.2] },
+    { id: 'prop_space_mini_moon', position: [7.2, 0, -6.0] },
+    { id: 'prop_space_asteroid_cluster', position: [-8.2, 0, -2.5] },
+    { id: 'prop_space_asteroid_cluster', position: [8.2, 0, -2.2] },
+  ],
+  school: [
+    { id: 'prop_school_classroom_wall_front', position: [-4.0, 0, -6.2] },
+    { id: 'prop_school_classroom_wall_front', position: [0.0, 0, -6.2] },
+    { id: 'prop_school_classroom_wall_front', position: [4.0, 0, -6.2] },
+    { id: 'prop_school_sakura_tree', position: [-7.8, 0, -5.4] },
+    { id: 'prop_school_sakura_tree', position: [7.8, 0, -5.4] },
+    { id: 'prop_school_water_tower', position: [7.5, 0, -9.2] },
   ],
 }

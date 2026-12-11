@@ -1330,6 +1330,163 @@
       }
     },
     {
+      "id": "torso_medieval_prince_doublet",
+      "pack": "medieval",
+      "leaf": "characters",
+      "relativePath": "medieval-parts.glb",
+      "nodeName": "torso_medieval_prince_doublet",
+      "slot": "torso",
+      "label": "Prince Court Doublet",
+      "triangles": 360,
+      "rigId": "ual1",
+      "rules": {
+        "hidesHair": false,
+        "hidesLegsUpper": false
+      },
+      "ragdollColliders": {
+        "pelvis": {
+          "type": "capsule",
+          "a": [
+            -0.0342,
+            0.1632,
+            0.0208
+          ],
+          "b": [
+            0.0342,
+            0.1632,
+            0.0208
+          ],
+          "radius": 0.102
+        },
+        "spine_03": {
+          "type": "capsule",
+          "a": [
+            -0.0383,
+            0.002,
+            0.0353
+          ],
+          "b": [
+            0.0383,
+            0.002,
+            0.0353
+          ],
+          "radius": 0.1334
+        },
+        "spine_01": {
+          "type": "capsule",
+          "a": [
+            0,
+            0.1165,
+            0.0338
+          ],
+          "b": [
+            0,
+            0.1165,
+            0.0338
+          ],
+          "radius": 0.0884
+        },
+        "Head": {
+          "type": "capsule",
+          "a": [
+            0,
+            -0.0498,
+            0.0002
+          ],
+          "b": [
+            0,
+            -0.0498,
+            0.0002
+          ],
+          "radius": 0.1018
+        },
+        "thigh_l": {
+          "type": "capsule",
+          "a": [
+            -0.0312,
+            0.0569,
+            -0.1731
+          ],
+          "b": [
+            -0.0312,
+            0.0931,
+            -0.1734
+          ],
+          "radius": 0.0478
+        },
+        "thigh_r": {
+          "type": "capsule",
+          "a": [
+            0.0312,
+            0.0569,
+            -0.1731
+          ],
+          "b": [
+            0.0312,
+            0.0931,
+            -0.1734
+          ],
+          "radius": 0.0478
+        },
+        "upperarm_l": {
+          "type": "capsule",
+          "a": [
+            -0.0208,
+            0.0838,
+            -0.0055
+          ],
+          "b": [
+            -0.0209,
+            0.2362,
+            -0.0029
+          ],
+          "radius": 0.0599
+        },
+        "lowerarm_l": {
+          "type": "capsule",
+          "a": [
+            -0.0001,
+            0.057,
+            0.0025
+          ],
+          "b": [
+            0,
+            0.2248,
+            -0.0004
+          ],
+          "radius": 0.0387
+        },
+        "upperarm_r": {
+          "type": "capsule",
+          "a": [
+            0.0208,
+            0.0838,
+            -0.0055
+          ],
+          "b": [
+            0.0209,
+            0.2362,
+            -0.0029
+          ],
+          "radius": 0.0599
+        },
+        "lowerarm_r": {
+          "type": "capsule",
+          "a": [
+            0.0001,
+            0.057,
+            0.0025
+          ],
+          "b": [
+            0,
+            0.2248,
+            -0.0004
+          ],
+          "radius": 0.0387
+        }
+      }
+    },
+    {
       "id": "torso_medieval_ranger_jerkin",
       "pack": "medieval",
       "leaf": "characters",
@@ -2362,6 +2519,37 @@
       }
     },
     {
+      "id": "headwear_princess_tiara",
+      "pack": "medieval",
+      "leaf": "characters",
+      "relativePath": "medieval-parts.glb",
+      "nodeName": "headwear_princess_tiara",
+      "slot": "headwear",
+      "label": "Princess Jeweled Tiara",
+      "triangles": 132,
+      "rigId": "ual1",
+      "rules": {
+        "hidesHair": true,
+        "hidesLegsUpper": false
+      },
+      "ragdollColliders": {
+        "Head": {
+          "type": "capsule",
+          "a": [
+            0,
+            0.16,
+            0.0137
+          ],
+          "b": [
+            0,
+            0.2237,
+            0.0117
+          ],
+          "radius": 0.1242
+        }
+      }
+    },
+    {
       "id": "headwear_wizard_hat",
       "pack": "medieval",
       "leaf": "characters",
@@ -2718,6 +2906,26 @@
       "label": "Blacksmith Hammer",
       "hand": "hand_r",
       "triangles": 94
+    },
+    {
+      "id": "held_royal_scepter",
+      "pack": "medieval",
+      "leaf": "characters",
+      "relativePath": "held/held_royal_scepter.glb",
+      "nodeName": "held_royal_scepter",
+      "label": "Royal Scepter",
+      "hand": "hand_r",
+      "triangles": 94
+    },
+    {
+      "id": "held_royal_orb",
+      "pack": "medieval",
+      "leaf": "characters",
+      "relativePath": "held/held_royal_orb.glb",
+      "nodeName": "held_royal_orb",
+      "label": "Sovereign Orb",
+      "hand": "hand_l",
+      "triangles": 114
     },
     {
       "id": "held_repeating_crossbow",
@@ -13906,6 +14114,396 @@
       }
     },
     {
+      "id": "prop_royal_throne",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_royal_throne.glb",
+      "nodeName": "prop_royal_throne",
+      "label": "Royal Golden Throne",
+      "triangles": 434,
+      "bounds": {
+        "min": [
+          -0.59,
+          0,
+          -0.52
+        ],
+        "max": [
+          0.59,
+          2.52,
+          0.52
+        ],
+        "size": [
+          1.18,
+          2.52,
+          1.04
+        ]
+      }
+    },
+    {
+      "id": "prop_royal_throne_dais",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_royal_throne_dais.glb",
+      "nodeName": "prop_royal_throne_dais",
+      "label": "Throne Room Dais",
+      "triangles": 304,
+      "bounds": {
+        "min": [
+          -2,
+          0,
+          -1.605
+        ],
+        "max": [
+          2,
+          1.24,
+          1.605
+        ],
+        "size": [
+          4,
+          1.24,
+          3.21
+        ]
+      }
+    },
+    {
+      "id": "prop_royal_throne_canopy",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_royal_throne_canopy.glb",
+      "nodeName": "prop_royal_throne_canopy",
+      "label": "Royal Throne Canopy",
+      "triangles": 448,
+      "bounds": {
+        "min": [
+          -1.44,
+          0,
+          -1.2
+        ],
+        "max": [
+          1.44,
+          3.88,
+          1.2
+        ],
+        "size": [
+          2.88,
+          3.88,
+          2.4
+        ]
+      }
+    },
+    {
+      "id": "prop_royal_carpet_runner",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_royal_carpet_runner.glb",
+      "nodeName": "prop_royal_carpet_runner",
+      "label": "Royal Carpet Runner",
+      "triangles": 76,
+      "bounds": {
+        "min": [
+          -0.94,
+          0,
+          -2
+        ],
+        "max": [
+          0.94,
+          0.034,
+          2
+        ],
+        "size": [
+          1.88,
+          0.034,
+          4
+        ]
+      }
+    },
+    {
+      "id": "prop_royal_throne_pillar",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_royal_throne_pillar.glb",
+      "nodeName": "prop_royal_throne_pillar",
+      "label": "Throne Hall Column",
+      "triangles": 225,
+      "bounds": {
+        "min": [
+          -0.47,
+          0,
+          -0.485
+        ],
+        "max": [
+          0.47,
+          3.8,
+          0.485
+        ],
+        "size": [
+          0.94,
+          3.8,
+          0.97
+        ]
+      }
+    },
+    {
+      "id": "prop_royal_throne_wall",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_royal_throne_wall.glb",
+      "nodeName": "prop_royal_throne_wall",
+      "label": "Throne Hall Arch Wall",
+      "triangles": 232,
+      "bounds": {
+        "min": [
+          -2.02,
+          0,
+          -0.31
+        ],
+        "max": [
+          2.02,
+          3.82,
+          0.31
+        ],
+        "size": [
+          4.04,
+          3.82,
+          0.62
+        ]
+      }
+    },
+    {
+      "id": "prop_royal_candelabra",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_royal_candelabra.glb",
+      "nodeName": "prop_royal_candelabra",
+      "label": "Standing Royal Candelabra",
+      "triangles": 363,
+      "bounds": {
+        "min": [
+          -0.32763,
+          0,
+          -0.335
+        ],
+        "max": [
+          0.32763,
+          2.1,
+          0.335
+        ],
+        "size": [
+          0.65526,
+          2.1,
+          0.67
+        ]
+      }
+    },
+    {
+      "id": "prop_royal_banner_tall",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_royal_banner_tall.glb",
+      "nodeName": "prop_royal_banner_tall",
+      "label": "Tall Royal Standard Banner",
+      "triangles": 164,
+      "bounds": {
+        "min": [
+          -0.58,
+          0,
+          -0.2716
+        ],
+        "max": [
+          0.58,
+          3.6,
+          0.2716
+        ],
+        "size": [
+          1.16,
+          3.6,
+          0.5432
+        ]
+      }
+    },
+    {
+      "id": "prop_royal_wall_tapestry",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_royal_wall_tapestry.glb",
+      "nodeName": "prop_royal_wall_tapestry",
+      "label": "Royal Court Wall Tapestry",
+      "triangles": 128,
+      "bounds": {
+        "min": [
+          -1.04062,
+          0,
+          -0.079
+        ],
+        "max": [
+          1.04062,
+          2.32,
+          0.079
+        ],
+        "size": [
+          2.08124,
+          2.32,
+          0.158
+        ]
+      }
+    },
+    {
+      "id": "prop_royal_pennant_pair",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_royal_pennant_pair.glb",
+      "nodeName": "prop_royal_pennant_pair",
+      "label": "Crossed Royal Pennants",
+      "triangles": 108,
+      "bounds": {
+        "min": [
+          -1.50212,
+          0,
+          -0.31412
+        ],
+        "max": [
+          1.50212,
+          2.67862,
+          0.31412
+        ],
+        "size": [
+          3.00425,
+          2.67862,
+          0.62824
+        ]
+      }
+    },
+    {
+      "id": "prop_treasure_vault_arch",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_treasure_vault_arch.glb",
+      "nodeName": "prop_treasure_vault_arch",
+      "label": "Treasure Hall Vault Arch",
+      "triangles": 262,
+      "bounds": {
+        "min": [
+          -2.04,
+          0,
+          -0.49
+        ],
+        "max": [
+          2.04,
+          3.6,
+          0.49
+        ],
+        "size": [
+          4.08,
+          3.6,
+          0.98
+        ]
+      }
+    },
+    {
+      "id": "prop_treasure_gold_mound",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_treasure_gold_mound.glb",
+      "nodeName": "prop_treasure_gold_mound",
+      "label": "Hoard of Gold Coins",
+      "triangles": 248,
+      "bounds": {
+        "min": [
+          -0.95045,
+          0,
+          -0.96511
+        ],
+        "max": [
+          0.95045,
+          0.84,
+          0.96511
+        ],
+        "size": [
+          1.9009,
+          0.84,
+          1.93022
+        ]
+      }
+    },
+    {
+      "id": "prop_treasure_pedestal_crown",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_treasure_pedestal_crown.glb",
+      "nodeName": "prop_treasure_pedestal_crown",
+      "label": "Crown Display Pedestal",
+      "triangles": 202,
+      "bounds": {
+        "min": [
+          -0.36,
+          0,
+          -0.36
+        ],
+        "max": [
+          0.36,
+          1.48,
+          0.36
+        ],
+        "size": [
+          0.72,
+          1.48,
+          0.72
+        ]
+      }
+    },
+    {
+      "id": "prop_treasure_ingot_rack",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_treasure_ingot_rack.glb",
+      "nodeName": "prop_treasure_ingot_rack",
+      "label": "Gold Bullion Rack",
+      "triangles": 896,
+      "bounds": {
+        "min": [
+          -0.8,
+          0,
+          -0.39
+        ],
+        "max": [
+          0.8,
+          1.56,
+          0.39
+        ],
+        "size": [
+          1.6,
+          1.56,
+          0.78
+        ]
+      }
+    },
+    {
+      "id": "prop_treasure_trophy_stand",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_treasure_trophy_stand.glb",
+      "nodeName": "prop_treasure_trophy_stand",
+      "label": "Royal Reliquary Stand",
+      "triangles": 236,
+      "bounds": {
+        "min": [
+          -0.64,
+          0,
+          -0.36
+        ],
+        "max": [
+          0.64,
+          1.78,
+          0.36
+        ],
+        "size": [
+          1.28,
+          1.78,
+          0.72
+        ]
+      }
+    },
+    {
       "id": "prop_pickup_medieval_gate_key",
       "pack": "medieval",
       "leaf": "world",
@@ -14725,6 +15323,98 @@
         "Idle",
         "Open",
         "Drive"
+      ]
+    },
+    {
+      "id": "prop_royal_carriage",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_royal_carriage.glb",
+      "nodeName": "prop_royal_carriage",
+      "label": "Royal State Carriage",
+      "triangles": 1382,
+      "bounds": {
+        "min": [
+          -0.906,
+          0,
+          -1.90271
+        ],
+        "max": [
+          0.906,
+          2.9,
+          1.90271
+        ],
+        "size": [
+          1.812,
+          2.9,
+          3.80542
+        ]
+      },
+      "clips": [
+        "Idle",
+        "Drive",
+        "Open"
+      ]
+    },
+    {
+      "id": "prop_treasure_vault_door",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_treasure_vault_door.glb",
+      "nodeName": "prop_treasure_vault_door",
+      "label": "Treasure Vault Gate",
+      "triangles": 256,
+      "bounds": {
+        "min": [
+          -1.06,
+          0,
+          -0.30087
+        ],
+        "max": [
+          1.06,
+          2.58,
+          0.30087
+        ],
+        "size": [
+          2.12,
+          2.58,
+          0.60173
+        ]
+      },
+      "clips": [
+        "Closed",
+        "Open"
+      ]
+    },
+    {
+      "id": "prop_treasure_chest_royal",
+      "pack": "medieval",
+      "leaf": "world",
+      "relativePath": "props/prop_treasure_chest_royal.glb",
+      "nodeName": "prop_treasure_chest_royal",
+      "label": "Gilded Royal Treasure Chest",
+      "triangles": 246,
+      "bounds": {
+        "min": [
+          -0.5,
+          0,
+          -0.305
+        ],
+        "max": [
+          0.5,
+          0.735,
+          0.305
+        ],
+        "size": [
+          1,
+          0.735,
+          0.61
+        ]
+      },
+      "clips": [
+        "Closed",
+        "Opening",
+        "Open"
       ]
     },
     {
@@ -19439,7 +20129,7 @@
       "legs": "legs_medieval_royal_hose",
       "headwear": "headwear_royal_crown",
       "back": "back_medieval_royal_mantle",
-      "heldRight": "held_broadsword",
+      "heldRight": "held_royal_scepter",
       "heldLeft": null,
       "palette": {
         "skin": "#d8a67e",
@@ -20300,7 +20990,7 @@
       "headwear": "headwear_royal_crown",
       "back": "back_medieval_royal_mantle",
       "heldRight": null,
-      "heldLeft": null,
+      "heldLeft": "held_royal_orb",
       "palette": {
         "skin": "#ecc8aa",
         "hair": "#d8b46c",
@@ -21050,6 +21740,1724 @@
                 -0.0282
               ],
               "radius": 0.0757
+            },
+            "joint": {
+              "type": "cone_twist",
+              "axisLocal": [
+                0,
+                1,
+                0
+              ],
+              "twistAxisLocal": [
+                1,
+                0,
+                0
+              ],
+              "swingLimitsDeg": [
+                45,
+                25
+              ],
+              "twistLimitsDeg": [
+                -20,
+                20
+              ],
+              "stiffness": 10,
+              "damping": 2
+            },
+            "collisionGroup": 3
+          }
+        ],
+        "ignoreCollisionPairs": [
+          [
+            "pelvis",
+            "spine_01"
+          ],
+          [
+            "spine_01",
+            "spine_03"
+          ],
+          [
+            "spine_03",
+            "Head"
+          ],
+          [
+            "spine_03",
+            "upperarm_l"
+          ],
+          [
+            "upperarm_l",
+            "lowerarm_l"
+          ],
+          [
+            "lowerarm_l",
+            "hand_l"
+          ],
+          [
+            "spine_03",
+            "upperarm_r"
+          ],
+          [
+            "upperarm_r",
+            "lowerarm_r"
+          ],
+          [
+            "lowerarm_r",
+            "hand_r"
+          ],
+          [
+            "pelvis",
+            "thigh_l"
+          ],
+          [
+            "thigh_l",
+            "calf_l"
+          ],
+          [
+            "calf_l",
+            "foot_l"
+          ],
+          [
+            "pelvis",
+            "thigh_r"
+          ],
+          [
+            "thigh_r",
+            "calf_r"
+          ],
+          [
+            "calf_r",
+            "foot_r"
+          ]
+        ],
+        "groundContactBones": [
+          "foot_l",
+          "foot_r"
+        ]
+      }
+    },
+    {
+      "id": "medieval_prince",
+      "pack": "medieval",
+      "label": "Crown Prince",
+      "rigId": "ual1",
+      "clip": "Sword_Idle",
+      "body": "body_athletic",
+      "head": "head_hero",
+      "hair": "hair_swept",
+      "torso": "torso_medieval_prince_doublet",
+      "legs": "legs_medieval_royal_hose",
+      "headwear": "headwear_noble_circlet",
+      "back": "back_medieval_cloak",
+      "heldRight": "held_broadsword",
+      "heldLeft": null,
+      "palette": {
+        "skin": "#e8be9a",
+        "hair": "#4a2e1e",
+        "primary": "#244e8c",
+        "secondary": "#eae0cc",
+        "accent": "#eab840",
+        "metal": "#a8b2be",
+        "eye": "#2e5d8c"
+      },
+      "proportions": {
+        "height": 0.892224,
+        "legRatio": 0.94,
+        "shoulderWidth": 1.16,
+        "torsoBulk": 1.06,
+        "waistScale": 0.9,
+        "headScale": 1.08,
+        "limbThickness": 1.04,
+        "armLength": 0.96,
+        "footScale": 1.08,
+        "faceJaw": -0.1,
+        "faceNose": -0.1,
+        "faceBrow": 0.15,
+        "faceSmile": 0.45
+      },
+      "ragdoll": {
+        "version": 1,
+        "rigId": "ual1",
+        "totalMassKg": 72.6978,
+        "bodies": [
+          {
+            "bone": "pelvis",
+            "parentBody": null,
+            "parentAnchor": [
+              0,
+              0,
+              0
+            ],
+            "massKg": 12.1115,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                -0.0764,
+                0.0863,
+                0.0205
+              ],
+              "b": [
+                0.0764,
+                0.0863,
+                0.0205
+              ],
+              "radius": 0.1423
+            },
+            "joint": null,
+            "collisionGroup": 1
+          },
+          {
+            "bone": "spine_01",
+            "parentBody": "pelvis",
+            "parentAnchor": [
+              0,
+              0.248,
+              0.0017
+            ],
+            "massKg": 7.5461,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                -0.005,
+                0.0738,
+                0.0163
+              ],
+              "b": [
+                0.005,
+                0.0738,
+                0.0163
+              ],
+              "radius": 0.0809
+            },
+            "joint": {
+              "type": "cone_twist",
+              "axisLocal": [
+                0,
+                1,
+                0
+              ],
+              "twistAxisLocal": [
+                1,
+                0,
+                0
+              ],
+              "swingLimitsDeg": [
+                25,
+                22
+              ],
+              "twistLimitsDeg": [
+                -25,
+                25
+              ],
+              "stiffness": 36,
+              "damping": 5
+            },
+            "collisionGroup": 1
+          },
+          {
+            "bone": "spine_03",
+            "parentBody": "spine_01",
+            "parentAnchor": [
+              0,
+              0.1711,
+              -0.0152
+            ],
+            "massKg": 15.4407,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                -0.0422,
+                0.0095,
+                0.0269
+              ],
+              "b": [
+                0.0422,
+                0.0095,
+                0.0269
+              ],
+              "radius": 0.136
+            },
+            "joint": {
+              "type": "cone_twist",
+              "axisLocal": [
+                0,
+                1,
+                0
+              ],
+              "twistAxisLocal": [
+                1,
+                0,
+                0
+              ],
+              "swingLimitsDeg": [
+                28,
+                24
+              ],
+              "twistLimitsDeg": [
+                -30,
+                30
+              ],
+              "stiffness": 36,
+              "damping": 5
+            },
+            "collisionGroup": 1
+          },
+          {
+            "bone": "Head",
+            "parentBody": "spine_03",
+            "parentAnchor": [
+              0,
+              0.2345,
+              0.0077
+            ],
+            "massKg": 6.6135,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                0,
+                -0.0602,
+                0.0036
+              ],
+              "b": [
+                0,
+                0.2112,
+                -0.0052
+              ],
+              "radius": 0.1468
+            },
+            "joint": {
+              "type": "cone_twist",
+              "axisLocal": [
+                0,
+                1,
+                0
+              ],
+              "twistAxisLocal": [
+                1,
+                0,
+                0
+              ],
+              "swingLimitsDeg": [
+                42,
+                35
+              ],
+              "twistLimitsDeg": [
+                -48,
+                48
+              ],
+              "stiffness": 22,
+              "damping": 3.5
+            },
+            "collisionGroup": 1
+          },
+          {
+            "bone": "upperarm_l",
+            "parentBody": "spine_03",
+            "parentAnchor": [
+              0.1298,
+              0.055,
+              0.0273
+            ],
+            "massKg": 2.2964,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                -0.0201,
+                0.0536,
+                -0.0063
+              ],
+              "b": [
+                -0.0202,
+                0.2118,
+                -0.0036
+              ],
+              "radius": 0.0624
+            },
+            "joint": {
+              "type": "cone_twist",
+              "axisLocal": [
+                0,
+                1,
+                0
+              ],
+              "twistAxisLocal": [
+                1,
+                0,
+                0
+              ],
+              "swingLimitsDeg": [
+                95,
+                80
+              ],
+              "twistLimitsDeg": [
+                -60,
+                60
+              ],
+              "stiffness": 16,
+              "damping": 3
+            },
+            "collisionGroup": 2
+          },
+          {
+            "bone": "lowerarm_l",
+            "parentBody": "upperarm_l",
+            "parentAnchor": [
+              0.0001,
+              0.2588,
+              -0.0011
+            ],
+            "massKg": 1.4575,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                -0.001,
+                0.0392,
+                0.0016
+              ],
+              "b": [
+                -0.001,
+                0.1945,
+                -0.001
+              ],
+              "radius": 0.0399
+            },
+            "joint": {
+              "type": "hinge",
+              "axisLocal": [
+                0,
+                0,
+                1
+              ],
+              "twistAxisLocal": [
+                0,
+                1,
+                0
+              ],
+              "swingLimitsDeg": [
+                0,
+                145
+              ],
+              "twistLimitsDeg": [
+                0,
+                0
+              ],
+              "stiffness": 10,
+              "damping": 2
+            },
+            "collisionGroup": 2
+          },
+          {
+            "bone": "hand_l",
+            "parentBody": "lowerarm_l",
+            "parentAnchor": [
+              0,
+              0.2219,
+              0.0009
+            ],
+            "massKg": 0.6256,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                0.0141,
+                0.0032,
+                0.0342
+              ],
+              "b": [
+                0.0141,
+                0.1819,
+                0.0342
+              ],
+              "radius": 0.0345
+            },
+            "joint": {
+              "type": "cone_twist",
+              "axisLocal": [
+                0,
+                1,
+                0
+              ],
+              "twistAxisLocal": [
+                1,
+                0,
+                0
+              ],
+              "swingLimitsDeg": [
+                55,
+                30
+              ],
+              "twistLimitsDeg": [
+                -25,
+                25
+              ],
+              "stiffness": 8,
+              "damping": 1.5
+            },
+            "collisionGroup": 2
+          },
+          {
+            "bone": "upperarm_r",
+            "parentBody": "spine_03",
+            "parentAnchor": [
+              -0.1298,
+              0.055,
+              0.0273
+            ],
+            "massKg": 2.2964,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                0.0201,
+                0.0536,
+                -0.0063
+              ],
+              "b": [
+                0.0202,
+                0.2118,
+                -0.0036
+              ],
+              "radius": 0.0624
+            },
+            "joint": {
+              "type": "cone_twist",
+              "axisLocal": [
+                0,
+                1,
+                0
+              ],
+              "twistAxisLocal": [
+                1,
+                0,
+                0
+              ],
+              "swingLimitsDeg": [
+                95,
+                80
+              ],
+              "twistLimitsDeg": [
+                -60,
+                60
+              ],
+              "stiffness": 16,
+              "damping": 3
+            },
+            "collisionGroup": 2
+          },
+          {
+            "bone": "lowerarm_r",
+            "parentBody": "upperarm_r",
+            "parentAnchor": [
+              -0.0001,
+              0.2588,
+              -0.0011
+            ],
+            "massKg": 1.4575,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                0.001,
+                0.0392,
+                0.0016
+              ],
+              "b": [
+                0.001,
+                0.1945,
+                -0.001
+              ],
+              "radius": 0.0399
+            },
+            "joint": {
+              "type": "hinge",
+              "axisLocal": [
+                0,
+                0,
+                1
+              ],
+              "twistAxisLocal": [
+                0,
+                1,
+                0
+              ],
+              "swingLimitsDeg": [
+                0,
+                145
+              ],
+              "twistLimitsDeg": [
+                0,
+                0
+              ],
+              "stiffness": 10,
+              "damping": 2
+            },
+            "collisionGroup": 2
+          },
+          {
+            "bone": "hand_r",
+            "parentBody": "lowerarm_r",
+            "parentAnchor": [
+              0,
+              0.2219,
+              0.0009
+            ],
+            "massKg": 0.6256,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                -0.0141,
+                0.0032,
+                0.0342
+              ],
+              "b": [
+                -0.0141,
+                0.1819,
+                0.0342
+              ],
+              "radius": 0.0345
+            },
+            "joint": {
+              "type": "cone_twist",
+              "axisLocal": [
+                0,
+                1,
+                0
+              ],
+              "twistAxisLocal": [
+                1,
+                0,
+                0
+              ],
+              "swingLimitsDeg": [
+                55,
+                30
+              ],
+              "twistLimitsDeg": [
+                -25,
+                25
+              ],
+              "stiffness": 8,
+              "damping": 1.5
+            },
+            "collisionGroup": 2
+          },
+          {
+            "bone": "thigh_l",
+            "parentBody": "pelvis",
+            "parentAnchor": [
+              0.09,
+              0.0544,
+              0.011
+            ],
+            "massKg": 6.7188,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                -0.0116,
+                0.0462,
+                -0.0032
+              ],
+              "b": [
+                -0.0116,
+                0.2897,
+                -0.0049
+              ],
+              "radius": 0.0602
+            },
+            "joint": {
+              "type": "cone_twist",
+              "axisLocal": [
+                0,
+                1,
+                0
+              ],
+              "twistAxisLocal": [
+                1,
+                0,
+                0
+              ],
+              "swingLimitsDeg": [
+                85,
+                55
+              ],
+              "twistLimitsDeg": [
+                -35,
+                35
+              ],
+              "stiffness": 22,
+              "damping": 4
+            },
+            "collisionGroup": 3
+          },
+          {
+            "bone": "calf_l",
+            "parentBody": "thigh_l",
+            "parentAnchor": [
+              0,
+              0.364,
+              0.0008
+            ],
+            "massKg": 3.0562,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                -0.0018,
+                0.0639,
+                0.0093
+              ],
+              "b": [
+                -0.0017,
+                0.3387,
+                -0.0128
+              ],
+              "radius": 0.0655
+            },
+            "joint": {
+              "type": "hinge",
+              "axisLocal": [
+                1,
+                0,
+                0
+              ],
+              "twistAxisLocal": [
+                0,
+                1,
+                0
+              ],
+              "swingLimitsDeg": [
+                0,
+                140
+              ],
+              "twistLimitsDeg": [
+                0,
+                0
+              ],
+              "stiffness": 14,
+              "damping": 3
+            },
+            "collisionGroup": 3
+          },
+          {
+            "bone": "foot_l",
+            "parentBody": "calf_l",
+            "parentAnchor": [
+              -0.0001,
+              0.3739,
+              0.0088
+            ],
+            "massKg": 1.3386,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                -0.0031,
+                0.0334,
+                0.0786
+              ],
+              "b": [
+                0.0011,
+                0.2125,
+                -0.0276
+              ],
+              "radius": 0.0747
+            },
+            "joint": {
+              "type": "cone_twist",
+              "axisLocal": [
+                0,
+                1,
+                0
+              ],
+              "twistAxisLocal": [
+                1,
+                0,
+                0
+              ],
+              "swingLimitsDeg": [
+                45,
+                25
+              ],
+              "twistLimitsDeg": [
+                -20,
+                20
+              ],
+              "stiffness": 10,
+              "damping": 2
+            },
+            "collisionGroup": 3
+          },
+          {
+            "bone": "thigh_r",
+            "parentBody": "pelvis",
+            "parentAnchor": [
+              -0.09,
+              0.0544,
+              0.011
+            ],
+            "massKg": 6.7188,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                0.0116,
+                0.0462,
+                -0.0032
+              ],
+              "b": [
+                0.0116,
+                0.2897,
+                -0.0049
+              ],
+              "radius": 0.0602
+            },
+            "joint": {
+              "type": "cone_twist",
+              "axisLocal": [
+                0,
+                1,
+                0
+              ],
+              "twistAxisLocal": [
+                1,
+                0,
+                0
+              ],
+              "swingLimitsDeg": [
+                85,
+                55
+              ],
+              "twistLimitsDeg": [
+                -35,
+                35
+              ],
+              "stiffness": 22,
+              "damping": 4
+            },
+            "collisionGroup": 3
+          },
+          {
+            "bone": "calf_r",
+            "parentBody": "thigh_r",
+            "parentAnchor": [
+              0,
+              0.364,
+              0.0008
+            ],
+            "massKg": 3.0562,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                0.0018,
+                0.0639,
+                0.0093
+              ],
+              "b": [
+                0.0017,
+                0.3387,
+                -0.0128
+              ],
+              "radius": 0.0655
+            },
+            "joint": {
+              "type": "hinge",
+              "axisLocal": [
+                1,
+                0,
+                0
+              ],
+              "twistAxisLocal": [
+                0,
+                1,
+                0
+              ],
+              "swingLimitsDeg": [
+                0,
+                140
+              ],
+              "twistLimitsDeg": [
+                0,
+                0
+              ],
+              "stiffness": 14,
+              "damping": 3
+            },
+            "collisionGroup": 3
+          },
+          {
+            "bone": "foot_r",
+            "parentBody": "calf_r",
+            "parentAnchor": [
+              0.0001,
+              0.3739,
+              0.0088
+            ],
+            "massKg": 1.3386,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                0.0031,
+                0.0334,
+                0.0786
+              ],
+              "b": [
+                -0.0011,
+                0.2125,
+                -0.0276
+              ],
+              "radius": 0.0747
+            },
+            "joint": {
+              "type": "cone_twist",
+              "axisLocal": [
+                0,
+                1,
+                0
+              ],
+              "twistAxisLocal": [
+                1,
+                0,
+                0
+              ],
+              "swingLimitsDeg": [
+                45,
+                25
+              ],
+              "twistLimitsDeg": [
+                -20,
+                20
+              ],
+              "stiffness": 10,
+              "damping": 2
+            },
+            "collisionGroup": 3
+          }
+        ],
+        "ignoreCollisionPairs": [
+          [
+            "pelvis",
+            "spine_01"
+          ],
+          [
+            "spine_01",
+            "spine_03"
+          ],
+          [
+            "spine_03",
+            "Head"
+          ],
+          [
+            "spine_03",
+            "upperarm_l"
+          ],
+          [
+            "upperarm_l",
+            "lowerarm_l"
+          ],
+          [
+            "lowerarm_l",
+            "hand_l"
+          ],
+          [
+            "spine_03",
+            "upperarm_r"
+          ],
+          [
+            "upperarm_r",
+            "lowerarm_r"
+          ],
+          [
+            "lowerarm_r",
+            "hand_r"
+          ],
+          [
+            "pelvis",
+            "thigh_l"
+          ],
+          [
+            "thigh_l",
+            "calf_l"
+          ],
+          [
+            "calf_l",
+            "foot_l"
+          ],
+          [
+            "pelvis",
+            "thigh_r"
+          ],
+          [
+            "thigh_r",
+            "calf_r"
+          ],
+          [
+            "calf_r",
+            "foot_r"
+          ]
+        ],
+        "groundContactBones": [
+          "foot_l",
+          "foot_r"
+        ]
+      }
+    },
+    {
+      "id": "medieval_princess",
+      "pack": "medieval",
+      "label": "Royal Princess",
+      "rigId": "ual1",
+      "clip": "Idle_Loop",
+      "body": "body_slim",
+      "head": "head_cheerful",
+      "hair": "hair_ponytail",
+      "torso": "torso_medieval_noble_bodice",
+      "legs": "legs_medieval_robe_skirt",
+      "headwear": "headwear_princess_tiara",
+      "back": "back_medieval_royal_mantle",
+      "heldRight": null,
+      "heldLeft": null,
+      "palette": {
+        "skin": "#f0ceb2",
+        "hair": "#dfb558",
+        "primary": "#a8365e",
+        "secondary": "#ece0cc",
+        "accent": "#eab842",
+        "metal": "#b0b8c4",
+        "eye": "#386ca6"
+      },
+      "proportions": {
+        "height": 0.873636,
+        "legRatio": 0.94,
+        "shoulderWidth": 1.06,
+        "torsoBulk": 1,
+        "waistScale": 0.85,
+        "headScale": 1.08,
+        "limbThickness": 1,
+        "armLength": 0.96,
+        "footScale": 1.08,
+        "faceJaw": -0.4,
+        "faceNose": -0.3,
+        "faceBrow": 0.25,
+        "faceSmile": 0.65
+      },
+      "ragdoll": {
+        "version": 1,
+        "rigId": "ual1",
+        "totalMassKg": 56.6984,
+        "bodies": [
+          {
+            "bone": "pelvis",
+            "parentBody": null,
+            "parentAnchor": [
+              0,
+              0,
+              0
+            ],
+            "massKg": 9.962,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                -0.1435,
+                0.0848,
+                0.0174
+              ],
+              "b": [
+                0.1308,
+                0.0848,
+                0.0174
+              ],
+              "radius": 0.1683
+            },
+            "joint": null,
+            "collisionGroup": 1
+          },
+          {
+            "bone": "spine_01",
+            "parentBody": "pelvis",
+            "parentAnchor": [
+              0,
+              0.2456,
+              0.0016
+            ],
+            "massKg": 5.4238,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                -0.0051,
+                0.0694,
+                0.0134
+              ],
+              "b": [
+                0.0051,
+                0.0694,
+                0.0134
+              ],
+              "radius": 0.0629
+            },
+            "joint": {
+              "type": "cone_twist",
+              "axisLocal": [
+                0,
+                1,
+                0
+              ],
+              "twistAxisLocal": [
+                1,
+                0,
+                0
+              ],
+              "swingLimitsDeg": [
+                25,
+                22
+              ],
+              "twistLimitsDeg": [
+                -25,
+                25
+              ],
+              "stiffness": 36,
+              "damping": 5
+            },
+            "collisionGroup": 1
+          },
+          {
+            "bone": "spine_03",
+            "parentBody": "spine_01",
+            "parentAnchor": [
+              0,
+              0.1616,
+              -0.0144
+            ],
+            "massKg": 11.5025,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                -0.0693,
+                0.0095,
+                0.0231
+              ],
+              "b": [
+                0.0693,
+                0.0095,
+                0.0231
+              ],
+              "radius": 0.1378
+            },
+            "joint": {
+              "type": "cone_twist",
+              "axisLocal": [
+                0,
+                1,
+                0
+              ],
+              "twistAxisLocal": [
+                1,
+                0,
+                0
+              ],
+              "swingLimitsDeg": [
+                28,
+                24
+              ],
+              "twistLimitsDeg": [
+                -30,
+                30
+              ],
+              "stiffness": 36,
+              "damping": 5
+            },
+            "collisionGroup": 1
+          },
+          {
+            "bone": "Head",
+            "parentBody": "spine_03",
+            "parentAnchor": [
+              0,
+              0.2317,
+              0.0077
+            ],
+            "massKg": 5.6435,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                0,
+                -0.0558,
+                0.0032
+              ],
+              "b": [
+                0,
+                0.2411,
+                -0.0056
+              ],
+              "radius": 0.1341
+            },
+            "joint": {
+              "type": "cone_twist",
+              "axisLocal": [
+                0,
+                1,
+                0
+              ],
+              "twistAxisLocal": [
+                1,
+                0,
+                0
+              ],
+              "swingLimitsDeg": [
+                42,
+                35
+              ],
+              "twistLimitsDeg": [
+                -48,
+                48
+              ],
+              "stiffness": 22,
+              "damping": 3.5
+            },
+            "collisionGroup": 1
+          },
+          {
+            "bone": "upperarm_l",
+            "parentBody": "spine_03",
+            "parentAnchor": [
+              0.1156,
+              0.0541,
+              0.0254
+            ],
+            "massKg": 1.7532,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                -0.0173,
+                0.049,
+                -0.0059
+              ],
+              "b": [
+                -0.0174,
+                0.2089,
+                -0.0033
+              ],
+              "radius": 0.0701
+            },
+            "joint": {
+              "type": "cone_twist",
+              "axisLocal": [
+                0,
+                1,
+                0
+              ],
+              "twistAxisLocal": [
+                1,
+                0,
+                0
+              ],
+              "swingLimitsDeg": [
+                95,
+                80
+              ],
+              "twistLimitsDeg": [
+                -60,
+                60
+              ],
+              "stiffness": 16,
+              "damping": 3
+            },
+            "collisionGroup": 2
+          },
+          {
+            "bone": "lowerarm_l",
+            "parentBody": "upperarm_l",
+            "parentAnchor": [
+              0,
+              0.2514,
+              -0.001
+            ],
+            "massKg": 1.1344,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                -0.0009,
+                0.0359,
+                0.0015
+              ],
+              "b": [
+                -0.0008,
+                0.191,
+                -0.0011
+              ],
+              "radius": 0.0378
+            },
+            "joint": {
+              "type": "hinge",
+              "axisLocal": [
+                0,
+                0,
+                1
+              ],
+              "twistAxisLocal": [
+                0,
+                1,
+                0
+              ],
+              "swingLimitsDeg": [
+                0,
+                145
+              ],
+              "twistLimitsDeg": [
+                0,
+                0
+              ],
+              "stiffness": 10,
+              "damping": 2
+            },
+            "collisionGroup": 2
+          },
+          {
+            "bone": "hand_l",
+            "parentBody": "lowerarm_l",
+            "parentAnchor": [
+              0,
+              0.2156,
+              0.0009
+            ],
+            "massKg": 0.512,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                0.0143,
+                0.0032,
+                0.0319
+              ],
+              "b": [
+                0.0143,
+                0.1794,
+                0.0319
+              ],
+              "radius": 0.034
+            },
+            "joint": {
+              "type": "cone_twist",
+              "axisLocal": [
+                0,
+                1,
+                0
+              ],
+              "twistAxisLocal": [
+                1,
+                0,
+                0
+              ],
+              "swingLimitsDeg": [
+                55,
+                30
+              ],
+              "twistLimitsDeg": [
+                -25,
+                25
+              ],
+              "stiffness": 8,
+              "damping": 1.5
+            },
+            "collisionGroup": 2
+          },
+          {
+            "bone": "upperarm_r",
+            "parentBody": "spine_03",
+            "parentAnchor": [
+              -0.1156,
+              0.0541,
+              0.0254
+            ],
+            "massKg": 1.7532,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                0.0173,
+                0.049,
+                -0.0059
+              ],
+              "b": [
+                0.0174,
+                0.2089,
+                -0.0033
+              ],
+              "radius": 0.0701
+            },
+            "joint": {
+              "type": "cone_twist",
+              "axisLocal": [
+                0,
+                1,
+                0
+              ],
+              "twistAxisLocal": [
+                1,
+                0,
+                0
+              ],
+              "swingLimitsDeg": [
+                95,
+                80
+              ],
+              "twistLimitsDeg": [
+                -60,
+                60
+              ],
+              "stiffness": 16,
+              "damping": 3
+            },
+            "collisionGroup": 2
+          },
+          {
+            "bone": "lowerarm_r",
+            "parentBody": "upperarm_r",
+            "parentAnchor": [
+              0,
+              0.2514,
+              -0.001
+            ],
+            "massKg": 1.1344,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                0.0009,
+                0.0359,
+                0.0015
+              ],
+              "b": [
+                0.0008,
+                0.191,
+                -0.0011
+              ],
+              "radius": 0.0378
+            },
+            "joint": {
+              "type": "hinge",
+              "axisLocal": [
+                0,
+                0,
+                1
+              ],
+              "twistAxisLocal": [
+                0,
+                1,
+                0
+              ],
+              "swingLimitsDeg": [
+                0,
+                145
+              ],
+              "twistLimitsDeg": [
+                0,
+                0
+              ],
+              "stiffness": 10,
+              "damping": 2
+            },
+            "collisionGroup": 2
+          },
+          {
+            "bone": "hand_r",
+            "parentBody": "lowerarm_r",
+            "parentAnchor": [
+              0,
+              0.2156,
+              0.0009
+            ],
+            "massKg": 0.512,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                -0.0143,
+                0.0032,
+                0.0319
+              ],
+              "b": [
+                -0.0143,
+                0.1794,
+                0.0319
+              ],
+              "radius": 0.034
+            },
+            "joint": {
+              "type": "cone_twist",
+              "axisLocal": [
+                0,
+                1,
+                0
+              ],
+              "twistAxisLocal": [
+                1,
+                0,
+                0
+              ],
+              "swingLimitsDeg": [
+                55,
+                30
+              ],
+              "twistLimitsDeg": [
+                -25,
+                25
+              ],
+              "stiffness": 8,
+              "damping": 1.5
+            },
+            "collisionGroup": 2
+          },
+          {
+            "bone": "thigh_l",
+            "parentBody": "pelvis",
+            "parentAnchor": [
+              0.0886,
+              0.0539,
+              0.0108
+            ],
+            "massKg": 5.191,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                -0.0114,
+                0.0176,
+                -0.0029
+              ],
+              "b": [
+                -0.0114,
+                0.2839,
+                -0.0048
+              ],
+              "radius": 0.1463
+            },
+            "joint": {
+              "type": "cone_twist",
+              "axisLocal": [
+                0,
+                1,
+                0
+              ],
+              "twistAxisLocal": [
+                1,
+                0,
+                0
+              ],
+              "swingLimitsDeg": [
+                85,
+                55
+              ],
+              "twistLimitsDeg": [
+                -35,
+                35
+              ],
+              "stiffness": 22,
+              "damping": 4
+            },
+            "collisionGroup": 3
+          },
+          {
+            "bone": "calf_l",
+            "parentBody": "thigh_l",
+            "parentAnchor": [
+              0,
+              0.3527,
+              0.0007
+            ],
+            "massKg": 2.373,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                -0.0018,
+                0.0591,
+                0.0092
+              ],
+              "b": [
+                -0.0017,
+                0.3311,
+                -0.0127
+              ],
+              "radius": 0.1567
+            },
+            "joint": {
+              "type": "hinge",
+              "axisLocal": [
+                1,
+                0,
+                0
+              ],
+              "twistAxisLocal": [
+                0,
+                1,
+                0
+              ],
+              "swingLimitsDeg": [
+                0,
+                140
+              ],
+              "twistLimitsDeg": [
+                0,
+                0
+              ],
+              "stiffness": 14,
+              "damping": 3
+            },
+            "collisionGroup": 3
+          },
+          {
+            "bone": "foot_l",
+            "parentBody": "calf_l",
+            "parentAnchor": [
+              -0.0001,
+              0.3624,
+              0.0085
+            ],
+            "massKg": 1.1197,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                -0.003,
+                0.035,
+                0.0777
+              ],
+              "b": [
+                0.001,
+                0.208,
+                -0.0249
+              ],
+              "radius": 0.0744
+            },
+            "joint": {
+              "type": "cone_twist",
+              "axisLocal": [
+                0,
+                1,
+                0
+              ],
+              "twistAxisLocal": [
+                1,
+                0,
+                0
+              ],
+              "swingLimitsDeg": [
+                45,
+                25
+              ],
+              "twistLimitsDeg": [
+                -20,
+                20
+              ],
+              "stiffness": 10,
+              "damping": 2
+            },
+            "collisionGroup": 3
+          },
+          {
+            "bone": "thigh_r",
+            "parentBody": "pelvis",
+            "parentAnchor": [
+              -0.0886,
+              0.0539,
+              0.0108
+            ],
+            "massKg": 5.191,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                0.0114,
+                0.0176,
+                -0.0029
+              ],
+              "b": [
+                0.0114,
+                0.2839,
+                -0.0048
+              ],
+              "radius": 0.1463
+            },
+            "joint": {
+              "type": "cone_twist",
+              "axisLocal": [
+                0,
+                1,
+                0
+              ],
+              "twistAxisLocal": [
+                1,
+                0,
+                0
+              ],
+              "swingLimitsDeg": [
+                85,
+                55
+              ],
+              "twistLimitsDeg": [
+                -35,
+                35
+              ],
+              "stiffness": 22,
+              "damping": 4
+            },
+            "collisionGroup": 3
+          },
+          {
+            "bone": "calf_r",
+            "parentBody": "thigh_r",
+            "parentAnchor": [
+              0,
+              0.3527,
+              0.0007
+            ],
+            "massKg": 2.373,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                0.0018,
+                0.0591,
+                0.0092
+              ],
+              "b": [
+                0.0017,
+                0.3311,
+                -0.0127
+              ],
+              "radius": 0.1567
+            },
+            "joint": {
+              "type": "hinge",
+              "axisLocal": [
+                1,
+                0,
+                0
+              ],
+              "twistAxisLocal": [
+                0,
+                1,
+                0
+              ],
+              "swingLimitsDeg": [
+                0,
+                140
+              ],
+              "twistLimitsDeg": [
+                0,
+                0
+              ],
+              "stiffness": 14,
+              "damping": 3
+            },
+            "collisionGroup": 3
+          },
+          {
+            "bone": "foot_r",
+            "parentBody": "calf_r",
+            "parentAnchor": [
+              0.0001,
+              0.3624,
+              0.0085
+            ],
+            "massKg": 1.1197,
+            "collider": {
+              "type": "capsule",
+              "a": [
+                0.003,
+                0.035,
+                0.0777
+              ],
+              "b": [
+                -0.001,
+                0.208,
+                -0.0249
+              ],
+              "radius": 0.0744
             },
             "joint": {
               "type": "cone_twist",
@@ -21909,865 +24317,6 @@
                 -0.0304
               ],
               "radius": 0.0759
-            },
-            "joint": {
-              "type": "cone_twist",
-              "axisLocal": [
-                0,
-                1,
-                0
-              ],
-              "twistAxisLocal": [
-                1,
-                0,
-                0
-              ],
-              "swingLimitsDeg": [
-                45,
-                25
-              ],
-              "twistLimitsDeg": [
-                -20,
-                20
-              ],
-              "stiffness": 10,
-              "damping": 2
-            },
-            "collisionGroup": 3
-          }
-        ],
-        "ignoreCollisionPairs": [
-          [
-            "pelvis",
-            "spine_01"
-          ],
-          [
-            "spine_01",
-            "spine_03"
-          ],
-          [
-            "spine_03",
-            "Head"
-          ],
-          [
-            "spine_03",
-            "upperarm_l"
-          ],
-          [
-            "upperarm_l",
-            "lowerarm_l"
-          ],
-          [
-            "lowerarm_l",
-            "hand_l"
-          ],
-          [
-            "spine_03",
-            "upperarm_r"
-          ],
-          [
-            "upperarm_r",
-            "lowerarm_r"
-          ],
-          [
-            "lowerarm_r",
-            "hand_r"
-          ],
-          [
-            "pelvis",
-            "thigh_l"
-          ],
-          [
-            "thigh_l",
-            "calf_l"
-          ],
-          [
-            "calf_l",
-            "foot_l"
-          ],
-          [
-            "pelvis",
-            "thigh_r"
-          ],
-          [
-            "thigh_r",
-            "calf_r"
-          ],
-          [
-            "calf_r",
-            "foot_r"
-          ]
-        ],
-        "groundContactBones": [
-          "foot_l",
-          "foot_r"
-        ]
-      }
-    },
-    {
-      "id": "medieval_princess",
-      "pack": "medieval",
-      "label": "Lady Noble",
-      "rigId": "ual1",
-      "clip": "Idle_Loop",
-      "body": "body_slim",
-      "head": "head_cheerful",
-      "hair": "hair_ponytail",
-      "torso": "torso_medieval_noble_bodice",
-      "legs": "legs_medieval_robe_skirt",
-      "headwear": "headwear_noble_circlet",
-      "back": null,
-      "heldRight": null,
-      "heldLeft": null,
-      "palette": {
-        "skin": "#f0ceb2",
-        "hair": "#dfb558",
-        "primary": "#4d8252",
-        "secondary": "#d8cbb2",
-        "accent": "#e6b842",
-        "metal": "#a5aeb9",
-        "eye": "#346b4c"
-      },
-      "proportions": {
-        "height": 0.873636,
-        "legRatio": 0.94,
-        "shoulderWidth": 1.06,
-        "torsoBulk": 1,
-        "waistScale": 0.85,
-        "headScale": 1.08,
-        "limbThickness": 1,
-        "armLength": 0.96,
-        "footScale": 1.08,
-        "faceJaw": -0.4,
-        "faceNose": -0.3,
-        "faceBrow": 0.25,
-        "faceSmile": 0.65
-      },
-      "ragdoll": {
-        "version": 1,
-        "rigId": "ual1",
-        "totalMassKg": 56.6984,
-        "bodies": [
-          {
-            "bone": "pelvis",
-            "parentBody": null,
-            "parentAnchor": [
-              0,
-              0,
-              0
-            ],
-            "massKg": 9.962,
-            "collider": {
-              "type": "capsule",
-              "a": [
-                -0.0388,
-                0.0848,
-                0.0174
-              ],
-              "b": [
-                0.0388,
-                0.0848,
-                0.0174
-              ],
-              "radius": 0.1683
-            },
-            "joint": null,
-            "collisionGroup": 1
-          },
-          {
-            "bone": "spine_01",
-            "parentBody": "pelvis",
-            "parentAnchor": [
-              0,
-              0.2456,
-              0.0016
-            ],
-            "massKg": 5.4238,
-            "collider": {
-              "type": "capsule",
-              "a": [
-                -0.0051,
-                0.0694,
-                0.0134
-              ],
-              "b": [
-                0.0051,
-                0.0694,
-                0.0134
-              ],
-              "radius": 0.0629
-            },
-            "joint": {
-              "type": "cone_twist",
-              "axisLocal": [
-                0,
-                1,
-                0
-              ],
-              "twistAxisLocal": [
-                1,
-                0,
-                0
-              ],
-              "swingLimitsDeg": [
-                25,
-                22
-              ],
-              "twistLimitsDeg": [
-                -25,
-                25
-              ],
-              "stiffness": 36,
-              "damping": 5
-            },
-            "collisionGroup": 1
-          },
-          {
-            "bone": "spine_03",
-            "parentBody": "spine_01",
-            "parentAnchor": [
-              0,
-              0.1616,
-              -0.0144
-            ],
-            "massKg": 11.5025,
-            "collider": {
-              "type": "capsule",
-              "a": [
-                -0.0449,
-                0.0095,
-                0.0231
-              ],
-              "b": [
-                0.0449,
-                0.0095,
-                0.0231
-              ],
-              "radius": 0.1186
-            },
-            "joint": {
-              "type": "cone_twist",
-              "axisLocal": [
-                0,
-                1,
-                0
-              ],
-              "twistAxisLocal": [
-                1,
-                0,
-                0
-              ],
-              "swingLimitsDeg": [
-                28,
-                24
-              ],
-              "twistLimitsDeg": [
-                -30,
-                30
-              ],
-              "stiffness": 36,
-              "damping": 5
-            },
-            "collisionGroup": 1
-          },
-          {
-            "bone": "Head",
-            "parentBody": "spine_03",
-            "parentAnchor": [
-              0,
-              0.2317,
-              0.0077
-            ],
-            "massKg": 5.6435,
-            "collider": {
-              "type": "capsule",
-              "a": [
-                0,
-                -0.0472,
-                0.003
-              ],
-              "b": [
-                0,
-                0.2112,
-                -0.0046
-              ],
-              "radius": 0.1468
-            },
-            "joint": {
-              "type": "cone_twist",
-              "axisLocal": [
-                0,
-                1,
-                0
-              ],
-              "twistAxisLocal": [
-                1,
-                0,
-                0
-              ],
-              "swingLimitsDeg": [
-                42,
-                35
-              ],
-              "twistLimitsDeg": [
-                -48,
-                48
-              ],
-              "stiffness": 22,
-              "damping": 3.5
-            },
-            "collisionGroup": 1
-          },
-          {
-            "bone": "upperarm_l",
-            "parentBody": "spine_03",
-            "parentAnchor": [
-              0.1156,
-              0.0541,
-              0.0254
-            ],
-            "massKg": 1.7532,
-            "collider": {
-              "type": "capsule",
-              "a": [
-                -0.0173,
-                0.049,
-                -0.0059
-              ],
-              "b": [
-                -0.0174,
-                0.2089,
-                -0.0033
-              ],
-              "radius": 0.0701
-            },
-            "joint": {
-              "type": "cone_twist",
-              "axisLocal": [
-                0,
-                1,
-                0
-              ],
-              "twistAxisLocal": [
-                1,
-                0,
-                0
-              ],
-              "swingLimitsDeg": [
-                95,
-                80
-              ],
-              "twistLimitsDeg": [
-                -60,
-                60
-              ],
-              "stiffness": 16,
-              "damping": 3
-            },
-            "collisionGroup": 2
-          },
-          {
-            "bone": "lowerarm_l",
-            "parentBody": "upperarm_l",
-            "parentAnchor": [
-              0,
-              0.2514,
-              -0.001
-            ],
-            "massKg": 1.1344,
-            "collider": {
-              "type": "capsule",
-              "a": [
-                -0.0009,
-                0.0359,
-                0.0015
-              ],
-              "b": [
-                -0.0008,
-                0.191,
-                -0.0011
-              ],
-              "radius": 0.0378
-            },
-            "joint": {
-              "type": "hinge",
-              "axisLocal": [
-                0,
-                0,
-                1
-              ],
-              "twistAxisLocal": [
-                0,
-                1,
-                0
-              ],
-              "swingLimitsDeg": [
-                0,
-                145
-              ],
-              "twistLimitsDeg": [
-                0,
-                0
-              ],
-              "stiffness": 10,
-              "damping": 2
-            },
-            "collisionGroup": 2
-          },
-          {
-            "bone": "hand_l",
-            "parentBody": "lowerarm_l",
-            "parentAnchor": [
-              0,
-              0.2156,
-              0.0009
-            ],
-            "massKg": 0.512,
-            "collider": {
-              "type": "capsule",
-              "a": [
-                0.0143,
-                0.0032,
-                0.0319
-              ],
-              "b": [
-                0.0143,
-                0.1794,
-                0.0319
-              ],
-              "radius": 0.034
-            },
-            "joint": {
-              "type": "cone_twist",
-              "axisLocal": [
-                0,
-                1,
-                0
-              ],
-              "twistAxisLocal": [
-                1,
-                0,
-                0
-              ],
-              "swingLimitsDeg": [
-                55,
-                30
-              ],
-              "twistLimitsDeg": [
-                -25,
-                25
-              ],
-              "stiffness": 8,
-              "damping": 1.5
-            },
-            "collisionGroup": 2
-          },
-          {
-            "bone": "upperarm_r",
-            "parentBody": "spine_03",
-            "parentAnchor": [
-              -0.1156,
-              0.0541,
-              0.0254
-            ],
-            "massKg": 1.7532,
-            "collider": {
-              "type": "capsule",
-              "a": [
-                0.0173,
-                0.049,
-                -0.0059
-              ],
-              "b": [
-                0.0174,
-                0.2089,
-                -0.0033
-              ],
-              "radius": 0.0701
-            },
-            "joint": {
-              "type": "cone_twist",
-              "axisLocal": [
-                0,
-                1,
-                0
-              ],
-              "twistAxisLocal": [
-                1,
-                0,
-                0
-              ],
-              "swingLimitsDeg": [
-                95,
-                80
-              ],
-              "twistLimitsDeg": [
-                -60,
-                60
-              ],
-              "stiffness": 16,
-              "damping": 3
-            },
-            "collisionGroup": 2
-          },
-          {
-            "bone": "lowerarm_r",
-            "parentBody": "upperarm_r",
-            "parentAnchor": [
-              0,
-              0.2514,
-              -0.001
-            ],
-            "massKg": 1.1344,
-            "collider": {
-              "type": "capsule",
-              "a": [
-                0.0009,
-                0.0359,
-                0.0015
-              ],
-              "b": [
-                0.0008,
-                0.191,
-                -0.0011
-              ],
-              "radius": 0.0378
-            },
-            "joint": {
-              "type": "hinge",
-              "axisLocal": [
-                0,
-                0,
-                1
-              ],
-              "twistAxisLocal": [
-                0,
-                1,
-                0
-              ],
-              "swingLimitsDeg": [
-                0,
-                145
-              ],
-              "twistLimitsDeg": [
-                0,
-                0
-              ],
-              "stiffness": 10,
-              "damping": 2
-            },
-            "collisionGroup": 2
-          },
-          {
-            "bone": "hand_r",
-            "parentBody": "lowerarm_r",
-            "parentAnchor": [
-              0,
-              0.2156,
-              0.0009
-            ],
-            "massKg": 0.512,
-            "collider": {
-              "type": "capsule",
-              "a": [
-                -0.0143,
-                0.0032,
-                0.0319
-              ],
-              "b": [
-                -0.0143,
-                0.1794,
-                0.0319
-              ],
-              "radius": 0.034
-            },
-            "joint": {
-              "type": "cone_twist",
-              "axisLocal": [
-                0,
-                1,
-                0
-              ],
-              "twistAxisLocal": [
-                1,
-                0,
-                0
-              ],
-              "swingLimitsDeg": [
-                55,
-                30
-              ],
-              "twistLimitsDeg": [
-                -25,
-                25
-              ],
-              "stiffness": 8,
-              "damping": 1.5
-            },
-            "collisionGroup": 2
-          },
-          {
-            "bone": "thigh_l",
-            "parentBody": "pelvis",
-            "parentAnchor": [
-              0.0886,
-              0.0539,
-              0.0108
-            ],
-            "massKg": 5.191,
-            "collider": {
-              "type": "capsule",
-              "a": [
-                -0.0114,
-                0.0176,
-                -0.0029
-              ],
-              "b": [
-                -0.0114,
-                0.2839,
-                -0.0048
-              ],
-              "radius": 0.1463
-            },
-            "joint": {
-              "type": "cone_twist",
-              "axisLocal": [
-                0,
-                1,
-                0
-              ],
-              "twistAxisLocal": [
-                1,
-                0,
-                0
-              ],
-              "swingLimitsDeg": [
-                85,
-                55
-              ],
-              "twistLimitsDeg": [
-                -35,
-                35
-              ],
-              "stiffness": 22,
-              "damping": 4
-            },
-            "collisionGroup": 3
-          },
-          {
-            "bone": "calf_l",
-            "parentBody": "thigh_l",
-            "parentAnchor": [
-              0,
-              0.3527,
-              0.0007
-            ],
-            "massKg": 2.373,
-            "collider": {
-              "type": "capsule",
-              "a": [
-                -0.0018,
-                0.0591,
-                0.0092
-              ],
-              "b": [
-                -0.0017,
-                0.3311,
-                -0.0127
-              ],
-              "radius": 0.1567
-            },
-            "joint": {
-              "type": "hinge",
-              "axisLocal": [
-                1,
-                0,
-                0
-              ],
-              "twistAxisLocal": [
-                0,
-                1,
-                0
-              ],
-              "swingLimitsDeg": [
-                0,
-                140
-              ],
-              "twistLimitsDeg": [
-                0,
-                0
-              ],
-              "stiffness": 14,
-              "damping": 3
-            },
-            "collisionGroup": 3
-          },
-          {
-            "bone": "foot_l",
-            "parentBody": "calf_l",
-            "parentAnchor": [
-              -0.0001,
-              0.3624,
-              0.0085
-            ],
-            "massKg": 1.1197,
-            "collider": {
-              "type": "capsule",
-              "a": [
-                -0.003,
-                0.035,
-                0.0777
-              ],
-              "b": [
-                0.001,
-                0.208,
-                -0.0249
-              ],
-              "radius": 0.0744
-            },
-            "joint": {
-              "type": "cone_twist",
-              "axisLocal": [
-                0,
-                1,
-                0
-              ],
-              "twistAxisLocal": [
-                1,
-                0,
-                0
-              ],
-              "swingLimitsDeg": [
-                45,
-                25
-              ],
-              "twistLimitsDeg": [
-                -20,
-                20
-              ],
-              "stiffness": 10,
-              "damping": 2
-            },
-            "collisionGroup": 3
-          },
-          {
-            "bone": "thigh_r",
-            "parentBody": "pelvis",
-            "parentAnchor": [
-              -0.0886,
-              0.0539,
-              0.0108
-            ],
-            "massKg": 5.191,
-            "collider": {
-              "type": "capsule",
-              "a": [
-                0.0114,
-                0.0176,
-                -0.0029
-              ],
-              "b": [
-                0.0114,
-                0.2839,
-                -0.0048
-              ],
-              "radius": 0.1463
-            },
-            "joint": {
-              "type": "cone_twist",
-              "axisLocal": [
-                0,
-                1,
-                0
-              ],
-              "twistAxisLocal": [
-                1,
-                0,
-                0
-              ],
-              "swingLimitsDeg": [
-                85,
-                55
-              ],
-              "twistLimitsDeg": [
-                -35,
-                35
-              ],
-              "stiffness": 22,
-              "damping": 4
-            },
-            "collisionGroup": 3
-          },
-          {
-            "bone": "calf_r",
-            "parentBody": "thigh_r",
-            "parentAnchor": [
-              0,
-              0.3527,
-              0.0007
-            ],
-            "massKg": 2.373,
-            "collider": {
-              "type": "capsule",
-              "a": [
-                0.0018,
-                0.0591,
-                0.0092
-              ],
-              "b": [
-                0.0017,
-                0.3311,
-                -0.0127
-              ],
-              "radius": 0.1567
-            },
-            "joint": {
-              "type": "hinge",
-              "axisLocal": [
-                1,
-                0,
-                0
-              ],
-              "twistAxisLocal": [
-                0,
-                1,
-                0
-              ],
-              "swingLimitsDeg": [
-                0,
-                140
-              ],
-              "twistLimitsDeg": [
-                0,
-                0
-              ],
-              "stiffness": 14,
-              "damping": 3
-            },
-            "collisionGroup": 3
-          },
-          {
-            "bone": "foot_r",
-            "parentBody": "calf_r",
-            "parentAnchor": [
-              0.0001,
-              0.3624,
-              0.0085
-            ],
-            "massKg": 1.1197,
-            "collider": {
-              "type": "capsule",
-              "a": [
-                0.003,
-                0.035,
-                0.0777
-              ],
-              "b": [
-                -0.001,
-                0.208,
-                -0.0249
-              ],
-              "radius": 0.0744
             },
             "joint": {
               "type": "cone_twist",

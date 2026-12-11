@@ -24,7 +24,7 @@ import numpy as np
 
 import polykit as pk
 
-VALID_MATERIALS = frozenset(('stone', 'wood', 'timber', 'foliage'))
+VALID_MATERIALS = frozenset(('stone', 'wood', 'timber', 'foliage', 'metal', 'glass'))
 MIN_FRAGMENTS = 12
 MAX_FRAGMENTS = 20
 MAX_SUPPORT_GAP_M = 0.08

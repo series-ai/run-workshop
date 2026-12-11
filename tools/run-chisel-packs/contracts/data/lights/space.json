@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "pack": "space",
+  "gain": { "halo": 1.05, "emissive": 1.15 },
+  "props": {
+    "prop_space_ufo_saucer": {
+      "emissive": [
+        { "region": "eye", "strength": 1.15 },
+        { "region": "accent", "strength": 0.9 }
+      ],
+      "halos": [
+        { "kind": "glow", "offset": [0, 1.85, 0], "color": "#46f5e0", "radius": 1.35, "intensity": 0.72 },
+        { "kind": "floor", "offset": [0, 0.04, 0], "color": "#46f5e0", "radius": 2.2, "intensity": 0.55 }
+      ]
+    },
+    "prop_space_mothership_ufo": {
+      "emissive": [
+        { "region": "eye", "strength": 1.2 },
+        { "region": "accent", "strength": 0.95 }
+      ],
+      "halos": [
+        { "kind": "glow", "offset": [0, 2.2, 0], "color": "#4af6e4", "radius": 1.9, "intensity": 0.8 },
+        { "kind": "floor", "offset": [0, 0.04, 0], "color": "#ff5488", "radius": 2.8, "intensity": 0.45 }
+      ]
+    },
+    "prop_space_beacon_lamp": {
+      "emissive": { "region": "eye", "strength": 1.1 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 2.35, 0], "color": "#58f2e2", "radius": 0.7, "intensity": 0.75 },
+        { "kind": "floor", "offset": [0, 0.02, 0], "color": "#58f2e2", "radius": 1.8, "intensity": 0.35 }
+      ]
+    },
+    "prop_space_energy_crystal": {
+      "emissive": { "region": "eye", "strength": 1.1 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.72, 0], "color": "#72f564", "radius": 0.9, "intensity": 0.65 },
+        { "kind": "floor", "offset": [0, 0.02, 0], "color": "#72f564", "radius": 1.5, "intensity": 0.35 }
+      ]
+    },
+    "prop_space_dome_base": {
+      "emissive": { "region": "eye", "strength": 0.85 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 1.45, 0], "color": "#58e8f2", "radius": 1.5, "intensity": 0.45 }
+      ]
+    },
+    "prop_space_soft_rocket": {
+      "emissive": { "region": "eye", "strength": 0.9 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 0.45, 0], "color": "#ff9e4a", "radius": 1.1, "intensity": 0.55 },
+        { "kind": "floor", "offset": [0, 0.03, 0], "color": "#ff9e4a", "radius": 1.8, "intensity": 0.4 }
+      ]
+    }
+  }
+}

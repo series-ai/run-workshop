@@ -487,6 +487,48 @@ export const PACK_LOOKS: Readonly<Record<ContextPackKey, PackLook>> = parsePackL
       },
     },
   },
+  space: {
+    base: {
+      lighting: {
+        ...nightLighting(pack('space')),
+        hemisphere: { sky: '#8ab4f8', ground: '#343a54', intensity: 1.05 },
+        key: { position: [6.5, 9.0, 5.5], color: '#fff0d6', intensity: 2.85 },
+        directionals: [
+          { position: [-7, 5, -6], color: '#58f2e2', intensity: 1.45 },
+          { position: [5, 4, -7], color: '#ff8a70', intensity: 0.72 },
+        ],
+        exposure: 1.06,
+        specular: 0.68,
+        metalRoughness: 0.24,
+      },
+      route: {
+        sky: { horizon: '#2a3460', zenith: '#0b0e24' },
+        clouds: null,
+        fog: { color: '#20284c', near: 20, far: 74 },
+      },
+    },
+  },
+  school: {
+    base: {
+      lighting: {
+        ...dayLighting(pack('school')),
+        hemisphere: { sky: '#a8d8ff', ground: '#8c7e70', intensity: 1.22 },
+        key: { position: [-6.5, 9.5, 6.0], color: '#fff2d2', intensity: 3.95 },
+        directionals: [
+          { position: [7, 5, 4], color: '#c4e2ff', intensity: 0.56 },
+          { position: [5, 7, -7], color: '#ffe6d8', intensity: 0.92 },
+        ],
+        exposure: 1.06,
+        specular: 0.32,
+        metalRoughness: 0.26,
+      },
+      route: {
+        sky: { horizon: '#dceeff', zenith: '#3a90e0' },
+        clouds: { count: 14, light: '#fffdf8', shade: '#b4cce6', elevation: [12, 26], seed: 61 },
+        fog: { color: '#d8e8f8', near: 26, far: 100 },
+      },
+    },
+  },
 })
 
 /** The light of the five-pack overview. It keeps the old day rig with the overview colors. */

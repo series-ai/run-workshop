@@ -29,6 +29,8 @@ const POST_CONFIG: Record<StageContext, PackPostConfig> = {
   sim: { aoIntensity: 0.54, bloomStrength: 0.21, bloomRadius: 0.42, bloomThreshold: 0.95, contrast: 1.07, saturation: 1.15, vibrance: 0.16, vignette: 0.09, warmth: 0.026, shadowLift: 0.018 },
   cyberpunk: { aoIntensity: 0.72, bloomStrength: 0.36, bloomRadius: 0.54, bloomThreshold: 0.90, contrast: 1.08, saturation: 1.18, vibrance: 0.16, vignette: 0.20, warmth: -0.008, shadowLift: 0.015 },
   monsters: { aoIntensity: 0.64, bloomStrength: 0.46, bloomRadius: 0.50, bloomThreshold: 0.78, contrast: 1.06, saturation: 1.06, vibrance: 0.05, vignette: 0.20, warmth: 0.012, shadowLift: 0.004 },
+  space: { aoIntensity: 0.58, bloomStrength: 0.34, bloomRadius: 0.52, bloomThreshold: 0.86, contrast: 1.07, saturation: 1.14, vibrance: 0.14, vignette: 0.16, warmth: -0.006, shadowLift: 0.014 },
+  school: { aoIntensity: 0.50, bloomStrength: 0.20, bloomRadius: 0.44, bloomThreshold: 0.96, contrast: 1.05, saturation: 1.12, vibrance: 0.15, vignette: 0.08, warmth: 0.032, shadowLift: 0.018 },
   all: { aoIntensity: 0.42, bloomStrength: 0.15, bloomRadius: 0.35, bloomThreshold: 1.05, contrast: 1.03, saturation: 1.03, vibrance: 0.05, vignette: 0.08, warmth: 0.0, shadowLift: 0.004 },
 }
 

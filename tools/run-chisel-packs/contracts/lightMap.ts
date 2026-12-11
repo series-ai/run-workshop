@@ -2,7 +2,9 @@ import { z } from 'zod'
 import cyberpunk from './data/lights/cyberpunk.json'
 import medieval from './data/lights/medieval.json'
 import monsters from './data/lights/monsters.json'
+import school from './data/lights/school.json'
 import sim from './data/lights/sim.json'
+import space from './data/lights/space.json'
 import ww2 from './data/lights/ww2.json'
 import { CONTEXT_PACK_KEYS, type ContextPackKey } from './packs'
 import { PALETTE_REGIONS } from './palette'
@@ -91,4 +93,4 @@ function parseLightMaps(sources: Record<ContextPackKey, unknown>): Record<Contex
   return maps
 }
 
-export const LIGHT_MAPS: Readonly<Record<ContextPackKey, LightMap>> = parseLightMaps({ cyberpunk, medieval, monsters, sim, ww2 })
+export const LIGHT_MAPS: Readonly<Record<ContextPackKey, LightMap>> = parseLightMaps({ cyberpunk, medieval, monsters, school, sim, space, ww2 })

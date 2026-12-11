@@ -31,6 +31,9 @@ import medieval_shooter_gear as msg  # noqa: E402
 import ww2_characters as wc  # noqa: E402
 import sim_characters as sc  # noqa: E402
 import cyberpunk_characters as cc  # noqa: E402
+import space_characters as spc  # noqa: E402
+import space_creatures as spcr  # noqa: E402
+import school_characters as schc  # noqa: E402
 from polykit import X, Y, Z, V  # noqa: E402
 
 SOURCE_RIG = pk.TOOL_ROOT / 'assets/source/ual1-base.glb'
@@ -1618,7 +1621,7 @@ def proportions(**changes):
 
 def preset(pack, preset_id, label, clip, palette, *, body, head, hair, torso, legs, headwear=None, back=None,
            right=None, left=None, **scale):
-    if pack in ('medieval', 'ww2', 'sim', 'cyberpunk'):
+    if pack in ('medieval', 'ww2', 'sim', 'cyberpunk', 'space', 'school'):
         scale['height'] = scale.get('height', 1.0) * HUMAN_HEIGHT_MULTIPLIER
         scale.setdefault('headScale', 1.06)
     return {'id': preset_id, 'pack': pack, 'label': label, 'clip': clip, 'body': body, 'head': head, 'hair': hair,
@@ -1852,6 +1855,23 @@ PACK_TABLE = {
             *cc.cyberpunk_extra_presets(preset),
         ],
     },
+    'space': {
+        'parts': list(spc.SPACE_PARTS),
+        'held': list(spc.SPACE_HELD),
+        'props': [],
+        'presets': [
+            *spc.space_ual1_presets(preset),
+            *spcr.space_creature_presets(),
+        ],
+    },
+    'school': {
+        'parts': list(schc.SCHOOL_PARTS),
+        'held': list(schc.SCHOOL_HELD),
+        'props': [],
+        'presets': [
+            *schc.school_presets(preset),
+        ],
+    },
 }
 
 
@@ -1878,6 +1898,9 @@ def build_pack(pack, table, core, solver, stage):
     builder.write(characters / parts_file)
     if not np.array_equal(pk.Rig(characters / parts_file).inverse_bind, core.inverse_bind):
         raise ValueError(f'{parts_file}: the inverse bind matrices changed.')
+
+    if pack == 'space':
+        spcr.build_space_creatures(characters, parts)
 
     held = []
     for build, label, hand in (*table['held'], *COLLECTIBLES_BY_PACK[pack].COLLECTIBLE_HELD):
