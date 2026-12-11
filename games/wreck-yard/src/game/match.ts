@@ -49,6 +49,8 @@ export interface MatchErrorDetails {
   readonly roomCode?: string | null;
   /** When Retry should rejoin a specific room code rather than repeating create/quick-match. */
   readonly retryRoomCode?: string;
+  /** When Retry should create a fresh room after a fallback replacement room failed during startup. */
+  readonly retryCreate?: boolean;
   readonly hideRetry?: boolean;
   /** Refusal subtype used by ErrorModal to pick recovery controls (code input or button emphasis). */
   readonly kind?: "room-not-found" | "room-full";
@@ -65,7 +67,7 @@ export function resolveRetryRequest(lastRequest: RoomRequest, errorDetails: Matc
       ? { kind: "join", code: errorDetails.retryRoomCode, fallbackToCreate: true }
       : { kind: "join", code: errorDetails.retryRoomCode };
   }
-  if (lastRequest.kind === "join" && lastRequest.fallbackToCreate) {
+  if (errorDetails?.retryCreate || (lastRequest.kind === "join" && lastRequest.fallbackToCreate)) {
     return { kind: "create" };
   }
   return lastRequest;
@@ -256,7 +258,13 @@ export function isRoomClosedError(cause: unknown): boolean {
 
 export function formatMatchError(
   cause: unknown,
-  context?: { roomCode?: string | null; openingRoom?: boolean; rejoiningAfterIdle?: boolean; joiningByCode?: boolean },
+  context?: {
+    roomCode?: string | null;
+    openingRoom?: boolean;
+    rejoiningAfterIdle?: boolean;
+    joiningByCode?: boolean;
+    creatingReplacementRoom?: boolean;
+  },
 ): { error: string; details: MatchErrorDetails } {
   const technical = cause instanceof Error ? cause.message : String(cause);
   const code = errorCodeOf(cause);
@@ -398,23 +406,30 @@ export function formatMatchError(
     && code !== "transport.room-closed"
     && (context?.rejoiningAfterIdle || context?.joiningByCode || !context?.openingRoom),
   );
+  const retryTarget = canRetrySameRoom
+    ? { retryRoomCode }
+    : context?.creatingReplacementRoom
+      ? { retryCreate: true as const }
+      : {};
 
   if (isIdleDisconnectError(cause)) {
+    const preSyncStartupClose = Boolean(context?.openingRoom && !context.rejoiningAfterIdle && !context.joiningByCode);
+    const title = preSyncStartupClose ? "Room Closed Before Start" : "Session Expired While Idle";
     const message = code === "client.confirmed-queue-overflow"
       ? "Your session fell too far behind while idle. Retry to rejoin or start a new room."
-      : context?.openingRoom && !context.rejoiningAfterIdle && !context.joiningByCode
+      : preSyncStartupClose
         ? "Your connection to the room closed before the match started. Retry or start a new room."
         : "Your connection to the room closed while idle. Retry to rejoin or start a new room.";
     return {
       error: technical,
       details: {
-        title: "Session Expired While Idle",
+        title,
         message,
         technical,
         code,
         isServerError: true,
         roomCode: context?.roomCode,
-        ...(canRetrySameRoom ? { retryRoomCode } : {}),
+        ...retryTarget,
       },
     };
   }
@@ -437,7 +452,7 @@ export function formatMatchError(
         code,
         isServerError: true,
         roomCode: context?.roomCode,
-        ...(canRetrySameRoom ? { retryRoomCode } : {}),
+        ...retryTarget,
       },
     };
   }
@@ -453,7 +468,7 @@ export function formatMatchError(
         code,
         isServerError: true,
         roomCode: context?.roomCode,
-        ...(canRetrySameRoom ? { retryRoomCode } : {}),
+        ...retryTarget,
       },
     };
   }
@@ -467,7 +482,7 @@ export function formatMatchError(
       code,
       isServerError: false,
       roomCode: context?.roomCode,
-      ...(canRetrySameRoom ? { retryRoomCode } : {}),
+      ...retryTarget,
     },
   };
 }
@@ -683,7 +698,13 @@ export class MatchController {
         this.rejoiningAfterIdle = false;
         this.creatingReplacementRoom = false;
       }
-      const wasRejoining = snapshot.lifecycle.state === "failed" ? this.rejoiningAfterIdle : false;
+      const wasCreatingReplacement = snapshot.lifecycle.state === "failed" ? this.creatingReplacementRoom : false;
+      const wasRejoining = snapshot.lifecycle.state === "failed"
+        ? (this.rejoiningAfterIdle || (previous.reconnecting === true && !wasCreatingReplacement))
+        : false;
+      const wasOpeningRoom = previous.status === "connecting"
+        && (!previous.reconnecting || wasCreatingReplacement)
+        && this.request?.kind !== "solo";
       if (snapshot.lifecycle.state === "failed") {
         this.rejoiningAfterIdle = false;
         this.creatingReplacementRoom = false;
@@ -694,9 +715,10 @@ export class MatchController {
             roomCode: roomCode
               ?? errorRoomCodeOf(snapshot.lifecycle.error)
               ?? (this.request?.kind === "join" ? this.request.code : previous.roomCode),
-            openingRoom: previous.status === "connecting" && this.request?.kind !== "solo",
+            openingRoom: wasOpeningRoom,
             rejoiningAfterIdle: wasRejoining,
             joiningByCode: this.request?.kind === "join",
+            creatingReplacementRoom: wasCreatingReplacement,
           })
         : null;
 
