@@ -47,9 +47,15 @@ export interface MatchErrorDetails {
   readonly code?: string;
   readonly isServerError: boolean;
   readonly roomCode?: string | null;
+  /** When Retry should rejoin a specific room code rather than repeating create/quick-match. */
+  readonly retryRoomCode?: string;
   readonly hideRetry?: boolean;
   /** Refusal subtype used by ErrorModal to pick recovery controls (code input or button emphasis). */
   readonly kind?: "room-not-found" | "room-full";
+}
+
+export function resolveRetryRequest(lastRequest: RoomRequest, errorDetails: MatchErrorDetails | null): RoomRequest {
+  return errorDetails?.retryRoomCode ? { kind: "join", code: errorDetails.retryRoomCode } : lastRequest;
 }
 
 export interface MatchSnapshot {
@@ -151,13 +157,28 @@ function roomErrorMatches(cause: unknown, codes: ReadonlySet<string>, messagePat
 }
 
 export function isRoomExpiredError(cause: unknown): boolean {
-  return roomErrorMatches(cause, ROOM_EXPIRED_CODES, /\b(?:ROOM_NOT_FOUND|ROOM_ENDED|ROOM_CLOSING)\b|\broom not found\b/i);
+  return !isSeatLostError(cause)
+    && !isHistoryUnavailableError(cause)
+    && roomErrorMatches(cause, ROOM_EXPIRED_CODES, /\b(?:ROOM_NOT_FOUND|ROOM_ENDED|ROOM_CLOSING)\b|\broom not found\b/i);
 }
 
 /** Only a code with no room at all. An ended or closing room was typed correctly. */
 export function isRoomNotFoundError(cause: unknown): boolean {
   return roomErrorMatches(cause, new Set(["ROOM_NOT_FOUND"]), /\bROOM_NOT_FOUND\b|\broom not found\b/i);
 }
+
+const SEAT_REASSIGNED_CODES = new Set([
+  "seat-reassigned",
+  "E_PARTICIPANT_EVACUATED",
+]);
+
+const SEAT_LOST_CODES = new Set([
+  "seat_lost",
+]);
+
+const HISTORY_UNAVAILABLE_CODES = new Set([
+  "history-unavailable",
+]);
 
 const ROOM_FULL_CODES = new Set([
   "ROOM_FULL",
@@ -172,13 +193,23 @@ const ROOM_LOCKED_CODES = new Set([
 const ROOM_CLOSED_CODES = new Set([
   "ROOM_ENDED",
   "ROOM_CLOSING",
-  "seat_lost",
-  "seat-reassigned",
-  "E_PARTICIPANT_EVACUATED",
 ]);
 
+export function isSeatReassignedError(cause: unknown): boolean {
+  return roomErrorMatches(cause, SEAT_REASSIGNED_CODES, /\b(?:seat-reassigned|E_PARTICIPANT_EVACUATED)\b/i);
+}
+
+export function isSeatLostError(cause: unknown): boolean {
+  return roomErrorMatches(cause, SEAT_LOST_CODES, /\bseat_lost\b|\bhas no seat for this player\b/i);
+}
+
+export function isHistoryUnavailableError(cause: unknown): boolean {
+  return roomErrorMatches(cause, HISTORY_UNAVAILABLE_CODES, /\bhistory-unavailable\b/i);
+}
+
 export function isRoomFullError(cause: unknown): boolean {
-  return roomErrorMatches(cause, ROOM_FULL_CODES, /\b(?:ROOM_FULL|seat-unavailable)\b|\broom is full\b|\bno seat available\b/i);
+  return !isSeatReassignedError(cause)
+    && roomErrorMatches(cause, ROOM_FULL_CODES, /\b(?:ROOM_FULL|seat-unavailable)\b|\broom is full\b|\bno seat available\b/i);
 }
 
 export function isRoomLockedError(cause: unknown): boolean {
@@ -186,11 +217,9 @@ export function isRoomLockedError(cause: unknown): boolean {
 }
 
 export function isRoomClosedError(cause: unknown): boolean {
-  return roomErrorMatches(
-    cause,
-    ROOM_CLOSED_CODES,
-    /\b(?:ROOM_ENDED|ROOM_CLOSING|seat_lost|seat-reassigned|E_PARTICIPANT_EVACUATED)\b|\broom has no seat\b|\broom is shutting down\b/i,
-  );
+  return !isSeatLostError(cause)
+    && !isHistoryUnavailableError(cause)
+    && roomErrorMatches(cause, ROOM_CLOSED_CODES, /\b(?:ROOM_ENDED|ROOM_CLOSING)\b|\broom is shutting down\b/i);
 }
 
 export function formatMatchError(
@@ -233,6 +262,56 @@ export function formatMatchError(
     };
   }
 
+  const retryRoomCode = context?.roomCode || undefined;
+
+  if (isSeatReassignedError(cause)) {
+    const roomLabel = context?.roomCode ? `Room ${context.roomCode}` : "This room";
+    return {
+      error: technical,
+      details: {
+        title: "Seat Reassigned",
+        message: `${roomLabel} reassigned your seat while you were away. Start a new room, or dismiss to join another code.`,
+        technical,
+        code,
+        isServerError: false,
+        roomCode: context?.roomCode,
+        hideRetry: true,
+      },
+    };
+  }
+
+  if (isSeatLostError(cause)) {
+    const roomLabel = context?.roomCode ? `Room ${context.roomCode}` : "This room";
+    return {
+      error: technical,
+      details: {
+        title: "Seat Expired",
+        message: `${roomLabel} released your seat while you were disconnected. Retry to rejoin, or start a new room.`,
+        technical,
+        code,
+        isServerError: false,
+        roomCode: context?.roomCode,
+        ...(retryRoomCode ? { retryRoomCode } : {}),
+      },
+    };
+  }
+
+  if (isHistoryUnavailableError(cause)) {
+    const roomLabel = context?.roomCode ? `Room ${context.roomCode}` : "This room";
+    return {
+      error: technical,
+      details: {
+        title: "Room Catch-Up Unavailable",
+        message: `${roomLabel} could not send a fresh snapshot yet. Retry in a moment, or start a new room.`,
+        technical,
+        code,
+        isServerError: false,
+        roomCode: context?.roomCode,
+        ...(retryRoomCode ? { retryRoomCode } : {}),
+      },
+    };
+  }
+
   if (isRoomFullError(cause)) {
     const roomLabel = context?.roomCode ? `Room ${context.roomCode}` : "This room";
     return {
@@ -244,6 +323,7 @@ export function formatMatchError(
         code,
         isServerError: false,
         roomCode: context?.roomCode,
+        ...(retryRoomCode ? { retryRoomCode } : {}),
         kind: "room-full",
       },
     };

@@ -2,7 +2,7 @@ import type { AttractionRequest } from './sim/attractions';
 import { AttractionControls } from './ui/AttractionControls';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { selectCapturePort, type HostSystemLike } from './game/capturePort';
-import { MatchController, type RoomRequest, type MatchSnapshot } from './game/match';
+import { MatchController, resolveRetryRequest, type RoomRequest, type MatchSnapshot } from './game/match';
 import { createRoomTransport, joinRoomTransport, quickMatchTransport } from './net/rooms';
 import { YardScene } from './render/YardScene';
 import type { UiTool } from './render/keyBindings';
@@ -124,7 +124,7 @@ export default function App({ capture, onFirstPaint }: {
   };
 
   const retry = () => {
-    start(lastRequest);
+    start(resolveRetryRequest(lastRequest, snapshot.errorDetails));
   };
 
   const dismissError = () => {

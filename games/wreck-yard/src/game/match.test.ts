@@ -11,6 +11,7 @@ import {
   isIdleDisconnectError,
   isRoomExpiredError,
   MatchController,
+  resolveRetryRequest,
   SOLO_HIDDEN_SUSPEND_MS,
   type MatchDeps,
 } from './match';
@@ -572,24 +573,83 @@ describe('MatchController', () => {
     // A new room that cannot open stays a connection failure.
     expect(formatMatchError(refused, { roomCode: 'LNAS5P', openingRoom: true }).details.title).toBe('Multiplayer Connection Failed');
 
-    // Room-full, room-locked, and room-ended refusals explain the actual room state instead of blaming the network.
+    // Room-full refusal explains capacity, keeps Retry targeting that exact room code, and emphasizes New room.
     const full = Object.assign(new Error('Room is full'), { code: 'transport.room-refused' });
     const fullFormatted = formatMatchError(full, { roomCode: 'LNAS5T', openingRoom: true, joiningByCode: true });
     expect(fullFormatted.details).toMatchObject({
       title: 'Room Is Full',
       kind: 'room-full',
       roomCode: 'LNAS5T',
+      retryRoomCode: 'LNAS5T',
       isServerError: false,
     });
     expect(fullFormatted.details.message).toContain('LNAS5T');
     expect(fullFormatted.details.message).toContain('4/4');
     expect(fullFormatted.details.hideRetry).toBeUndefined();
+    expect(resolveRetryRequest({ kind: 'create' }, fullFormatted.details)).toEqual({ kind: 'join', code: 'LNAS5T' });
+    expect(resolveRetryRequest({ kind: 'quick' }, fullFormatted.details)).toEqual({ kind: 'join', code: 'LNAS5T' });
 
     const seatUnavailable = Object.assign(new Error('transport refused'), {
       code: 'transport.room-refused',
       cause: Object.assign(new Error('No seat available'), { code: 'seat-unavailable' }),
     });
     expect(formatMatchError(seatUnavailable, { roomCode: 'LNAS5T', openingRoom: true, joiningByCode: true }).details.title).toBe('Room Is Full');
+
+    // Permanent seat reassignment (even when wrapped with host code ROOM_FULL) must NOT claim 4/4 or offer Retry.
+    const reassignedWithRoomFull = Object.assign(new Error('Room room-1 refused the join (seat-reassigned)'), {
+      code: 'transport.room-refused',
+      cause: Object.assign(new Error('Room room-1 refused the join (seat-reassigned)'), { code: 'ROOM_FULL' }),
+    });
+    const reassignedFormatted = formatMatchError(reassignedWithRoomFull, { roomCode: 'LNAS5T', openingRoom: true, joiningByCode: true });
+    expect(reassignedFormatted.details).toMatchObject({
+      title: 'Seat Reassigned',
+      roomCode: 'LNAS5T',
+      isServerError: false,
+      hideRetry: true,
+    });
+    expect(reassignedFormatted.details.kind).toBeUndefined();
+    expect(reassignedFormatted.details.retryRoomCode).toBeUndefined();
+
+    const evacuated = Object.assign(new Error('Slot has been evacuated'), {
+      code: 'transport.room-refused',
+      cause: Object.assign(new Error('E_PARTICIPANT_EVACUATED'), { code: 'E_PARTICIPANT_EVACUATED' }),
+    });
+    expect(formatMatchError(evacuated, { roomCode: 'LNAS5T' }).details).toMatchObject({
+      title: 'Seat Reassigned',
+      isServerError: false,
+      hideRetry: true,
+    });
+
+    // seat_lost (even when host sends ROOM_ENDED) means the player's seat expired while the room may still be open -> Retry joins that code.
+    const seatLost = Object.assign(new Error('Room room-1 has no seat for this player (seat_lost)'), {
+      code: 'transport.room-refused',
+      cause: Object.assign(new Error('Room room-1 has no seat for this player (seat_lost)'), { code: 'ROOM_ENDED' }),
+    });
+    expect(isRoomExpiredError(seatLost)).toBe(false);
+    const seatLostFormatted = formatMatchError(seatLost, { roomCode: 'LNAS5T' });
+    expect(seatLostFormatted.details).toMatchObject({
+      title: 'Seat Expired',
+      roomCode: 'LNAS5T',
+      retryRoomCode: 'LNAS5T',
+      isServerError: false,
+    });
+    expect(seatLostFormatted.details.hideRetry).toBeUndefined();
+    expect(resolveRetryRequest({ kind: 'create' }, seatLostFormatted.details)).toEqual({ kind: 'join', code: 'LNAS5T' });
+
+    // Temporary history-unavailable refusal (even when host sends ROOM_CLOSING) keeps Retry targeting that code.
+    const historyUnavailable = Object.assign(new Error('Room room-1 refused the join (history-unavailable)'), {
+      code: 'transport.room-refused',
+      cause: Object.assign(new Error('Room room-1 refused the join (history-unavailable)'), { code: 'ROOM_CLOSING' }),
+    });
+    expect(isRoomExpiredError(historyUnavailable)).toBe(false);
+    const historyFormatted = formatMatchError(historyUnavailable, { roomCode: 'LNAS5T', openingRoom: true, joiningByCode: true });
+    expect(historyFormatted.details).toMatchObject({
+      title: 'Room Catch-Up Unavailable',
+      roomCode: 'LNAS5T',
+      retryRoomCode: 'LNAS5T',
+      isServerError: false,
+    });
+    expect(historyFormatted.details.hideRetry).toBeUndefined();
 
     const locked = Object.assign(new Error('Room is locked'), {
       code: 'transport.room-refused',
@@ -602,7 +662,7 @@ describe('MatchController', () => {
       hideRetry: true,
     });
 
-    // A room that existed but ended or is closing is not a mistyped code, and clearly states the room closed.
+    // A room that genuinely ended or is shutting down is not a mistyped code, and clearly states the room closed.
     for (const endedCode of ['ROOM_ENDED', 'ROOM_CLOSING']) {
       const ended = Object.assign(new Error('transport refused'), {
         code: 'transport.room-refused',
@@ -616,19 +676,6 @@ describe('MatchController', () => {
         hideRetry: true,
       });
       expect(formatted.details.kind).toBeUndefined();
-    }
-
-    // Reconnect seat loss / reassignment also surfaces a clear non-network refusal.
-    for (const lostReason of ['seat_lost', 'seat-reassigned', 'E_PARTICIPANT_EVACUATED']) {
-      const lost = Object.assign(new Error(`Room has no seat (${lostReason})`), {
-        code: 'transport.room-refused',
-        cause: Object.assign(new Error(lostReason), { code: lostReason }),
-      });
-      expect(formatMatchError(lost, { roomCode: 'LNAS5T' }).details).toMatchObject({
-        title: 'Room Closed',
-        isServerError: false,
-        hideRetry: true,
-      });
     }
   });
 

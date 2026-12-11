@@ -130,7 +130,7 @@ export function ErrorModal({ details, onNewRoom, onRetry, onDismiss, onJoin, con
               className={details.isServerError || details.kind === 'room-full' ? 'yard-button' : 'yard-button yard-button--primary'} onClick={onRetry}>Retry</button>
           )}
           <button type="button" data-controller-default={(details.hideRetry && !notFound) || details.kind === 'room-full' ? true : undefined}
-            className={notFound ? 'yard-button' : 'yard-button yard-button--primary'} onClick={onNewRoom}>New room</button>
+            className={notFound || (!details.hideRetry && !details.isServerError && details.kind !== 'room-full') ? 'yard-button' : 'yard-button yard-button--primary'} onClick={onNewRoom}>New room</button>
         </div>
       </div>
     </div>
