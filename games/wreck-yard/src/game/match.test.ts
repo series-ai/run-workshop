@@ -590,6 +590,8 @@ describe('MatchController', () => {
     expect(resolveRetryRequest({ kind: 'quick' }, fullFormatted.details)).toEqual({ kind: 'join', code: 'LNAS5T', fallbackToCreate: true });
     expect(resolveRetryRequest({ kind: 'join', code: 'LNAS5T', fallbackToCreate: true }, fullFormatted.details)).toEqual({ kind: 'join', code: 'LNAS5T', fallbackToCreate: true });
     expect(resolveRetryRequest({ kind: 'join', code: 'LNAS5T' }, fullFormatted.details)).toEqual({ kind: 'join', code: 'LNAS5T' });
+    const noRoomErr = formatMatchError(new Error('create timeout'), { roomCode: null, openingRoom: true });
+    expect(resolveRetryRequest({ kind: 'join', code: 'CR0001', fallbackToCreate: true }, noRoomErr.details)).toEqual({ kind: 'create' });
 
     const seatUnavailable = Object.assign(new Error('transport refused'), {
       code: 'transport.room-refused',
@@ -888,12 +890,14 @@ describe('MatchController', () => {
 
     let createCalls = 0;
     let joinCalls = 0;
+    const joinedCodes: string[] = [];
     const created = vi.fn(async () => {
       createCalls += 1;
       return createCalls === 1 ? open(firstMatch, 'CR0001') : open(secondMatch, 'CR0002');
     });
     const joined = vi.fn(async (code: string) => {
       joinCalls += 1;
+      joinedCodes.push(code);
       if (joinCalls === 1) {
         // First auto-rejoin fails with temporary history-unavailable, surfacing Retry targeting CR0001.
         const cause = Object.assign(new Error('Room CR0001 refused the join (history-unavailable)'), { code: 'ROOM_CLOSING' });
@@ -903,9 +907,17 @@ describe('MatchController', () => {
         // User clicks Retry -> rejoins CR0001.
         return open(firstMatch, code);
       }
-      // Later CR0001 expires -> ROOM_NOT_FOUND must fall back to creating CR0002.
-      const cause = Object.assign(new Error('Room not found'), { code: 'ROOM_NOT_FOUND' });
-      throw Object.assign(new Error('Room not found'), { code: 'transport.room-refused', cause });
+      if (joinCalls === 3) {
+        // Later CR0001 expires -> ROOM_NOT_FOUND must fall back to creating CR0002.
+        const cause = Object.assign(new Error('Room not found'), { code: 'ROOM_NOT_FOUND' });
+        throw Object.assign(new Error('Room not found'), { code: 'transport.room-refused', cause });
+      }
+      if (joinCalls === 4) {
+        // Auto-rejoin of replacement room CR0002 times out.
+        throw new Error('Timed out reconnecting to room');
+      }
+      // Final manual Retry must rejoin CR0002, not expired CR0001.
+      return open(secondMatch, code);
     });
 
     const controller = new MatchController(deps({
@@ -949,6 +961,24 @@ describe('MatchController', () => {
       disconnect();
       await pumpLive();
       expect(created).toHaveBeenCalledTimes(2);
+      expect(controller.snapshot().status).toBe('live');
+      expect(controller.snapshot().roomCode).toBe('CR0002');
+
+      // Now CR0002 disconnects and its auto-rejoin times out; Retry must target CR0002, not CR0001.
+      disconnect();
+      await Promise.resolve();
+      await Promise.resolve();
+      await pumpLive();
+      expect(controller.snapshot().status).toBe('error');
+      expect(controller.snapshot().errorDetails?.roomCode).toBe('CR0002');
+      expect(controller.snapshot().errorDetails?.retryRoomCode).toBe('CR0002');
+
+      const finalRetryReq = resolveRetryRequest(retryReq, controller.snapshot().errorDetails);
+      expect(finalRetryReq).toEqual({ kind: 'join', code: 'CR0002', fallbackToCreate: true });
+      const finalRetried = controller.start(finalRetryReq);
+      await pumpLive();
+      await finalRetried;
+      expect(joinedCodes.at(-1)).toBe('CR0002');
       expect(controller.snapshot().status).toBe('live');
       expect(controller.snapshot().roomCode).toBe('CR0002');
     } finally {

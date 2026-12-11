@@ -60,10 +60,15 @@ function shouldFallbackToCreate(request: MatchRequest | null): boolean {
 }
 
 export function resolveRetryRequest(lastRequest: RoomRequest, errorDetails: MatchErrorDetails | null): RoomRequest {
-  if (!errorDetails?.retryRoomCode) return lastRequest;
-  return shouldFallbackToCreate(lastRequest)
-    ? { kind: "join", code: errorDetails.retryRoomCode, fallbackToCreate: true }
-    : { kind: "join", code: errorDetails.retryRoomCode };
+  if (errorDetails?.retryRoomCode) {
+    return shouldFallbackToCreate(lastRequest)
+      ? { kind: "join", code: errorDetails.retryRoomCode, fallbackToCreate: true }
+      : { kind: "join", code: errorDetails.retryRoomCode };
+  }
+  if (lastRequest.kind === "join" && lastRequest.fallbackToCreate && !errorDetails?.roomCode) {
+    return { kind: "create" };
+  }
+  return lastRequest;
 }
 
 export interface MatchSnapshot {
@@ -401,6 +406,7 @@ export function formatMatchError(
         code,
         isServerError: true,
         roomCode: context?.roomCode,
+        ...(retryRoomCode ? { retryRoomCode } : {}),
       },
     };
   }
@@ -423,6 +429,7 @@ export function formatMatchError(
         code,
         isServerError: true,
         roomCode: context?.roomCode,
+        ...(retryRoomCode ? { retryRoomCode } : {}),
       },
     };
   }
@@ -438,6 +445,7 @@ export function formatMatchError(
         code,
         isServerError: true,
         roomCode: context?.roomCode,
+        ...(retryRoomCode ? { retryRoomCode } : {}),
       },
     };
   }
@@ -451,6 +459,7 @@ export function formatMatchError(
       code,
       isServerError: false,
       roomCode: context?.roomCode,
+      ...(retryRoomCode ? { retryRoomCode } : {}),
     },
   };
 }
@@ -574,6 +583,10 @@ export class MatchController {
                   throw error;
                 }
               }
+            }
+            if (!signal.aborted) {
+              this.request = { kind: "create" };
+              this.view = { ...this.view, roomCode: null };
             }
             return this.deps.createRoomTransport();
           },
@@ -759,6 +772,10 @@ export class MatchController {
             throw error;
           }
         }
+      }
+      if (this.sessionRevision === attemptRevision) {
+        this.request = { kind: "create" };
+        this.view = { ...this.view, roomCode: null };
       }
       return this.deps.createRoomTransport();
     };
