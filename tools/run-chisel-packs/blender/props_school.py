@@ -196,7 +196,8 @@ def prop_school_hallway_sliding_door(part):
 def _sliding_door_clips(contract):
     return [
         sample_prop_clip(contract, 'Closed', 0.8, 12, lambda u, _t: {'door': {'pos': (0.0, 0.0, 0.0)}}),
-        sample_prop_clip(contract, 'Open', 1.2, 20, lambda u, _t: {'door': {'pos': (1.08 * ease(u), 0.0, 0.0)}}),
+        sample_prop_clip(contract, 'Opening', 1.2, 20, lambda u, _t: {'door': {'pos': (1.08 * ease(u), 0.0, 0.0)}}),
+        sample_prop_clip(contract, 'Open', 1.2, 12, lambda u, _t: {'door': {'pos': (1.08, 0.0, 0.0)}}),
     ]
 
 
@@ -238,7 +239,8 @@ def prop_school_locker_animated(part):
 def _locker_clips(contract):
     return [
         sample_prop_clip(contract, 'Closed', 0.8, 12, lambda u, _t: {'door': {'rot': (0.0, 0.0, 0.0)}}),
-        sample_prop_clip(contract, 'Open', 1.1, 20, lambda u, _t: {'door': {'rot': (0.0, -1.65 * ease(u), 0.0)}}),
+        sample_prop_clip(contract, 'Opening', 1.1, 20, lambda u, _t: {'door': {'rot': (0.0, -1.65 * ease(u), 0.0)}}),
+        sample_prop_clip(contract, 'Open', 1.2, 12, lambda u, _t: {'door': {'rot': (0.0, -1.65, 0.0)}}),
     ]
 
 

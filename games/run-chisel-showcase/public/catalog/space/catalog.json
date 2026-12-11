@@ -2536,6 +2536,7 @@
       },
       "clips": [
         "Idle",
+        "Opening",
         "Open",
         "Close",
         "Beam"
@@ -2568,6 +2569,7 @@
       },
       "clips": [
         "Idle",
+        "Opening",
         "Open",
         "Beam"
       ]

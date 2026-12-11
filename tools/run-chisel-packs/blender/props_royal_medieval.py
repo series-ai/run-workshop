@@ -249,9 +249,13 @@ def _royal_carriage_clips(contract):
             'wheel_rl': {'rot': (u * math.tau * 0.78, 0.0, 0.0)},
             'wheel_rr': {'rot': (u * math.tau * 0.78, 0.0, 0.0)},
         }),
-        sample_prop_clip(contract, 'Open', 1.2, 20, lambda u, _t: {
+        sample_prop_clip(contract, 'Opening', 1.2, 20, lambda u, _t: {
             'door_l': {'rot': (0.0, 1.45 * ease(u), 0.0)},
             'door_r': {'rot': (0.0, -1.45 * ease(u), 0.0)},
+        }),
+        sample_prop_clip(contract, 'Open', 1.2, 12, lambda u, _t: {
+            'door_l': {'rot': (0.0, 1.45, 0.0)},
+            'door_r': {'rot': (0.0, -1.45, 0.0)},
         }),
     ]
 
@@ -358,9 +362,13 @@ def _vault_door_clips(contract):
             'door': {'rot': (0.0, 0.0, 0.0)},
             'wheel': {'rot': (0.0, 0.0, 0.0)},
         }),
-        sample_prop_clip(contract, 'Open', 1.6, 20, lambda u, _t: {
+        sample_prop_clip(contract, 'Opening', 1.6, 20, lambda u, _t: {
             'wheel': {'rot': (0.0, 0.0, math.tau * ease(min(1.0, u * 2.2)))},
             'door': {'rot': (0.0, -1.55 * ease(max(0.0, (u - 0.35) / 0.65)), 0.0)},
+        }),
+        sample_prop_clip(contract, 'Open', 1.2, 12, lambda u, _t: {
+            'wheel': {'rot': (0.0, 0.0, 0.0)},
+            'door': {'rot': (0.0, -1.55, 0.0)},
         }),
     ]
 

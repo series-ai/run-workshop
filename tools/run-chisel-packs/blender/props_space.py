@@ -280,11 +280,19 @@ def _ufo_saucer_clips(contract):
             'beam_outer': {'scale': (0.02, 0.02, 0.02)},
             'beam_inner': {'scale': (0.02, 0.02, 0.02)},
         }),
-        sample_prop_clip(contract, 'Open', 1.2, 20, lambda u, _t: {
+        sample_prop_clip(contract, 'Opening', 1.2, 20, lambda u, _t: {
             'hull': {'pos': (0.0, 0.08 * math.sin(u * math.tau), 0.0)},
             'rim_lights': {'rot': (0.0, u * math.tau, 0.0)},
             'hatch_l': {'rot': (0.0, 0.0, -1.35 * ease(u))},
             'hatch_r': {'rot': (0.0, 0.0, 1.35 * ease(u))},
+            'beam_outer': {'scale': (0.02, 0.02, 0.02)},
+            'beam_inner': {'scale': (0.02, 0.02, 0.02)},
+        }),
+        sample_prop_clip(contract, 'Open', 1.6, 16, lambda u, _t: {
+            'hull': {'pos': (0.0, 0.10 * math.sin(u * math.tau), 0.0)},
+            'rim_lights': {'rot': (0.0, u * math.tau, 0.0)},
+            'hatch_l': {'rot': (0.0, 0.0, -1.35)},
+            'hatch_r': {'rot': (0.0, 0.0, 1.35)},
             'beam_outer': {'scale': (0.02, 0.02, 0.02)},
             'beam_inner': {'scale': (0.02, 0.02, 0.02)},
         }),
@@ -352,9 +360,15 @@ def _mothership_clips(contract):
             'hatch': {'rot': (0.0, 0.0, 0.0)},
             'beam': {'scale': (0.02, 0.02, 0.02)},
         }),
-        sample_prop_clip(contract, 'Open', 1.4, 20, lambda u, _t: {
+        sample_prop_clip(contract, 'Opening', 1.4, 20, lambda u, _t: {
             'outer_ring': {'rot': (0.0, u * math.tau, 0.0)},
             'hatch': {'rot': (-1.45 * ease(u), 0.0, 0.0)},
+            'beam': {'scale': (0.02, 0.02, 0.02)},
+        }),
+        sample_prop_clip(contract, 'Open', 2.0, 16, lambda u, _t: {
+            'hull': {'pos': (0.0, 0.12 * math.sin(u * math.tau), 0.0)},
+            'outer_ring': {'rot': (0.0, u * math.tau, 0.0)},
+            'hatch': {'rot': (-1.45, 0.0, 0.0)},
             'beam': {'scale': (0.02, 0.02, 0.02)},
         }),
         sample_prop_clip(contract, 'Beam', 2.2, 24, lambda u, _t: {

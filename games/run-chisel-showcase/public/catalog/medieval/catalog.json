@@ -15353,6 +15353,7 @@
       "clips": [
         "Idle",
         "Drive",
+        "Opening",
         "Open"
       ]
     },
@@ -15383,6 +15384,7 @@
       },
       "clips": [
         "Closed",
+        "Opening",
         "Open"
       ]
     },

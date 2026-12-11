@@ -2034,6 +2034,7 @@
       },
       "clips": [
         "Closed",
+        "Opening",
         "Open"
       ]
     },
@@ -2064,6 +2065,7 @@
       },
       "clips": [
         "Closed",
+        "Opening",
         "Open"
       ]
     },
