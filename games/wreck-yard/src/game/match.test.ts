@@ -554,6 +554,39 @@ describe('MatchController', () => {
     expect(isRoomExpiredError(new Error('network offline'))).toBe(false);
   });
 
+  it('offers a mistyped room code again instead of a network failure', () => {
+    // The room server's text, as the transport rejects with it (no nested code).
+    const refused = Object.assign(new Error('Room not found with code: LNAS5P'), { code: 'transport.room-refused' });
+    expect(isRoomExpiredError(refused)).toBe(true);
+
+    const joining = formatMatchError(refused, { roomCode: 'LNAS5P', openingRoom: true, joiningByCode: true });
+    expect(joining.details).toMatchObject({
+      title: 'Room Not Found',
+      kind: 'room-not-found',
+      roomCode: 'LNAS5P',
+      hideRetry: true,
+      isServerError: false,
+    });
+    expect(joining.details.message).toContain('LNAS5P');
+
+    // A new room that cannot open, and a refusal that is not "not found", stay connection failures.
+    expect(formatMatchError(refused, { roomCode: 'LNAS5P', openingRoom: true }).details.title).toBe('Multiplayer Connection Failed');
+    const full = Object.assign(new Error('Room is full'), { code: 'transport.room-refused' });
+    expect(formatMatchError(full, { roomCode: 'LNAS5T', openingRoom: true, joiningByCode: true }).details.title).toBe('Multiplayer Connection Failed');
+
+    // A room that existed but ended or is closing is not a mistyped code, so Retry stays.
+    for (const endedCode of ['ROOM_ENDED', 'ROOM_CLOSING']) {
+      const ended = Object.assign(new Error('transport refused'), {
+        code: 'transport.room-refused',
+        cause: Object.assign(new Error(endedCode), { code: endedCode }),
+      });
+      const formatted = formatMatchError(ended, { roomCode: 'LNAS5T', openingRoom: true, joiningByCode: true });
+      expect(formatted.details.title).toBe('Multiplayer Connection Failed');
+      expect(formatted.details.kind).toBeUndefined();
+      expect(formatted.details.hideRetry).toBeUndefined();
+    }
+  });
+
   it('keeps a hidden multiplayer tab connected for Syncplay in-place resync without dropping its seat', async () => {
     vi.useFakeTimers();
     const match = createSimulatedSyncplayMatch({

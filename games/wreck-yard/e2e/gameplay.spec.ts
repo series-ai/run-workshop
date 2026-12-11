@@ -344,17 +344,28 @@ test('a touch peer can join a room after its first minute', async ({ page: host,
   } finally { await context.close(); }
 });
 
-test('an invalid URL join retries and recovers to a new room', async ({ browser, baseURL }) => {
+test('an invalid URL join offers the code for correction and recovers to a new room', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ ...touchOptions, baseURL });
   const errors: string[] = [];
   try {
     const page = await context.newPage();
     watch(page, errors);
     await page.goto('/?room=INVALID&controls=touch&quality=low');
-    const error = page.getByRole('alertdialog');
+    const error = page.getByRole('alertdialog', { name: 'Room Not Found' });
     await expect(error).toBeVisible({ timeout: 45_000 });
-    await error.getByRole('button', { name: 'Retry', exact: true }).tap();
+    await expect(error.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
+    const field = error.getByRole('textbox', { name: 'Room code', exact: true });
+    await expect(field).toHaveValue('INVALID');
+    await expect(field).toBeFocused();
+    await expect(error.getByRole('button', { name: 'Join', exact: true })).toBeDisabled();
+    await expect(error).toContainText('A room code has 6 letters or digits.');
+
+    await field.fill('zzzzz9');
+    await expect(field).toHaveValue('ZZZZZ9');
+    await error.getByRole('button', { name: 'Join', exact: true }).tap();
     await expect(error).toBeVisible({ timeout: 45_000 });
+    await expect(field).toHaveValue('ZZZZZ9');
+    await expect(error).toContainText('No open room has the code ZZZZZ9.');
     await error.getByRole('button', { name: 'New room', exact: true }).tap();
     await touchLive(page);
     await expect(error).toHaveCount(0);
@@ -365,6 +376,43 @@ test('an invalid URL join retries and recovers to a new room', async ({ browser,
     await touchLive(page);
     await pause(page);
     expect(await roomCode(page)).not.toBe(first);
+    expect(errors).toEqual([]);
+  } finally { await context.close(); }
+});
+
+test('a controller fixes a mistyped room code with the keypad', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL });
+  const errors: string[] = [];
+  try {
+    const page = await context.newPage();
+    watch(page, errors);
+    await page.addInitScript(() => {
+      const pad = { id: 'Wreck Yard test controller', index: 0, connected: true, mapping: 'standard', timestamp: 1,
+        axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+        vibrationActuator: null };
+      (window as PadWindow).yardTestPad = pad;
+      Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
+    });
+    await page.goto('/?room=ZZZZZ9&quality=low');
+    const error = page.getByRole('alertdialog', { name: 'Room Not Found' });
+    await expect(error).toBeVisible({ timeout: 45_000 });
+    // The first A press puts the UI in controller mode. The second A clicks the
+    // focused code field, which opens the keypad a controller can type with.
+    await pressPad(page, 0);
+    await expect(error.getByRole('button', { name: 'Enter code', exact: true })).toBeVisible();
+    await pressPad(page, 0);
+    const keypad = page.getByRole('dialog', { name: 'Room code keypad' });
+    await expect(keypad).toBeVisible();
+    await expect(keypad.getByLabel('Entered room code')).toHaveText('ZZZZZ9');
+    await keypad.getByRole('button', { name: 'Clear', exact: true }).click();
+    for (const key of ['A', 'B', 'C', '1', '2', '3']) {
+      await keypad.getByRole('button', { name: key, exact: true }).click();
+    }
+    await expect(keypad.getByLabel('Entered room code')).toHaveText('ABC123');
+    await keypad.getByRole('button', { name: 'Join', exact: true }).click();
+    await expect(error).toBeVisible({ timeout: 45_000 });
+    await expect(error.getByRole('textbox', { name: 'Room code', exact: true })).toHaveValue('ABC123');
+    await expect(error).toContainText('No open room has the code ABC123.');
     expect(errors).toEqual([]);
   } finally { await context.close(); }
 });

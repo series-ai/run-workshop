@@ -3,6 +3,37 @@ import { ROOM_CODE_PATTERN, roomCodeFromText } from './roomCodeText';
 
 type PasteStatus = 'ready' | 'manual' | 'no-code';
 
+/** On-screen A–Z/0–9 keypad so a controller can enter or fix a room code. */
+export function RoomCodeKeypad({ code, disabled = false, canJoin, onChange, onJoin, onBack }: {
+  readonly code: string;
+  readonly disabled?: boolean;
+  readonly canJoin: boolean;
+  readonly onChange: (code: string) => void;
+  readonly onJoin: () => void;
+  readonly onBack: () => void;
+}) {
+  return (
+    <div className="yard-controller-keypad" data-controller-keypad role="dialog" aria-modal="true" aria-label="Room code keypad">
+      <div className="yard-plate yard-controller-keypad__card">
+        <h2>Room code</h2>
+        <output aria-label="Entered room code">{code.padEnd(6, '·')}</output>
+        <div className="yard-controller-keypad__keys">
+          {[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].map((character, index) => <button type="button" key={character}
+            data-controller-default={index === 0 ? '' : undefined} className="yard-button" disabled={disabled}
+            onClick={() => { if (code.length < 6) onChange(code + character); }}>{character}</button>)}
+        </div>
+        <div className="yard-gate__row">
+          <button type="button" className="yard-button" disabled={disabled} onClick={() => onChange(code.slice(0, -1))}>Delete</button>
+          <button type="button" className="yard-button" disabled={disabled} onClick={() => onChange('')}>Clear</button>
+        </div>
+        <button type="button" className="yard-button yard-button--primary" disabled={disabled || !canJoin} onClick={onJoin}>Join</button>
+        <button type="button" className="yard-button" data-controller-back onClick={onBack}>Back</button>
+        <small>Dpad Navigate · A Select · B Back</small>
+      </div>
+    </div>
+  );
+}
+
 /** The Paste button needs the async clipboard API; without it, keyboard paste still works. */
 function canReadClipboard(): boolean {
   return typeof navigator !== 'undefined' && typeof navigator.clipboard?.readText === 'function';
@@ -100,25 +131,11 @@ export function RoomControls({ roomCode = null, disabled = false, onJoin, contro
         ) : null}
         {controllerActive ? <button type="button" className="yard-button" disabled={disabled} onClick={() => setKeypad(true)}>Enter code</button> : null}
       </form>
-      {keypad ? <div className="yard-controller-keypad" data-controller-keypad role="dialog" aria-modal="true" aria-label="Room code keypad">
-        <div className="yard-plate yard-controller-keypad__card">
-          <h2>Room code</h2>
-          <output aria-label="Entered room code">{normalized.padEnd(6, '·')}</output>
-          <div className="yard-controller-keypad__keys">
-            {[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].map((character, index) => <button type="button" key={character}
-              data-controller-default={index === 0 ? '' : undefined} className="yard-button" disabled={disabled}
-              onClick={() => setCode(value => value.length < 6 ? value + character : value)}>{character}</button>)}
-          </div>
-          <div className="yard-gate__row">
-            <button type="button" className="yard-button" disabled={disabled} onClick={() => setCode(value => value.slice(0, -1))}>Delete</button>
-            <button type="button" className="yard-button" disabled={disabled} onClick={() => setCode('')}>Clear</button>
-          </div>
-          <button type="button" className="yard-button yard-button--primary" disabled={disabled || !ROOM_CODE_PATTERN.test(normalized) || normalized === roomCode}
-            onClick={() => { setKeypad(false); onJoin(normalized); }}>Join</button>
-          <button type="button" className="yard-button" data-controller-back onClick={() => setKeypad(false)}>Back</button>
-          <small>Dpad Navigate · A Select · B Back</small>
-        </div>
-      </div> : null}
+      {keypad ? <RoomCodeKeypad code={normalized} disabled={disabled}
+        canJoin={ROOM_CODE_PATTERN.test(normalized) && normalized !== roomCode}
+        onChange={setCode}
+        onJoin={() => { setKeypad(false); onJoin(normalized); }}
+        onBack={() => setKeypad(false)} /> : null}
     </section>
   );
 }

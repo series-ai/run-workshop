@@ -48,6 +48,8 @@ export interface MatchErrorDetails {
   readonly isServerError: boolean;
   readonly roomCode?: string | null;
   readonly hideRetry?: boolean;
+  /** A join by code found no open room: the error offers the code again for correction. */
+  readonly kind?: "room-not-found";
 }
 
 export interface MatchSnapshot {
@@ -136,21 +138,30 @@ export function isIdleDisconnectError(cause: unknown): boolean {
   return code !== undefined && IDLE_DISCONNECT_CODES.has(code);
 }
 
-export function isRoomExpiredError(cause: unknown): boolean {
+function roomErrorMatches(cause: unknown, codes: ReadonlySet<string>, messagePattern: RegExp): boolean {
   let current: unknown = cause;
   for (let depth = 0; depth < 4 && current; depth += 1) {
     const code = errorCodeOf(current);
-    if (code !== undefined && ROOM_EXPIRED_CODES.has(code)) return true;
+    if (code !== undefined && codes.has(code)) return true;
     const message = current instanceof Error ? current.message : typeof current === "string" ? current : undefined;
-    if (message && /\b(?:ROOM_NOT_FOUND|ROOM_ENDED|ROOM_CLOSING)\b/i.test(message)) return true;
+    if (message && messagePattern.test(message)) return true;
     current = typeof current === "object" && "cause" in current ? current.cause : undefined;
   }
   return false;
 }
 
+export function isRoomExpiredError(cause: unknown): boolean {
+  return roomErrorMatches(cause, ROOM_EXPIRED_CODES, /\b(?:ROOM_NOT_FOUND|ROOM_ENDED|ROOM_CLOSING)\b|\broom not found\b/i);
+}
+
+/** Only a code with no room at all. An ended or closing room was typed correctly. */
+export function isRoomNotFoundError(cause: unknown): boolean {
+  return roomErrorMatches(cause, new Set(["ROOM_NOT_FOUND"]), /\bROOM_NOT_FOUND\b|\broom not found\b/i);
+}
+
 export function formatMatchError(
   cause: unknown,
-  context?: { roomCode?: string | null; openingRoom?: boolean; rejoiningAfterIdle?: boolean },
+  context?: { roomCode?: string | null; openingRoom?: boolean; rejoiningAfterIdle?: boolean; joiningByCode?: boolean },
 ): { error: string; details: MatchErrorDetails } {
   const technical = cause instanceof Error ? cause.message : String(cause);
   const code = errorCodeOf(cause);
@@ -167,6 +178,23 @@ export function formatMatchError(
         isServerError: true,
         roomCode: context.roomCode,
         hideRetry: true,
+      },
+    };
+  }
+
+  if (context?.joiningByCode && isRoomNotFoundError(cause)) {
+    const roomLabel = context.roomCode ? `the code ${context.roomCode}` : "that code";
+    return {
+      error: technical,
+      details: {
+        title: "Room Not Found",
+        message: `No open room has ${roomLabel}. Check the code and join again, or start a new room.`,
+        technical,
+        code,
+        isServerError: false,
+        roomCode: context.roomCode,
+        hideRetry: true,
+        kind: "room-not-found",
       },
     };
   }
@@ -446,6 +474,7 @@ export class MatchController {
             roomCode: roomCode ?? previous.roomCode ?? (this.request?.kind === "join" ? this.request.code : null),
             openingRoom: previous.status === "connecting" && this.request?.kind !== "solo",
             rejoiningAfterIdle: wasRejoining,
+            joiningByCode: this.request?.kind === "join",
           })
         : null;
 
