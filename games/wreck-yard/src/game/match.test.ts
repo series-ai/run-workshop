@@ -839,8 +839,11 @@ describe('MatchController', () => {
       expect(controller.snapshot().status).toBe('live');
 
       // Crossing SOLO_HIDDEN_SUSPEND_MS suspends cleanly while preserving the frozen frame.
+      // Syncplay rc.196+ slows a solo hidden room to 1 confirmed tick per 10s (10 * TICK_RATE host ticks).
       vi.advanceTimersByTime(5_000);
-      match.advance(1);
+      for (let t = 0; t < 10 * TICK_RATE && controller.snapshot().status === 'live'; t += 1) {
+        match.advance(1);
+      }
       expect(controller.snapshot().status).toBe('connecting');
       expect(controller.snapshot().reconnecting).toBe(true);
       expect(controller.snapshot().render).toBe(frozenRender);

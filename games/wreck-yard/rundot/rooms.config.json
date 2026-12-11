@@ -15,7 +15,8 @@
         "start": "immediate",
         "seats": {
           "vacancies": {
-            "kind": "recycle"
+            "kind": "recycle",
+            "holdSeconds": 180
           }
         }
       }

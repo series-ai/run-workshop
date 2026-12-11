@@ -613,7 +613,7 @@ export class MatchController {
       presentation: { project: projectYard, interpolate: interpolateYard },
       // Runner settings. Each one that is not a Syncplay default has a reason. Pacing, step
       // budgets, input history, 60/120Hz local prediction smoothing, and hidden-tab quorum
-      // relief / in-place snapshot resync all use Syncplay defaults (6.0.0-rc.183). Do not set
+      // relief / in-place snapshot resync all use Syncplay defaults (6.0.0-rc.200). Do not set
       // maxConfirmedFramesPerTurn: it turns off the confirmed frame time budget.
       //
       // Networked rooms run `predictionMode: "local-only"` so heavy 3D physics collapses advance

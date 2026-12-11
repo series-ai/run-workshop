@@ -265,7 +265,7 @@ describe('crew seats with the real SDK authority and Yard runtime', () => {
     } finally { owner.controller.stop(); }
   });
 
-  it('rundot/rooms.config.json configures fillPolicy.seats to recycle vacated seats (matching SEAT_POLICY)', async () => {
+  it('rundot/rooms.config.json configures fillPolicy.seats to hold vacated seats for 180s before recycling', async () => {
     const raw = JSON.parse(await readFile(new URL('../../rundot/rooms.config.json', import.meta.url), 'utf8')) as {
       rooms: Array<Record<string, unknown>>;
     };
@@ -280,6 +280,45 @@ describe('crew seats with the real SDK authority and Yard runtime', () => {
     expect(parsed.admission).toBe('direct');
     expect(parsed.queue).toBe('pair');
     expect(parsed.start).toEqual({ kind: 'immediate' });
-    expect(parsed.seatPolicy).toEqual(SEAT_POLICY);
+    expect(parsed.seatPolicy).toEqual({
+      ...SEAT_POLICY,
+      seatHoldTicks: 180 * TICK_RATE,
+    });
+  });
+
+  it('lets a departed player rejoin within holdSeconds even after a newcomer joins', async () => {
+    const heldPolicy = { ...SEAT_POLICY, seatHoldTicks: 180 * TICK_RATE };
+    const match = createSimulatedSyncplayMatch({ roomConfig: {
+      ...yardRoomOptions(4), playerCount: 4, seed: 73, tickRateHz: TICK_RATE,
+      hardToleranceTicks: 4, redundancyWindowTicks: 8,
+      neutralInput: encodeYardInput(NEUTRAL_INPUT), seatPolicy: heldPolicy,
+    } });
+    const owner = fixture(match, 'owner');
+    const guest = fixture(match, 'guest', 2);
+    const newcomer = fixture(match, 'newcomer', 2);
+    const drive = driver(match, [owner, guest, newcomer]);
+    try {
+      await drive.start(owner);
+      await drive.start(guest);
+      await drive.pump(12);
+      const guestSlot = guest.controller.snapshot().localSlot;
+      expect(guestSlot).toBe(1);
+
+      // Guest leaves intentionally; newcomer joins during the hold window and takes an untouched slot.
+      guest.controller.stop();
+      await drive.pump(12);
+      await drive.start(newcomer);
+      await drive.pump(12);
+      expect(newcomer.controller.snapshot().localSlot).toBe(2);
+
+      // Guest rejoins the same room within holdSeconds and reclaims their held seat instead of getting seat-reassigned.
+      await drive.start(guest);
+      await drive.pump(12);
+      expect(guest.controller.snapshot().status).toBe('live');
+      expect(guest.controller.snapshot().localSlot).toBe(guestSlot);
+      expect(observation(owner).visibleSlots).toEqual([0, 1, 2]);
+    } finally {
+      for (const client of [newcomer, guest, owner]) client.controller.stop();
+    }
   });
 });
