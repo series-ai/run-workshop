@@ -15,6 +15,7 @@ from props_environment_cyberpunk_canyon import ENVIRONMENT_PROPS as CANYON_PROPS
 from props_environment_cyberpunk_holo import ENVIRONMENT_PROPS as HOLO_PROPS
 from props_environment_cyberpunk_facade import ENVIRONMENT_PROPS as FACADE_PROPS
 from props_environment_cyberpunk_structure import ENVIRONMENT_PROPS as STRUCTURE_PROPS
+import props_environment_cyberpunk_catalog as cat
 from props_environment_cyberpunk_catalog import ENVIRONMENT_PROPS as CATALOG_PROPS
 from props_kit_cyberpunk import KIT_PROPS
 from props_environment_cyberpunk_holo import stroke, text
@@ -192,12 +193,72 @@ def _add_bucket_seat(part, x, y_floor, z_center, cushion_top=0.61):
         part.box(V(0, 0.33, 0.01), (0.22, 0.14, 0.08), 'secondary', ao=0.04)
 
 
-def _add_hover_thruster_pod(part, side, z_pos):
-    """Armored corner grav-thruster nacelle with glowing cyan underside emitter grounded at y=0.000 m."""
-    part.box(V(side * 0.84, 0.15, z_pos), (0.34, 0.22, 0.66), 'metal', bevel=0.035, corner=0.05, ao=-0.04)
-    part.box(V(side * 0.88, 0.17, z_pos), (0.14, 0.12, 0.50), 'secondary', bevel=0.02, ao=0.02)
-    # Emitter bottom sits at exact y=0.000 m so rest-pose grounding shift_y == 0.0
-    part.box(V(side * 0.84, 0.02, z_pos), (0.26, 0.04, 0.52), 'eye', ao=0.28)
+def _plate3(part, a, b, c, thick, role, ao=0.0):
+    """A thin triangular plate. The inner face is offset by `thick` along -normal."""
+    a, b, c = V(*a), V(*b), V(*c)
+    n = (b - a).cross(c - a).normalized() * thick
+    part.loft([[a, b, c], [a - n, b - n, c - n]], role, cap_start=True, cap_end=True, ao=ao)
+
+
+def _add_repulsor_pod(part, x, z_pos, r=0.24, h=0.24, scale_z=1.0):
+    """Round repulsor pod with welded glowing eye band and downward emitter disc grounded at y = 0.000."""
+    part.lathe([(r * 0.80, 0.0), (r, 0.06), (r * 0.74, h)], 8, 'metal', center=(x, 0, z_pos), scale_z=scale_z,
+               cap_start=False, cap_end=True, ao=-0.04)
+    part.lathe([(r * 0.85, 0.06), (r * 1.012, 0.065), (r * 0.985, 0.105), (r * 0.82, 0.105)], 8, 'eye',
+               center=(x, 0, z_pos), scale_z=scale_z, ao=0.26)
+    cat.Face(part, (x, 0.0, z_pos), X, (0, 0, 1)).disc(0, 0, r * 0.80, 'eye', 8, lift=0, squash=scale_z)
+
+
+def _car_cabin(part, w=1.60):
+    """Interior fit shared by both drivable hover cars: floor pan, firewall, dash, tunnel, sills, and twin seats."""
+    part.box(V(0.0, 0.055, 0.02), (1.84, 0.07, 2.06), 'secondary', ao=-0.16)
+    part.box(V(0.0, 0.56, 0.86), (w, 0.48, 0.20), 'secondary', ao=-0.04)
+    part.box(V(0.0, 0.82, 0.74), (w - 0.06, 0.10, 0.30), 'secondary', bevel=0.02, ao=0.02)
+    part.box(V(0.0, 0.87, 0.62), (w - 0.32, 0.07, 0.04), 'eye', ao=0.26)
+    part.box(V(0.0, 0.34, 0.06), (0.20, 0.38, 1.32), 'secondary', ao=-0.04)
+    part.box(V(0.0, 0.54, 0.26), (0.14, 0.03, 0.32), 'eye', ao=0.24)
+    _add_bucket_seat(part, 0.38, 0.09, -0.06, cushion_top=0.575)
+    _add_bucket_seat(part, -0.38, 0.09, -0.06, cushion_top=0.575)
+    for s in (-1, 1):
+        part.box(V(s * 0.875, 0.14, 0.02), (0.14, 0.10, 1.92), 'metal', ao=-0.06)
+        part.box(V(s * 0.905, 0.04, 0.02), (0.05, 0.04, 1.70), 'eye', ao=0.28)
+
+
+def _car_steering(part):
+    part.prism(V(0.38, 0.86, 0.64), V(0.38, 1.00, 0.39), 0.028, 0.024, 6, 'metal')
+    part.box(V(0.38, 1.00, 0.38), (0.30, 0.045, 0.038), 'metal')
+    for sx in (-0.14, 0.14):
+        part.box(V(0.38 + sx, 1.02, 0.37), (0.04, 0.13, 0.038), 'accent', ao=0.08)
+
+
+CAR_JOINTS = [
+    'body', 'door_l', 'door_r', 'steering',
+    'thruster_fl', 'thruster_fr', 'thruster_rl', 'thruster_rr',
+    'seat_driver', 'seat_passenger', 'entry_l', 'entry_r',
+]
+
+
+def _car_contract(door, pod_x, pod_z):
+    parents = {j: 'body' for j in CAR_JOINTS}
+    parents['body'] = None
+    return make_contract(CAR_JOINTS, parents, {
+        'body': [0.0, 0.50, 0.0],
+        'door_l': [door[0], door[1], door[2]], 'door_r': [-door[0], door[1], door[2]],
+        'steering': [0.38, 1.01, 0.37],
+        'thruster_fl': [pod_x, 0.12, pod_z], 'thruster_fr': [-pod_x, 0.12, pod_z],
+        'thruster_rl': [pod_x, 0.12, -pod_z], 'thruster_rr': [-pod_x, 0.12, -pod_z],
+        'seat_driver': [0.38, 0.11, 0.28], 'seat_passenger': [-0.38, 0.11, 0.28],
+        'entry_l': [1.54, 0.0, 0.02], 'entry_r': [-1.54, 0.0, 0.02],
+    })
+
+
+def _car_pods(part, pod_x, pod_z):
+    for name, s, z in (
+        ('thruster_fl', 1, pod_z), ('thruster_fr', -1, pod_z),
+        ('thruster_rl', 1, -pod_z), ('thruster_rr', -1, -pod_z),
+    ):
+        with part.skinned(pk.rigid(**{name: 1.0})):
+            _add_repulsor_pod(part, s * pod_x, z, r=0.27)
 
 
 def _add_open_spoke_wheel(part, z_pos, rad, half_w):
@@ -226,543 +287,367 @@ def _add_open_spoke_wheel(part, z_pos, rad, half_w):
             part.box(V(0.0, 0.0, 0.0), (half_w * 0.9, rim_r * 0.82, 0.048), role, ao=0.06)
 
 
+def _wheel(part, z_pos, rad, half_w):
+    _add_open_spoke_wheel(part, z_pos, rad, half_w)
+    # Axle stubs that reach the fork legs and the swingarm.
+    with part.placed(Matrix.Translation(V(0.0, rad, z_pos)) @ Matrix.Rotation(math.pi / 2.0, 4, 'Z')):
+        part.lathe([(0.028, -(half_w + 0.085)), (0.028, half_w + 0.085)], 5, 'metal', cap_start=True, cap_end=True)
+
+
 def prop_hover_car(part):
-    """Drivable 2-seat Spinner Hover Car with gull-wing doors, full open-window cabin, steering yoke & mount sockets."""
-    contract = make_contract(
-        [
-            'body', 'door_l', 'door_r', 'steering',
-            'thruster_fl', 'thruster_fr', 'thruster_rl', 'thruster_rr',
-            'seat_driver', 'seat_passenger', 'entry_l', 'entry_r',
-        ],
-        {
-            'body': None,
-            'door_l': 'body',
-            'door_r': 'body',
-            'steering': 'body',
-            'thruster_fl': 'body',
-            'thruster_fr': 'body',
-            'thruster_rl': 'body',
-            'thruster_rr': 'body',
-            'seat_driver': 'body',
-            'seat_passenger': 'body',
-            'entry_l': 'body',
-            'entry_r': 'body',
-        },
-        {
-            'body': [0.0, 0.56, 0.0],
-            'door_l': [0.54, 1.74, -0.02],
-            'door_r': [-0.54, 1.74, -0.02],
-            'steering': [0.38, 1.01, 0.37],
-            'thruster_fl': [0.84, 0.15, 1.32],
-            'thruster_fr': [-0.84, 0.15, 1.32],
-            'thruster_rl': [0.84, 0.15, -1.32],
-            'thruster_rr': [-0.84, 0.15, -1.32],
-            # Grounded at exact y=0.000 m (shift_y=0):
-            # floor pan top=0.09 m, seat_y=0.11 m -> soles=0.104 m (+14 mm clear),
-            # hips=0.623/0.706 m on 0.61 m cushion, skull top=1.596/1.677 m under 1.74 m roof underside!
-            'seat_driver': [0.38, 0.11, 0.28],
-            'seat_passenger': [-0.38, 0.11, 0.28],
-            'entry_l': [1.54, 0.0, 0.02],
-            'entry_r': [-1.54, 0.0, 0.02],
-        },
-    )
+    """Drivable 2-seat Night Cab Spinner Hover Car with gull-wing doors, checker band, rear pod shell & sockets."""
+    contract = _car_contract((0.54, 1.74, -0.02), 0.80, 1.46)
     with part.skinned(pk.rigid(body=1.0)):
-        # Recessed armored floor pan (top surface at y=0.090 m, bottom at y=0.020 m)
-        part.box(V(0.0, 0.055, 0.0), (1.76, 0.07, 3.96), 'secondary', bevel=0.02, corner=0.14, ao=-0.16)
-        for side in (-1, 1):
-            # Low door sills (y=0.09..0.19 m, cleanly below closed lower door bottom y=0.28 m)
-            part.box(V(side * 0.88, 0.14, -0.02), (0.14, 0.10, 1.48), 'metal', bevel=0.015, ao=-0.06)
-            # Front & rear sculpted fender arches (front starts z>=+0.74, rear ends z<=-0.76 for clean door shut-lines)
-            part.box(V(side * 0.80, 0.50, 1.32), (0.30, 0.44, 1.12), 'primary', bevel=0.04, corner=0.08, ao=0.02)
-            part.box(V(side * 0.80, 0.54, -1.34), (0.30, 0.50, 1.14), 'primary', bevel=0.04, corner=0.08, ao=0.02)
-        # Beveled nose / hood with recessed light-blade headlamps & chin splitter
-        part.box(V(0.0, 0.50, 1.42), (1.72, 0.36, 1.08), 'primary', bevel=0.05, corner=0.12, ao=0.04)
-        part.box(V(0.0, 0.28, 1.98), (1.68, 0.10, 0.24), 'metal', bevel=0.02, ao=-0.04)
-        part.box(V(0.0, 0.52, 1.96), (1.46, 0.08, 0.06), 'eye', ao=0.28)
-        part.box(V(0.0, 0.68, 1.28), (1.28, 0.06, 0.72), 'secondary', bevel=0.02, ao=0.04)
-        # Rear engine deck, cooling louvres, glowing tail bar & rear diffuser
-        part.box(V(0.0, 0.60, -1.48), (1.74, 0.48, 0.96), 'primary', bevel=0.05, corner=0.12, ao=0.0)
-        for kz in (-1.22, -1.46, -1.70):
-            part.box(V(0.0, 0.85, kz), (1.16, 0.05, 0.14), 'metal', bevel=0.01, ao=-0.04)
-        part.box(V(0.0, 0.60, -1.97), (1.50, 0.09, 0.06), 'accent', ao=0.24)
-        part.box(V(0.0, 0.28, -1.94), (1.44, 0.14, 0.16), 'metal', bevel=0.02, ao=-0.08)
+        _car_cabin(part, w=1.56)
+        cat.hull(part, [(0.86, .09, .90, .97, .93, .08), (1.10, .09, .90, .98, .93, .08), (1.14, .36, .90, .98, .93, .10),
+                        (1.84, .36, .74, .94, .86, .10), (2.30, .36, .54, .80, .72, .08), (2.42, .38, .47, .66, .60, .04)],
+                 'primary')
+        cat.hull(part, [(-0.74, .09, 1.02, .97, .93, .08), (-1.08, .09, 1.06, .99, .94, .08),
+                        (-1.12, .36, 1.08, 1.00, .94, .10), (-1.80, .36, 1.14, 1.00, .92, .12),
+                        (-2.22, .44, 1.12, .92, .84, .10), (-2.30, .52, 1.06, .84, .78, .05)], 'primary')
+        # Rear pod shell: a long roof and a steep hatch.
+        cat.hull(part, [(-0.66, 1.30, 1.80, .70, .56, .10), (-0.86, 1.30, 1.80, .72, .56, .10),
+                        (-0.90, 1.04, 1.80, .82, .56, .12), (-1.50, 1.08, 1.76, .86, .54, .12),
+                        (-2.02, 1.10, 1.30, .84, .62, .10), (-2.14, 1.10, 1.16, .80, .70, .03)], 'primary')
+        for s in (-1, 1):
+            q = cat.armour_side(part, s, 1.06, 1.78, .84, .55, .12)
+            q.poly([(-s * -0.96, -0.20), (-s * -1.46, -0.20), (-s * -1.40, 0.24), (-s * -0.96, 0.24)], 'hair', lift=0.012)
+            for z in (1.46, -1.46):
+                part.box(V(s * 0.95, 0.50, z), (0.14, 0.28, 0.80), 'secondary', corner=0.05, ao=-0.04)
+                part.box(V(s * 0.80, 0.29, z), (0.30, 0.18, 0.30), 'secondary', corner=0.06, ao=-0.10)
+            part.prism(V(s * 0.82, 0.77, 1.74), V(s * 0.52, 1.75, 0.53), 0.05, 0.04, 4, 'secondary')
+            _plate3(part, (s * 0.93, 0.90, 0.88), (s * 0.90, 0.82, 1.64), (s * 0.66, 1.42, 0.96), 0.02 * s, 'hair')
+            part.box(V(s * 0.80, 0.98, -2.305), (0.10, 0.34, 0.03), 'accent', ao=0.10)
+        part.box(V(0.0, 1.26, 1.135), (1.64, 1.558, 0.025), 'hair', right=X, up=V(0, 0.98, -1.21), taper=(0.62, 1.0))
+        part.box(V(0.0, 1.755, 0.53), (1.04, 0.07, 0.10), 'secondary')
+        part.box(V(0.0, 1.775, -0.065), (0.96, 0.07, 1.09), 'primary', corner=0.08, ao=0.06)
+        part.box(V(0.0, 1.827, 0.05), (0.56, 0.035, 0.16), 'eye', ao=0.20)
+        hatch = cat.Face(part, (0, 1.53 + 0.02, -1.76 - 0.022), (-1, 0, 0), V(0, 0.46, 0.52).normalized())
+        hatch.rect(0, 0.02, 0.92, 0.50, 'hair', lift=0.004)
+        part.box(V(0.0, 0.33, 2.36), (1.50, 0.04, 0.30), 'metal', corner=0.04)
+        nf = cat.front(part, 2.422)
+        nf.rect(0, 0.425, 1.10, 0.05, 'eye')
+        for s in (-1, 1):
+            nf.rect(s * 0.40, 0.425, 0.24, 0.05, 'skin', lift=0.006)
+        hood = cat.slope_face(part, 1.14, 0.90, 1.84, 0.74)
+        hood.rect(0, -0.10, 1.10, 0.36, 'secondary', lift=0.004)
+        bk = cat.back(part, -2.302)
+        bk.rect(0, 0.80, 1.30, 0.06, 'eye')
+        bk.stripes(0, 0.66, 1.30, 0.12, role='skin', dark='secondary', n=6)
 
-        # Openable cabin structure: forward firewall, dash, low console, rear bulkhead, twin usable seats
-        part.box(V(0.0, 0.58, 0.86), (1.56, 0.52, 0.20), 'secondary', bevel=0.02, ao=-0.04)
-        part.box(V(0.0, 0.84, 0.74), (1.50, 0.10, 0.30), 'secondary', bevel=0.02, ao=0.02)
-        part.box(V(0.0, 0.88, 0.62), (1.24, 0.07, 0.04), 'eye', ao=0.24)
-        # Narrow center console tunnel with glowing holo pad (leaves generous knee clearance)
-        part.box(V(0.0, 0.36, 0.06), (0.20, 0.42, 1.32), 'secondary', bevel=0.02, ao=-0.04)
-        part.box(V(0.0, 0.58, 0.26), (0.14, 0.03, 0.30), 'eye', ao=0.22)
-        # Rear bulkhead behind seats
-        part.box(V(0.0, 0.68, -0.84), (1.56, 0.72, 0.14), 'secondary', bevel=0.02, ao=-0.06)
-        # Driver (+X left) and Passenger (-X right) usable bucket seats (cushion top 0.575 m clears draped shorts!)
-        _add_bucket_seat(part, 0.38, 0.09, -0.06, cushion_top=0.575)
-        _add_bucket_seat(part, -0.38, 0.09, -0.06, cushion_top=0.575)
-
-        # Tall A-pillars & C-pillars (positioned well outside gull-wing sweep z in [-0.50, +0.46])
-        for side in (-1, 1):
-            part.prism(V(side * 0.78, 0.86, 0.90), V(side * 0.54, 1.75, 0.56), 0.045, 0.04, 6, 'secondary')
-            part.prism(V(side * 0.78, 0.88, -0.96), V(side * 0.54, 1.75, -0.60), 0.055, 0.045, 6, 'primary')
-        # Framed front windshield header/footer + recessed light visor strip (lets interior read clearly!)
-        part.box(V(0.0, 1.74, 0.56), (1.06, 0.06, 0.08), 'secondary', bevel=0.015, ao=0.04)
-        part.box(V(0.0, 0.89, 0.88), (1.52, 0.06, 0.08), 'metal', bevel=0.015, ao=0.02)
-        with part.placed(Matrix.Translation(V(0.0, 1.62, 0.62)) @ Matrix.Rotation(math.radians(-21.0), 4, 'X')):
-            part.box(V(0.0, 0.0, 0.0), (1.06, 0.16, 0.03), 'eye', ao=0.14)
-        with part.placed(Matrix.Translation(V(0.0, 1.32, -0.78)) @ Matrix.Rotation(math.radians(22.0), 4, 'X')):
-            part.box(V(0.0, 0.0, 0.0), (1.16, 0.78, 0.04), 'secondary', ao=-0.04)
-            part.box(V(0.0, 0.24, -0.025), (0.98, 0.10, 0.02), 'accent', ao=0.18)
-        # Central structural roof spine (width 0.96 -> edge x=±0.48, 6 cm clear of door hinge at ±0.54 -> 0 hinge clash!)
-        part.box(V(0.0, 1.775, -0.02), (0.96, 0.07, 1.18), 'secondary', bevel=0.02, corner=0.08, ao=0.06)
-        part.box(V(0.0, 1.825, -0.02), (0.30, 0.04, 0.96), 'accent', ao=0.16)
-
-    # Articulated steering yoke aligned directly to Driving_Loop hands
     with part.skinned(pk.rigid(steering=1.0)):
-        part.prism(V(0.38, 0.88, 0.64), V(0.38, 1.00, 0.39), 0.028, 0.024, 6, 'metal')
-        part.box(V(0.38, 1.00, 0.38), (0.30, 0.045, 0.038), 'metal', bevel=0.01)
-        for sx in (-0.14, 0.14):
-            part.box(V(0.38 + sx, 1.02, 0.37), (0.04, 0.13, 0.038), 'accent', bevel=0.01, ao=0.06)
+        _car_steering(part)
 
-    # Hinged Gull-Wing Doors with OPEN side window frames (zero body/hinge clipping, Drive_Shoot clears cleanly!)
-    for bname, side in (('door_l', 1.0), ('door_r', -1.0)):
-        with part.skinned(pk.rigid(**{bname: 1.0})):
-            # Upper roof-wing panel (inner edge x=±0.565, strictly outboard of ±0.54 hinge & ±0.48 roof spine -> 0/287 clash!)
-            part.box(V(side * 0.68, 1.75, -0.02), (0.23, 0.055, 0.96), 'secondary', bevel=0.015, ao=0.04)
-            # Sleek front & rear window frame mullions leaving the full side window OPEN for Drive_Shoot & visibility
-            part.prism(V(side * 0.87, 0.84, 0.56), V(side * 0.77, 1.72, 0.44), 0.028, 0.026, 4, 'secondary')
-            part.prism(V(side * 0.87, 0.84, -0.60), V(side * 0.77, 1.72, -0.48), 0.032, 0.028, 4, 'secondary')
-            # Sculpted lower door body (z in [-0.70, +0.69], y in [0.24, 0.84] -> tight 6 cm shut-line, zero fender/sill clash!)
-            part.box(V(side * 0.90, 0.54, -0.005), (0.09, 0.60, 1.39), 'primary', bevel=0.025, corner=0.05, ao=0.02)
-            part.box(V(side * 0.95, 0.56, -0.005), (0.03, 0.07, 1.24), 'accent', ao=0.14)
-            # Side mirror fin & exterior door handle
-            part.box(V(side * 0.98, 0.84, 0.48), (0.11, 0.055, 0.14), 'metal', bevel=0.01, ao=0.04)
-            part.box(V(side * 0.96, 0.70, -0.42), (0.035, 0.04, 0.16), 'metal', ao=0.08)
-
-    # 4 Vectored Hover Thrusters (grounded at y=0.000 m)
-    for bname, side, z_pos in (
-        ('thruster_fl', 1.0, 1.32), ('thruster_fr', -1.0, 1.32),
-        ('thruster_rl', 1.0, -1.32), ('thruster_rr', -1.0, -1.32),
-    ):
-        with part.skinned(pk.rigid(**{bname: 1.0})):
-            _add_hover_thruster_pod(part, side, z_pos)
-
+    for name, s in (('door_l', 1), ('door_r', -1)):
+        with part.skinned(pk.rigid(**{name: 1.0})):
+            part.box(V(s * 0.68, 1.75, -0.02), (0.23, 0.055, 0.96), 'hair', ao=0.04)
+            part.prism(V(s * 0.87, 0.84, 0.56), V(s * 0.77, 1.72, 0.44), 0.028, 0.026, 4, 'secondary')
+            part.prism(V(s * 0.87, 0.84, -0.60), V(s * 0.77, 1.72, -0.48), 0.032, 0.028, 4, 'secondary')
+            x0, x1 = (0.855, 0.945) if s > 0 else (-0.945, -0.855)
+            cat.side_extrude(part, [(0.80, 0.24), (0.80, 0.84), (-0.62, 0.84), (-0.70, 0.60), (-0.70, 0.24)], x0, x1, 'primary')
+            sd = cat.side(part, s * 0.945, s)
+            sd.rect(-s * 0.05, 0.66, 1.40, 0.16, 'skin')
+            for k in range(7):
+                sd.rect(-s * (-0.65 + k * 0.20), 0.70 if k % 2 == 0 else 0.62, 0.20, 0.08, 'secondary', lift=0.006)
+            sd.rect(-s * 0.05, 0.34, 1.40, 0.05, 'secondary')
+            part.box(V(s * 0.99, 0.84, 0.48), (0.10, 0.05, 0.14), 'secondary')
+    _car_pods(part, 0.80, 1.46)
     return contract
 
 
 def _hover_car_clips(contract):
-    from build_props import sample_prop_clip
-    # 98 deg gull-wing sweep lifts outer door edge > 2.15 m above ground, clearing tall raw UAL1 skulls cleanly!
     open_rad = math.radians(98.0)
 
-    def _gull_pose(l_k, r_k, lift=0.0, pitch=0.0, roll=0.0, steer=0.0, thrust_pitch=0.0):
-        pose = {
-            'body': {'pos': (0.0, lift, 0.0), 'rot': (pitch, 0.0, roll)},
-            'door_l': {'rot': (0.0, 0.0, open_rad * l_k)},
-            'door_r': {'rot': (0.0, 0.0, -open_rad * r_k)},
-            'steering': {'rot': (0.0, 0.0, steer)},
-        }
+    def pose(l_k, r_k, lift=0.0, pitch=0.0, roll=0.0, steer=0.0, thrust=0.0):
+        out = {'body': {'pos': (0.0, lift, 0.0), 'rot': (pitch, 0.0, roll)},
+               'door_l': {'rot': (0.0, 0.0, open_rad * l_k)}, 'door_r': {'rot': (0.0, 0.0, -open_rad * r_k)},
+               'steering': {'rot': (0.0, 0.0, steer)}}
         for t in ('thruster_fl', 'thruster_fr', 'thruster_rl', 'thruster_rr'):
-            pose[t] = {'rot': (thrust_pitch, 0.0, 0.0)}
-        return pose
+            out[t] = {'rot': (thrust, 0.0, 0.0)}
+        return out
 
+    tau = math.tau
     return [
-        # Positive hover altitude (> +70 mm underbody clearance) AND max roof <= 2.22 m (< 2.36 m overpass clearance!)
-        sample_prop_clip(contract, 'Hover', 2.0, 16, lambda u, _t: _gull_pose(
-            0.0, 0.0, lift=0.22 + 0.045 * math.sin(u * math.tau), thrust_pitch=math.radians(4.0 * math.sin(u * math.tau)),
-        )),
-        sample_prop_clip(contract, 'Drive', 1.6, 16, lambda u, _t: _gull_pose(
-            0.0, 0.0,
-            lift=0.26 + 0.030 * math.sin(u * math.tau * 2.0),
-            pitch=math.radians(3.2),
-            roll=math.radians(2.5 * math.sin(u * math.tau)),
-            steer=math.radians(16.0 * math.sin(u * math.tau)),
-            thrust_pitch=math.radians(-24.0),
-        )),
-        sample_prop_clip(contract, 'Boost', 1.2, 16, lambda u, _t: _gull_pose(
-            0.0, 0.0,
-            lift=0.28 + 0.020 * math.sin(u * math.tau * 3.0),
-            pitch=math.radians(5.0),
-            thrust_pitch=math.radians(-38.0),
-        )),
-        # Parked grounded (lift=0.0, level thrusters) across Opening/Open/Close -> min_y == +0.0 mm exact!
-        sample_prop_clip(contract, 'Opening', 0.85, 16, lambda u, _t: _gull_pose(_smooth_ease(u), _smooth_ease(u), lift=0.0)),
-        sample_prop_clip(contract, 'Open', 2.0, 12, lambda u, _t: _gull_pose(1.0, 1.0, lift=0.0)),
-        sample_prop_clip(contract, 'Close', 0.80, 16, lambda u, _t: _gull_pose(1.0 - _smooth_ease(u), 1.0 - _smooth_ease(u), lift=0.0)),
-        sample_prop_clip(contract, 'Door_L_Opening', 0.80, 16, lambda u, _t: _gull_pose(_smooth_ease(u), 0.0, lift=0.0)),
-        sample_prop_clip(contract, 'Door_L_Open', 2.0, 12, lambda u, _t: _gull_pose(1.0, 0.0, lift=0.0)),
-        sample_prop_clip(contract, 'Door_R_Opening', 0.80, 16, lambda u, _t: _gull_pose(0.0, _smooth_ease(u), lift=0.0)),
-        sample_prop_clip(contract, 'Door_R_Open', 2.0, 12, lambda u, _t: _gull_pose(0.0, 1.0, lift=0.0)),
+        sample_prop_clip(contract, 'Hover', 2.0, 16, lambda u, _t: pose(0, 0, lift=0.22 + 0.045 * math.sin(u * tau), thrust=math.radians(4.0 * math.sin(u * tau)))),
+        sample_prop_clip(contract, 'Drive', 1.6, 16, lambda u, _t: pose(0, 0, lift=0.26 + 0.030 * math.sin(u * tau * 2), pitch=math.radians(3.2), roll=math.radians(2.5 * math.sin(u * tau)), steer=math.radians(16.0 * math.sin(u * tau)), thrust=math.radians(-18.0))),
+        sample_prop_clip(contract, 'Boost', 1.2, 16, lambda u, _t: pose(0, 0, lift=0.28 + 0.020 * math.sin(u * tau * 3), pitch=math.radians(5.0), thrust=math.radians(-28.0))),
+        sample_prop_clip(contract, 'Opening', 0.85, 16, lambda u, _t: pose(_smooth_ease(u), _smooth_ease(u))),
+        sample_prop_clip(contract, 'Open', 2.0, 1, lambda u, _t: pose(1, 1)),
+        sample_prop_clip(contract, 'Close', 0.80, 16, lambda u, _t: pose(1 - _smooth_ease(u), 1 - _smooth_ease(u))),
+        sample_prop_clip(contract, 'Door_L_Opening', 0.80, 16, lambda u, _t: pose(_smooth_ease(u), 0)),
+        sample_prop_clip(contract, 'Door_L_Open', 2.0, 1, lambda u, _t: pose(1, 0)),
+        sample_prop_clip(contract, 'Door_R_Opening', 0.80, 16, lambda u, _t: pose(0, _smooth_ease(u))),
+        sample_prop_clip(contract, 'Door_R_Open', 2.0, 1, lambda u, _t: pose(0, 1)),
     ]
 
 
 def prop_hover_coupe(part):
-    """Drivable 2-seat Street Interceptor Targa Hover Coupe with scissor doors, open side cockpit & mount sockets."""
-    contract = make_contract(
-        [
-            'body', 'door_l', 'door_r', 'steering',
-            'thruster_fl', 'thruster_fr', 'thruster_rl', 'thruster_rr',
-            'seat_driver', 'seat_passenger', 'entry_l', 'entry_r',
-        ],
-        {
-            'body': None,
-            'door_l': 'body',
-            'door_r': 'body',
-            'steering': 'body',
-            'thruster_fl': 'body',
-            'thruster_fr': 'body',
-            'thruster_rl': 'body',
-            'thruster_rr': 'body',
-            'seat_driver': 'body',
-            'seat_passenger': 'body',
-            'entry_l': 'body',
-            'entry_r': 'body',
-        },
-        {
-            'body': [0.0, 0.50, 0.0],
-            # Lower-front dihedral scissor hinge at y=0.28, z=0.72: when lifted +90 deg, entire door swings
-            # forward over the front fender (Z in [+0.68, +1.24]), leaving the doorway Z in [-0.73, +0.55] 100% clear!
-            'door_l': [0.95, 0.28, 0.72],
-            'door_r': [-0.95, 0.28, 0.72],
-            'steering': [0.38, 1.01, 0.37],
-            'thruster_fl': [0.84, 0.15, 1.38],
-            'thruster_fr': [-0.84, 0.15, 1.38],
-            'thruster_rl': [0.84, 0.15, -1.38],
-            'thruster_rr': [-0.84, 0.15, -1.38],
-            # Exact grounded alignment (shift_y=0): floor top=0.09, cushion top=0.61, targa underside=1.71 m!
-            'seat_driver': [0.38, 0.11, 0.28],
-            'seat_passenger': [-0.38, 0.11, 0.28],
-            'entry_l': [1.54, 0.0, 0.02],
-            'entry_r': [-1.54, 0.0, 0.02],
-        },
-    )
+    """Drivable 2-seat Ghost Interceptor wedge GT hover coupe with flying buttresses, wedge dihedral doors & sockets."""
+    contract = _car_contract((0.94, 0.34, 0.90), 0.80, 1.50)
     with part.skinned(pk.rigid(body=1.0)):
-        # Recessed underbody floor pan (top y=0.090 m, bottom y=0.020 m)
-        part.box(V(0.0, 0.055, 0.0), (1.84, 0.07, 4.14), 'secondary', bevel=0.02, corner=0.14, ao=-0.16)
-        for side in (-1, 1):
-            part.box(V(side * 0.90, 0.14, -0.02), (0.14, 0.10, 1.44), 'metal', bevel=0.015, ao=-0.06)
-            part.box(V(side * 0.84, 0.46, 1.40), (0.30, 0.40, 1.20), 'primary', bevel=0.04, corner=0.08, ao=0.02)
-            part.box(V(side * 0.84, 0.52, -1.40), (0.34, 0.46, 1.20), 'primary', bevel=0.04, corner=0.08, ao=0.02)
-        # Razor wedge nose with recessed twin neon fangs & chin blade
-        part.box(V(0.0, 0.46, 1.50), (1.76, 0.30, 1.14), 'primary', bevel=0.05, corner=0.14, taper=0.86, ao=0.04)
-        part.box(V(0.0, 0.24, 2.08), (1.76, 0.08, 0.22), 'metal', bevel=0.02, ao=-0.04)
-        for sx in (-0.56, 0.56):
-            part.box(V(sx, 0.46, 2.06), (0.42, 0.07, 0.06), 'eye', ao=0.28)
-        # Fastback rear deck, twin turbo afterburners & floating rear spoiler wing
-        part.box(V(0.0, 0.56, -1.52), (1.82, 0.42, 1.06), 'primary', bevel=0.05, corner=0.10, ao=0.0)
-        for sx in (-0.42, 0.42):
-            with part.placed(Matrix.Translation(V(sx, 0.46, -2.06)) @ Matrix.Rotation(math.pi / 2.0, 4, 'X')):
-                part.lathe([(0.16, -0.10), (0.18, 0.10)], 8, 'metal', cap_start=True, cap_end=True, ao=-0.04)
-                part.lathe([(0.11, -0.11), (0.11, 0.06)], 8, 'eye', cap_start=True, cap_end=True, ao=0.30)
-        for sx in (-0.64, 0.64):
-            part.box(V(sx, 0.88, -1.80), (0.07, 0.28, 0.22), 'metal', bevel=0.01)
-        part.box(V(0.0, 1.02, -1.86), (1.84, 0.06, 0.30), 'accent', bevel=0.015, ao=0.14)
-        part.box(V(0.0, 0.62, -2.05), (1.58, 0.07, 0.05), 'accent', ao=0.26)
-
-        # Open targa cockpit: forward firewall, dash, low center tunnel, rear bulkhead, twin racing seats
-        part.box(V(0.0, 0.56, 0.86), (1.60, 0.48, 0.20), 'secondary', bevel=0.02, ao=-0.04)
-        part.box(V(0.0, 0.82, 0.74), (1.54, 0.10, 0.30), 'secondary', bevel=0.02, ao=0.02)
-        part.box(V(0.0, 0.87, 0.62), (1.28, 0.07, 0.04), 'eye', ao=0.26)
-        part.box(V(0.0, 0.34, 0.06), (0.20, 0.38, 1.32), 'secondary', bevel=0.02, ao=-0.04)
-        part.box(V(0.0, 0.54, 0.26), (0.14, 0.03, 0.32), 'eye', ao=0.24)
-        part.box(V(0.0, 0.66, -0.84), (1.60, 0.68, 0.14), 'secondary', bevel=0.02, ao=-0.06)
-        _add_bucket_seat(part, 0.38, 0.09, -0.06, cushion_top=0.575)
-        _add_bucket_seat(part, -0.38, 0.09, -0.06, cushion_top=0.575)
-
-        # Sleek swept windshield + high targa roll-bar arch (underside y=1.710 m, top 1.790 m <= 1.80 m envelope!)
-        for side in (-1, 1):
-            part.prism(V(side * 0.80, 0.82, 0.96), V(side * 0.60, 1.72, 0.44), 0.042, 0.038, 6, 'secondary')
-            part.prism(V(side * 0.80, 0.84, -1.04), V(side * 0.60, 1.72, -0.58), 0.052, 0.042, 6, 'primary')
-        part.box(V(0.0, 1.72, 0.44), (1.18, 0.055, 0.08), 'secondary', bevel=0.015, ao=0.04)
-        part.box(V(0.0, 0.85, 0.94), (1.56, 0.055, 0.08), 'metal', bevel=0.015, ao=0.02)
-        with part.placed(Matrix.Translation(V(0.0, 1.60, 0.51)) @ Matrix.Rotation(math.radians(-30.0), 4, 'X')):
-            part.box(V(0.0, 0.0, 0.0), (1.16, 0.16, 0.03), 'eye', ao=0.14)
-        # Targa canopy roof panel (underside y=1.710 m -> +114 mm preset / +33 mm raw headroom!)
-        part.box(V(0.0, 1.74, -0.08), (1.20, 0.06, 1.04), 'secondary', bevel=0.018, corner=0.08, ao=0.06)
-        part.box(V(0.0, 1.778, -0.44), (1.06, 0.024, 0.14), 'accent', ao=0.16)
+        _car_cabin(part)
+        # Nose wedge. The rear cap is the firewall face.
+        cat.hull(part, [(0.86, .09, .90, .97, .93, .08), (1.10, .09, .89, .98, .93, .08), (1.14, .36, .89, .98, .93, .10),
+                        (1.86, .36, .66, .94, .86, .10), (2.40, .34, .46, .78, .72, .06), (2.56, .35, .41, .60, .56, .03)],
+                 'primary')
+        # Tail body. The front cap is the rear bulkhead.
+        cat.hull(part, [(-0.74, .09, 1.00, .97, .93, .08), (-1.08, .09, 1.04, .99, .94, .08),
+                        (-1.12, .36, 1.05, 1.00, .94, .10), (-1.90, .36, 1.10, 1.00, .92, .12),
+                        (-2.36, .46, 1.08, .92, .84, .10), (-2.46, .56, 1.02, .84, .78, .05)], 'primary')
+        for s in (-1, 1):
+            # Fender crowns, dark pod shrouds and pod collars.
+            cx0, cx1 = (0.72, 0.98) if s > 0 else (-0.98, -0.72)
+            cat.side_extrude(part, [(0.90, 0.76), (0.90, 0.93), (1.50, 0.85), (1.98, 0.63), (1.98, 0.56)], cx0, cx1, 'primary')
+            for z in (1.50, -1.50):
+                part.box(V(s * 0.95, 0.50, z), (0.14, 0.28, 0.80), 'secondary', corner=0.05, ao=-0.04)
+                part.box(V(s * 0.80, 0.29, z), (0.30, 0.18, 0.30), 'secondary', corner=0.06, ao=-0.10)
+            # A-pillars, front quarter glass, flying buttress sail and its neon spine.
+            part.prism(V(s * 0.82, 0.80, 1.50), V(s * 0.58, 1.75, 0.42), 0.05, 0.04, 4, 'primary')
+            _plate3(part, (s * 0.93, 0.90, 0.88), (s * 0.90, 0.86, 1.44), (s * 0.66, 1.42, 0.80), 0.02 * s, 'hair')
+            _plate3(part, (s * 0.60, 1.77, -0.52), (s * 0.82, 1.09, -2.24), (s * 0.90, 1.03, -0.80), 0.06 * s, 'primary')
+            part.prism(V(s * 0.63, 1.765, -0.50), V(s * 0.85, 1.12, -2.26), 0.03, 0.03, 4, 'accent')
+            # Tail fins that carry the wing.
+            part.box(V(s * 0.93, 1.02, -2.20), (0.05, 0.90, 0.48), 'primary', corner=0.04, taper=(1.0, 0.6), ao=0.04)
+            part.box(V(s * 0.962, 1.10, -2.20), (0.012, 0.50, 0.30), 'accent', ao=0.12)
+        for s in (-1, 1):
+            part.box(V(s * 0.955, 0.78, -1.02), (0.10, 0.26, 0.34), 'secondary', right=X, up=V(0, 1, -0.25), ao=-0.08)
+        # Windscreen, header, targa roof and rear hoop.
+        part.box(V(0.0, 1.27, 0.95), (1.60, 1.417, 0.025), 'hair', right=X, up=V(0, 0.94, -1.06), taper=(0.70, 1.0))
+        part.box(V(0.0, 1.755, 0.42), (1.20, 0.07, 0.10), 'primary')
+        part.box(V(0.0, 1.75, -0.08), (1.20, 0.08, 0.96), 'primary', corner=0.07, ao=0.06)
+        cat.top(part, 1.791).rect(0, 0.06, 0.84, 0.62, 'hair')
+        cat.top(part, 1.792).rect(0, 0.46, 1.00, 0.05, 'accent')
+        part.box(V(0.0, 1.74, -0.60), (1.24, 0.10, 0.12), 'secondary')
+        # Louvred engine cover between the buttresses.
+        part.box(V(0.0, 1.385, -1.28), (1.36, 1.38, 0.04), 'hair', right=X, up=V(0, 0.61, 1.24), taper=(0.74, 1.0))
+        lv = cat.Face(part, (0, 1.385 + 0.022, -1.28 + 0.011), (-1, 0, 0), V(0, 0.61, 1.24).normalized())
+        for k in range(4):
+            lv.rect(0, -0.42 + k * 0.28, 1.00 - k * 0.06, 0.07, 'metal')
+        # Wing, tail lamps, burners and diffuser.
+        part.box(V(0.0, 1.44, -2.24), (1.88, 0.05, 0.34), 'accent', right=X, up=V(0, 1, -0.12), ao=0.10)
+        bk = cat.back(part, -2.462)
+        bk.rect(0, 0.90, 1.36, 0.07, 'skin')
+        for s in (-1, 1):
+            cat.cyl(part, (s * 0.40, 0.72, -2.30), (s * 0.40, 0.72, -2.54), 0.15, 'metal', n=8)
+            cat.back(part, -2.542).disc(s * -0.40, 0.72, 0.105, 'eye', n=8, lift=0)
+        for x in (-0.16, 0.0, 0.16):
+            part.box(V(x, 0.50, -2.38), (0.04, 0.16, 0.26), 'metal')
+        # Nose: splitter, light blades and the hood vent.
+        part.box(V(0.0, 0.33, 2.50), (1.46, 0.04, 0.30), 'metal', corner=0.04)
+        nf = cat.front(part, 2.562)
+        for s in (-1, 1):
+            nf.rect(s * 0.34, 0.38, 0.36, 0.045, 'eye')
+        hood = cat.slope_face(part, 1.86, 0.66, 2.40, 0.46)
+        hood.rect(0, 0.0, 0.72, 0.40, 'secondary', lift=0.004)
+        for k in range(3):
+            hood.rect(0, -0.12 + k * 0.12, 0.56, 0.035, 'metal', lift=0.008)
+        hood.rect(0, 0.26, 1.50, 0.05, 'accent', lift=0.004)
 
     with part.skinned(pk.rigid(steering=1.0)):
-        part.prism(V(0.38, 0.86, 0.64), V(0.38, 1.00, 0.39), 0.028, 0.024, 6, 'metal')
-        part.box(V(0.38, 1.00, 0.38), (0.30, 0.045, 0.038), 'metal', bevel=0.01)
-        for sx in (-0.14, 0.14):
-            part.box(V(0.38 + sx, 1.02, 0.37), (0.04, 0.13, 0.038), 'accent', bevel=0.01, ao=0.08)
+        _car_steering(part)
 
-    # Frameless Scissor / Butterfly Sports Doors (hinged outboard at [±0.95, 0.72, 0.64], ZERO pillar/fender clash!)
-    for bname, side in (('door_l', 1.0), ('door_r', -1.0)):
-        with part.skinned(pk.rigid(**{bname: 1.0})):
-            # Lower door z in [-0.73, +0.72], y in [0.24, 0.80] -> tight 7 cm shut-line, zero fender/sill clash!
-            part.box(V(side * 0.94, 0.52, -0.005), (0.09, 0.56, 1.45), 'primary', bevel=0.025, corner=0.05, ao=0.02)
-            part.box(V(side * 0.99, 0.54, -0.005), (0.03, 0.07, 1.30), 'accent', ao=0.16)
-            # Sleek aero door beltline cap & side mirror (open frameless side window for Drive_Shoot & interior view!)
-            part.box(V(side * 0.93, 0.81, -0.005), (0.10, 0.04, 1.38), 'metal', bevel=0.01, ao=0.04)
-            part.box(V(side * 1.02, 0.82, 0.44), (0.11, 0.05, 0.14), 'metal', bevel=0.01)
-
-    for bname, side, z_pos in (
-        ('thruster_fl', 1.0, 1.38), ('thruster_fr', -1.0, 1.38),
-        ('thruster_rl', 1.0, -1.38), ('thruster_rr', -1.0, -1.38),
-    ):
-        with part.skinned(pk.rigid(**{bname: 1.0})):
-            _add_hover_thruster_pod(part, side, z_pos)
-
+    for name, s in (('door_l', 1), ('door_r', -1)):
+        with part.skinned(pk.rigid(**{name: 1.0})):
+            x0, x1 = (0.895, 0.985) if s > 0 else (-0.985, -0.895)
+            cat.side_extrude(part, [(0.82, 0.42), (0.82, 0.86), (-0.56, 0.92), (-0.70, 0.70), (-0.70, 0.24), (0.52, 0.24)], x0, x1, 'primary')
+            part.box(V(s * 0.94, 0.905, 0.13), (0.11, 0.035, 1.38), 'metal', right=X, up=V(0, 1, 0.0435))
+            sd = cat.side(part, s * 0.985, s)
+            sd.bar((-s * 0.70, 0.50), (-s * -0.64, 0.60), 0.10, 'accent')
+            sd.bar((-s * 0.44, 0.31), (-s * -0.64, 0.38), 0.03, 'secondary')
+            part.box(V(s * 1.02, 0.90, 0.52), (0.10, 0.05, 0.14), 'secondary')
+    _car_pods(part, 0.80, 1.50)
     return contract
 
 
 def _hover_coupe_clips(contract):
-    from build_props import sample_prop_clip
-    # Koenigsegg-style dihedral scissor lift around lower-front hinge [±0.95, 0.28, 0.72]:
-    # pops 14 cm outboard to clear the front fender with 0/287 collisions, then rotates 90 deg vertically forward
-    # so the entire door sits ahead of Z=+0.68 m — 0/67 character entry/exit collisions on raw & merged!
-    lift_rx = math.radians(90.0)
+    lift_rx, cant = math.radians(80.0), math.radians(10.0)
 
-    def _scissor_pose(l_k, r_k, lift=0.0, pitch=0.0, roll=0.0, steer=0.0, thrust_pitch=0.0):
-        # Smooth outboard pop leads the upward rotation so door clears front fender throughout the entire sweep
-        pop_l = 0.16 * _smooth_ease(min(1.0, l_k * 2.2))
-        pop_r = 0.16 * _smooth_ease(min(1.0, r_k * 2.2))
-        rot_l = lift_rx * _smooth_ease(max(0.0, (l_k - 0.12) / 0.88))
-        rot_r = lift_rx * _smooth_ease(max(0.0, (r_k - 0.12) / 0.88))
-        pose = {
-            'body': {'pos': (0.0, lift, 0.0), 'rot': (pitch, 0.0, roll)},
-            'door_l': {'pos': (pop_l, 0.0, 0.0), 'rot': (rot_l, 0.0, 0.0)},
-            'door_r': {'pos': (-pop_r, 0.0, 0.0), 'rot': (rot_r, 0.0, 0.0)},
-            'steering': {'rot': (0.0, 0.0, steer)},
-        }
+    def pose(l_k, r_k, lift=0.0, pitch=0.0, roll=0.0, steer=0.0, thrust=0.0):
+        out = {'body': {'pos': (0.0, lift, 0.0), 'rot': (pitch, 0.0, roll)}, 'steering': {'rot': (0.0, 0.0, steer)}}
+        for name, k, s in (('door_l', l_k, 1), ('door_r', r_k, -1)):
+            v = _smooth_ease(max(0.0, (k - 0.18) / 0.82))
+            out[name] = {'pos': (s * 0.14 * _smooth_ease(min(1.0, k * 2.2)), 0.0, 0.0), 'rot': (lift_rx * v, 0.0, -s * cant * v)}
         for t in ('thruster_fl', 'thruster_fr', 'thruster_rl', 'thruster_rr'):
-            pose[t] = {'rot': (thrust_pitch, 0.0, 0.0)}
-        return pose
+            out[t] = {'rot': (thrust, 0.0, 0.0)}
+        return out
 
+    tau = math.tau
     return [
-        sample_prop_clip(contract, 'Hover', 2.0, 16, lambda u, _t: _scissor_pose(
-            0.0, 0.0, lift=0.22 + 0.045 * math.sin(u * math.tau), thrust_pitch=math.radians(4.0 * math.sin(u * math.tau)),
-        )),
-        sample_prop_clip(contract, 'Drive', 1.6, 16, lambda u, _t: _scissor_pose(
-            0.0, 0.0,
-            lift=0.26 + 0.030 * math.sin(u * math.tau * 2.0),
-            pitch=math.radians(3.4),
-            roll=math.radians(2.8 * math.sin(u * math.tau)),
-            steer=math.radians(18.0 * math.sin(u * math.tau)),
-            thrust_pitch=math.radians(-26.0),
-        )),
-        sample_prop_clip(contract, 'Boost', 1.2, 16, lambda u, _t: _scissor_pose(
-            0.0, 0.0,
-            lift=0.29 + 0.020 * math.sin(u * math.tau * 3.0),
-            pitch=math.radians(5.2),
-            thrust_pitch=math.radians(-40.0),
-        )),
-        sample_prop_clip(contract, 'Opening', 0.85, 24, lambda u, _t: _scissor_pose(_smooth_ease(u), _smooth_ease(u), lift=0.0)),
-        sample_prop_clip(contract, 'Open', 2.0, 16, lambda u, _t: _scissor_pose(1.0, 1.0, lift=0.0)),
-        sample_prop_clip(contract, 'Close', 0.80, 24, lambda u, _t: _scissor_pose(1.0 - _smooth_ease(u), 1.0 - _smooth_ease(u), lift=0.0)),
-        sample_prop_clip(contract, 'Door_L_Opening', 0.80, 24, lambda u, _t: _scissor_pose(_smooth_ease(u), 0.0, lift=0.0)),
-        sample_prop_clip(contract, 'Door_L_Open', 2.0, 16, lambda u, _t: _scissor_pose(1.0, 0.0, lift=0.0)),
-        sample_prop_clip(contract, 'Door_R_Opening', 0.80, 24, lambda u, _t: _scissor_pose(0.0, _smooth_ease(u), lift=0.0)),
-        sample_prop_clip(contract, 'Door_R_Open', 2.0, 16, lambda u, _t: _scissor_pose(0.0, 1.0, lift=0.0)),
+        sample_prop_clip(contract, 'Hover', 2.0, 16, lambda u, _t: pose(0, 0, lift=0.22 + 0.045 * math.sin(u * tau), thrust=math.radians(4.0 * math.sin(u * tau)))),
+        sample_prop_clip(contract, 'Drive', 1.6, 16, lambda u, _t: pose(0, 0, lift=0.27 + 0.030 * math.sin(u * tau * 2), pitch=math.radians(3.4), roll=math.radians(2.8 * math.sin(u * tau)), steer=math.radians(18.0 * math.sin(u * tau)), thrust=math.radians(-18.0))),
+        sample_prop_clip(contract, 'Boost', 1.2, 16, lambda u, _t: pose(0, 0, lift=0.30 + 0.020 * math.sin(u * tau * 3), pitch=math.radians(5.2), thrust=math.radians(-28.0))),
+        sample_prop_clip(contract, 'Opening', 0.85, 24, lambda u, _t: pose(_smooth_ease(u), _smooth_ease(u))),
+        sample_prop_clip(contract, 'Open', 2.0, 1, lambda u, _t: pose(1, 1)),
+        sample_prop_clip(contract, 'Close', 0.80, 24, lambda u, _t: pose(1 - _smooth_ease(u), 1 - _smooth_ease(u))),
+        sample_prop_clip(contract, 'Door_L_Opening', 0.80, 24, lambda u, _t: pose(_smooth_ease(u), 0)),
+        sample_prop_clip(contract, 'Door_L_Open', 2.0, 1, lambda u, _t: pose(1, 0)),
+        sample_prop_clip(contract, 'Door_R_Opening', 0.80, 24, lambda u, _t: pose(0, _smooth_ease(u))),
+        sample_prop_clip(contract, 'Door_R_Open', 2.0, 1, lambda u, _t: pose(0, 1)),
     ]
 
 
 def prop_cyber_bike(part):
-    """Drivable Neon Street Speeder Bike with clear wheel wells, open-spoke rims, narrow waist & seat socket."""
+    """Drivable Viper Street Speeder Bike with continuous chassis, peg bar, axle hubs, open-spoke rims & sockets."""
     contract = make_contract(
         ['body', 'fork', 'wheel_front', 'wheel_rear', 'kickstand', 'seat_driver', 'entry_l'],
-        {
-            'body': None,
-            'fork': 'body',
-            'wheel_front': 'fork',
-            'wheel_rear': 'body',
-            'kickstand': 'body',
-            'seat_driver': 'body',
-            'entry_l': 'body',
-        },
-        {
-            'body': [0.0, 0.56, 0.0],
-            'fork': [0.0, 0.86, 0.50],
-            'wheel_front': [0.0, 0.32, 0.82],
-            'wheel_rear': [0.0, 0.34, -0.78],
-            'kickstand': [0.14, 0.24, -0.06],
-            # Compensate 10-sided wheel flat chord (~15.3 mm) so exported seat_driver sits at exact y=0.040 m!
-            'seat_driver': [0.0, 0.025, 0.0],
-            'entry_l': [0.84, -0.015, -0.14],
-        },
-    )
+        {'body': None, 'fork': 'body', 'wheel_front': 'fork', 'wheel_rear': 'body', 'kickstand': 'body',
+         'seat_driver': 'body', 'entry_l': 'body'},
+        {'body': [0.0, 0.56, 0.0], 'fork': [0.0, 0.86, 0.50], 'wheel_front': [0.0, 0.32, 0.82],
+         'wheel_rear': [0.0, 0.34, -0.78], 'kickstand': [0.14, 0.24, -0.06], 'seat_driver': [0.0, 0.025, 0.0],
+         'entry_l': [0.84, -0.015, -0.14]})
     with part.skinned(pk.rigid(body=1.0)):
-        # Narrow sculpted monocoque spine (z in [-0.36, +0.42] -> 8 cm clear of BOTH front & rear tires!)
-        part.box(V(0.0, 0.44, 0.03), (0.24, 0.28, 0.78), 'primary', bevel=0.035, corner=0.06, ao=-0.04)
-        part.box(V(0.0, 0.67, 0.22), (0.28, 0.20, 0.44), 'primary', bevel=0.035, corner=0.07, taper=0.84, ao=0.04)
-        for side in (-1, 1):
-            part.box(V(side * 0.14, 0.48, 0.12), (0.045, 0.16, 0.48), 'accent', bevel=0.015, ao=0.08)
-            # Twin rear swingarm struts outside the 0.11 m rear tire half-width (x=±0.165 -> 5.5 cm clearance!)
-            part.prism(V(side * 0.165, 0.38, -0.34), V(side * 0.165, 0.34, -0.78), 0.026, 0.024, 6, 'metal')
-            part.prism(V(side * 0.185, 0.46, -0.32), V(side * 0.195, 0.56, -0.84), 0.032, 0.028, 6, 'metal')
-            # Rider footpegs cleanly BELOW merged Bike_Ride_Loop shoes (exported top y=0.206 m < 0.232 m!)
-            part.box(V(side * 0.28, 0.175, -0.18), (0.14, 0.032, 0.07), 'metal', bevel=0.008)
-        # Sculpted narrow saddle (exported top y=0.620 m < 0.633 m merged shorts!) + raised tail cowl
+        # Power block, belly pan and the one-piece peg bar that passes through the pan.
+        part.box(V(0.0, 0.40, 0.03), (0.24, 0.30, 0.74), 'secondary', bevel=0.03, ao=-0.06)
+        part.box(V(0.0, 0.21, -0.10), (0.26, 0.12, 0.42), 'metal', ao=-0.10)
+        part.box(V(0.0, 0.175, -0.18), (0.70, 0.032, 0.07), 'metal')
+        for s in (-1, 1):
+            for k in range(3):
+                part.box(V(s * 0.125, 0.40, -0.16 + k * 0.17), (0.02, 0.16, 0.10), 'eye', ao=0.20)
+            # Swingarm struts and the pivot plate that joins them to the frame.
+            part.prism(V(s * 0.165, 0.38, -0.34), V(s * 0.165, 0.34, -0.78), 0.026, 0.024, 4, 'metal')
+            part.prism(V(s * 0.185, 0.46, -0.32), V(s * 0.195, 0.70, -0.80), 0.030, 0.026, 4, 'metal')
+        part.box(V(0.0, 0.41, -0.33), (0.46, 0.16, 0.10), 'metal')
+        # Tank, steering head, saddle and the tail that climbs from the saddle.
+        cat.hull(part, [(0.00, .52, .70, .125, .115, .03), (0.24, .50, .77, .135, .12, .04), (0.46, .54, .82, .13, .10, .04)], 'primary')
+        part.box(V(0.0, 0.80, 0.48), (0.10, 0.22, 0.10), 'metal')
         part.box(V(0.0, 0.560, -0.22), (0.24, 0.09, 0.48), 'secondary', bevel=0.02, ao=-0.02)
-        part.box(V(0.0, 0.81, -0.66), (0.26, 0.14, 0.44), 'primary', bevel=0.025, taper=0.78, ao=0.04)
-        part.box(V(0.0, 0.81, -0.89), (0.20, 0.06, 0.04), 'accent', ao=0.24)
+        cat.hull(part, [(-0.40, .50, .60, .12, .11, .03), (-0.62, .68, .80, .14, .12, .04), (-0.94, .72, .84, .12, .09, .03)], 'primary')
+        part.box(V(0.0, 0.79, -0.955), (0.18, 0.05, 0.03), 'eye', ao=0.24)
+        cat.top(part, 0.801).rect(0, 0.70, 0.12, 0.20, 'accent')
+        # Side exhaust on the right.
+        part.prism(V(-0.15, 0.30, -0.10), V(-0.20, 0.52, -0.66), 0.035, 0.045, 6, 'metal')
+        cat.back(part, -0.662).disc(0.20, 0.52, 0.03, 'eye', n=6, lift=0)
 
-    # Articulated steering fork (legs at x=±0.145 -> 5.5 cm clear of 0.09 front tire half-width!)
     with part.skinned(pk.rigid(fork=1.0)):
-        for side in (-1, 1):
-            part.prism(V(side * 0.145, 0.88, 0.50), V(side * 0.145, 0.32, 0.82), 0.028, 0.024, 6, 'metal')
+        for s in (-1, 1):
+            part.prism(V(s * 0.145, 0.88, 0.50), V(s * 0.145, 0.32, 0.82), 0.028, 0.024, 4, 'metal')
         part.box(V(0.0, 0.86, 0.62), (0.34, 0.24, 0.34), 'primary', bevel=0.035, taper=0.76, ao=0.04)
         part.box(V(0.0, 0.84, 0.80), (0.26, 0.07, 0.05), 'eye', ao=0.28)
-        part.box(V(0.0, 0.99, 0.50), (0.22, 0.06, 0.10), 'eye', ao=0.20)
-        # Wide swept handlebars aligned slightly forward/below palms so forearms never intersect bar
-        part.box(V(0.0, 0.99, 0.41), (0.68, 0.042, 0.050), 'metal', bevel=0.01)
-        for side in (-1, 1):
-            part.box(V(side * 0.34, 0.99, 0.36), (0.14, 0.044, 0.044), 'secondary', bevel=0.01)
+        part.box(V(0.0, 0.672, 0.70), (0.33, 0.03, 0.22), 'primary')
+        part.box(V(0.0, 0.640, 0.895), (0.20, 0.03, 0.20), 'primary', right=X, up=V(0, 1, 0.42))
+        with part.placed(Matrix.Translation(V(0.0, 1.04, 0.60)) @ Matrix.Rotation(math.radians(-35.0), 4, 'X')):
+            part.box(V(0, 0, 0), (0.26, 0.16, 0.02), 'hair')
+        part.box(V(0.0, 0.985, 0.47), (0.08, 0.06, 0.16), 'metal')
+        part.box(V(0.0, 0.99, 0.395), (0.68, 0.042, 0.060), 'metal')
+        for s in (-1, 1):
+            part.box(V(s * 0.34, 0.99, 0.36), (0.14, 0.044, 0.044), 'secondary')
 
-    # Spinning hollow open-spoke neon wheels (front bottom y=0.000, rear bottom y=0.000)
     with part.skinned(pk.rigid(wheel_front=1.0)):
-        _add_open_spoke_wheel(part, 0.82, 0.32, 0.09)
+        _wheel(part, 0.82, 0.32, 0.09)
     with part.skinned(pk.rigid(wheel_rear=1.0)):
-        _add_open_spoke_wheel(part, -0.78, 0.34, 0.11)
-
-    # Folding kickstand (deployed tip at y=0.045 so -6 deg Idle lean lands gently at y>=+0.01 m, never underground!)
+        _wheel(part, -0.78, 0.34, 0.11)
     with part.skinned(pk.rigid(kickstand=1.0)):
-        part.prism(V(0.14, 0.24, -0.06), V(0.26, 0.048, -0.14), 0.020, 0.016, 5, 'metal')
-
+        part.prism(V(0.13, 0.25, -0.06), V(0.26, 0.048, -0.14), 0.020, 0.016, 5, 'metal')
     return contract
 
 
 def _cyber_bike_clips(contract):
-    from build_props import sample_prop_clip
     stand_up = (math.radians(78.0), 0.0, math.radians(-18.0))
+    tau, h, hw = math.tau, 0.56, 0.095
+
+    def lean(phi):
+        """Body offset that keeps the low tyre corner on the road while the bike rolls by `phi`."""
+        return (-h * math.sin(phi), max(0.0, hw * abs(math.sin(phi)) - h * (1 - math.cos(phi))) + 0.004, 0.0)
+
+    def ride(u, phi, steer, spin=2.0):
+        return {'body': {'pos': lean(phi), 'rot': (0.0, 0.0, phi)}, 'fork': {'rot': (0.0, steer, 0.0)},
+                'wheel_front': {'rot': (u * tau * spin, 0.0, 0.0)}, 'wheel_rear': {'rot': (u * tau * spin, 0.0, 0.0)},
+                'kickstand': {'rot': stand_up}}
 
     return [
         sample_prop_clip(contract, 'Idle', 2.0, 16, lambda u, _t: {
-            'body': {'pos': (0.0, 0.022 + 0.004 * math.sin(u * math.tau * 3.0), 0.0), 'rot': (0.0, 0.0, math.radians(-6.0))},
-            'fork': {'rot': (0.0, math.radians(14.0), 0.0)},
-            'kickstand': {'rot': (0.0, 0.0, 0.0)},
-        }),
-        sample_prop_clip(contract, 'Drive', 1.2, 24, lambda u, _t: {
-            'body': {'pos': (0.0, 0.042 + 0.012 * math.sin(u * math.tau * 2.0), 0.0), 'rot': (math.radians(2.0), 0.0, math.radians(2.5 * math.sin(u * math.tau)))},
-            'fork': {'rot': (0.0, math.radians(4.0 * math.sin(u * math.tau)), 0.0)},
-            'wheel_front': {'rot': (u * math.tau * 2.0, 0.0, 0.0)},
-            'wheel_rear': {'rot': (u * math.tau * 2.0, 0.0, 0.0)},
-            'kickstand': {'rot': stand_up},
-        }),
-        sample_prop_clip(contract, 'Lean_L', 1.4, 24, lambda u, _t: {
-            'body': {'pos': (0.0, 0.065, 0.0), 'rot': (math.radians(2.0), 0.0, math.radians(18.0 + 3.0 * math.sin(u * math.tau)))},
-            'fork': {'rot': (0.0, math.radians(10.0), 0.0)},
-            'wheel_front': {'rot': (u * math.tau * 2.0, 0.0, 0.0)},
-            'wheel_rear': {'rot': (u * math.tau * 2.0, 0.0, 0.0)},
-            'kickstand': {'rot': stand_up},
-        }),
-        sample_prop_clip(contract, 'Lean_R', 1.4, 24, lambda u, _t: {
-            'body': {'pos': (0.0, 0.065, 0.0), 'rot': (math.radians(2.0), 0.0, math.radians(-18.0 - 3.0 * math.sin(u * math.tau)))},
-            'fork': {'rot': (0.0, math.radians(-10.0), 0.0)},
-            'wheel_front': {'rot': (u * math.tau * 2.0, 0.0, 0.0)},
-            'wheel_rear': {'rot': (u * math.tau * 2.0, 0.0, 0.0)},
-            'kickstand': {'rot': stand_up},
-        }),
+            'body': {'pos': (0.0, 0.022 + 0.004 * math.sin(u * tau * 3.0), 0.0), 'rot': (0.0, 0.0, math.radians(-6.0))},
+            'fork': {'rot': (0.0, math.radians(14.0), 0.0)}, 'kickstand': {'rot': (0.0, 0.0, 0.0)}}),
+        sample_prop_clip(contract, 'Drive', 1.2, 24, lambda u, _t: ride(u, math.radians(2.5 * math.sin(u * tau)), math.radians(4.0 * math.sin(u * tau)))),
+        sample_prop_clip(contract, 'Lean_L', 1.4, 24, lambda u, _t: ride(u, math.radians(18.0 + 3.0 * math.sin(u * tau)), math.radians(10.0))),
+        sample_prop_clip(contract, 'Lean_R', 1.4, 24, lambda u, _t: ride(u, math.radians(-18.0 - 3.0 * math.sin(u * tau)), math.radians(-10.0))),
         sample_prop_clip(contract, 'Boost', 1.0, 24, lambda u, _t: {
-            'body': {'pos': (0.0, 0.13 + 0.015 * math.sin(u * math.tau * 3.0), 0.0), 'rot': (math.radians(-7.5), 0.0, 0.0)},
-            'wheel_front': {'rot': (u * math.tau * 3.0, 0.0, 0.0)},
-            'wheel_rear': {'rot': (u * math.tau * 3.0, 0.0, 0.0)},
-            'kickstand': {'rot': stand_up},
-        }),
+            'body': {'pos': (0.0, 0.102 + 0.004 * math.sin(u * tau * 3.0), 0.0), 'rot': (math.radians(-7.5), 0.0, 0.0)},
+            'wheel_front': {'rot': (u * tau * 3.0, 0.0, 0.0)}, 'wheel_rear': {'rot': (u * tau * 3.0, 0.0, 0.0)},
+            'kickstand': {'rot': stand_up}}),
     ]
 
 
 def prop_hover_bike(part):
-    """Drivable Grav-Cycle Hover Bike with narrow rider waist, 2-up saddle, rear pegs & vectored thrusters."""
+    """Drivable Wraith Grav-Cycle Hover Bike with 7-station wedge hull, pod struts, 2-up saddle & sockets."""
     contract = make_contract(
         ['body', 'handlebars', 'thruster_f', 'thruster_r', 'seat_driver', 'seat_passenger', 'entry_l'],
-        {
-            'body': None,
-            'handlebars': 'body',
-            'thruster_f': 'body',
-            'thruster_r': 'body',
-            'seat_driver': 'body',
-            'seat_passenger': 'body',
-            'entry_l': 'body',
-        },
-        {
-            'body': [0.0, 0.56, 0.0],
-            'handlebars': [0.0, 0.99, 0.38],
-            'thruster_f': [0.0, 0.12, 0.74],
-            'thruster_r': [0.0, 0.16, -0.76],
-            # Grounded at exact y=0.000 m (shift_y=0): saddle top 0.655 m, pegs top 0.24 m, grips y=0.99 m!
-            'seat_driver': [0.0, 0.04, 0.0],
-            'seat_passenger': [0.0, 0.10, -0.52],
-            'entry_l': [0.86, 0.0, -0.10],
-        },
-    )
+        {'body': None, 'handlebars': 'body', 'thruster_f': 'body', 'thruster_r': 'body', 'seat_driver': 'body',
+         'seat_passenger': 'body', 'entry_l': 'body'},
+        {'body': [0.0, 0.56, 0.0], 'handlebars': [0.0, 0.99, 0.38], 'thruster_f': [0.0, 0.085, 0.74],
+         'thruster_r': [0.0, 0.10, -0.76], 'seat_driver': [0.0, 0.04, 0.0], 'seat_passenger': [0.0, 0.10, -0.52],
+         'entry_l': [0.86, 0.0, -0.10]})
     with part.skinned(pk.rigid(body=1.0)):
-        # Narrow mid-waist fuselage (width 0.26 m) so rider thighs & calves clear with ZERO intersection!
-        part.box(V(0.0, 0.44, -0.02), (0.26, 0.28, 1.50), 'primary', bevel=0.04, corner=0.07, ao=0.0)
-        for side in (-1, 1):
-            # Twin forward aero booms (z>=+0.42, cleanly ahead of rider knees!)
-            part.box(V(side * 0.24, 0.42, 0.78), (0.16, 0.20, 0.74), 'primary', bevel=0.03, corner=0.05, taper=0.82, ao=0.04)
-            part.box(V(side * 0.26, 0.42, 1.15), (0.12, 0.07, 0.05), 'eye', ao=0.28)
-            part.box(V(side * 0.15, 0.46, -0.08), (0.04, 0.12, 0.88), 'accent', bevel=0.012, ao=0.12)
-            # Driver footrest wings cleanly BELOW merged shoes (top y=0.208 m < 0.218 m!)
-            part.box(V(side * 0.28, 0.190, -0.18), (0.14, 0.036, 0.18), 'metal', bevel=0.008)
-            # Passenger rear footrest pegs & grab handles cleanly BELOW merged passenger shoes (top y=0.266 m)
-            part.box(V(side * 0.28, 0.248, -0.62), (0.12, 0.036, 0.12), 'metal', bevel=0.008)
-            part.box(V(side * 0.18, 0.68, -0.78), (0.04, 0.04, 0.34), 'metal', bevel=0.008)
-            # Rear tail fins
-            part.box(V(side * 0.24, 0.64, -0.88), (0.05, 0.24, 0.42), 'secondary', bevel=0.015, ao=0.02)
-        # Two-up narrow sculpted saddle cleanly BELOW merged shorts (driver top y=0.620 m, passenger top y=0.680 m)
+        # One fuselage from the nose point to the tail. It is 0.26 m wide where legs pass.
+        cat.hull(part, [(-1.10, .40, .52, .10, .09, .03), (-0.86, .32, .58, .13, .12, .04), (-0.30, .30, .58, .13, .12, .04),
+                        (0.36, .30, .58, .13, .12, .04), (0.60, .28, .66, .20, .16, .05), (0.95, .30, .56, .17, .12, .05),
+                        (1.22, .36, .46, .07, .05, .02)], 'primary')
+        part.box(V(0.0, 0.41, 1.225), (0.10, 0.05, 0.03), 'eye', ao=0.28)
+        part.box(V(0.0, 0.46, -1.105), (0.16, 0.07, 0.03), 'eye', ao=0.26)
+        # Pod yokes and angled struts. They are fixed; the pods turn on them.
+        for z, top in ((0.74, 0.31), (-0.76, 0.33)):
+            part.box(V(0.0, (0.13 + top) / 2, z), (0.12, top - 0.13, 0.14), 'secondary', ao=-0.10)
+            for s in (-1, 1):
+                part.prism(V(s * 0.12, 0.34, z - 0.16), V(s * 0.05, 0.19, z), 0.024, 0.022, 4, 'metal')
+                part.prism(V(s * 0.12, 0.34, z + 0.16), V(s * 0.05, 0.19, z), 0.024, 0.022, 4, 'metal')
+        for s in (-1, 1):
+            # Canard fairings on the shoulders, intake strips, boards, pegs and their hangers.
+            _plate3(part, (s * 0.18, 0.50, 0.44), (s * 0.18, 0.44, 0.96), (s * 0.34, 0.26, 0.60), 0.03 * s, 'primary')
+            part.box(V(s * 0.135, 0.46, -0.20), (0.02, 0.10, 1.04), 'accent', ao=0.12)
+            part.box(V(s * 0.26, 0.190, -0.18), (0.18, 0.036, 0.18), 'metal')
+            part.box(V(s * 0.155, 0.26, -0.18), (0.07, 0.16, 0.08), 'metal')
+            part.box(V(s * 0.255, 0.248, -0.62), (0.17, 0.036, 0.12), 'metal')
+            part.box(V(s * 0.155, 0.30, -0.62), (0.07, 0.14, 0.06), 'metal')
+            # Grab rail sides and tailplanes.
+            part.box(V(s * 0.18, 0.68, -0.78), (0.04, 0.04, 0.34), 'metal')
+            part.box(V(s * 0.20, 0.46, -0.98), (0.22, 0.03, 0.26), 'primary', taper=(1.0, 0.6))
+        part.box(V(0.0, 0.68, -0.94), (0.40, 0.04, 0.04), 'metal')
+        part.box(V(0.0, 0.61, -0.94), (0.06, 0.14, 0.06), 'metal')
+        # Saddles (with solid pedestal under passenger cushion), steering neck and glass screen with HUD line.
         part.box(V(0.0, 0.575, -0.20), (0.24, 0.09, 0.48), 'secondary', bevel=0.02, ao=-0.02)
-        part.box(V(0.0, 0.635, -0.64), (0.24, 0.09, 0.36), 'secondary', bevel=0.02, ao=0.0)
-        part.box(V(0.0, 0.56, -1.04), (0.34, 0.08, 0.05), 'accent', ao=0.26)
-        # Sculpted front cowl & steering neck connecting fuselage cleanly to windshield & handlebars!
-        part.box(V(0.0, 0.64, 0.48), (0.28, 0.24, 0.42), 'primary', bevel=0.035, taper=0.80, ao=0.04)
+        part.box(V(0.0, 0.565, -0.64), (0.20, 0.08, 0.30), 'secondary', ao=-0.06)
+        part.box(V(0.0, 0.635, -0.64), (0.24, 0.09, 0.36), 'secondary', bevel=0.02)
+        part.box(V(0.0, 0.680, -0.64), (0.10, 0.006, 0.30), 'skin')
         part.prism(V(0.0, 0.56, 0.54), V(0.0, 0.98, 0.42), 0.055, 0.042, 6, 'metal')
-        # Glowing cockpit HUD windshield mounted directly onto front cowl
         with part.placed(Matrix.Translation(V(0.0, 0.84, 0.56)) @ Matrix.Rotation(math.radians(-40.0), 4, 'X')):
-            part.box(V(0.0, 0.0, 0.0), (0.36, 0.30, 0.04), 'eye', ao=0.22)
+            part.box(V(0.0, 0.0, 0.0), (0.36, 0.30, 0.03), 'hair')
+            part.box(V(0.0, -0.10, 0.018), (0.30, 0.03, 0.01), 'eye', ao=0.22)
 
     with part.skinned(pk.rigid(handlebars=1.0)):
         part.prism(V(0.0, 0.86, 0.44), V(0.0, 0.99, 0.40), 0.035, 0.030, 6, 'metal')
-        part.box(V(0.0, 0.99, 0.39), (0.68, 0.042, 0.052), 'metal', bevel=0.01)
-        for side in (-1, 1):
-            part.box(V(side * 0.34, 0.99, 0.35), (0.14, 0.044, 0.044), 'accent', bevel=0.01)
+        part.box(V(0.0, 0.99, 0.39), (0.68, 0.042, 0.052), 'metal')
+        for s in (-1, 1):
+            part.box(V(s * 0.34, 0.99, 0.35), (0.14, 0.044, 0.044), 'accent')
 
-    # Front & rear grav-thrusters grounded at exact y=0.000 m in rest pose (hover lift added in clips!)
     with part.skinned(pk.rigid(thruster_f=1.0)):
-        part.box(V(0.0, 0.11, 0.74), (0.54, 0.14, 0.46), 'metal', bevel=0.025, corner=0.06, ao=-0.04)
-        part.box(V(0.0, 0.02, 0.74), (0.42, 0.04, 0.34), 'eye', ao=0.30)
-
+        _add_repulsor_pod(part, 0.0, 0.74, r=0.27, h=0.17, scale_z=0.80)
     with part.skinned(pk.rigid(thruster_r=1.0)):
-        part.box(V(0.0, 0.15, -0.76), (0.48, 0.22, 0.54), 'metal', bevel=0.03, corner=0.06, ao=-0.04)
-        part.box(V(0.0, 0.02, -0.76), (0.36, 0.04, 0.40), 'eye', ao=0.30)
-        part.box(V(0.0, 0.22, -1.04), (0.30, 0.12, 0.06), 'eye', ao=0.30)
-
+        _add_repulsor_pod(part, 0.0, -0.76, r=0.25, h=0.20, scale_z=0.88)
     return contract
 
 
 def _hover_bike_clips(contract):
-    from build_props import sample_prop_clip
+    tau = math.tau
+    rad = math.radians
     return [
-        # Positive hover lift keeps thrusters & fins strictly above y=0.000 m on every frame!
         sample_prop_clip(contract, 'Hover', 2.0, 16, lambda u, _t: {
-            'body': {'pos': (0.0, 0.28 + 0.055 * math.sin(u * math.tau), 0.0)},
-            'thruster_f': {'rot': (math.radians(5.0 * math.sin(u * math.tau)), 0.0, 0.0)},
-            'thruster_r': {'rot': (math.radians(5.0 * math.sin(u * math.tau)), 0.0, 0.0)},
-        }),
+            'body': {'pos': (0.0, 0.28 + 0.055 * math.sin(u * tau), 0.0)},
+            'thruster_f': {'rot': (rad(5.0 * math.sin(u * tau)), 0.0, 0.0)}, 'thruster_r': {'rot': (rad(5.0 * math.sin(u * tau)), 0.0, 0.0)}}),
         sample_prop_clip(contract, 'Drive', 1.4, 24, lambda u, _t: {
-            'body': {'pos': (0.0, 0.32 + 0.035 * math.sin(u * math.tau * 2.0), 0.0), 'rot': (math.radians(4.5), 0.0, math.radians(4.0 * math.sin(u * math.tau)))},
-            'handlebars': {'rot': (0.0, math.radians(6.0 * math.sin(u * math.tau)), 0.0)},
-            'thruster_f': {'rot': (math.radians(-22.0), 0.0, 0.0)},
-            'thruster_r': {'rot': (math.radians(-26.0), 0.0, 0.0)},
-        }),
+            'body': {'pos': (0.0, 0.32 + 0.035 * math.sin(u * tau * 2.0), 0.0), 'rot': (rad(4.5), 0.0, rad(4.0 * math.sin(u * tau)))},
+            'handlebars': {'rot': (0.0, rad(6.0 * math.sin(u * tau)), 0.0)},
+            'thruster_f': {'rot': (rad(-20.0), 0.0, 0.0)}, 'thruster_r': {'rot': (rad(-22.0), 0.0, 0.0)}}),
         sample_prop_clip(contract, 'Lean_L', 1.4, 24, lambda u, _t: {
-            'body': {'pos': (0.0, 0.36, 0.0), 'rot': (math.radians(4.0), 0.0, math.radians(20.0 + 3.0 * math.sin(u * math.tau)))},
-            'handlebars': {'rot': (0.0, math.radians(10.0), 0.0)},
-            'thruster_f': {'rot': (math.radians(-20.0), 0.0, 0.0)},
-            'thruster_r': {'rot': (math.radians(-24.0), 0.0, 0.0)},
-        }),
+            'body': {'pos': (0.0, 0.36, 0.0), 'rot': (rad(4.0), 0.0, rad(20.0 + 3.0 * math.sin(u * tau)))},
+            'handlebars': {'rot': (0.0, rad(10.0), 0.0)},
+            'thruster_f': {'rot': (rad(-18.0), 0.0, 0.0)}, 'thruster_r': {'rot': (rad(-20.0), 0.0, 0.0)}}),
         sample_prop_clip(contract, 'Lean_R', 1.4, 24, lambda u, _t: {
-            'body': {'pos': (0.0, 0.36, 0.0), 'rot': (math.radians(4.0), 0.0, math.radians(-20.0 - 3.0 * math.sin(u * math.tau)))},
-            'handlebars': {'rot': (0.0, math.radians(-10.0), 0.0)},
-            'thruster_f': {'rot': (math.radians(-20.0), 0.0, 0.0)},
-            'thruster_r': {'rot': (math.radians(-24.0), 0.0, 0.0)},
-        }),
+            'body': {'pos': (0.0, 0.36, 0.0), 'rot': (rad(4.0), 0.0, rad(-20.0 - 3.0 * math.sin(u * tau)))},
+            'handlebars': {'rot': (0.0, rad(-10.0), 0.0)},
+            'thruster_f': {'rot': (rad(-18.0), 0.0, 0.0)}, 'thruster_r': {'rot': (rad(-20.0), 0.0, 0.0)}}),
         sample_prop_clip(contract, 'Boost', 1.0, 24, lambda u, _t: {
-            'body': {'pos': (0.0, 0.40 + 0.025 * math.sin(u * math.tau * 3.0), 0.0), 'rot': (math.radians(7.5), 0.0, 0.0)},
-            'thruster_f': {'rot': (math.radians(-36.0), 0.0, 0.0)},
-            'thruster_r': {'rot': (math.radians(-42.0), 0.0, 0.0)},
-        }),
+            'body': {'pos': (0.0, 0.40 + 0.025 * math.sin(u * tau * 3.0), 0.0), 'rot': (rad(7.5), 0.0, 0.0)},
+            'thruster_f': {'rot': (rad(-30.0), 0.0, 0.0)}, 'thruster_r': {'rot': (rad(-34.0), 0.0, 0.0)}}),
     ]
 
 
