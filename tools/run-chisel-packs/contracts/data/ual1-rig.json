@@ -736,11 +736,11 @@
     },
     {
       "name": "Vehicle_Enter_L",
-      "duration": 1.3
+      "duration": 1.4
     },
     {
       "name": "Vehicle_Exit_L",
-      "duration": 1.2
+      "duration": 1.3
     },
     {
       "name": "Bike_Ride_Loop",
@@ -764,7 +764,7 @@
     },
     {
       "name": "HandsUp_Enter",
-      "duration": 0.7
+      "duration": 0.75
     },
     {
       "name": "HandsUp_Idle_Loop",
