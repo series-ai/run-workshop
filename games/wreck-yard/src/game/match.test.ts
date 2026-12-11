@@ -547,6 +547,17 @@ describe('MatchController', () => {
     expect(formattedOverflow.details.title).toBe('Session Expired While Idle');
     expect(formattedOverflow.details.message).toContain('too far behind while idle');
 
+    const startupOverflow = formatMatchError(overflow, { roomCode: 'DVLZGA', openingRoom: true });
+    expect(startupOverflow.details.title).toBe('Could Not Catch Up');
+    expect(startupOverflow.details.message).not.toContain('while idle');
+    expect(startupOverflow.details.message).not.toContain('rejoin');
+    expect(startupOverflow.details.retryRoomCode).toBeUndefined();
+
+    const replacementOverflow = formatMatchError(overflow, { roomCode: 'DVLZGA', openingRoom: true, creatingReplacementRoom: true });
+    expect(replacementOverflow.details.title).toBe('Could Not Catch Up');
+    expect(replacementOverflow.details.retryCreate).toBe(true);
+    expect(resolveRetryRequest({ kind: 'quick' }, replacementOverflow.details)).toEqual({ kind: 'create' });
+
     const nestedNotFound = Object.assign(new Error('Room not found'), {
       code: 'transport.room-refused',
       cause: Object.assign(new Error('Room not found'), { code: 'ROOM_NOT_FOUND' }),
@@ -1328,7 +1339,17 @@ describe('MatchController', () => {
     let joinCalls = 0;
     const joined = vi.fn(async (code: string) => {
       joinCalls += 1;
-      if (joinCalls === 1) throw new Error('network timeout on resume');
+      if (joinCalls === 1) {
+        // Auto-resume transport closes with lost/ended before first sync while room ALONE2 is still alive.
+        const raw = open(code);
+        return {
+          ...raw,
+          onConnectionEvent: (handler: Parameters<NonNullable<SyncplayRunnerTransport['onConnectionEvent']>>[0]) => {
+            queueMicrotask(() => handler({ kind: 'disconnected', reason: 'lost', detail: 'ended' }));
+          },
+        };
+      }
+      if (joinCalls === 2) throw new Error('network timeout on manual retry');
       return open(code);
     });
     const controller = new MatchController(deps({
@@ -1358,15 +1379,25 @@ describe('MatchController', () => {
       expect(controller.snapshot().status).toBe('connecting');
       expect(controller.snapshot().reconnecting).toBe(true);
 
+      // Auto-resume emits lost/ended before first sync (transport.room-closed); Retry must still target ALONE2.
       visibility.setVisible(true);
-      await pump();
+      for (let i = 0; i < 15; i += 1) await Promise.resolve();
+      expect(controller.snapshot().status).toBe('error');
+      expect(controller.snapshot().errorDetails?.code).toBe('transport.room-closed');
+      expect(controller.snapshot().errorDetails?.roomCode).toBe('ALONE2');
+      expect(controller.snapshot().errorDetails?.retryRoomCode).toBe('ALONE2');
+
+      // Manual Retry #1 hits a transient timeout; Retry #2 must still rejoin ALONE2.
+      const retryReq1 = resolveRetryRequest(initialRequest, controller.snapshot().errorDetails);
+      expect(retryReq1).toEqual({ kind: 'join', code: 'ALONE2', fallbackToCreate: true });
+      await controller.start(retryReq1);
       expect(controller.snapshot().status).toBe('error');
       expect(controller.snapshot().errorDetails?.roomCode).toBe('ALONE2');
       expect(controller.snapshot().errorDetails?.retryRoomCode).toBe('ALONE2');
 
-      const retryReq = resolveRetryRequest(initialRequest, controller.snapshot().errorDetails);
-      expect(retryReq).toEqual({ kind: 'join', code: 'ALONE2', fallbackToCreate: true });
-      const retried = controller.start(retryReq);
+      const retryReq2 = resolveRetryRequest(initialRequest, controller.snapshot().errorDetails);
+      expect(retryReq2).toEqual({ kind: 'join', code: 'ALONE2', fallbackToCreate: true });
+      const retried = controller.start(retryReq2);
       await pump();
       await retried;
       expect(joined).toHaveBeenLastCalledWith('ALONE2');

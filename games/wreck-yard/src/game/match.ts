@@ -403,7 +403,6 @@ export function formatMatchError(
 
   const canRetrySameRoom = Boolean(
     retryRoomCode
-    && code !== "transport.room-closed"
     && (context?.rejoiningAfterIdle || context?.joiningByCode || !context?.openingRoom),
   );
   const retryTarget = canRetrySameRoom
@@ -413,11 +412,16 @@ export function formatMatchError(
       : {};
 
   if (isIdleDisconnectError(cause)) {
-    const preSyncStartupClose = Boolean(context?.openingRoom && !context.rejoiningAfterIdle && !context.joiningByCode);
-    const title = preSyncStartupClose ? "Room Closed Before Start" : "Session Expired While Idle";
-    const message = code === "client.confirmed-queue-overflow"
-      ? "Your session fell too far behind while idle. Retry to rejoin or start a new room."
-      : preSyncStartupClose
+    const preSyncStartup = Boolean(context?.openingRoom && !context.rejoiningAfterIdle && !context.joiningByCode);
+    const isQueueOverflow = code === "client.confirmed-queue-overflow";
+    const title = preSyncStartup
+      ? (isQueueOverflow ? "Could Not Catch Up" : "Room Closed Before Start")
+      : "Session Expired While Idle";
+    const message = isQueueOverflow
+      ? preSyncStartup
+        ? "Could not catch up before the match started. Retry or start a new room."
+        : "Your session fell too far behind while idle. Retry to rejoin or start a new room."
+      : preSyncStartup
         ? "Your connection to the room closed before the match started. Retry or start a new room."
         : "Your connection to the room closed while idle. Retry to rejoin or start a new room.";
     return {
