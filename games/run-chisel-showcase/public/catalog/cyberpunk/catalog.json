@@ -12940,7 +12940,7 @@
       "relativePath": "props/prop_hover_car.glb",
       "nodeName": "prop_hover_car",
       "label": "Spinner Hover Car",
-      "triangles": 2184,
+      "triangles": 2240,
       "bounds": {
         "min": [
           -1.03,
@@ -12978,7 +12978,7 @@
       "relativePath": "props/prop_hover_coupe.glb",
       "nodeName": "prop_hover_coupe",
       "label": "Street Interceptor Hover Coupe",
-      "triangles": 2160,
+      "triangles": 2216,
       "bounds": {
         "min": [
           -1.04,
