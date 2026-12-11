@@ -1450,4 +1450,72 @@ describe('MatchController', () => {
       }
     }
   });
+
+  it('hides Retry and reports room closure when a suspended room resume transport explicitly closes', async () => {
+    vi.useFakeTimers();
+    const match = createSimulatedSyncplayMatch({
+      roomConfig: {
+        ...yardRoomOptions(4),
+        playerCount: 4,
+        seed: 131,
+        tickRateHz: TICK_RATE,
+        hardToleranceTicks: 2,
+        redundancyWindowTicks: 8,
+        neutralInput: encodeYardInput(NEUTRAL_INPUT),
+      },
+    });
+    const visibility = createVisibility(true);
+    let seq = 0;
+    const open = (code: string): SyncplayRunnerTransport => {
+      const raw = match.openTransport(`explicit-close-${seq += 1}`);
+      return {
+        ...raw,
+        roomCode: code,
+        occupancy: { occupied: 1, maxPlayers: 4, full: false, locked: false },
+      };
+    };
+    const controller = new MatchController(deps({
+      createRoomTransport: async () => open('ALONE3'),
+      joinRoomTransport: async (code) => ({
+        ...open(code),
+        onConnectionEvent: (handler) => {
+          queueMicrotask(() => handler({ kind: 'disconnected', reason: 'closed', detail: 'closed' }));
+        },
+      }),
+      visibilitySource: visibility,
+    }));
+    let now = 0;
+    const pump = async () => {
+      for (let i = 0; i < 20; i += 1) {
+        match.advance(1);
+        now += 1000 / TICK_RATE;
+        controller.pump(now);
+        await Promise.resolve();
+      }
+    };
+    try {
+      const start = controller.start({ kind: 'create' });
+      await pump();
+      await start;
+      expect(controller.snapshot().roomCode).toBe('ALONE3');
+
+      visibility.setVisible(false);
+      vi.advanceTimersByTime(SOLO_HIDDEN_SUSPEND_MS);
+      match.advance(1);
+      expect(controller.snapshot().status).toBe('connecting');
+
+      visibility.setVisible(true);
+      for (let i = 0; i < 15; i += 1) await Promise.resolve();
+      expect(controller.snapshot().status).toBe('error');
+      expect(controller.snapshot().errorDetails).toMatchObject({
+        title: 'Session Expired While Idle',
+        roomCode: 'ALONE3',
+        hideRetry: true,
+      });
+      expect(controller.snapshot().errorDetails?.retryRoomCode).toBeUndefined();
+    } finally {
+      controller.stop();
+      vi.useRealTimers();
+    }
+  });
 });

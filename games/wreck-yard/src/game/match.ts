@@ -190,10 +190,29 @@ function roomErrorMatches(cause: unknown, codes: ReadonlySet<string>, messagePat
   return false;
 }
 
+function isExplicitTransportRoomClosed(cause: unknown): boolean {
+  let current: unknown = cause;
+  for (let depth = 0; depth < 4 && current; depth += 1) {
+    if (typeof current === "object") {
+      const kind = "kind" in current && typeof current.kind === "string" ? current.kind : undefined;
+      const detail = "detail" in current && typeof current.detail === "string" ? current.detail : undefined;
+      const reason = errorReasonOf(current);
+      if (kind === "disconnected" && (detail === "closed" || (detail === undefined && reason === "closed"))) {
+        return true;
+      }
+    }
+    current = typeof current === "object" && "cause" in current ? current.cause : undefined;
+  }
+  return false;
+}
+
 export function isRoomExpiredError(cause: unknown): boolean {
   return !isSeatLostError(cause)
     && !isHistoryUnavailableError(cause)
-    && roomErrorMatches(cause, ROOM_EXPIRED_CODES, /\b(?:ROOM_NOT_FOUND|ROOM_ENDED|ROOM_CLOSING)\b|\broom not found\b/i);
+    && (
+      isExplicitTransportRoomClosed(cause)
+      || roomErrorMatches(cause, ROOM_EXPIRED_CODES, /\b(?:ROOM_NOT_FOUND|ROOM_ENDED|ROOM_CLOSING)\b|\broom not found\b/i)
+    );
 }
 
 /** Only a code with no room at all. An ended or closing room was typed correctly. */
@@ -253,7 +272,10 @@ export function isRoomLockedError(cause: unknown): boolean {
 export function isRoomClosedError(cause: unknown): boolean {
   return !isSeatLostError(cause)
     && !isHistoryUnavailableError(cause)
-    && roomErrorMatches(cause, ROOM_CLOSED_CODES, /\b(?:ROOM_ENDED|ROOM_CLOSING)\b|\broom is shutting down\b/i);
+    && (
+      isExplicitTransportRoomClosed(cause)
+      || roomErrorMatches(cause, ROOM_CLOSED_CODES, /\b(?:ROOM_ENDED|ROOM_CLOSING)\b|\broom is shutting down\b/i)
+    );
 }
 
 export function formatMatchError(
