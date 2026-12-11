@@ -49,6 +49,7 @@ export default function App({ capture, onFirstPaint }: {
   const touchInput = useRef(neutralTouchInput());
   useEffect(() => { if (touchControls && tool === 'orbit') setTool('hand'); }, [touchControls, tool]);
   const [quality, setQuality] = useState<RenderQuality>(() => readRenderQuality(isMobileDevice()));
+  const [showFps, setShowFps] = useState(false);
   // The tier is automatic until the player picks one or the URL sets it.
   const [qualityIsAutomatic, setQualityIsAutomatic] = useState(() => !new URLSearchParams(window.location.search).has('quality'));
   const chooseQuality = (next: RenderQuality) => {
@@ -153,6 +154,7 @@ export default function App({ capture, onFirstPaint }: {
         onTool={setTool}
         quality={quality}
         onQuality={chooseQuality}
+        showFps={showFps}
         onStart={start}
         onRetry={retry}
         gate={gate}
@@ -168,6 +170,8 @@ export default function App({ capture, onFirstPaint }: {
         onJoin={(code) => start({ kind: 'join', code })}
         quality={quality}
         onQuality={chooseQuality}
+        showFps={showFps}
+        onShowFps={setShowFps}
         onLeave={() => controller.stop()}
         touchControls={touchControls}
         controllerActive={gamepad.active}

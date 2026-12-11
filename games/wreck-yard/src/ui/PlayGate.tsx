@@ -49,7 +49,7 @@ function plateFor(state: GateState): 'start' | 'paused' | 'chip' | null {
  * The start plate and the pause menu (spec: .plans/wreck-yard-fullscreen-play-gate.html).
  * It draws nothing while the match menu or an error modal needs the cursor.
  */
-export function PlayGate({ audio, gate, roomCode, onJoin, quality, onQuality, onLeave, touchControls = false, controllerActive = false, controllerConnected = false }: {
+export function PlayGate({ audio, gate, roomCode, onJoin, quality, onQuality, showFps = false, onShowFps, onLeave, touchControls = false, controllerActive = false, controllerConnected = false }: {
   audio?: YardAudioControl;
   touchControls?: boolean;
   controllerActive?: boolean;
@@ -59,6 +59,8 @@ export function PlayGate({ audio, gate, roomCode, onJoin, quality, onQuality, on
   onJoin: (code: string) => void;
   quality: RenderQuality;
   onQuality: (quality: RenderQuality) => void;
+  showFps?: boolean;
+  onShowFps?: (show: boolean) => void;
   onLeave: () => void;
 }) {
   const { state } = gate;
@@ -113,10 +115,15 @@ export function PlayGate({ audio, gate, roomCode, onJoin, quality, onQuality, on
         {showDragFallback(state.notice) ? (
           <button type="button" className="yard-button" onClick={gate.chooseDrag}>Play in a window (drag to look)</button>
         ) : null}
-        <div className="yard-gate__row">
+        <div className="yard-gate__row yard-gate__row--settings">
           <button type="button" className="yard-button" aria-pressed={quality === 'high'} onClick={() => onQuality(quality === 'high' ? 'low' : 'high')}>
             Graphics: {quality === 'high' ? 'Hi' : 'Lo'}
           </button>
+          {onShowFps ? (
+            <button type="button" className="yard-button" aria-pressed={showFps} onClick={() => onShowFps(!showFps)}>
+              FPS: {showFps ? 'On' : 'Off'}
+            </button>
+          ) : null}
           {canExitFullscreen(state) ? (
             <button type="button" className="yard-button" onClick={() => { void gate.exitFullscreen(); }}>Exit fullscreen</button>
           ) : !controllerActive && state.look === 'drag' && state.caps.fullscreen === 'toggleable' ? (

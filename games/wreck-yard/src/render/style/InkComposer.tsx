@@ -14,10 +14,10 @@ import {
   createReturnsPortalHooks,
   createReturnsPortalSurfaces,
   renderReturnsPortalViews,
+  withoutMultisampleResolve,
 } from '../portalScene';
 import { isMobileDevice } from '../DynamicDpr';
 import { warmSceneShaders } from '../shaderWarmup';
-import { RETURNS_PAIR } from '../../sim/returns';
 
 export interface InkComposerProps {
   enableInk?: boolean;
@@ -88,6 +88,9 @@ function createPipeline(width: number, height: number, samples: number, quality:
     magFilter: THREE.NearestFilter,
     depthTexture: depth,
     stencilBuffer: portals,
+    // Post passes only sample color + depth (never stencil). Resolving MSAA stencil
+    // triggers a slow CPU/emulated blit path on Windows ANGLE D3D11 (three.js #27799).
+    resolveStencilBuffer: false,
     samples,
   });
   scene.texture.generateMipmaps = false;
@@ -130,11 +133,14 @@ function createPipeline(width: number, height: number, samples: number, quality:
   if (ao) (composite.uniforms.uAOTexel!.value as THREE.Vector2).set(1 / ao.width, 1 / ao.height);
   composite.uniforms.uAOStrength!.value = ao ? post.strength : 0;
   composite.uniforms.uGrime!.value = high ? ART_STYLE.post.grime : 0;
-  const portalPost = composite.clone();
+  const portalPost = passMaterial(InkShader);
   portalPost.name = 'yard-portal-depth-style';
   portalPost.uniforms.tDiffuse!.value = scene.texture;
   portalPost.uniforms.tDepth!.value = depth;
   portalPost.uniforms.tAO!.value = ao ? ao.texture : white;
+  if (ao) (portalPost.uniforms.uAOTexel!.value as THREE.Vector2).set(1 / ao.width, 1 / ao.height);
+  portalPost.uniforms.uAOStrength!.value = ao ? post.strength : 0;
+  portalPost.uniforms.uGrime!.value = high ? ART_STYLE.post.grime : 0;
   portalPost.uniforms.uLinearOutput!.value = 1;
   portalPost.uniforms.uEnableBloom!.value = 0;
   const portalScratch = colorTarget(width, height);
@@ -183,6 +189,7 @@ function createPipeline(width: number, height: number, samples: number, quality:
       if (ao) {
         ao.setSize(Math.max(1, Math.ceil(nextW / 2)), Math.max(1, Math.ceil(nextH / 2)));
         (composite.uniforms.uAOTexel!.value as THREE.Vector2).set(1 / ao.width, 1 / ao.height);
+        (portalPost.uniforms.uAOTexel!.value as THREE.Vector2).set(1 / ao.width, 1 / ao.height);
       }
       const nextBloomResult = high ? bloomUp[0]! : bloomDown[0]!;
       (composite.uniforms.uBloomTexel!.value as THREE.Vector2).set(1 / nextBloomResult.width, 1 / nextBloomResult.height);
@@ -275,7 +282,7 @@ export function InkComposer({ enableInk = false, samples, quality, renderRef }: 
           pipeline.quad.material = pipeline.copyPortal;
           gl.setRenderTarget(previousTarget);
           if (previousTarget) restrictPass(previousTarget, 0);
-          gl.render(pipeline.passScene, pipeline.passCamera);
+          withoutMultisampleResolve(gl, () => gl.render(pipeline.passScene, pipeline.passCamera));
         } finally {
           gl.setRenderTarget(previousTarget);
           gl.setViewport(viewport);
@@ -324,18 +331,13 @@ export function InkComposer({ enableInk = false, samples, quality, renderRef }: 
     try {
       gl.localClippingEnabled = true;
       if (portalHooks && renderRef) {
-        // Keep full recursive depth near the Returns portals; cap distant views to depth 1.
-        const camPos = camera.position;
-        const { portalA, portalB } = RETURNS_PAIR;
-        const distASq = (camPos.x - portalA.position.x) ** 2 + (camPos.y - portalA.position.y) ** 2 + (camPos.z - portalA.position.z) ** 2;
-        const distBSq = (camPos.x - portalB.position.x) ** 2 + (camPos.y - portalB.position.y) ** 2 + (camPos.z - portalB.position.z) ** 2;
-        const nearPortal = Math.min(distASq, distBSq) < 18 * 18;
+        // Limit portals to a single look-through view (no nested recursion).
         renderReturnsPortalViews({
           renderer: gl,
           scene,
           eyeCamera: camera,
           hooks: portalHooks,
-          maxDepth: quality === 'low' || !nearPortal ? 1 : 2,
+          maxDepth: 1,
         });
       } else {
         gl.clear(true, true, true);

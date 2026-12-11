@@ -7,6 +7,7 @@ import { buttonPrompt } from '../sim/contraptions';
 import { canCapture, cursorNeededNow, fullscreenToggleCall, inputLive } from '../game/playGate';
 import type { PlayGateApi } from './usePlayGate';
 import { RoomControls } from './RoomControls';
+import { FpsCounter } from './FpsCounter';
 
 const TOOL_TABS = [...PLAY_TOOLS, 'orbit'] as const;
 const FUEL_SEGMENTS = 14;
@@ -63,11 +64,12 @@ function Reticle({ tool, grabbing }: { tool: UiTool; grabbing: boolean }) {
   );
 }
 
-export function Hud({ snapshot, tool, onTool, quality, onQuality, onStart, onRetry, gate, touchControls = false, controllerActive = false }: {
+export function Hud({ snapshot, tool, onTool, quality, onQuality, showFps = false, onStart, onRetry, gate, touchControls = false, controllerActive = false }: {
   controllerActive?: boolean;
   touchControls?: boolean;
   quality: RenderQuality;
   onQuality: (quality: RenderQuality) => void;
+  showFps?: boolean;
   snapshot: MatchSnapshot;
   tool: UiTool;
   onTool: (tool: UiTool) => void;
@@ -247,6 +249,7 @@ export function Hud({ snapshot, tool, onTool, quality, onQuality, onStart, onRet
           )}
         </div>
       ) : null}
+      {live && showFps ? <FpsCounter touchControls={touchControls} /> : null}
     </>
   );
 }

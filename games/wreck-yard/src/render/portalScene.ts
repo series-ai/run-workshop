@@ -299,6 +299,24 @@ function hasCustomShaderMaterial(mat: THREE.Material | THREE.Material[]): boolea
   return mat instanceof THREE.ShaderMaterial && !(mat instanceof THREE.RawShaderMaterial);
 }
 
+/**
+ * Runs a render pass into the currently bound multisampled render target
+ * without triggering Three.js's end-of-render MSAA blitFramebuffer resolve.
+ * Safe only when the target is already bound and the pass does not switch
+ * render targets (e.g. portal stencil surfaces or stencil-masked copy passes).
+ */
+export function withoutMultisampleResolve<T>(renderer: THREE.WebGLRenderer, fn: () => T): T {
+  const target = renderer.getRenderTarget();
+  if (!target || target.samples <= 0) return fn();
+  const previousSamples = target.samples;
+  target.samples = 0;
+  try {
+    return fn();
+  } finally {
+    target.samples = previousSamples;
+  }
+}
+
 export function createReturnsPortalHooks({
   renderer,
   scene,
@@ -392,7 +410,7 @@ export function createReturnsPortalHooks({
       const oldLayers = camera.layers.mask;
       camera.layers.mask = portalLayerMask;
       try {
-        base.drawPortalSurface(draw);
+        withoutMultisampleResolve(renderer, () => base.drawPortalSurface(draw));
       } finally {
         camera.layers.mask = oldLayers;
       }
@@ -469,7 +487,7 @@ export function renderReturnsPortalViews({
     projection: eyeCamera.projectionMatrix.elements,
     pairs: [RETURNS_PAIR],
     maxDepth,
-    maxViews: 4,
+    maxViews: 2,
     screenClip: true,
     hooks,
   };

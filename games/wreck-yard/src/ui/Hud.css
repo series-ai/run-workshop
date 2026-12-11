@@ -251,6 +251,8 @@
 .yard-gate__sub { margin: 4px 0 10px; font: 400 15px/1 var(--yard-display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--yard-mustard); }
 .yard-gate__row { display: flex; gap: 10px; }
 .yard-gate__row > * { flex: 1; }
+.yard-gate__row--settings { flex-wrap: wrap; }
+.yard-gate__row--settings > * { flex: 1 1 110px; }
 .yard-input {
   min-width: 0;
   padding: 9px 10px;
@@ -402,6 +404,49 @@
 .yard-legend .yard-key { margin-right: 1px; }
 .yard-legend__tag { padding: 4px 8px; background: var(--yard-teal); color: var(--yard-ink); border: 2px solid var(--yard-ink); border-radius: 3px; text-shadow: none; }
 
+/* --- Optional FPS counter (off by default, toggled in Pause settings) ---- */
+.yard-fps {
+  position: absolute;
+  bottom: 22px;
+  right: 18px;
+  z-index: 12;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--yard-steel);
+  color: var(--yard-bone);
+  border: 3px solid var(--yard-ink);
+  border-radius: 4px;
+  box-shadow: 3px 3px 0 var(--yard-ink);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.yard-fps__value {
+  min-width: 3ch;
+  text-align: right;
+  font: 400 20px/1 var(--yard-display);
+  color: var(--yard-mustard);
+}
+.yard-fps__unit {
+  font: 400 12px/1 var(--yard-display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--yard-bone);
+}
+.yard-fps__ms {
+  padding-left: 6px;
+  border-left: 2px solid rgba(239, 228, 204, 0.22);
+  font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--yard-bone-dim);
+}
+.yard-fps--touch {
+  top: max(10px, env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
+  bottom: auto;
+  right: auto;
+}
+
 /* --- Error modal --------------------------------------------------------- */
 .yard-modal {
   position: fixed;
@@ -456,6 +501,7 @@
   .yard-switch__label { display: none; }
   .yard-button { padding: 8px 10px; font-size: 13px; }
   .yard-legend { display: none; }
+  .yard-fps:not(.yard-fps--touch) { bottom: 10px; right: 10px; padding: 4px 8px; }
   .yard-gate__title { font-size: 52px; }
 }
 
