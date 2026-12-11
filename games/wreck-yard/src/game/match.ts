@@ -65,7 +65,7 @@ export function resolveRetryRequest(lastRequest: RoomRequest, errorDetails: Matc
       ? { kind: "join", code: errorDetails.retryRoomCode, fallbackToCreate: true }
       : { kind: "join", code: errorDetails.retryRoomCode };
   }
-  if (lastRequest.kind === "join" && lastRequest.fallbackToCreate && !errorDetails?.roomCode) {
+  if (lastRequest.kind === "join" && lastRequest.fallbackToCreate) {
     return { kind: "create" };
   }
   return lastRequest;
@@ -393,6 +393,12 @@ export function formatMatchError(
     };
   }
 
+  const canRetrySameRoom = Boolean(
+    retryRoomCode
+    && code !== "transport.room-closed"
+    && (context?.rejoiningAfterIdle || context?.joiningByCode || !context?.openingRoom),
+  );
+
   if (isIdleDisconnectError(cause)) {
     const message = code === "client.confirmed-queue-overflow"
       ? "Your session fell too far behind while idle. Retry to rejoin or start a new room."
@@ -406,7 +412,7 @@ export function formatMatchError(
         code,
         isServerError: true,
         roomCode: context?.roomCode,
-        ...(retryRoomCode ? { retryRoomCode } : {}),
+        ...(canRetrySameRoom ? { retryRoomCode } : {}),
       },
     };
   }
@@ -429,7 +435,7 @@ export function formatMatchError(
         code,
         isServerError: true,
         roomCode: context?.roomCode,
-        ...(retryRoomCode ? { retryRoomCode } : {}),
+        ...(canRetrySameRoom ? { retryRoomCode } : {}),
       },
     };
   }
@@ -445,7 +451,7 @@ export function formatMatchError(
         code,
         isServerError: true,
         roomCode: context?.roomCode,
-        ...(retryRoomCode ? { retryRoomCode } : {}),
+        ...(canRetrySameRoom ? { retryRoomCode } : {}),
       },
     };
   }
@@ -459,7 +465,7 @@ export function formatMatchError(
       code,
       isServerError: false,
       roomCode: context?.roomCode,
-      ...(retryRoomCode ? { retryRoomCode } : {}),
+      ...(canRetrySameRoom ? { retryRoomCode } : {}),
     },
   };
 }

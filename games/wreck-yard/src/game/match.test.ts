@@ -1120,4 +1120,73 @@ describe('MatchController', () => {
       controller.stop();
     }
   });
+
+  it('repeats create or quick-match on Retry when a newly opened room closes before its first sync', async () => {
+    const match = createSimulatedSyncplayMatch({
+      roomConfig: {
+        ...yardRoomOptions(4),
+        playerCount: 4,
+        seed: 125,
+        tickRateHz: TICK_RATE,
+        hardToleranceTicks: 2,
+        redundancyWindowTicks: 8,
+        neutralInput: encodeYardInput(NEUTRAL_INPUT),
+      },
+    });
+    let createCalls = 0;
+    const joined = vi.fn(async (code: string) => {
+      throw new Error(`unexpected join to closed room ${code}`);
+    });
+    const created = vi.fn(async (): Promise<SyncplayRunnerTransport> => {
+      createCalls += 1;
+      const raw = match.openTransport(`presync-${createCalls}`);
+      if (createCalls === 1) {
+        return {
+          ...raw,
+          roomCode: 'CLOSE1',
+          occupancy: { occupied: 1, maxPlayers: 4, full: false, locked: false },
+          onConnectionEvent: (handler) => {
+            queueMicrotask(() => handler({ kind: 'disconnected', reason: 'lost', detail: 'ended' }));
+          },
+        };
+      }
+      return {
+        ...raw,
+        roomCode: 'FRESH2',
+        occupancy: { occupied: 1, maxPlayers: 4, full: false, locked: false },
+      };
+    });
+
+    const controller = new MatchController(deps({
+      createRoomTransport: created,
+      joinRoomTransport: joined,
+    }));
+    try {
+      const initialRequest = { kind: 'create' as const };
+      await controller.start(initialRequest);
+      expect(controller.snapshot().status).toBe('error');
+      expect(controller.snapshot().errorDetails?.code).toBe('transport.room-closed');
+      expect(controller.snapshot().errorDetails?.retryRoomCode).toBeUndefined();
+
+      const retryReq = resolveRetryRequest(initialRequest, controller.snapshot().errorDetails);
+      expect(retryReq).toEqual({ kind: 'create' });
+      expect(resolveRetryRequest({ kind: 'quick' }, controller.snapshot().errorDetails)).toEqual({ kind: 'quick' });
+
+      const retryStart = controller.start(retryReq);
+      let now = 0;
+      for (let i = 0; i < 20; i += 1) {
+        match.advance(1);
+        now += 1000 / TICK_RATE;
+        controller.pump(now);
+        await Promise.resolve();
+      }
+      await retryStart;
+      expect(joined).not.toHaveBeenCalled();
+      expect(created).toHaveBeenCalledTimes(2);
+      expect(controller.snapshot().status).toBe('live');
+      expect(controller.snapshot().roomCode).toBe('FRESH2');
+    } finally {
+      controller.stop();
+    }
+  });
 });
