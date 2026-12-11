@@ -34,7 +34,7 @@ export type MatchRequest =
   | { readonly kind: "solo" }
   | { readonly kind: "quick" }
   | { readonly kind: "create" }
-  | { readonly kind: "join"; readonly code: string };
+  | { readonly kind: "join"; readonly code: string; readonly fallbackToCreate?: boolean };
 
 export type RoomRequest = Exclude<MatchRequest, { readonly kind: "solo" }>;
 
@@ -47,9 +47,30 @@ export interface MatchErrorDetails {
   readonly code?: string;
   readonly isServerError: boolean;
   readonly roomCode?: string | null;
+  /** When Retry should rejoin a specific room code rather than repeating create/quick-match. */
+  readonly retryRoomCode?: string;
+  /** When Retry should create a fresh room after a fallback replacement room failed during startup. */
+  readonly retryCreate?: boolean;
   readonly hideRetry?: boolean;
-  /** A join by code found no open room: the error offers the code again for correction. */
-  readonly kind?: "room-not-found";
+  /** Refusal subtype used by ErrorModal to pick recovery controls (code input or button emphasis). */
+  readonly kind?: "room-not-found" | "room-full";
+}
+
+function shouldFallbackToCreate(request: MatchRequest | null): boolean {
+  if (!request) return true;
+  return request.kind === "join" ? request.fallbackToCreate === true : true;
+}
+
+export function resolveRetryRequest(lastRequest: RoomRequest, errorDetails: MatchErrorDetails | null): RoomRequest {
+  if (errorDetails?.retryRoomCode) {
+    return shouldFallbackToCreate(lastRequest)
+      ? { kind: "join", code: errorDetails.retryRoomCode, fallbackToCreate: true }
+      : { kind: "join", code: errorDetails.retryRoomCode };
+  }
+  if (errorDetails?.retryCreate || (lastRequest.kind === "join" && lastRequest.fallbackToCreate)) {
+    return { kind: "create" };
+  }
+  return lastRequest;
 }
 
 export interface MatchSnapshot {
@@ -133,6 +154,23 @@ function errorCodeOf(cause: unknown): string | undefined {
     : undefined;
 }
 
+function errorReasonOf(cause: unknown): string | undefined {
+  return cause && typeof cause === "object" && "reason" in cause && typeof cause.reason === "string"
+    ? cause.reason
+    : undefined;
+}
+
+function errorRoomCodeOf(cause: unknown): string | undefined {
+  let current: unknown = cause;
+  for (let depth = 0; depth < 4 && current; depth += 1) {
+    if (typeof current === "object" && "roomCode" in current && typeof current.roomCode === "string" && current.roomCode) {
+      return current.roomCode;
+    }
+    current = typeof current === "object" && "cause" in current ? current.cause : undefined;
+  }
+  return undefined;
+}
+
 export function isIdleDisconnectError(cause: unknown): boolean {
   const code = errorCodeOf(cause);
   return code !== undefined && IDLE_DISCONNECT_CODES.has(code);
@@ -143,6 +181,8 @@ function roomErrorMatches(cause: unknown, codes: ReadonlySet<string>, messagePat
   for (let depth = 0; depth < 4 && current; depth += 1) {
     const code = errorCodeOf(current);
     if (code !== undefined && codes.has(code)) return true;
+    const reason = errorReasonOf(current);
+    if (reason !== undefined && codes.has(reason)) return true;
     const message = current instanceof Error ? current.message : typeof current === "string" ? current : undefined;
     if (message && messagePattern.test(message)) return true;
     current = typeof current === "object" && "cause" in current ? current.cause : undefined;
@@ -150,8 +190,33 @@ function roomErrorMatches(cause: unknown, codes: ReadonlySet<string>, messagePat
   return false;
 }
 
+function isExplicitTransportRoomClosed(cause: unknown): boolean {
+  let hasRoomClosedCode = false;
+  let current: unknown = cause;
+  for (let depth = 0; depth < 4 && current; depth += 1) {
+    if (errorCodeOf(current) === "transport.room-closed") {
+      hasRoomClosedCode = true;
+    }
+    if (typeof current === "object") {
+      const kind = "kind" in current && typeof current.kind === "string" ? current.kind : undefined;
+      const detail = "detail" in current && typeof current.detail === "string" ? current.detail : undefined;
+      const reason = errorReasonOf(current);
+      if ((hasRoomClosedCode || kind === "disconnected") && (detail === "closed" || (detail === undefined && reason === "closed"))) {
+        return true;
+      }
+    }
+    current = typeof current === "object" && "cause" in current ? current.cause : undefined;
+  }
+  return false;
+}
+
 export function isRoomExpiredError(cause: unknown): boolean {
-  return roomErrorMatches(cause, ROOM_EXPIRED_CODES, /\b(?:ROOM_NOT_FOUND|ROOM_ENDED|ROOM_CLOSING)\b|\broom not found\b/i);
+  return !isSeatLostError(cause)
+    && !isHistoryUnavailableError(cause)
+    && (
+      isExplicitTransportRoomClosed(cause)
+      || roomErrorMatches(cause, ROOM_EXPIRED_CODES, /\b(?:ROOM_NOT_FOUND|ROOM_ENDED|ROOM_CLOSING)\b|\broom not found\b/i)
+    );
 }
 
 /** Only a code with no room at all. An ended or closing room was typed correctly. */
@@ -159,9 +224,73 @@ export function isRoomNotFoundError(cause: unknown): boolean {
   return roomErrorMatches(cause, new Set(["ROOM_NOT_FOUND"]), /\bROOM_NOT_FOUND\b|\broom not found\b/i);
 }
 
+const SEAT_REASSIGNED_CODES = new Set([
+  "seat-reassigned",
+  "E_PARTICIPANT_EVACUATED",
+]);
+
+const SEAT_LOST_CODES = new Set([
+  "seat_lost",
+]);
+
+const HISTORY_UNAVAILABLE_CODES = new Set([
+  "history-unavailable",
+]);
+
+const ROOM_FULL_CODES = new Set([
+  "ROOM_FULL",
+  "SYNCPLAY_ROOM_FULL",
+  "seat-unavailable",
+]);
+
+const ROOM_LOCKED_CODES = new Set([
+  "ROOM_LOCKED",
+]);
+
+const ROOM_CLOSED_CODES = new Set([
+  "ROOM_ENDED",
+  "ROOM_CLOSING",
+]);
+
+export function isSeatReassignedError(cause: unknown): boolean {
+  return roomErrorMatches(cause, SEAT_REASSIGNED_CODES, /\b(?:seat-reassigned|E_PARTICIPANT_EVACUATED)\b/i);
+}
+
+export function isSeatLostError(cause: unknown): boolean {
+  return roomErrorMatches(cause, SEAT_LOST_CODES, /\bseat_lost\b/i);
+}
+
+export function isHistoryUnavailableError(cause: unknown): boolean {
+  return roomErrorMatches(cause, HISTORY_UNAVAILABLE_CODES, /\bhistory-unavailable\b/i);
+}
+
+export function isRoomFullError(cause: unknown): boolean {
+  return !isSeatReassignedError(cause)
+    && roomErrorMatches(cause, ROOM_FULL_CODES, /\b(?:ROOM_FULL|seat-unavailable)\b|\broom is full\b|\bno seat available\b/i);
+}
+
+export function isRoomLockedError(cause: unknown): boolean {
+  return roomErrorMatches(cause, ROOM_LOCKED_CODES, /\bROOM_LOCKED\b|\broom is locked\b/i);
+}
+
+export function isRoomClosedError(cause: unknown): boolean {
+  return !isSeatLostError(cause)
+    && !isHistoryUnavailableError(cause)
+    && (
+      isExplicitTransportRoomClosed(cause)
+      || roomErrorMatches(cause, ROOM_CLOSED_CODES, /\b(?:ROOM_ENDED|ROOM_CLOSING)\b|\broom is shutting down\b/i)
+    );
+}
+
 export function formatMatchError(
   cause: unknown,
-  context?: { roomCode?: string | null; openingRoom?: boolean; rejoiningAfterIdle?: boolean; joiningByCode?: boolean },
+  context?: {
+    roomCode?: string | null;
+    openingRoom?: boolean;
+    rejoiningAfterIdle?: boolean;
+    joiningByCode?: boolean;
+    creatingReplacementRoom?: boolean;
+  },
 ): { error: string; details: MatchErrorDetails } {
   const technical = cause instanceof Error ? cause.message : String(cause);
   const code = errorCodeOf(cause);
@@ -199,19 +328,138 @@ export function formatMatchError(
     };
   }
 
-  if (isIdleDisconnectError(cause)) {
-    const message = code === "client.confirmed-queue-overflow"
-      ? "Your session fell too far behind while idle. Retry to rejoin or start a new room."
-      : "Your connection to the room closed while idle. Retry to rejoin or start a new room.";
+  const retryRoomCode = context?.roomCode || undefined;
+
+  if (isSeatReassignedError(cause)) {
+    const roomLabel = context?.roomCode ? `Room ${context.roomCode}` : "This room";
     return {
       error: technical,
       details: {
-        title: "Session Expired While Idle",
+        title: "Seat Reassigned",
+        message: `${roomLabel} reassigned your seat while you were away. Start a new room, or dismiss to join another code.`,
+        technical,
+        code,
+        isServerError: false,
+        roomCode: context?.roomCode,
+        hideRetry: true,
+      },
+    };
+  }
+
+  if (isSeatLostError(cause)) {
+    const roomLabel = context?.roomCode ? `Room ${context.roomCode}` : "This room";
+    return {
+      error: technical,
+      details: {
+        title: "Seat Expired",
+        message: `${roomLabel} released your seat while you were disconnected. Retry to rejoin, or start a new room.`,
+        technical,
+        code,
+        isServerError: false,
+        roomCode: context?.roomCode,
+        ...(retryRoomCode ? { retryRoomCode } : {}),
+      },
+    };
+  }
+
+  if (isHistoryUnavailableError(cause)) {
+    const roomLabel = context?.roomCode ? `Room ${context.roomCode}` : "This room";
+    return {
+      error: technical,
+      details: {
+        title: "Room Catch-Up Unavailable",
+        message: `${roomLabel} could not send a fresh snapshot yet. Retry in a moment, or start a new room.`,
+        technical,
+        code,
+        isServerError: false,
+        roomCode: context?.roomCode,
+        ...(retryRoomCode ? { retryRoomCode } : {}),
+      },
+    };
+  }
+
+  if (isRoomFullError(cause)) {
+    const roomLabel = context?.roomCode ? `Room ${context.roomCode}` : "This room";
+    return {
+      error: technical,
+      details: {
+        title: "Room Is Full",
+        message: `${roomLabel} is full (${MAX_PLAYERS}/${MAX_PLAYERS} players). Retry if a spot opens, or start a new room.`,
+        technical,
+        code,
+        isServerError: false,
+        roomCode: context?.roomCode,
+        ...(retryRoomCode ? { retryRoomCode } : {}),
+        kind: "room-full",
+      },
+    };
+  }
+
+  if (isRoomLockedError(cause)) {
+    const roomLabel = context?.roomCode ? `Room ${context.roomCode}` : "This room";
+    return {
+      error: technical,
+      details: {
+        title: "Room Is Locked",
+        message: `${roomLabel} is locked and not accepting new players. Start a new room, or dismiss to join another code.`,
+        technical,
+        code,
+        isServerError: false,
+        roomCode: context?.roomCode,
+        hideRetry: true,
+      },
+    };
+  }
+
+  if (isRoomClosedError(cause)) {
+    const roomLabel = context?.roomCode ? `Room ${context.roomCode}` : "This room";
+    return {
+      error: technical,
+      details: {
+        title: "Room Closed",
+        message: `${roomLabel} has already closed. Start a new room, or dismiss to join another code.`,
+        technical,
+        code,
+        isServerError: false,
+        roomCode: context?.roomCode,
+        hideRetry: true,
+      },
+    };
+  }
+
+  const canRetrySameRoom = Boolean(
+    retryRoomCode
+    && (context?.rejoiningAfterIdle || context?.joiningByCode || !context?.openingRoom),
+  );
+  const retryTarget = canRetrySameRoom
+    ? { retryRoomCode }
+    : context?.creatingReplacementRoom
+      ? { retryCreate: true as const }
+      : {};
+
+  if (isIdleDisconnectError(cause)) {
+    const preSyncStartup = Boolean(context?.openingRoom && !context.rejoiningAfterIdle && !context.joiningByCode);
+    const isQueueOverflow = code === "client.confirmed-queue-overflow";
+    const title = preSyncStartup
+      ? (isQueueOverflow ? "Could Not Catch Up" : "Room Closed Before Start")
+      : "Session Expired While Idle";
+    const message = isQueueOverflow
+      ? preSyncStartup
+        ? "Could not catch up before the match started. Retry or start a new room."
+        : "Your session fell too far behind while idle. Retry to rejoin or start a new room."
+      : preSyncStartup
+        ? "Your connection to the room closed before the match started. Retry or start a new room."
+        : "Your connection to the room closed while idle. Retry to rejoin or start a new room.";
+    return {
+      error: technical,
+      details: {
+        title,
         message,
         technical,
         code,
         isServerError: true,
         roomCode: context?.roomCode,
+        ...retryTarget,
       },
     };
   }
@@ -234,6 +482,7 @@ export function formatMatchError(
         code,
         isServerError: true,
         roomCode: context?.roomCode,
+        ...retryTarget,
       },
     };
   }
@@ -249,6 +498,7 @@ export function formatMatchError(
         code,
         isServerError: true,
         roomCode: context?.roomCode,
+        ...retryTarget,
       },
     };
   }
@@ -262,6 +512,7 @@ export function formatMatchError(
       code,
       isServerError: false,
       roomCode: context?.roomCode,
+      ...retryTarget,
     },
   };
 }
@@ -331,6 +582,8 @@ export class MatchController {
     readonly revision: number;
   } | null = null;
   private rejoiningAfterIdle = false;
+  private creatingReplacementRoom = false;
+  private sessionReachedLive = false;
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly deps: MatchDeps) {
@@ -375,8 +628,9 @@ export class MatchController {
           soloAfterMs: SOLO_HIDDEN_SUSPEND_MS,
           reconnect: async ({ roomCode }, signal) => {
             this.rejoiningAfterIdle = true;
+            this.creatingReplacementRoom = false;
             const targetCode = roomCode ?? (this.request?.kind === "join" ? this.request.code : undefined);
-            const fallbackToCreate = this.request?.kind !== "join";
+            const fallbackToCreate = shouldFallbackToCreate(this.request);
             if (targetCode) {
               try {
                 return await this.deps.joinRoomTransport(targetCode);
@@ -385,6 +639,13 @@ export class MatchController {
                   throw error;
                 }
               }
+            }
+            if (!signal.aborted) {
+              this.rejoiningAfterIdle = false;
+              this.creatingReplacementRoom = true;
+              this.sessionReachedLive = false;
+              this.request = { kind: "create" };
+              this.view = { ...this.view, roomCode: null };
             }
             return this.deps.createRoomTransport();
           },
@@ -444,7 +705,7 @@ export class MatchController {
       ) {
         const target = {
           roomCode: roomCode ?? previous.roomCode ?? (this.request?.kind === "join" ? this.request.code : null),
-          fallbackToCreate: this.request?.kind !== "join",
+          fallbackToCreate: shouldFallbackToCreate(this.request),
           revision: this.sessionRevision,
         };
         this.pendingIdleRejoin = target;
@@ -465,21 +726,41 @@ export class MatchController {
         return;
       }
 
-      if (status === "live") this.rejoiningAfterIdle = false;
-      const wasRejoining = snapshot.lifecycle.state === "failed" ? this.rejoiningAfterIdle : false;
-      if (snapshot.lifecycle.state === "failed") this.rejoiningAfterIdle = false;
+      if (status === "live") {
+        this.rejoiningAfterIdle = false;
+        this.creatingReplacementRoom = false;
+        this.sessionReachedLive = true;
+      }
+      const wasCreatingReplacement = snapshot.lifecycle.state === "failed" ? this.creatingReplacementRoom : false;
+      const wasLiveSession = snapshot.lifecycle.state === "failed"
+        ? (this.sessionReachedLive && !wasCreatingReplacement)
+        : false;
+      const wasRejoining = snapshot.lifecycle.state === "failed"
+        ? (this.rejoiningAfterIdle || (wasLiveSession && previous.reconnecting === true))
+        : false;
+      const wasOpeningRoom = !wasLiveSession
+        && previous.status === "connecting"
+        && this.request?.kind !== "solo";
+      if (snapshot.lifecycle.state === "failed") {
+        this.rejoiningAfterIdle = false;
+        this.creatingReplacementRoom = false;
+        this.sessionReachedLive = false;
+      }
 
       const failure = snapshot.lifecycle.state === "failed"
         ? formatMatchError(snapshot.lifecycle.error, {
-            roomCode: roomCode ?? previous.roomCode ?? (this.request?.kind === "join" ? this.request.code : null),
-            openingRoom: previous.status === "connecting" && this.request?.kind !== "solo",
+            roomCode: roomCode
+              ?? errorRoomCodeOf(snapshot.lifecycle.error)
+              ?? (this.request?.kind === "join" ? this.request.code : previous.roomCode),
+            openingRoom: wasOpeningRoom,
             rejoiningAfterIdle: wasRejoining,
             joiningByCode: this.request?.kind === "join",
+            creatingReplacementRoom: wasCreatingReplacement,
           })
         : null;
 
       const reconnecting = status === "connecting"
-        && (this.rejoiningAfterIdle || this.pendingIdleRejoin !== null || snapshot.connection === "reconnecting");
+        && (this.rejoiningAfterIdle || this.creatingReplacementRoom || this.pendingIdleRejoin !== null || snapshot.connection === "reconnecting");
       this.view = {
         status,
         render: reconnecting ? (previous.render ?? render) : render,
@@ -533,6 +814,8 @@ export class MatchController {
   async start(request: MatchRequest): Promise<void> {
     this.pendingIdleRejoin = null;
     this.rejoiningAfterIdle = false;
+    this.creatingReplacementRoom = false;
+    this.sessionReachedLive = false;
     this.resetControls();
     this.request = request;
     // restart() replaces any active or in-flight run without emitting intermediate 'idle'/'stopped' states.
@@ -559,6 +842,7 @@ export class MatchController {
     this.resetControls();
     const attemptRevision = this.sessionRevision;
     this.rejoiningAfterIdle = true;
+    this.creatingReplacementRoom = false;
     const connect = async (): Promise<SyncplayRunnerTransport> => {
       if (target.roomCode) {
         try {
@@ -568,6 +852,13 @@ export class MatchController {
             throw error;
           }
         }
+      }
+      if (this.sessionRevision === attemptRevision) {
+        this.rejoiningAfterIdle = false;
+        this.creatingReplacementRoom = true;
+        this.sessionReachedLive = false;
+        this.request = { kind: "create" };
+        this.view = { ...this.view, roomCode: null };
       }
       return this.deps.createRoomTransport();
     };
@@ -640,6 +931,8 @@ export class MatchController {
   stop(): void {
     this.pendingIdleRejoin = null;
     this.rejoiningAfterIdle = false;
+    this.creatingReplacementRoom = false;
+    this.sessionReachedLive = false;
     this.resetControls();
     this.request = null;
     this.runner.stop();

@@ -79,6 +79,7 @@ export function Hud({ snapshot, tool, onTool, quality, onQuality, onStart, onRet
   const pausePointerHandled = useRef(false);
   const render = snapshot.render;
   const live = snapshot.status === 'live';
+  const errorModalOpen = snapshot.status === 'error' && snapshot.errorDetails !== null;
   const localPlayer = render?.players?.find((p) => p.slot === render?.localSlot);
   const isGrabbing = Boolean(localPlayer?.grabbing);
   const isRiding = Boolean(localPlayer?.ridingVehicle);
@@ -176,7 +177,7 @@ export function Hud({ snapshot, tool, onTool, quality, onQuality, onStart, onRet
       </div>
 
       {!live ? (
-        <div className="yard-gate">
+        <div className="yard-gate" aria-hidden={errorModalOpen || undefined}>
           <section className="yard-plate yard-plate--gate" aria-label="Start a match">
             <div className="yard-gate__stripe" aria-hidden="true" />
             <h1 className="yard-gate__title">Wreck<br />Yard</h1>
@@ -192,7 +193,7 @@ export function Hud({ snapshot, tool, onTool, quality, onQuality, onStart, onRet
               <p className="yard-gate__small">
                 {snapshot.reconnecting ? 'Reconnecting to the room…' : 'Connecting to the room…'}
               </p>
-            ) : (<>
+            ) : errorModalOpen ? null : (<>
             <button type="button" data-controller-default className="yard-button yard-button--primary" onClick={() => onStart({ kind: 'create' })}>New room</button>
             <RoomControls onJoin={(code) => onStart({ kind: 'join', code })} controllerActive={controllerActive} />
             {snapshot.status === 'error' ? (
