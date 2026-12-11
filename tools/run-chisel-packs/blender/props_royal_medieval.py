@@ -179,27 +179,27 @@ def _column(p, x, z, y0, y1, radius, *, n=8, shaft='metal', base='skin'):
 
 def prop_royal_throne_canopy(p):
     """3.8m throne canopy: four ringed columns, a gold cornice with a pointed valance, a tent roof, and pleated drapes."""
-    for sx in (-1.28, 1.28):
-        for sz in (-1.04, 1.04):
-            _column(p, sx, sz, 0.0, 3.08, 0.085)
-    _block(p, 0.0, 0.0, 3.06, 3.24, 2.86, 2.38, 'metal', bevel=0.025, ao=0.08)
+    for sx in (-1.10, 1.10):
+        for sz in (-0.92, 0.92):
+            _column(p, sx, sz, 0.0, 3.08, 0.082)
+    _block(p, 0.0, 0.0, 3.06, 3.24, 2.50, 2.14, 'metal', bevel=0.025, ao=0.08)
     # Pointed valance below the cornice on the front and the two sides.
     for k in range(7):
-        x = -1.08 + k * 0.36
-        for z, normal in ((1.15, Z), (-1.15, -Z)):
-            p.slab([V(x - 0.17, 3.07, z), V(x + 0.17, 3.07, z), V(x, 2.76, z)], 0.02, 'accent', normal=normal, shrink=0.86, back=True,
+        x = -0.96 + k * 0.32
+        for z, normal in ((1.03, Z), (-1.03, -Z)):
+            p.slab([V(x - 0.15, 3.07, z), V(x + 0.15, 3.07, z), V(x, 2.76, z)], 0.02, 'accent', normal=normal, shrink=0.86, back=True,
                    ao=0.04)
             orb(p, (x, 2.73, z), 0.035, 0.035, 4, 'metal', stacks=2, ao=0.14)
     for k in range(5):
-        z = -0.80 + k * 0.40
-        for x, normal in ((1.39, X), (-1.39, -X)):
-            p.slab([V(x, 3.07, z - 0.19), V(x, 3.07, z + 0.19), V(x, 2.76, z)], 0.02, 'accent', normal=normal, shrink=0.86, back=True,
+        z = -0.72 + k * 0.36
+        for x, normal in ((1.21, X), (-1.21, -X)):
+            p.slab([V(x, 3.07, z - 0.17), V(x, 3.07, z + 0.17), V(x, 2.76, z)], 0.02, 'accent', normal=normal, shrink=0.86, back=True,
                    ao=0.04)
     # Tent roof: three sections that curve in to a crown finial.
-    p.loft([pk.rect_ring(V(0.0, 3.24, 0.0), X, Z, 1.32, 1.08, 0.10), pk.rect_ring(V(0.0, 3.40, 0.0), X, Z, 1.06, 0.86, 0.14),
-            pk.rect_ring(V(0.0, 3.62, 0.0), X, Z, 0.52, 0.42, 0.10), pk.rect_ring(V(0.0, 3.74, 0.0), X, Z, 0.22, 0.20, 0.05)], 'accent',
+    p.loft([pk.rect_ring(V(0.0, 3.24, 0.0), X, Z, 1.15, 0.96, 0.10), pk.rect_ring(V(0.0, 3.40, 0.0), X, Z, 0.92, 0.76, 0.14),
+            pk.rect_ring(V(0.0, 3.62, 0.0), X, Z, 0.46, 0.38, 0.10), pk.rect_ring(V(0.0, 3.74, 0.0), X, Z, 0.20, 0.18, 0.05)], 'accent',
            cap_end=True, band_ao=[0.02, 0.06, 0.10], ao=0.06)
-    for sx, sz in ((1.19, 0.97), (-1.19, 0.97), (-1.19, -0.97), (1.19, -0.97)):
+    for sx, sz in ((1.04, 0.86), (-1.04, 0.86), (-1.04, -0.86), (1.04, -0.86)):
         p.tube([V(sx, 3.25, sz), V(sx * 0.80, 3.41, sz * 0.80), V(sx * 0.36, 3.63, sz * 0.36), V(sx * 0.14, 3.75, sz * 0.14)],
                [0.03] * 4, 4, 'metal', up=Y, ao=0.12)
     _crown(p, 0.0, 3.74, 0.0, 0.17, cap=None, points=6, arches=True)
@@ -207,14 +207,14 @@ def prop_royal_throne_canopy(p):
     pleats = 12
     rows = []
     for y, spread in ((3.06, 1.0), (1.70, 0.985), (0.24, 1.0)):
-        rows.append([V((-1.17 + 2.34 * k / pleats) * spread, y, -0.98 + (0.055 if k % 2 else -0.02)) for k in range(pleats + 1)])
+        rows.append([V((-1.00 + 2.00 * k / pleats) * spread, y, -0.86 + (0.055 if k % 2 else -0.02)) for k in range(pleats + 1)])
     p.loft(rows, 'accent', closed=False, toward=Z, two_sided=True, thickness=0.01, inner_ao=-0.14, band_ao=[0.0, -0.04])
-    _block(p, 0.0, -0.93, 0.24, 0.40, 2.36, 0.03, 'metal', ao=0.10)
+    _block(p, 0.0, -0.81, 0.24, 0.40, 2.02, 0.03, 'metal', ao=0.10)
     for sx in (-1, 1):
-        p.loft([pk.rect_ring(V(sx * 1.16, 3.04, 0.96), X, Z, 0.17, 0.09, 0.03), pk.rect_ring(V(sx * 1.21, 1.72, 0.96), X, Z, 0.085, 0.07, 0.02),
-                pk.rect_ring(V(sx * 1.15, 0.26, 0.96), X, Z, 0.19, 0.10, 0.03)], 'accent', cap_start=True, cap_end=True, ao=0.02)
-        torus(p, V(sx * 1.21, 1.72, 0.96), Y, 0.10, 0.03, 6, 'metal', ao=0.12)
-        orb(p, (sx * 1.08, 1.58, 1.04), 0.045, 0.06, 5, 'metal', stacks=2, ao=0.14)
+        p.loft([pk.rect_ring(V(sx * 0.98, 3.04, 0.84), X, Z, 0.16, 0.09, 0.03), pk.rect_ring(V(sx * 1.03, 1.72, 0.84), X, Z, 0.08, 0.07, 0.02),
+                pk.rect_ring(V(sx * 0.97, 0.26, 0.84), X, Z, 0.18, 0.10, 0.03)], 'accent', cap_start=True, cap_end=True, ao=0.02)
+        torus(p, V(sx * 1.03, 1.72, 0.84), Y, 0.095, 0.03, 6, 'metal', ao=0.12)
+        orb(p, (sx * 0.91, 1.58, 0.92), 0.045, 0.06, 5, 'metal', stacks=2, ao=0.14)
 
 
 def prop_royal_carpet_runner(p):
