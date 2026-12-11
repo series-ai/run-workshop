@@ -553,6 +553,7 @@ export class MatchController {
   } | null = null;
   private rejoiningAfterIdle = false;
   private creatingReplacementRoom = false;
+  private sessionReachedLive = false;
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly deps: MatchDeps) {
@@ -612,6 +613,7 @@ export class MatchController {
             if (!signal.aborted) {
               this.rejoiningAfterIdle = false;
               this.creatingReplacementRoom = true;
+              this.sessionReachedLive = false;
               this.request = { kind: "create" };
               this.view = { ...this.view, roomCode: null };
             }
@@ -697,17 +699,22 @@ export class MatchController {
       if (status === "live") {
         this.rejoiningAfterIdle = false;
         this.creatingReplacementRoom = false;
+        this.sessionReachedLive = true;
       }
       const wasCreatingReplacement = snapshot.lifecycle.state === "failed" ? this.creatingReplacementRoom : false;
-      const wasRejoining = snapshot.lifecycle.state === "failed"
-        ? (this.rejoiningAfterIdle || (previous.reconnecting === true && !wasCreatingReplacement))
+      const wasLiveSession = snapshot.lifecycle.state === "failed"
+        ? (this.sessionReachedLive && !wasCreatingReplacement)
         : false;
-      const wasOpeningRoom = previous.status === "connecting"
-        && (!previous.reconnecting || wasCreatingReplacement)
+      const wasRejoining = snapshot.lifecycle.state === "failed"
+        ? (this.rejoiningAfterIdle || (wasLiveSession && previous.reconnecting === true))
+        : false;
+      const wasOpeningRoom = !wasLiveSession
+        && previous.status === "connecting"
         && this.request?.kind !== "solo";
       if (snapshot.lifecycle.state === "failed") {
         this.rejoiningAfterIdle = false;
         this.creatingReplacementRoom = false;
+        this.sessionReachedLive = false;
       }
 
       const failure = snapshot.lifecycle.state === "failed"
@@ -778,6 +785,7 @@ export class MatchController {
     this.pendingIdleRejoin = null;
     this.rejoiningAfterIdle = false;
     this.creatingReplacementRoom = false;
+    this.sessionReachedLive = false;
     this.resetControls();
     this.request = request;
     // restart() replaces any active or in-flight run without emitting intermediate 'idle'/'stopped' states.
@@ -818,6 +826,7 @@ export class MatchController {
       if (this.sessionRevision === attemptRevision) {
         this.rejoiningAfterIdle = false;
         this.creatingReplacementRoom = true;
+        this.sessionReachedLive = false;
         this.request = { kind: "create" };
         this.view = { ...this.view, roomCode: null };
       }
@@ -893,6 +902,7 @@ export class MatchController {
     this.pendingIdleRejoin = null;
     this.rejoiningAfterIdle = false;
     this.creatingReplacementRoom = false;
+    this.sessionReachedLive = false;
     this.resetControls();
     this.request = null;
     this.runner.stop();

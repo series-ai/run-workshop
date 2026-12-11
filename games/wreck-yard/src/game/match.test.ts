@@ -1377,4 +1377,46 @@ describe('MatchController', () => {
       vi.useRealTimers();
     }
   });
+
+  it('repeats create or quick-match on Retry when a transport emits reconnecting and then socket-failed before first sync', async () => {
+    for (const initialRequest of [{ kind: 'create' as const }, { kind: 'quick' as const }]) {
+      const match = createSimulatedSyncplayMatch({
+        roomConfig: {
+          ...yardRoomOptions(4),
+          playerCount: 4,
+          seed: 130,
+          tickRateHz: TICK_RATE,
+          hardToleranceTicks: 2,
+          redundancyWindowTicks: 8,
+          neutralInput: encodeYardInput(NEUTRAL_INPUT),
+        },
+      });
+      const openFlaky = async (): Promise<SyncplayRunnerTransport> => {
+        const raw = match.openTransport(`presync-reconn-${initialRequest.kind}`);
+        return {
+          ...raw,
+          roomCode: 'CLOSE1',
+          occupancy: { occupied: 1, maxPlayers: 4, full: false, locked: false },
+          onConnectionEvent: (handler) => {
+            queueMicrotask(() => {
+              handler({ kind: 'reconnecting' });
+              handler({ kind: 'disconnected', reason: 'lost', detail: 'socket-failed' });
+            });
+          },
+        };
+      };
+      const controller = new MatchController(deps({
+        createRoomTransport: openFlaky,
+        quickMatchTransport: openFlaky,
+      }));
+      try {
+        await controller.start(initialRequest);
+        expect(controller.snapshot().status).toBe('error');
+        expect(controller.snapshot().errorDetails?.retryRoomCode).toBeUndefined();
+        expect(resolveRetryRequest(initialRequest, controller.snapshot().errorDetails)).toEqual(initialRequest);
+      } finally {
+        controller.stop();
+      }
+    }
+  });
 });
