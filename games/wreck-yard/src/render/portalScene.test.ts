@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { createReturnsPortalHooks, createReturnsPortalSurfaces, renderReturnsPortalViews } from './portalScene';
+import {
+  createReturnsPortalHooks,
+  createReturnsPortalSurfaces,
+  renderReturnsPortalViews,
+  withoutMultisampleResolve,
+} from './portalScene';
 
 function makeMockRenderer(onRender: () => void): THREE.WebGLRenderer {
   const noop = () => {};
@@ -141,5 +146,76 @@ describe('createReturnsPortalHooks portal culling', () => {
     // Restored after the portal view draw finishes.
     expect(farOutside.visible).toBe(true);
     expect(instanced.visible).toBe(true);
+  });
+
+  it('suppresses multisample resolves during drawPortalSurface and restores target samples', () => {
+    const target = { samples: 4 } as THREE.WebGLRenderTarget;
+    const samplesDuringRender: number[] = [];
+    const renderer = {
+      ...makeMockRenderer(() => { samplesDuringRender.push(target.samples); }),
+      getRenderTarget: () => target,
+      getSize: (out: THREE.Vector2) => out.set(1280, 720),
+    } as unknown as THREE.WebGLRenderer;
+    const scene = new THREE.Scene();
+    const surfaces = createReturnsPortalSurfaces();
+    const portalCamera = new THREE.PerspectiveCamera();
+    const eyeCamera = new THREE.PerspectiveCamera();
+    const hooks = createReturnsPortalHooks({
+      renderer,
+      scene,
+      camera: portalCamera,
+      eyeCamera,
+      surfaces,
+      afterView: () => {},
+    });
+
+    try {
+      hooks.drawPortalSurface({
+        pairId: 1,
+        end: 'A',
+        cameraWorldMatrix: eyeCamera.matrixWorld.elements,
+        projection: eyeCamera.projectionMatrix.elements,
+        stencil: { colorWrite: false, depthWrite: false, ref: 0, pass: 'increment' },
+      });
+    } finally {
+      surfaces.dispose();
+    }
+
+    expect(samplesDuringRender).toEqual([0]);
+    expect(target.samples).toBe(4);
+  });
+
+  it('restores target samples even if withoutMultisampleResolve callback throws', () => {
+    const target = { samples: 4 } as THREE.WebGLRenderTarget;
+    const renderer = { getRenderTarget: () => target } as unknown as THREE.WebGLRenderer;
+    expect(() => withoutMultisampleResolve(renderer, () => {
+      expect(target.samples).toBe(0);
+      throw new Error('boom');
+    })).toThrow('boom');
+    expect(target.samples).toBe(4);
+  });
+
+  it('renders at most one portal view when standing close to a portal with maxDepth 1', () => {
+    const scene = new THREE.Scene();
+    const eyeCamera = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 100);
+    // 3m in front of Portal B (7, 2.2, -21), facing -Z directly through it.
+    eyeCamera.position.set(7, 2.2, -18);
+    eyeCamera.lookAt(7, 2.2, -21);
+    eyeCamera.updateMatrixWorld(true);
+    eyeCamera.updateProjectionMatrix();
+
+    const views = renderReturnsPortalViews({
+      renderer: makeMockRenderer(() => {}),
+      scene,
+      eyeCamera,
+      maxDepth: 1,
+      hooks: {
+        clear() {},
+        drawPortalSurface() {},
+        drawScene() {},
+      },
+    });
+    expect(views).toHaveLength(1);
+    expect(views[0]!.depth).toBe(1);
   });
 });
