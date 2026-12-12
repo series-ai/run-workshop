@@ -169,6 +169,60 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
     { presetId: 'cyber_synth_idol', position: [-2.55, 0, 10.2], rotationY: -0.65, clip: 'Dance_Loop', holdPhase: 0.35 },
     { presetId: 'cyber_drone_rigger', position: [0.35, 0, 10.6], rotationY: -1.8, clip: 'Walk_Loop', holdPhase: 0.4 },
   ],
+  'cyberpunk/mercy_line_open': [
+    // Pharmacy caller, night-market ramen vendor & patron, northern clinic ripperdoc & patient, and med-van attendant.
+    { presetId: 'cyber_neon_hacker', position: [-4.9, 0, 11.0], rotationY: 1.35, clip: 'Idle_TalkingPhone_Loop', unarmed: true },
+    { presetId: 'cyber_street_vendor', position: [-16.5, 0, -5.77], rotationY: 3.14, clip: 'Shopkeeper_Serve', unarmed: true },
+    { presetId: 'cyber_corp_exec', position: [-16.5, 0, -7.9], rotationY: 0, clip: 'Idle_Loop', unarmed: true },
+    { presetId: 'cyber_ripperdoc', position: [-5.3, 0, -27.6], rotationY: 0, clip: 'Idle_Talking_Loop', unarmed: true },
+    { presetId: 'cyber_bio_mechanic', position: [-5.3, 0, -26.0], rotationY: 3.14, clip: 'Idle_Loop', unarmed: true },
+    { presetId: 'cyber_transit_worker', position: [20.2, 0, -5.6], rotationY: 1.95, clip: 'Idle_Loop', unarmed: true },
+  ],
+  'cyberpunk/kettle_row_open': [
+    // Lantern-alley regulars, northern noodle bar shopkeeper & samurai patron, food-truck customer, and transit commuter.
+    { presetId: 'cyber_drone_rigger', position: [-2.55, 0, 5.2], rotationY: 1.57, clip: 'Idle_Loop', unarmed: true },
+    { presetId: 'cyber_neon_hacker', position: [2.55, 0, 6.8], rotationY: -1.57, clip: 'Idle_TalkingPhone_Loop', unarmed: true },
+    { presetId: 'cyber_street_vendor', position: [6.0, 0, -27.82], rotationY: 0, clip: 'Shopkeeper_Idle_Loop', unarmed: true },
+    { presetId: 'cyber_street_samurai', position: [6.0, 0, -25.1], rotationY: 3.14, clip: 'Idle_FoldArms_Loop', unarmed: true },
+    { presetId: 'cyber_nomad', position: [-27.4, 0, 5.5], rotationY: -0.15, clip: 'Idle_Loop', unarmed: true },
+    { presetId: 'cyber_corp_exec', position: [27.6, 0, -7.23], rotationY: 3.14, clip: 'Idle_TalkingPhone_Loop', unarmed: true },
+  ],
+  'cyberpunk/spillway_dispatch_open': [
+    // Loading-dock crew, under-viaduct mechanic, open dispatch-bay technician, and cargo inspector.
+    { presetId: 'cyber_transit_worker', position: [-14.5, 0, 19.3], rotationY: 1.57, clip: 'Idle_Talking_Loop', unarmed: true },
+    { presetId: 'cyber_nomad', position: [-13.4, 0, 19.3], rotationY: -1.57, clip: 'Idle_Loop', unarmed: true },
+    { presetId: 'cyber_bio_mechanic', position: [-6.5, 0, 9.2], rotationY: 3.14, clip: 'Idle_FoldArms_Loop', unarmed: true },
+    { presetId: 'cyber_bench_technician', position: [22.4, 0.123, -19.28], rotationY: 3.14, clip: 'Idle_Loop', unarmed: true },
+    { presetId: 'cyber_drone_rigger', position: [7.8, 0, -8.69], rotationY: -0.89, clip: 'Idle_TalkingPhone_Loop', unarmed: true },
+  ],
+  'cyberpunk/kettle_court_open': [
+    // Southern noodle-bar hawker & diner, food-court server & patron, plus synth-idol & fan beneath the holo dragon.
+    { presetId: 'cyber_street_vendor', position: [-9.0, 0, 29.18], rotationY: 3.14, clip: 'Shopkeeper_Beckon', unarmed: true },
+    { presetId: 'cyber_corp_exec', position: [-9.0, 0, 26.5], rotationY: 0, clip: 'Idle_Loop', unarmed: true },
+    { presetId: 'cyber_street_vendor', position: [-11.6, 0, -3.77], rotationY: 3.14, clip: 'Shopkeeper_Serve', unarmed: true },
+    { presetId: 'cyber_neon_hacker', position: [-11.6, 0, -5.88], rotationY: 0, clip: 'Idle_Talking_Loop', unarmed: true },
+    { presetId: 'cyber_synth_idol', position: [3.8, 0, 2.0], rotationY: -1.25, clip: 'Dance_Loop', unarmed: true },
+    { presetId: 'cyber_drone_rigger', position: [5.0, 0, 2.0], rotationY: -1.57, clip: 'Idle_Loop', unarmed: true },
+  ],
+  'cyberpunk/floodline_interchange_open': [
+    // Expressway security, east portal marshal, staged checkpoint inspection (HandsUp), north patrol, and west bay tech.
+    { presetId: 'cyber_corp_sec', position: [-14.0, 0, 9.15], rotationY: 2.4, clip: 'Idle_FoldArms_Loop' },
+    { presetId: 'cyber_transit_worker', position: [24.9, 0, 9.1], rotationY: 2.5, clip: 'Idle_Loop', unarmed: true },
+    { presetId: 'cyber_heavy_trooper', position: [-9.1, 0, 14.0], rotationY: 1.57, clip: 'Idle_Loop' },
+    { presetId: 'cyber_nomad', position: [-7.5, 0, 14.0], rotationY: -1.57, clip: 'HandsUp_Idle_Loop', unarmed: true },
+    { presetId: 'cyber_corp_sec', position: [5.1, 0, -23.3], rotationY: -1.4, clip: 'Idle_Loop' },
+    { presetId: 'cyber_bench_technician', position: [-24.8, 0, -9.15], rotationY: 0.7, clip: 'Idle_Loop', unarmed: true },
+  ],
+  'cyberpunk/quay_aid_post_open': [
+    // Taxi caller, aid-post clinic medics, open triage intake team, waterfront tram attendant, and east-dock operator.
+    { presetId: 'cyber_corp_exec', position: [-5.25, 0, 4.0], rotationY: -0.4, clip: 'Idle_TalkingPhone_Loop', unarmed: true },
+    { presetId: 'cyber_ripperdoc', position: [-5.92, 0, -8.55], rotationY: -1.83, clip: 'Idle_Talking_Loop', unarmed: true },
+    { presetId: 'cyber_bio_mechanic', position: [-7.25, 0, -8.95], rotationY: 1.3, clip: 'Idle_Loop', unarmed: true },
+    { presetId: 'cyber_ripperdoc', position: [-7.74, 0.122, -14.15], rotationY: 1.15, clip: 'Idle_Talking_Loop', unarmed: true },
+    { presetId: 'cyber_nomad', position: [-6.25, 0, -13.48], rotationY: -1.99, clip: 'Idle_Loop', unarmed: true },
+    { presetId: 'cyber_transit_worker', position: [-10.0, 0, 21.25], rotationY: 0, clip: 'Idle_Loop', unarmed: true },
+    { presetId: 'cyber_drone_rigger', position: [21.25, 0, -6.26], rotationY: 2.05, clip: 'Idle_FoldArms_Loop', unarmed: true },
+  ],
   'monsters/skullgate-ossuary': [
     // Orc warlord, troll sentinel, prowling dire wolf & soaring ember wyvern over the Skull Portal.
     { presetId: 'monster_orc_warlord', position: [-2.15, 2.4, 13.4], rotationY: 0.28, clip: 'Sword_Idle', holdPhase: 0.35 },
