@@ -488,43 +488,95 @@ def jersey_barrier(p):
 
 @asset('struct_tunnel_bore', 'Lit Tunnel Bore')
 def tunnel_bore(p):
-    W, H, D = 8.2, 5.2, 10.0
-    # The inside of an eight-sided bore. Every face looks inward, so the bore reads from the portal.
-    section = [(-W / 2, 0), (W / 2, 0), (W / 2, H * .62), (W * .34, H), (-W * .34, H), (-W / 2, H * .62)]
-    steps = 4
-    for k in range(steps):
-        z0, z1 = D / 2 - D * k / steps, D / 2 - D * (k + 1) / steps
-        for i in range(len(section)):
-            a, b = section[i], section[(i + 1) % len(section)]
-            mid = V((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0)
-            inward = V(0, H / 2, 0) - mid
-            inward.z = 0
-            role = 'secondary' if i == 0 else ('primary' if k % 2 else 'skin') if i in (2, 5) else 'primary'
-            ids = [p.vert(V(a[0], a[1], z0)), p.vert(V(b[0], b[1], z0)), p.vert(V(b[0], b[1], z1)),
-                   p.vert(V(a[0], a[1], z1))]
-            p.face(ids, role, ao=-.05 * k, toward=inward)
-        # A lit rib ring marks each segment.
-        z = z1 + .02
-        for side in (-1, 1):
-            quad(p, (side * (W / 2 - .01), H * .31, z + .3), (0, 0, side), Y, .30, H * .56, 'eye', ao=.2)
-        ids = [p.vert(V(-W * .30, H - .02, z + .15)), p.vert(V(W * .30, H - .02, z + .15)),
-               p.vert(V(W * .30, H - .02, z + .45)), p.vert(V(-W * .30, H - .02, z + .45))]
-        p.face(ids, 'eye', ao=.2, toward=-Y)
-    # Lane marks on the floor and a lit end wall with a lane signal.
-    for x in (-1.4, 1.4):
-        ids = [p.vert(V(x - .06, .01, D / 2)), p.vert(V(x + .06, .01, D / 2)), p.vert(V(x + .06, .01, -D / 2)),
-               p.vert(V(x - .06, .01, -D / 2))]
-        p.face(ids, 'accent', ao=.1, toward=Y)
-    quad(p, (0, H / 2, -D / 2 + .01), X, Y, W, H, 'hair', ao=-.2)
-    quad(p, (0, H * .55, -D / 2 + .03), X, Y, W * .7, .5, 'eye', ao=.25)
-    for x in (-2.0, 2.0):
-        box(p, (x, 2.2, -D / 2 + .25), (1.6, 1.2, .30), 'metal')
-        quad(p, (x, 2.2, -D / 2 + .401), X, Y, 1.2, .8, 'eye' if x < 0 else 'accent', ao=.25)
-    # Outer shell faces close the box seen from outside the portal.
+    # Deep 20 m symmetric receding expressway tunnel bore with exact [-4.12, +4.12] x [-10.0, +10.0]
+    # bounds so auto-centering preserves 0.000 m lane-line and seam alignment with road_lanes.
+    W, H, D = 8.2, 5.2, 20.0
+    front_z = D / 2          # +10.00 (meets last road_lanes edge with 0.000 m gap & 0.000 m overlap)
+    mouth_z = D / 2 - 1.5    # +8.50  (tunnel shell starts cleanly behind portal back)
+    back_z = -D / 2 + 0.02   # -9.98  (outer rear shell sits at exactly -10.00 for symmetric Z bounds!)
+    # Full 8.0 m road threshold deck under portal throat (x in [-4.0, +4.0], z in [mouth_z, front_z]).
+    ids_apron = [p.vert(V(-4.0, 0.0, front_z)), p.vert(V(4.0, 0.0, front_z)),
+                 p.vert(V(4.0, 0.0, mouth_z)), p.vert(V(-4.0, 0.0, mouth_z))]
+    p.face(ids_apron, 'secondary', ao=-.02, toward=Y)
+    # Continuous double-yellow center divider & cyan edge guide lines from front_z all the way to back_z.
     for side in (-1, 1):
-        mark(p, (side * (W / 2 + .02), H / 2, 0), X * side, D, H, 'secondary')
-    quad(p, (0, H + .02, 0), X, -Z, W, D, 'secondary')
-    mark(p, (0, H / 2, -D / 2 - .02), -Z, W, H, 'secondary')
+        # Double yellow center lines matching road_lanes (exact centers x = ±0.120, width 0.080)
+        cx = side * .12
+        p.face([p.vert(V(cx - .04, .012, front_z)), p.vert(V(cx + .04, .012, front_z)),
+                p.vert(V(cx + .04, .012, back_z)), p.vert(V(cx - .04, .012, back_z))],
+               'accent', ao=.14, toward=Y)
+        # Cyan curb guide line matching road_lanes (exact centers x = ±3.680, width 0.060)
+        gx = side * 3.68
+        p.face([p.vert(V(gx - .03, .012, front_z)), p.vert(V(gx + .03, .012, front_z)),
+                p.vert(V(gx + .03, .012, back_z)), p.vert(V(gx - .03, .012, back_z))],
+               'eye', ao=.16, toward=Y)
+        # Dashed inner lane guide stripes fading deeper into the tunnel (exact centers x = ±3.250)
+        for k in range(7):
+            zs = front_z - 1.0 - k * 2.6
+            ze = max(back_z + .2, zs - 1.3)
+            lx = side * 3.25
+            fade = max(-.28, .12 - k * .06)
+            p.face([p.vert(V(lx - .035, .012, zs)), p.vert(V(lx + .035, .012, zs)),
+                    p.vert(V(lx + .035, .012, ze)), p.vert(V(lx - .035, .012, ze))],
+                   'hair', ao=fade, toward=Y)
+    # Six strictly symmetric receding octagonal tunnel segments with progressive depth darkening & taper.
+    steps = 6
+    bore_len = mouth_z - back_z
+    def ring_pts(t):
+        # Strictly X-symmetric perspective taper so bounds stay centered at X = 0.000!
+        scale = 1.0 - 0.14 * (t ** 1.6)
+        hw = (W / 2) * scale
+        hh = H * (1.0 - 0.10 * (t ** 1.6))
+        return [
+            (-hw, 0.0),
+            (hw, 0.0),
+            (hw, hh * .62),
+            (hw * .68, hh),
+            (-hw * .68, hh),
+            (-hw, hh * .62),
+        ]
+    for k in range(steps):
+        t0, t1 = k / steps, (k + 1) / steps
+        z0, z1 = mouth_z - bore_len * t0, mouth_z - bore_len * t1
+        s0, s1 = ring_pts(t0), ring_pts(t1)
+        depth_ao = -.06 - .055 * k
+        for i in range(6):
+            a0, b0 = s0[i], s0[(i + 1) % 6]
+            a1, b1 = s1[i], s1[(i + 1) % 6]
+            mid_x = (a0[0] + b0[0]) / 2
+            mid_y = (a0[1] + b0[1]) / 2
+            inward = V(-mid_x, H / 2 - mid_y, 0)
+            role = 'secondary' if i == 0 else ('hair' if k >= 4 else ('primary' if k % 2 else 'secondary'))
+            ids = [p.vert(V(a0[0], a0[1], z0)), p.vert(V(b0[0], b0[1], z0)),
+                   p.vert(V(b1[0], b1[1], z1)), p.vert(V(a1[0], a1[1], z1))]
+            p.face(ids, role, ao=depth_ao, toward=inward)
+        # Progressive dimming rib strips on first 4 rings (none on the dark vanishing tail).
+        if k < 4:
+            rib_ao = .22 - .10 * k
+            zr = (z0 + z1) * .5
+            sr = ring_pts((t0 + t1) * .5)
+            # Overhead light bar
+            p.face([p.vert(V(sr[4][0] + .3, sr[4][1] - .03, zr + .16)),
+                    p.vert(V(sr[3][0] - .3, sr[3][1] - .03, zr + .16)),
+                    p.vert(V(sr[3][0] - .3, sr[3][1] - .03, zr - .16)),
+                    p.vert(V(sr[4][0] + .3, sr[4][1] - .03, zr - .16))],
+                   'eye', ao=rib_ao, toward=-Y)
+            # Vertical side ribs
+            for side_idx, dir_x in ((0, 1), (1, -1)):
+                wx = sr[side_idx][0] + dir_x * .02
+                wy = sr[2][1] * .52
+                quad(p, (wx, wy, zr), (0, 0, -dir_x), Y, .24, sr[2][1] * .84, 'eye', ao=rib_ao)
+    # Dark unlit vanishing end-cap (no bright wall or bright boxes!) so the bore disappears into night.
+    s_end = ring_pts(1.0)
+    end_ids = [p.vert(V(pt[0], pt[1], back_z + .02)) for pt in s_end]
+    p.face(end_ids, 'hair', ao=-.38, toward=Z)
+    # Outer shell faces close the tunnel mass symmetrically (X = ±4.12, Z_back = -10.00).
+    shell_len = mouth_z - back_z
+    shell_mid = (mouth_z + back_z) * .5
+    for side in (-1, 1):
+        mark(p, (side * (W / 2 + .02), H / 2, shell_mid), X * side, shell_len, H, 'secondary')
+    quad(p, (0, H + .02, shell_mid), X, -Z, W, shell_len, 'secondary')
+    mark(p, (0, H / 2, -D / 2), -Z, W, H, 'secondary')
 
 
 @asset('struct_shop_row', 'One-Storey Shop Row')

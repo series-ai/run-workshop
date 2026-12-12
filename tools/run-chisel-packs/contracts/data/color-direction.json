@@ -9006,6 +9006,24 @@
             "skin": "#9a958a",
             "metal": "#7d8692"
           },
+          "prop_cyberpunk_env_canyon_portal_gate_open": {
+            "primary": "#454c57",
+            "secondary": "#2a2e35",
+            "hair": "#161f42",
+            "eye": "#6ff0ff",
+            "accent": "#ff4f6a",
+            "skin": "#9a958a",
+            "metal": "#7d8692"
+          },
+          "prop_cyberpunk_env_harbor_water_strip": {
+            "primary": "#0e2640",
+            "secondary": "#081728",
+            "hair": "#143758",
+            "eye": "#46e8ff",
+            "accent": "#ffaa48",
+            "skin": "#d864c8",
+            "metal": "#1c4a6b"
+          },
           "prop_cyberpunk_env_canyon_cable_bundle": {
             "hair": "#294064",
             "secondary": "#22262c",

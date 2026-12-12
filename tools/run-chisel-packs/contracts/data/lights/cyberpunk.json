@@ -1208,6 +1208,55 @@
         }
       ]
     },
+    "prop_cyberpunk_env_canyon_portal_gate_open": {
+      "emissive": [
+        {
+          "region": "eye",
+          "strength": 1.25
+        },
+        {
+          "region": "accent",
+          "strength": 1.1
+        }
+      ],
+      "halos": [
+        {
+          "kind": "glow",
+          "offset": [
+            0,
+            4.95,
+            0.78
+          ],
+          "color": "#5ceeff",
+          "radius": 1.5,
+          "intensity": 0.24
+        },
+        {
+          "kind": "wall",
+          "offset": [
+            0,
+            3.14,
+            0.16
+          ],
+          "color": "#5ceeff",
+          "radius": 1.45,
+          "intensity": 0.14
+        }
+      ]
+    },
+    "prop_cyberpunk_env_harbor_water_strip": {
+      "emissive": [
+        {
+          "region": "eye",
+          "strength": 0.72
+        },
+        {
+          "region": "accent",
+          "strength": 0.62
+        }
+      ],
+      "halos": []
+    },
     "prop_cyberpunk_env_canyon_noodle_cart": {
       "emissive": [
         {
