@@ -1,6 +1,7 @@
 import { meters, metersPerSecond, vec3 } from '@series-inc/rundot-syncplay/physics/3d';
 import { ELEVATOR, STORAGE_BOUNDS, elevatorPanelWithinReach, restackWithinReach, type AttractionState, type ElevatorFloor } from './attractions';
 import { DT, PLAYER_RADIUS, PLAYER_HEIGHT, VOXEL_SIZE } from './constants';
+import { CRATE_BREAK } from './crateBreak';
 import type { YardInput } from './input';
 import { scale, type Vec3 } from './math';
 import {
@@ -50,6 +51,7 @@ export interface StorageDetachOptions {
 }
 
 const STORAGE_RELEASE_PER_TICK = 48;
+const STORAGE_RELEASE_BUSY_PER_TICK = 32;
 
 function detachedCratePhysics(spawn: CrateSpawn, options: StorageDetachOptions) {
   const kick = options.kick;
@@ -132,10 +134,18 @@ export function detachStorageCells(
   };
 }
 
-export function releasePendingStorage(physics: OpenYardPhysicsWorld, attractions: AttractionState, bodies: YardBody[]) {
+export function releasePendingStorage(
+  physics: OpenYardPhysicsWorld,
+  attractions: AttractionState,
+  bodies: YardBody[],
+  awakeBodies?: number,
+) {
   const pending = attractions.pendingStorageCrates;
   if (!pending?.length) return { attractions, bodies };
-  const released = pending.slice(0, STORAGE_RELEASE_PER_TICK).map((index) => STORAGE_CRATE_SPAWNS[index]!);
+  const limit = awakeBodies !== undefined && awakeBodies >= CRATE_BREAK.mediumAwakeBodies
+    ? STORAGE_RELEASE_BUSY_PER_TICK
+    : STORAGE_RELEASE_PER_TICK;
+  const released = pending.slice(0, limit).map((index) => STORAGE_CRATE_SPAWNS[index]!);
   addPhysicsBodies(physics, released.map((spawn) => detachedCratePhysics(spawn, {})));
   return {
     attractions: { ...attractions, pendingStorageCrates: pending.slice(released.length) },
@@ -144,7 +154,7 @@ export function releasePendingStorage(physics: OpenYardPhysicsWorld, attractions
 }
 
 export function restackStorage(physics: OpenYardPhysicsWorld, attractions: AttractionState, bodies: YardBody[], players: PlayerState[], frame: number) {
-  if (storageBayOccupied(physics, bodies, players)) return { attractions: { ...attractions, resetStatus: 'blocked' as const }, bodies };
+  if (storageBayOccupied(physics, bodies, players)) return { attractions: { ...attractions, resetStatus: 'blocked' as const }, bodies, removedIds: new Set<string>() };
   const owned = new Set(bodies.filter((body) => body.storageBay === 'storage').map((body) => body.id));
   const toRemove = [...owned];
   if (physics.bodyIds.has(STORAGE_STACK_ID)) toRemove.push(STORAGE_STACK_ID);
@@ -158,12 +168,14 @@ export function restackStorage(physics: OpenYardPhysicsWorld, attractions: Attra
   return {
     attractions: { ...attractions, resetFrame: frame, resetStatus: 'ready' as const, storageHeights: INITIAL_STORAGE_HEIGHTS, pendingStorageCrates: [] },
     bodies: bodies.filter((body) => !owned.has(body.id)),
+    removedIds: owned,
   };
 }
 
 export function applyAttractionRequests(physics: OpenYardPhysicsWorld, attractions: AttractionState, bodies: YardBody[], players: PlayerState[], inputs: readonly YardInput[], frame: number) {
   let next = attractions;
   let nextBodies = bodies;
+  const removedIds = new Set<string>();
   for (let slot = 0; slot < players.length; slot++) {
     const player = players[slot]!;
     if (!player.active) continue;
@@ -175,10 +187,13 @@ export function applyAttractionRequests(physics: OpenYardPhysicsWorld, attractio
     if (input.attraction <= 4) {
       if (elevatorPanelWithinReach(at, next.elevator.y)) next = { ...next, elevator: { ...next.elevator, target: (input.attraction - 1) as ElevatorFloor } };
     } else if (restackWithinReach(at)) {
-      ({ attractions: next, bodies: nextBodies } = restackStorage(physics, next, nextBodies, players, frame));
+      const restacked = restackStorage(physics, next, nextBodies, players, frame);
+      next = restacked.attractions;
+      nextBodies = restacked.bodies;
+      for (const id of restacked.removedIds) removedIds.add(id);
     }
   }
-  return { attractions: next, bodies: nextBodies };
+  return { attractions: next, bodies: nextBodies, removedIds };
 }
 export function standingOnElevator(p: PlayerState, top: number): boolean {
   return !p.ridingVehicle && !p.jetpackActive && p.grounded && Math.abs(p.y - PLAYER_RADIUS - top) < 0.08

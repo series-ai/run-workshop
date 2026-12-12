@@ -9,6 +9,7 @@ import type { YardInput } from './input';
 import { PHYSICS_CAPACITY } from './physics';
 import { FLOODLIGHT_LENSES } from './floodlights';
 import { MAX_PLAYERS } from './constants';
+import { CRATE_PIECE_CAP, isCratePiece } from './cratePieceBudget';
 import { ROAD, ROAD_WORKER_FSM } from './roadCourse';
 import { isYardMaterial } from './materials';
 import { assertShowcase } from './showcase';
@@ -278,7 +279,7 @@ export const yardGameCodec = {
     if (header.frame !== frame) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: frame');
     const timers = header.splinterTimers;
     if (timers !== undefined && (typeof timers !== 'object' || timers === null || Array.isArray(timers)
-      || Object.keys(timers).length > PHYSICS_CAPACITY.bodies || !Object.values(timers).every((timer) =>
+      || Object.keys(timers).length > CRATE_PIECE_CAP || !Object.values(timers).every((timer) =>
         Array.isArray(timer) && timer.length === 2 && Number.isSafeInteger(timer[0]) && timer[0] >= 0 && timer[0] <= frame
         && (timer[1] === null || (Number.isSafeInteger(timer[1]) && timer[1] >= timer[0] && timer[1] <= frame))))) {
       throw new Error('WRECK_YARD_STATE_BYTES_INVALID: splinter timers');
@@ -325,6 +326,30 @@ export const yardGameCodec = {
       const body: YardBody = { ...fields, voxels: decodeVoxelRuns(bytes.subarray(end), volume) };
       return body;
     });
+    const pieceIds = new Set<string>();
+    for (const body of bodies) {
+      if (isCratePiece(body)) pieceIds.add(body.id);
+    }
+    const pieceOrder = header.cratePieceOrder;
+    if (pieceIds.size === 0) {
+      if (pieceOrder !== undefined) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: crate piece order');
+    } else {
+      if (!Array.isArray(pieceOrder) || pieceOrder.length > CRATE_PIECE_CAP || pieceOrder.length !== pieceIds.size) {
+        throw new Error('WRECK_YARD_STATE_BYTES_INVALID: crate piece order');
+      }
+      const seenPieces = new Set<string>();
+      for (const id of pieceOrder) {
+        if (typeof id !== 'string' || !pieceIds.has(id) || seenPieces.has(id)) {
+          throw new Error('WRECK_YARD_STATE_BYTES_INVALID: crate piece order');
+        }
+        seenPieces.add(id);
+      }
+    }
+    if (timers !== undefined) {
+      for (const id of Object.keys(timers)) {
+        if (!pieceIds.has(id)) throw new Error('WRECK_YARD_STATE_BYTES_INVALID: splinter timers');
+      }
+    }
     return Object.freeze({ ...header, bodyIds, bodies });
   },
 } satisfies PhysicsInstalledRuntimeAdapter3DOptions<YardGameState, YardInput>['gameCodec'];

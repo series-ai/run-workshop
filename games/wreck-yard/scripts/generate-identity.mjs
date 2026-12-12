@@ -28,7 +28,7 @@ const sessionConfigSchema = JSON.parse(readFileSync(resolve(appRoot, 'src/sim/se
 const identity = deriveCustomRuntimeIdentity({
   tickRate: 30,
   inputSchema,
-  stateSchema: { id: 'wreck-yard.game.v6' },
+  stateSchema: { id: 'wreck-yard.game.v7' },
   runtimeModules: kinetixRuntimeModuleManifest(repoRoot, modules),
   deterministicVersion: `wreck-yard@1+syncplay@${syncplayVersion}`,
   sessionConfigSchema,

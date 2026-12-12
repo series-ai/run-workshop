@@ -25,6 +25,7 @@ const REPLAY_FRAME = -1;
 const PHASES = [
   'sim.gameBefore', 'sim.physicsStep', 'sim.physicsLatest', 'sim.gameAfter',
   'sim.impacts', 'sim.crateBreak', 'sim.fractures', 'sim.cooling', 'sim.players', 'sim.lava', 'sim.roadCourse',
+  'sim.blastDetach', 'sim.blastWake', 'sim.blastExplode', 'sim.blastSmash', 'sim.storageRelease', 'sim.retire', 'sim.rubbleFreeze',
 ] as const satisfies readonly CpuPhase[];
 
 interface TickRow {
@@ -35,6 +36,7 @@ interface TickRow {
   captureMs: number;
   digestMs: number;
   rollbackMs?: number;
+  explosions: number;
   awake: number;
   manifolds: number;
   substeps: number;
@@ -160,9 +162,11 @@ async function run(name: string, players: number, ticks: number, setup: (sim: Ya
       const window = windows.find((w) => w.from === tick);
       if (session && window) await session.post('Profiler.start');
       perfFrame(tick, tick);
+      const explosionsBefore = sim.state.stats.explosions;
       const t0 = performance.now();
       sim.step(inputs);
       const stepMs = performance.now() - t0;
+      const explosions = sim.state.stats.explosions - explosionsBefore;
       const ending = windows.find((w) => w.to === tick + 1);
       if (session && ending) summarizeProfile((await session.post('Profiler.stop')).profile, `${name}: ${ending.label} ticks ${ending.from}-${ending.to - 1}`);
       const c0 = performance.now();
@@ -185,7 +189,7 @@ async function run(name: string, players: number, ticks: number, setup: (sim: Ya
       const profile = sim.physics.world.readStepProfile();
       const storage = sim.state.bodies.filter((body) => body.storageBay === 'storage');
       rows.push({
-        tick, stepMs, phases: {}, fixtureReadMs: 0, captureMs, digestMs, rollbackMs,
+        tick, stepMs, phases: {}, fixtureReadMs: 0, captureMs, digestMs, rollbackMs, explosions,
         awake: counters.awakeBodyCount,
         manifolds: profile.manifoldCount,
         substeps: profile.substepCount,
@@ -231,7 +235,9 @@ function summarize(name: string, rows: TickRow[], windows: readonly [string, num
     if (slice.length === 0) continue;
     const ph = (key: (typeof PHASES)[number]) => stat(slice.map((r) => r.phases[key] ?? 0));
     const rollbacks = slice.flatMap((r) => (r.rollbackMs === undefined ? [] : [r.rollbackMs]));
+    const blastRows = slice.filter((r) => r.explosions > 0).map((r) => r.tick);
     lines.push(`-- ${label} ticks ${from}-${to - 1}`
+      + (blastRows.length ? ` | blasts@[${blastRows.join(',')}]` : '')
       + ` | awake max ${Math.max(...slice.map((r) => r.awake))}`
       + ` | manifolds max ${Math.max(...slice.map((r) => r.manifolds))}`
       + ` | bodies ${slice.at(-1)!.bodies} | frozen ${slice.at(-1)!.frozen}`);
@@ -240,10 +246,17 @@ function summarize(name: string, rows: TickRow[], windows: readonly [string, num
     lines.push(`   physics step      ${ph('sim.physicsStep')}`);
     lines.push(`   contact read      ${ph('sim.physicsLatest')}`);
     lines.push(`   game after        ${ph('sim.gameAfter')}`);
+    lines.push(`     blast detach    ${ph('sim.blastDetach')}`);
+    lines.push(`     blast wake      ${ph('sim.blastWake')}`);
+    lines.push(`     blast explode   ${ph('sim.blastExplode')}`);
+    lines.push(`     blast smash     ${ph('sim.blastSmash')}`);
+    lines.push(`     storage release ${ph('sim.storageRelease')}`);
     lines.push(`     impacts         ${ph('sim.impacts')}`);
     lines.push(`     crateBreak      ${ph('sim.crateBreak')}`);
     lines.push(`     fractures       ${ph('sim.fractures')}`);
     lines.push(`     cooling+freeze  ${ph('sim.cooling')}`);
+    lines.push(`       retire        ${ph('sim.retire')}`);
+    lines.push(`       rubbleFreeze  ${ph('sim.rubbleFreeze')}`);
     lines.push(`   fixture read      ${stat(slice.map((r) => r.fixtureReadMs))}`);
     lines.push(`   ckpt capture      ${stat(slice.map((r) => r.captureMs))}`);
     lines.push(`   ckpt digest       ${stat(slice.map((r) => r.digestMs))}`);
@@ -271,7 +284,7 @@ describe.skipIf(!process.env.WRECK_YARD_PERF_BENCH)('stack collapse cost breakdo
     ]);
     if (process.env.WRECK_YARD_PERF_OUT) writeFileSync(`${process.env.WRECK_YARD_PERF_OUT}/drums.json`, JSON.stringify(rows));
     { const text = summarize('three drums, 4 players', rows, [
-      ['before blast', 0, 20], ['blast', 20, 45], ['flight + first landing', 45, 100], ['settle', 100, 200], ['late', 200, 330],
+      ['whole run', 0, rows.length], ['blast burst', 0, 20], ['follow-on', 20, 45], ['flight + landing', 45, 100], ['settle', 100, 200], ['late', 200, 330],
     ], 'drums'); if (process.env.WRECK_YARD_PERF_OUT) writeFileSync(`${process.env.WRECK_YARD_PERF_OUT}/${rows.length}.txt`, text); console.log(text); }
   });
 
@@ -279,7 +292,7 @@ describe.skipIf(!process.env.WRECK_YARD_PERF_BENCH)('stack collapse cost breakdo
     const rows = await run('knockover', 1, 400, knockOver, [{ label: 'fall + landing', from: 15, to: 60 }]);
     if (process.env.WRECK_YARD_PERF_OUT) writeFileSync(`${process.env.WRECK_YARD_PERF_OUT}/knockover.json`, JSON.stringify(rows));
     { const text = summarize('whole-stack knockover, 1 player', rows, [
-      ['release', 0, 15], ['fall + first landing', 15, 60], ['pile settles', 60, 150], ['settle', 150, 250], ['late', 250, 400],
+      ['whole run', 0, rows.length], ['release', 0, 15], ['fall + first landing', 15, 60], ['pile settles', 60, 150], ['settle', 150, 250], ['late', 250, 400],
     ], 'knockover'); if (process.env.WRECK_YARD_PERF_OUT) writeFileSync(`${process.env.WRECK_YARD_PERF_OUT}/${rows.length}.txt`, text); console.log(text); }
   });
   it('measures the engine cost of switching settled crates between dynamic and static', () => {

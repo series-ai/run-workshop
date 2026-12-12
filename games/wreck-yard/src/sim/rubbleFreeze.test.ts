@@ -188,10 +188,7 @@ describe('settled storage rubble sleep-freeze', () => {
     const storageBodies = sim.state.bodies.filter((b) => b.storageBay === 'storage');
     const frozenCount = storageBodies.filter((b) => isStorageBodyFrozen(sim.physics, b.id)).length;
     expect(sim.state.stats.explosions).toBe(3);
-    expect(storageBodies.length).toBeGreaterThan(400);
-    // Fast freezing of still rubble (RUBBLE_FREEZE.freezePerTick, quiescentLinearMps) keeps fewer bodies
-    // awake. So later crate breaks use a finer LOD (CRATE_BREAK.mediumAwakeBodies) and make more pieces.
-    // The stack collapse benchmark still does about 17% less physics work.
+    expect(storageBodies.length).toBeGreaterThan(300);
     expect(storageBodies.filter((body) => body.crateOrigin !== undefined && !body.crateShell).length).toBeLessThan(150);
     expect(sim.state.stats.fractures).toBeGreaterThan(10);
     expect(frozenCount).toBeGreaterThan(300);

@@ -18,6 +18,7 @@ import {
   decodeYardInput,
   encodeYardInput,
   NEUTRAL_INPUT,
+  normalizeYardInput,
   type YardInput,
 } from "../sim/input";
 import { MAX_PLAYERS } from "../sim/constants";
@@ -605,7 +606,7 @@ export class MatchController {
       predictionMode: "local-only",
       localPrediction: createYardLocalPrediction(),
       localInputForTick: (slot, frame) => {
-        const input = this.inputSampler ? this.inputSampler(frame) : this.input;
+        const input = normalizeYardInput(this.inputSampler ? this.inputSampler(frame) : this.input);
         this.sampled = { input, frame };
         recordSampledInput(input, frame, slot);
         return input;
@@ -794,7 +795,7 @@ export class MatchController {
 
   setInput(input: YardInput): void {
     this.inputSampler = null;
-    this.input = input;
+    this.input = normalizeYardInput(input);
   }
 
   /**

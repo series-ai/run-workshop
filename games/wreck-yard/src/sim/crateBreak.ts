@@ -1,4 +1,5 @@
 import { DT, IMPACT_COOLDOWN_TICKS, SHIPPING_CRATE_EDGE_VOXELS, VOXEL_SIZE } from './constants';
+import { CRATE_BODY_BUDGET, CRATE_PIECE_CAP, CRATE_PIECE_TARGET } from './cratePieceBudget';
 import { add, dot, normalize, rotate, scale, type Vec3 } from './math';
 import { makePhysicsBody, voxelStats, type BodyPose, type YardPhysicsBodyInput3D } from './physics';
 import type { YardBody } from './state';
@@ -17,7 +18,11 @@ export const CRATE_BREAK = {
   /** Crates that may break in one tick. */
   maxPerTick: 2,
   /** No crate breaks while the world holds this many bodies or more (capacity 2048). */
-  bodyBudget: 1500,
+  bodyBudget: CRATE_BODY_BUDGET,
+  /** Target steady-state live broken crate pieces (including shells). */
+  pieceTarget: CRATE_PIECE_TARGET,
+  /** Maximum live broken crate pieces admitted at once. */
+  pieceCap: CRATE_PIECE_CAP,
   /** Speed (m/s) at which boards and walls leave the crate. */
   burstSpeed: 1.8,
   /**
