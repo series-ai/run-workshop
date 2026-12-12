@@ -1,0 +1,687 @@
+[
+  {
+    "id": "academy-campus",
+    "title": "Sakura Academy Class & Hall",
+    "width": 20,
+    "depth": 20,
+    "view": [
+      0.7,
+      0.85,
+      0.9
+    ],
+    "route": [
+      [
+        0,
+        0.12,
+        6
+      ],
+      [
+        0,
+        0.12,
+        2
+      ],
+      [
+        0,
+        0.12,
+        -2
+      ]
+    ],
+    "routeEndTargets": {
+      "main": [
+        0,
+        1.4,
+        -7
+      ]
+    },
+    "props": [
+      {
+        "id": "prop_school_classroom_floor",
+        "position": [
+          -6,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_school_classroom_floor",
+        "position": [
+          -2,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_school_classroom_floor",
+        "position": [
+          2,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_school_classroom_floor",
+        "position": [
+          6,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_school_classroom_floor",
+        "position": [
+          -6,
+          0,
+          -2
+        ]
+      },
+      {
+        "id": "prop_school_classroom_floor",
+        "position": [
+          -2,
+          0,
+          -2
+        ]
+      },
+      {
+        "id": "prop_school_classroom_floor",
+        "position": [
+          2,
+          0,
+          -2
+        ]
+      },
+      {
+        "id": "prop_school_classroom_floor",
+        "position": [
+          6,
+          0,
+          -2
+        ]
+      },
+      {
+        "id": "prop_school_hallway_floor",
+        "position": [
+          -6,
+          0,
+          2
+        ]
+      },
+      {
+        "id": "prop_school_hallway_floor",
+        "position": [
+          -2,
+          0,
+          2
+        ]
+      },
+      {
+        "id": "prop_school_hallway_floor",
+        "position": [
+          2,
+          0,
+          2
+        ]
+      },
+      {
+        "id": "prop_school_hallway_floor",
+        "position": [
+          6,
+          0,
+          2
+        ]
+      },
+      {
+        "id": "prop_school_hallway_floor",
+        "position": [
+          -6,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_school_hallway_floor",
+        "position": [
+          -2,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_school_hallway_floor",
+        "position": [
+          2,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_school_hallway_floor",
+        "position": [
+          6,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_school_classroom_wall_front",
+        "position": [
+          -4,
+          0.12,
+          -8
+        ]
+      },
+      {
+        "id": "prop_school_classroom_wall_front",
+        "position": [
+          0,
+          0.12,
+          -8
+        ]
+      },
+      {
+        "id": "prop_school_classroom_wall_front",
+        "position": [
+          4,
+          0.12,
+          -8
+        ]
+      },
+      {
+        "id": "prop_school_classroom_wall_window",
+        "position": [
+          -8,
+          0.12,
+          -4
+        ],
+        "rotationY": 1.5708
+      },
+      {
+        "id": "prop_school_classroom_wall_window",
+        "position": [
+          -8,
+          0.12,
+          0
+        ],
+        "rotationY": 1.5708
+      },
+      {
+        "id": "prop_school_chalkboard",
+        "position": [
+          0,
+          0.12,
+          -7.72
+        ]
+      },
+      {
+        "id": "prop_school_bookshelf",
+        "position": [
+          -4.4,
+          0.12,
+          -7.45
+        ]
+      },
+      {
+        "id": "prop_school_bookshelf",
+        "position": [
+          4.4,
+          0.12,
+          -7.45
+        ]
+      },
+      {
+        "id": "prop_school_teacher_podium",
+        "position": [
+          0,
+          0.12,
+          -5.8
+        ]
+      },
+      {
+        "id": "prop_school_student_desk",
+        "position": [
+          -3.2,
+          0.12,
+          -3.4
+        ]
+      },
+      {
+        "id": "prop_school_student_desk",
+        "position": [
+          -1.8,
+          0.12,
+          -3.4
+        ]
+      },
+      {
+        "id": "prop_school_student_desk",
+        "position": [
+          1.8,
+          0.12,
+          -3.4
+        ]
+      },
+      {
+        "id": "prop_school_student_desk",
+        "position": [
+          3.2,
+          0.12,
+          -3.4
+        ]
+      },
+      {
+        "id": "prop_school_student_desk",
+        "position": [
+          -3.2,
+          0.12,
+          -1.6
+        ]
+      },
+      {
+        "id": "prop_school_student_desk",
+        "position": [
+          -1.8,
+          0.12,
+          -1.6
+        ]
+      },
+      {
+        "id": "prop_school_student_desk",
+        "position": [
+          1.8,
+          0.12,
+          -1.6
+        ]
+      },
+      {
+        "id": "prop_school_student_desk",
+        "position": [
+          3.2,
+          0.12,
+          -1.6
+        ]
+      },
+      {
+        "id": "prop_school_hallway_wall_door",
+        "position": [
+          -4,
+          0.12,
+          0.2
+        ]
+      },
+      {
+        "id": "prop_school_hallway_wall_door",
+        "position": [
+          4,
+          0.12,
+          0.2
+        ]
+      },
+      {
+        "id": "prop_school_locker_bank",
+        "position": [
+          -5.2,
+          0.12,
+          3.8
+        ],
+        "rotationY": 1.5708
+      },
+      {
+        "id": "prop_school_locker_animated",
+        "position": [
+          -5.2,
+          0.12,
+          5.2
+        ],
+        "rotationY": 1.5708
+      },
+      {
+        "id": "prop_school_vending_machine",
+        "position": [
+          5.4,
+          0.12,
+          1.05
+        ],
+        "rotationY": 0
+      },
+      {
+        "id": "prop_school_shoe_cubby",
+        "position": [
+          -5.2,
+          0.12,
+          1.8
+        ],
+        "rotationY": 1.5708
+      },
+      {
+        "id": "prop_school_notice_board",
+        "position": [
+          -2.6,
+          0.12,
+          0.52
+        ]
+      },
+      {
+        "id": "prop_school_water_fountain",
+        "position": [
+          2.6,
+          0.12,
+          0.56
+        ]
+      },
+      {
+        "id": "prop_school_sakura_tree",
+        "position": [
+          -6.8,
+          0.12,
+          6.4
+        ]
+      }
+    ]
+  },
+  {
+    "id": "gym-rooftop-level",
+    "title": "Rooftop & Gymnasium Level",
+    "width": 20,
+    "depth": 20,
+    "view": [
+      -0.7,
+      0.85,
+      0.9
+    ],
+    "route": [
+      [
+        0,
+        0.14,
+        6
+      ],
+      [
+        0,
+        0.14,
+        2
+      ],
+      [
+        0,
+        0.14,
+        -2
+      ]
+    ],
+    "routeEndTargets": {
+      "main": [
+        0,
+        1.8,
+        -7
+      ]
+    },
+    "props": [
+      {
+        "id": "prop_school_gym_floor",
+        "position": [
+          -6,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_school_gym_floor",
+        "position": [
+          -2,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_school_gym_floor",
+        "position": [
+          2,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_school_gym_floor",
+        "position": [
+          6,
+          0,
+          -6
+        ]
+      },
+      {
+        "id": "prop_school_gym_floor",
+        "position": [
+          -6,
+          0,
+          -2
+        ]
+      },
+      {
+        "id": "prop_school_gym_floor",
+        "position": [
+          -2,
+          0,
+          -2
+        ]
+      },
+      {
+        "id": "prop_school_gym_floor",
+        "position": [
+          2,
+          0,
+          -2
+        ]
+      },
+      {
+        "id": "prop_school_gym_floor",
+        "position": [
+          6,
+          0,
+          -2
+        ]
+      },
+      {
+        "id": "prop_school_rooftop_floor",
+        "position": [
+          -6,
+          0,
+          2
+        ]
+      },
+      {
+        "id": "prop_school_rooftop_floor",
+        "position": [
+          -2,
+          0,
+          2
+        ]
+      },
+      {
+        "id": "prop_school_rooftop_floor",
+        "position": [
+          2,
+          0,
+          2
+        ]
+      },
+      {
+        "id": "prop_school_rooftop_floor",
+        "position": [
+          6,
+          0,
+          2
+        ]
+      },
+      {
+        "id": "prop_school_rooftop_floor",
+        "position": [
+          -6,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_school_rooftop_floor",
+        "position": [
+          -2,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_school_rooftop_floor",
+        "position": [
+          2,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_school_rooftop_floor",
+        "position": [
+          6,
+          0,
+          6
+        ]
+      },
+      {
+        "id": "prop_school_gym_wall",
+        "position": [
+          -4,
+          0.13,
+          -8
+        ]
+      },
+      {
+        "id": "prop_school_gym_wall",
+        "position": [
+          0,
+          0.13,
+          -8
+        ]
+      },
+      {
+        "id": "prop_school_gym_wall",
+        "position": [
+          4,
+          0.13,
+          -8
+        ]
+      },
+      {
+        "id": "prop_school_basketball_hoop",
+        "position": [
+          0,
+          0.13,
+          -6.4
+        ]
+      },
+      {
+        "id": "prop_school_vaulting_box",
+        "position": [
+          -3.8,
+          0.13,
+          -3.4
+        ]
+      },
+      {
+        "id": "prop_school_gym_mat",
+        "position": [
+          -3.8,
+          0.13,
+          -1.6
+        ]
+      },
+      {
+        "id": "prop_school_ball_cage",
+        "position": [
+          4,
+          0.13,
+          -3.2
+        ]
+      },
+      {
+        "id": "prop_school_bleacher_bench",
+        "position": [
+          5.6,
+          0.13,
+          -5.2
+        ],
+        "rotationY": -1.5708
+      },
+      {
+        "id": "prop_school_scoreboard",
+        "position": [
+          3.2,
+          0.13,
+          -5.8
+        ],
+        "rotationY": -0.4
+      },
+      {
+        "id": "prop_school_rooftop_fence",
+        "position": [
+          -6,
+          0.14,
+          7.8
+        ]
+      },
+      {
+        "id": "prop_school_rooftop_fence",
+        "position": [
+          -2,
+          0.14,
+          7.8
+        ]
+      },
+      {
+        "id": "prop_school_rooftop_fence",
+        "position": [
+          2,
+          0.14,
+          7.8
+        ]
+      },
+      {
+        "id": "prop_school_rooftop_fence",
+        "position": [
+          6,
+          0.14,
+          7.8
+        ]
+      },
+      {
+        "id": "prop_school_rooftop_access",
+        "position": [
+          -5.4,
+          0.14,
+          3.8
+        ],
+        "rotationY": 1.5708
+      },
+      {
+        "id": "prop_school_water_tower",
+        "position": [
+          5.8,
+          0.14,
+          4.6
+        ]
+      },
+      {
+        "id": "prop_school_rooftop_bench",
+        "position": [
+          -2.8,
+          0.14,
+          4.8
+        ],
+        "rotationY": 0.4
+      },
+      {
+        "id": "prop_school_vending_machine",
+        "position": [
+          3.4,
+          0.14,
+          2.2
+        ],
+        "rotationY": -1.5708
+      }
+    ]
+  }
+]

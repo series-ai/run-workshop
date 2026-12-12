@@ -9,7 +9,7 @@ import {
   type HeldItemEntry,
   type PackCatalog,
 } from '@chisel/contracts/catalog'
-import type { ContextPackKey, PolyPackKey } from '@chisel/contracts/packs'
+import { leafFor, type ContextPackKey, type PolyPackKey } from '@chisel/contracts/packs'
 import type { PaletteColors } from '@chisel/contracts/palette'
 import { COLOR_DIRECTION } from '@chisel/contracts/colorDirection'
 import type { RigId } from '@chisel/contracts/rig'
@@ -133,9 +133,7 @@ export function resolveVisibleParts(
 }
 
 export function assetRefFor(pack: PolyPackKey, leaf: 'characters' | 'world', relativePath: string): AssetRef {
-  const dir = pack === 'core' ? 'run-chisel-core' : `run-chisel-${pack}`
-  const leafPath = leaf === 'characters' ? '3D/characters' : `3D/${pack}`
-  return { leafId: `${dir}/${leafPath}`, path: relativePath }
+  return { leafId: leafFor(pack, leaf).id, path: relativePath }
 }
 
 export function createDefaultSelection(

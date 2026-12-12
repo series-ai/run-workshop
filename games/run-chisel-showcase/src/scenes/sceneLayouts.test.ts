@@ -28,6 +28,7 @@ const CYCLIC_REST_CLIPS = new Set([
   'Closed',
   'Down',
   'Armed',
+  'Beam',
 ])
 
 const WATER_OR_LAVA_VESSELS = new Set(['prop_wooden_bridge', 'prop_lava_bridge', 'prop_rowboat', 'prop_lava_vent'])

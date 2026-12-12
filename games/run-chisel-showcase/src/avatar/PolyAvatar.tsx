@@ -236,7 +236,10 @@ function LoadedAvatar({
 
   // Material: own palette material, or the shared one of a crowd.
   // Cyberpunk avatars automatically emit subtle neon glow on their `accent` region (visors, energy blades, shields, optics) at zero extra draw calls.
-  const hasCyberGlow = !disableGlow && (plan.parts.some((p) => p.pack === 'cyberpunk') || plan.held.some((h) => h.entry.pack === 'cyberpunk'))
+  const hasCyberGlow = !disableGlow && (
+    plan.parts.some((p) => p.pack === 'cyberpunk' || p.pack === 'space') ||
+    plan.held.some((h) => h.entry.pack === 'cyberpunk' || h.entry.pack === 'space')
+  )
   const ownMaterial = useMemo(
     () => (sharedMaterial ? null : createPolyMaterial(selection.palette, hasCyberGlow ? { glow: { region: 'accent', strength: 0.56 } } : undefined)),
     [sharedMaterial, hasCyberGlow], // eslint-disable-line react-hooks/exhaustive-deps
@@ -521,8 +524,8 @@ type PolyPropLook =
   | { material: MeshStandardMaterial; palette?: undefined }
 
 const ONE_SHOT_PROP_CLIPS = new Set([
-  'Disable', 'Dispense', 'Drop', 'Erupt', 'Hatch', 'Hit', 'Land',
-  'Opening', 'Pop', 'Raise', 'Reset', 'Shatter', 'SlideOpen', 'Snap',
+  'Close', 'Deploy', 'Disable', 'Dispense', 'Drop', 'Erupt', 'Hatch', 'Hit', 'Land',
+  'Launch', 'Opening', 'Pop', 'Raise', 'Reset', 'Score', 'Shatter', 'SlideOpen', 'Snap',
 ])
 const ONE_SHOT_PROP_CLIPS_BY_ASSET = new Set([
   'prop_catapult/Fire',

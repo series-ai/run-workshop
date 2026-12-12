@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { POLY_PACK_KEYS } from './packs'
 
-export const FRAGMENT_MATERIALS = ['stone', 'wood', 'timber', 'foliage'] as const
+export const FRAGMENT_MATERIALS = ['stone', 'wood', 'timber', 'foliage', 'metal', 'glass'] as const
 export type FragmentMaterial = (typeof FRAGMENT_MATERIALS)[number]
 
 const vec3 = z.tuple([z.number().finite(), z.number().finite(), z.number().finite()])

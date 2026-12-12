@@ -11,6 +11,7 @@ import numpy as np
 from mathutils import Matrix
 import polykit as pk
 from polykit import X, Y, Z, V
+from softkit import decal
 
 CLOTH, JACKET, OVER = 0.008, 0.014, 0.022
 SKIN_NECK = pk.Skin(allowed=('spine_03', 'neck_01'))
@@ -440,24 +441,38 @@ def legs_medieval_royal_hose(part, body):
 # 6 New Modular Medieval Headwear (all <= 166 tris, hides_hair=True)
 # --------------------------------------------------------------------------
 
+def _crown_point(part, point, centre, height, *, width=0.022, lean=0.012, bead=None):
+    """One crown point on a band vertex: a flat spike that leans out, with an optional bead on the tip."""
+    outward = V(point.x - centre.x, 0.0, point.z - centre.z).normalized()
+    tip = point + outward * lean + Y * height
+    part.loft([pk.ring(point - Y * 0.006, Y.cross(outward), outward, width, 0.008, 4)], 'accent', tip_end=tip, ao=0.14)
+    if bead:
+        part.loft([pk.ring(tip, X, Z, 0.011, 0.011, 4)], bead, tip_start=tip - Y * 0.011, tip_end=tip + Y * 0.011, ao=0.16)
+    return tip
+
+
 def headwear_royal_crown(part, shape=ENVELOPE):
-    """Jeweled 5-point royal gold crown over sculpted court hair (King / Queen)."""
+    """Royal gold crown over court hair (King / Queen): a flared band, eight points, a front cross, and gems."""
     part.skin = pk.SKIN_HEAD
     _hat_hair(part, shape, temple=-0.036, side=-0.082, back=-0.142)
     base_y = BROW + 0.018
-    band_hi = base_y + 0.036
-    # Solid gold octagonal crown circlet band.
-    part.loft([pk.head_ring(shape, base_y, 0.018), pk.head_ring(shape, band_hi, 0.024)],
-              'accent', band_ao=[0.10])
-    # 5 bold faceted crown spires + central ruby gem (Synty Fantasy Kingdom King & Queen!).
-    ring_hi = pk.head_ring(shape, band_hi, 0.024)
-    for col, spire_h in ((1, 0.056), (2, 0.056), (0, 0.042), (3, 0.042), (5, 0.038)):
-        p = ring_hi[col]
-        tip = V(p.x * 1.06, band_hi + spire_h, p.z + (0.008 if col in (1, 2) else 0.0))
-        part.prism(V(p.x, band_hi - 0.004, p.z), tip, 0.020, 0.004, 4, 'accent', up=Z, cap_start=False, ao=0.12)
-    # Front central royal ruby jewel + side gems!
-    fz = pk.head_front_z(shape, base_y + 0.020, 0.023)
-    part.plate(V(0.0, base_y + 0.022, fz), Z, Y, 0.028, 0.032, 0.012, 'primary', shrink=0.55, ao=0.10)
+    band_hi = base_y + 0.040
+    ring_lo = pk.head_ring(shape, base_y, 0.018)
+    ring_hi = pk.head_ring(shape, band_hi, 0.028)
+    part.loft([ring_lo, ring_hi], 'accent', band_ao=[0.10])
+    centre = V(0.0, band_hi, pk.HEAD_Z)
+    for col, height in ((0, 0.050), (1, 0.058), (2, 0.058), (3, 0.050), (4, 0.044), (5, 0.050), (6, 0.050), (7, 0.044)):
+        _crown_point(part, ring_hi[col], centre, height, bead='primary' if col in (1, 2) else None)
+    # Front cross above the band, a large front gem, and one gem on each temple side.
+    front_z = pk.head_front_z(shape, band_hi, 0.028)
+    part.box(V(0.0, band_hi + 0.038, front_z), (0.014, 0.080, 0.012), 'accent', ao=0.14)
+    part.box(V(0.0, band_hi + 0.054, front_z), (0.044, 0.014, 0.012), 'accent', ao=0.14)
+    decal(part, V(0.0, base_y + 0.020, pk.head_front_z(shape, base_y + 0.020, 0.023)), Z, V(1, 1, 0), 0.026, 0.026, 'primary',
+          ao=0.12, lift=0.004)
+    for a, b in ((0, 1), (2, 3)):
+        middle = (ring_lo[a] + ring_lo[b] + ring_hi[a] + ring_hi[b]) / 4
+        outward = V(middle.x, 0.0, middle.z - pk.HEAD_Z).normalized()
+        decal(part, middle, outward, Y, 0.020, 0.020, 'primary', ao=0.12, lift=0.004)
 
 
 def headwear_wizard_hat(part, shape=ENVELOPE):
@@ -586,7 +601,7 @@ def back_medieval_quiver(part, body):
 
 
 def back_medieval_royal_mantle(part, body):
-    """Broad royal fur/gold-trimmed ceremonial shoulder mantle & sweeping regal cape."""
+    """Royal mantle: an ermine fur collar with spots, a gold clasp, and a long cape with a gold hem and a coloured lining."""
     columns = [6, 7, 8, 9]
     neck = body.torso['neck_base'].y
     skin_cape = pk.Skin(allowed=('pelvis', 'spine_01', 'spine_02', 'spine_03'))
@@ -594,14 +609,20 @@ def back_medieval_royal_mantle(part, body):
         ('shoulder', 0.044, {'y': 1.535, 'widen': 0.008, 'front': 0.014, 'back': 0.020, 'skin': SKIN_BACK}),
         ('shoulder', 0.044, {'widen': 0.008, 'front': 0.014, 'back': 0.018, 'skin': SKIN_BACK}),
         ('neck_base', 0.028, {'y': neck + 0.032, 'skin': SKIN_NECK}),
-    ], 'accent', band_regions=['accent', 'accent'], band_ao=[0.08, 0.10])
+    ], 'metal', band_regions=['metal', 'metal'], band_ao=[0.10, 0.14])
     with part.skinned(SKIN_BACK), part.anchored(pk.torso_point(body, 1.545, 0.0)):
         part.plate(pk.torso_point(body, 1.545, 0.0, 0.056), Z, Y, 0.072, 0.052, 0.015, 'accent', shrink=0.66, ao=0.10)
+    # Ermine spots on the fur collar.
+    for index in (0, 1, 3, 4):
+        spot, normal, _ = pk.facet(pk.torso_ring(body, 'shoulder', 0.046, y=1.540, widen=0.008, front=0.014, back=0.020), index)
+        with part.skinned(SKIN_BACK), part.anchored(pk.facet(pk.torso_ring(body, 'shoulder', 0.0, y=1.540), index)[0]):
+            decal(part, spot + Y * 0.012, normal, Y, 0.016, 0.026, 'secondary', ao=-0.12, lift=0.004)
     rows = [
         ('shoulder', 0.052, 1.540, 0.014, 0.016, 0.0),
         ('chest', 0.058, 1.410, 0.022, 0.028, 0.012),
         ('belt', 0.066, 1.110, 0.034, 0.044, 0.018),
         ('hips', 0.076, 0.800, 0.050, 0.062, 0.024),
+        ('hips', 0.084, 0.520, 0.064, 0.078, 0.029),
         ('hips', 0.086, 0.420, 0.068, 0.082, 0.030),
     ]
     rings, refs = [], []
@@ -618,10 +639,10 @@ def back_medieval_royal_mantle(part, body):
         rings.append(row)
         refs.append([base[column] for column in columns])
     with part.skinned(skin_cape):
-        part.loft(rings, 'primary', refs=refs, closed=False, toward=-Z,
-                  band_regions=['primary', 'primary', 'primary', 'accent'],
-                  band_ao=[0.04, 0.02, 0.0, 0.10],
-                  two_sided=True, thickness=0.005, inner_region='secondary', inner_ao=-0.18)
+        part.loft(rings, 'secondary', refs=refs, closed=False, toward=-Z,
+                  band_regions=['secondary', 'secondary', 'secondary', 'secondary', 'accent'],
+                  band_ao=[0.04, 0.02, 0.0, 0.0, 0.10],
+                  two_sided=True, thickness=0.005, inner_region='primary', inner_ao=-0.14)
 
 
 def back_medieval_travel_pack(part, body):
@@ -788,6 +809,96 @@ def held_smith_hammer(part):
     part.prism(V(0, 0.305, -0.025), V(0, 0.305, -0.118), 0.036, 0.012, 4, 'metal', up=Y, cap_start=False, ao=0.04)
 
 
+def torso_medieval_prince_doublet(part, body):
+    """Crown Prince court doublet: a diagonal sash, a high collar, a lace jabot, gold epaulettes, and cuff trim."""
+    part.covers = ['chest', 'upperarm', 'forearm', 'legs_waist']
+    neck = body.torso['neck_base'].y
+    armhole = _torso_stack(part, body, [
+        ('belt', 0.015, {'y': 1.142}),
+        ('waist', 0.013),
+        ('ribs', 0.017, {'front': 0.008}),
+        ('chest', 0.021, {'front': 0.012}),
+        ('shoulder', 0.019),
+        ('neck_base', 0.013),
+        ('neck_base', 0.026, {'y': neck + 0.068, 'widen': 0.020, 'front': 0.014, 'back': 0.020, 'skin': SKIN_NECK}),
+    ], 'primary', sleeves=True,
+        band_regions=['secondary', 'primary', 'primary', 'primary', 'primary', 'accent'],
+        band_ao=[-0.06, 0.02, 0.05, 0.06, 0.04, 0.12])
+    # Royal diagonal brocade baldric sash + gold royal crest medallion
+    sash_rows = [(1.195, -0.018, -0.052, 0.034), (1.340, 0.018, -0.020, 0.039), (1.475, 0.054, 0.016, 0.043)]
+    s_rings = [[pk.torso_point(body, h, xl, g), pk.torso_point(body, h, xr, g)] for h, xl, xr, g in sash_rows]
+    s_refs = [[pk.torso_point(body, h, xl), pk.torso_point(body, h, xr)] for h, xl, xr, _ in sash_rows]
+    with part.skinned(pk.SKIN_TORSO):
+        part.loft(s_rings, 'accent', refs=s_refs, closed=False, toward=Z, ao=0.08)
+    _torso_plate(part, body, 1.400, 2, 0.045, 0.038, 0.042, 0.010, 'metal', shrink=0.68, ao=0.10)
+    _belt(part, body, 1.156, 0.016, 0.040, 'secondary', bulge=0.008, ao=-0.06)
+    _torso_plate(part, body, 1.156, 2, 0.030, 0.050, 0.040, 0.012, 'accent', ao=0.10)
+    _split_front_flaps(part, body, y_top=1.146, y_mid=1.055, y_bot=0.960, x_in=0.016, x_out=0.094,
+                       region='primary', hem_region='accent', inner_region='secondary')
+    with part.mirrored():
+        _arm_stack(part, body, [(0, 0.010), (1.0, 0.024), (2.0, 0.016), (3.0, 0.010), (4.0, 0.011),
+                                (5.4, 0.014), (6.0, 0.012), (6.0, 0.000, 0.654)], 'primary', armhole=armhole,
+                   band_regions=['accent', 'primary', 'primary', 'secondary', 'secondary', 'accent', 'secondary'],
+                   band_ao=[0.10, 0.04, 0.0, -0.02, 0.0, 0.08, -0.20])
+        _asym_pauldron(part, body, 'accent', 'secondary', outer=0.030, under=0.008, front=0.030, back=0.030, start_idx=0.80,
+                       end_idx=1.50)
+    # Lace jabot below the collar.
+    _front_strip(part, body, [(1.480, 0.026, 0.047), (1.446, 0.034, 0.053), (1.412, 0.014, 0.055)], 'secondary', ao=0.12)
+
+
+def headwear_princess_tiara(part, shape=ENVELOPE):
+    """Princess tiara over long court hair: a gold front band, five peaks with a tall centre, a large gem, and two pearls."""
+    part.skin = pk.SKIN_HEAD
+    pk.head_shell(part, 'hair', 0.017, front=BROW + 0.004, temple=BROW - 0.108, side=BROW - 0.186, back=BROW - 0.215,
+                  top_lift=0.016, flare=0.022, levels=(BROW - 0.112,), shape=shape, ao=0.03)
+    y_lo, y_hi = BROW + 0.030, BROW + 0.054
+    r_lo = pk.head_ring(shape, y_lo, 0.022)
+    r_hi = pk.head_ring(shape, y_hi, 0.027)
+    cols = (0, 1, 2, 3)
+    part.loft([[r_lo[col] for col in cols], [r_hi[col] for col in cols]], 'accent', closed=False, toward=Z, band_ao=[0.12])
+    centre = V(0.0, y_hi, pk.HEAD_Z)
+    middle = (r_hi[1] + r_hi[2]) / 2
+    for point, height, width, bead in ((r_hi[0], 0.030, 0.016, None), (r_hi[1], 0.052, 0.018, 'primary'),
+                                       (middle, 0.086, 0.022, None), (r_hi[2], 0.052, 0.018, 'primary'), (r_hi[3], 0.030, 0.016, None)):
+        _crown_point(part, point, centre, height, width=width, lean=0.006, bead=bead)
+    # Large centre gem at the base of the tall peak, and a pearl drop at each temple.
+    gem = V(0.0, y_hi + 0.012, middle.z + 0.010)
+    part.loft([pk.ring(gem, X, Y, 0.015, 0.019, 4)], 'primary', tip_start=gem - Z * 0.006, tip_end=gem + Z * 0.012, ao=0.16)
+    for col in (0, 3):
+        pearl = r_lo[col] + V(0.0, -0.016, 0.0) + V(r_lo[col].x, 0.0, 0.0).normalized() * 0.006
+        part.loft([pk.ring(pearl, X, Z, 0.010, 0.010, 4)], 'metal', tip_start=pearl - Y * 0.014, tip_end=pearl + Y * 0.010, ao=0.18)
+
+
+def held_royal_scepter(part):
+    """Ceremonial gilded royal scepter with jeweled orb finial and velvet grip."""
+    # Straight grip inside palm box (minX >= -0.032), upper staff angled cleanly outward (-X, +Z).
+    part.tube([V(-0.008, -0.034, 0.0), V(-0.008, 0.080, 0.004)], [0.014, 0.014], 5, 'primary',
+              up=Z, cap_start=True, ao=-0.02)
+    xform = Matrix.Translation(V(-0.008, 0.080, 0.004)) @ Matrix.Rotation(math.radians(16), 4, 'Z') @ Matrix.Rotation(math.radians(8), 4, 'X')
+    with part.placed(xform):
+        part.tube([V(0, 0.0, 0), V(0, 0.16, 0)], [0.014, 0.015], 5, 'accent',
+                  up=Z, cap_end=True, ao=0.08)
+        # Sculpted lotus collar + jeweled sovereign orb + finial cross
+        part.lathe([(0.018, 0.145), (0.048, 0.210), (0.048, 0.245), (0.018, 0.280)], 6, 'primary',
+                   cap_start=True, cap_end=True, band_regions=['accent', 'primary', 'accent'], ao=0.12)
+        part.box(V(0, 0.312, 0), (0.016, 0.062, 0.016), 'accent', ao=0.14)
+        part.box(V(0, 0.322, 0), (0.046, 0.016, 0.016), 'accent', ao=0.14)
+
+
+def held_royal_orb(part):
+    """Sovereign jeweled globus cruciger held cleanly outward on the left hand."""
+    # Match held_sim_toolbox grip (x=+0.006, r=0.012) so 0mm seam gap and 0mm back protrusion across handScale 0.8-1.3.
+    part.tube([V(0.006, -0.044, 0.0), V(0.006, 0.0, 0.0), V(0.006, 0.044, 0.0)],
+              [0.012, 0.012, 0.012], 5, 'accent', up=Z, cap_start=True, cap_end=True, ao=0.08)
+    part.tube([V(0.006, 0.0, 0.0), V(0.012, 0.0, 0.036), V(0.062, 0.0, 0.076)],
+              [0.010, 0.010, 0.011], 5, 'accent', up=Y)
+    with part.placed(Matrix.Translation(V(0.070, 0.0, 0.088))):
+        part.lathe([(0.018, -0.050), (0.050, -0.018), (0.050, 0.018), (0.018, 0.050)], 6, 'primary',
+                   cap_start=True, cap_end=True, band_regions=['primary', 'accent', 'primary'], ao=0.10)
+        part.box(V(0, 0.076, 0), (0.012, 0.044, 0.012), 'accent', ao=0.14)
+        part.box(V(0, 0.084, 0), (0.036, 0.012, 0.012), 'accent', ao=0.14)
+
+
 # --------------------------------------------------------------------------
 # Registry Exports for build_packs.py
 # --------------------------------------------------------------------------
@@ -795,6 +906,7 @@ def held_smith_hammer(part):
 MEDIEVAL_EXTRA_PARTS = [
     ('torso', torso_medieval_royal_coat, 'Royal Surcoat', {}),
     ('torso', torso_medieval_noble_bodice, 'Court Bodice', {}),
+    ('torso', torso_medieval_prince_doublet, 'Prince Court Doublet', {}),
     ('torso', torso_medieval_ranger_jerkin, 'Ranger Jerkin', {}),
     ('torso', torso_medieval_wizard_robe, 'Arcane Robe', {}),
     ('torso', torso_medieval_peasant_shirt, 'Peasant Laced Vest', {}),
@@ -803,6 +915,7 @@ MEDIEVAL_EXTRA_PARTS = [
     ('legs', legs_medieval_ranger_boots, 'Ranger Boots', {}),
     ('legs', legs_medieval_royal_hose, 'Royal Hose and Boots', {}),
     ('headwear', headwear_royal_crown, 'Royal Crown', {'hides_hair': True}),
+    ('headwear', headwear_princess_tiara, 'Princess Jeweled Tiara', {'hides_hair': True}),
     ('headwear', headwear_wizard_hat, 'Wizard Hat', {'hides_hair': True}),
     ('headwear', headwear_ranger_hood, 'Ranger Hood', {'hides_hair': True}),
     ('headwear', headwear_jester_cap, 'Jester Cap', {'hides_hair': True}),
@@ -819,30 +932,52 @@ MEDIEVAL_EXTRA_HELD = [
     (held_recurve_bow, 'Recurve Bow', 'hand_l'),
     (held_tankard, 'Oak Ale Tankard', 'hand_r'),
     (held_smith_hammer, 'Blacksmith Hammer', 'hand_r'),
+    (held_royal_scepter, 'Royal Scepter', 'hand_r'),
+    (held_royal_orb, 'Sovereign Orb', 'hand_l'),
 ]
 
 
 def medieval_extra_presets(preset_fn):
-    """Build 12 named Synty-benchmarked Medieval character presets (Court, Combat, Townfolk) w/ heroic proportions."""
+    """Build 13 named Synty-benchmarked Medieval character presets (Royal Court, Combat, Townfolk) w/ heroic proportions."""
     return [
-        # ---- Court ----
+        # ---- Royal Court ----
         preset_fn('medieval', 'medieval_king', 'King Sovereign', 'Idle_Shield_Loop',
                   {'skin': '#d8a67e', 'hair': '#b8bcc4', 'primary': '#264b8a', 'secondary': '#5a2224',
                    'accent': '#e5b23c', 'metal': '#9ca6b2', 'eye': '#2e5d8c'},
                   body='body_heavy', head='head_stern', hair='hair_short_part',
                   torso='torso_medieval_royal_coat', legs='legs_medieval_royal_hose',
                   headwear='headwear_royal_crown', back='back_medieval_royal_mantle',
-                  right='held_broadsword', height=1.04, legRatio=0.90, build=0.15, headScale=1.08,
+                  right='held_royal_scepter', height=1.04, legRatio=0.90, build=0.15, headScale=1.08,
                   shoulderWidth=1.34, torsoBulk=1.26, waistScale=0.96, limbThickness=1.16, footScale=1.16,
                   faceJaw=0.55, faceNose=0.25, faceBrow=-0.25, faceSmile=0.15),
         preset_fn('medieval', 'medieval_queen', 'Queen Regent', 'Idle_Loop',
-                  {'skin': '#ecc8aa', 'hair': '#d8b46c', 'primary': '#8e2430', 'secondary': '#e2d2b5',
+                  {'skin': '#ecc8aa', 'hair': '#7a4428', 'primary': '#8e2430', 'secondary': '#e2d2b5',
                    'accent': '#e8b63e', 'metal': '#a5aeb9', 'eye': '#2e5d8c'},
                   body='body_slim', head='head_angular', hair='hair_bob',
                   torso='torso_medieval_noble_bodice', legs='legs_medieval_robe_skirt',
                   headwear='headwear_royal_crown', back='back_medieval_royal_mantle',
+                  left='held_royal_orb',
                   height=0.97, legRatio=0.92, headScale=1.12, shoulderWidth=1.14, torsoBulk=1.06, waistScale=0.86, limbThickness=1.06, footScale=1.10,
                   faceJaw=-0.35, faceNose=-0.20, faceBrow=0.10, faceSmile=0.30),
+        preset_fn('medieval', 'medieval_prince', 'Crown Prince', 'Sword_Idle',
+                  {'skin': '#e8be9a', 'hair': '#4a2e1e', 'primary': '#244e8c', 'secondary': '#eae0cc',
+                   'accent': '#eab840', 'metal': '#a8b2be', 'eye': '#2e5d8c'},
+                  body='body_athletic', head='head_hero', hair='hair_swept',
+                  torso='torso_medieval_prince_doublet', legs='legs_medieval_royal_hose',
+                  headwear='headwear_noble_circlet', back='back_medieval_cloak',
+                  right='held_broadsword',
+                  height=0.96, legRatio=0.94, headScale=1.08, shoulderWidth=1.16, torsoBulk=1.06, waistScale=0.90,
+                  limbThickness=1.04, footScale=1.08,
+                  faceJaw=-0.10, faceNose=-0.10, faceBrow=0.15, faceSmile=0.45),
+        preset_fn('medieval', 'medieval_princess', 'Royal Princess', 'Idle_Loop',
+                  {'skin': '#f0ceb2', 'hair': '#b5562e', 'primary': '#a8365e', 'secondary': '#ece0cc',
+                   'accent': '#eab842', 'metal': '#b0b8c4', 'eye': '#386ca6'},
+                  body='body_slim', head='head_cheerful', hair='hair_ponytail',
+                  torso='torso_medieval_noble_bodice', legs='legs_medieval_robe_skirt',
+                  headwear='headwear_princess_tiara', back='back_medieval_royal_mantle',
+                  height=0.94, legRatio=0.94, headScale=1.08,
+                  shoulderWidth=1.06, torsoBulk=1.00, waistScale=0.85, limbThickness=1.00, footScale=1.08,
+                  faceJaw=-0.40, faceNose=-0.30, faceBrow=0.25, faceSmile=0.65),
         preset_fn('medieval', 'medieval_noble', 'Court Noble', 'Idle_Talking_Loop',
                   {'skin': '#e4b894', 'hair': '#5c3622', 'primary': '#2a5d84', 'secondary': '#3b2d26',
                    'accent': '#e0ad3e', 'metal': '#98a2ae', 'eye': '#2e5d8c'},
@@ -851,14 +986,6 @@ def medieval_extra_presets(preset_fn):
                   back='back_medieval_cloak', height=1.01, legRatio=0.92, waistScale=0.92, headScale=1.08,
                   shoulderWidth=1.20, torsoBulk=1.12, limbThickness=1.08, footScale=1.10,
                   faceJaw=0.10, faceNose=0.15, faceBrow=0.10, faceSmile=0.30),
-        preset_fn('medieval', 'medieval_princess', 'Lady Noble', 'Idle_Loop',
-                  {'skin': '#f0ceb2', 'hair': '#dfb558', 'primary': '#4d8252', 'secondary': '#d8cbb2',
-                   'accent': '#e6b842', 'metal': '#a5aeb9', 'eye': '#346b4c'},
-                  body='body_slim', head='head_cheerful', hair='hair_ponytail',
-                  torso='torso_medieval_noble_bodice', legs='legs_medieval_robe_skirt',
-                  headwear='headwear_noble_circlet', height=0.94, legRatio=0.94, headScale=1.08,
-                  shoulderWidth=1.06, torsoBulk=1.00, waistScale=0.85, limbThickness=1.00, footScale=1.08,
-                  faceJaw=-0.40, faceNose=-0.30, faceBrow=0.25, faceSmile=0.65),
         preset_fn('medieval', 'medieval_jester', 'Court Jester', 'Idle_Loop',
                   {'skin': '#e4b894', 'hair': '#4a2e1f', 'primary': '#28529a', 'secondary': '#4b2f24',
                    'accent': '#e6b42c', 'metal': '#9ca6b2', 'eye': '#63462c'},
