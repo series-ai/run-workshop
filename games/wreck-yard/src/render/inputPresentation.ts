@@ -1,8 +1,14 @@
+import { ANGLE_SCALE, normalizeSignedZero } from '../sim/input';
 import type { YardBody } from '../sim/state';
 
 /** Keep camera angles inside the range of the network input codec. */
 export function wrapYaw(yaw: number): number {
-  return Math.atan2(Math.sin(yaw), Math.cos(yaw));
+  return normalizeSignedZero(Math.atan2(Math.sin(yaw), Math.cos(yaw)));
+}
+
+/** Quantize a radian angle to integer milliradians without emitting signed zero. */
+export function quantizeAngle(radians: number): number {
+  return normalizeSignedZero(Math.round(radians * ANGLE_SCALE));
 }
 
 /** Pose changes do not require React work. Voxel edits do. */

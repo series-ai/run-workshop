@@ -60,6 +60,17 @@ import { BLAST, blastDirection, blastFalloff, damageDrum, dentVoxels, EXPLOSION_
 import { fuelDrumPreset } from './props';
 import { damageLamp, FLOODLIGHT, FLOODLIGHT_LENSES, floodlightLensByKey, lampHitDamage, lampsToRelight, LAMP_SHOW_TICKS, LIGHTS_OUT_TICKS, REPAIR_TICKS, wholeLamp } from './floodlights';
 import { breakCrate, CRATE_BREAK, CRATE_BREAK_SHOW_TICKS, crateBreakLod, isBreakableCrate, type CrateBreakImpact } from './crateBreak';
+import {
+  allowedCrateCutFragments,
+  applyCratePieceEdit,
+  CRATE_PIECE_CAP,
+  isCratePiece,
+  preflightCrateBreak,
+  pruneSplinterTimers,
+  removeSplinterTimers,
+  reservedWorldBodies,
+  syncCratePieceOrder,
+} from './cratePieceBudget';
 import { collectImpacts, IMPACT_MIN_SPEED, keepImpacts, stepContacts } from './impacts';
 import { SHELL_BOXES, shellBoxQuaternion } from './shell';
 import type { ShellBox } from './setPieces';
@@ -127,7 +138,7 @@ import {
 } from './state';
 import { beginPhase, endPhase, perfActive, perfCount } from '../perf/recorder';
 import { freezeSettledStorageRubble, unfreezeStorageBodies, unfreezeStorageFromContacts, unfreezeStorageInRadius, unfreezeSupportedByMovingStorage } from './rubbleFreeze';
-import { selectSplinterRetirements, SPLINTER_CHECK_INTERVAL } from './splinterRetirement';
+import { selectInlineCrateEvictions, selectSplinterRetirements, SPLINTER_CHECK_INTERVAL } from './splinterRetirement';
 
 interface Hit {
   readonly bodyId: string;
@@ -172,6 +183,8 @@ interface Working {
   nextSerial: number;
   fractures: PendingFracture[];
   paint: readonly PaintMark[] | undefined;
+  cratePieceOrder: readonly string[] | undefined;
+  splinterTimers: YardGameState['splinterTimers'];
   /** The frame this step produces; stamps tool feedback. */
   readonly frame: number;
 }
@@ -737,7 +750,10 @@ function stepHammer(w: Working, input: YardInput, player: PlayerState, ray: Retu
         impulseBoost: HAMMER_IMPULSE_BOOST,
         strikeDirection: ray.direction,
         scorch: false,
-        ejectChunk: w.physics.bodyIds.size < CRATE_BREAK.bodyBudget
+        ejectChunk: (aim.body.storageBay
+          ? (w.cratePieceOrder?.length ?? 0) + 1 <= CRATE_PIECE_CAP
+            && reservedWorldBodies(w.physics.bodyIds.size, w.attractions, w.physics.bodyIds.has(STORAGE_STACK_ID)) + 1 <= CRATE_BREAK.bodyBudget
+          : w.physics.bodyIds.size < CRATE_BREAK.bodyBudget)
           ? { normal: normalize(aim.hit.normal), speed: HAMMER_CHUNK_SPEED }
           : undefined,
       },
@@ -861,7 +877,13 @@ function stepPlayerActions(w: Working, slot: number, input: YardInput): PlayerSt
   const useEdge = input.use && !initial.wasUsePressed;
   const target = useEdge ? resolveUseTarget(initial, w.players, buggy && [buggy.x, buggy.y, buggy.z], w.contraptions, w.frame) : null;
   if (target?.kind === 'restack') {
-    ({ attractions: w.attractions, bodies: w.bodies } = restackStorage(w.physics, w.attractions, w.bodies, w.players, w.frame));
+    const restacked = restackStorage(w.physics, w.attractions, w.bodies, w.players, w.frame);
+    w.attractions = restacked.attractions;
+    w.bodies = restacked.bodies;
+    if (restacked.removedIds.size > 0) {
+      w.cratePieceOrder = applyCratePieceEdit(w.cratePieceOrder, restacked.removedIds, []);
+      w.splinterTimers = removeSplinterTimers(w.splinterTimers, restacked.removedIds);
+    }
   }
   const moved = stepPlayerMovement(w.players[slot] ?? initial, input, w, buggy, target);
   if (target?.kind === 'button') {
@@ -1114,55 +1136,135 @@ function detachStorageFromContacts(w: Working, contacts: readonly PhysicsContact
  * its `at` (world), and a shell bursts into its walls. Every piece enters the physics world
  * in one edit. No crate smashes while the world is at its body budget.
  */
+function expectedCrateBreakFragments(parentIsPiece: boolean, lod: ReturnType<typeof crateBreakLod>): number {
+  if (lod === 'chunky') return 2;
+  if (lod === 'medium') return parentIsPiece ? 3 : 4;
+  return parentIsPiece ? 5 : 7;
+}
+
 function smashCrates(
   w: Working,
   targets: readonly { readonly body: YardBody; readonly at: Vec3; readonly impact?: CrateBreakImpact }[],
   frame: number,
-  options: { readonly awake?: number } = {},
-): void {
+  options: { readonly awake?: number; readonly detailedLimit?: number } = {},
+): { readonly smashed: number; readonly detailed: number } {
+  if (targets.length === 0) return { smashed: 0, detailed: 0 };
   const requests: YardFragmentizeRequest[] = [];
-  let bodies = w.physics.bodyIds.size;
+  const evictedIds: string[] = [];
+  const evictedSet = new Set<string>();
+  const targetIdSet = new Set(targets.map((target) => target.body.id));
+  const replacements = new Map<string, readonly YardBody[]>();
+  const brokenIds = new Set<string>();
+  const addedCrateBreaks: { readonly crateId: string; readonly at: Vec3; readonly frame: number }[] = [];
+
+  let liveBodies = w.physics.bodyIds.size;
+  let livePieces = w.cratePieceOrder?.length ?? 0;
   let awake = options.awake ?? w.physics.world.readCounters().awakeBodyCount;
+  const hasStorageStack = w.physics.bodyIds.has(STORAGE_STACK_ID);
+  const detailedLimit = options.detailedLimit ?? Infinity;
+  let detailedUsed = 0;
+  let nextSerial = w.nextSerial;
+  let cratePieceOrder = w.cratePieceOrder;
+
   for (const { body, at, impact } of targets) {
-    if (bodies >= CRATE_BREAK.bodyBudget) break;
+    if (brokenIds.has(body.id) || evictedSet.has(body.id)) continue;
     const view = physicsBodyById(w.physics, body.id);
     if (!view) continue;
+    const pose = poseOf(view);
+    const hitVoxel = worldToVoxel(body, view, at);
     const lod = crateBreakLod(awake);
-    const result = breakCrate(body, poseOf(view), worldToVoxel(body, view, at), w.nextSerial, frame, impact, lod, lod === 'full');
-    w.contraptions = { ...w.contraptions, crateBreaks: [...w.contraptions.crateBreaks, { crateId: body.id, at, frame }] };
-    w.nextSerial = result.nextSerial;
-    const index = w.bodies.findIndex((entry) => entry.id === body.id);
-    w.bodies = [...w.bodies.slice(0, index), ...result.fragments.map((fragment) => fragment.body), ...w.bodies.slice(index + 1)];
+    const allowDetailed = lod === 'full' && detailedUsed < detailedLimit;
+    const parentIsPiece = isCratePiece(body);
+
+    const check = preflightCrateBreak({
+      liveBodies,
+      livePieces,
+      attractions: w.attractions,
+      hasStorageStack,
+      parentIsPiece,
+      fullFragmentCount: expectedCrateBreakFragments(parentIsPiece, lod),
+      reducedFragmentCount: 1,
+      allowFull: allowDetailed,
+    });
+
+    if (check.evictNeeded > 0) {
+      const exclude = new Set<string>([...targetIdSet, ...evictedSet, ...brokenIds]);
+      const newlyEvicted = selectInlineCrateEvictions(
+        w.physics,
+        w.bodies,
+        cratePieceOrder,
+        w.players,
+        check.evictNeeded,
+        exclude,
+      );
+      if (newlyEvicted.length < check.evictNeeded) continue;
+      const newlyEvictedSet = new Set(newlyEvicted);
+      for (const id of newlyEvicted) {
+        evictedIds.push(id);
+        evictedSet.add(id);
+      }
+      liveBodies -= newlyEvicted.length;
+      livePieces -= newlyEvicted.length;
+      cratePieceOrder = applyCratePieceEdit(cratePieceOrder, newlyEvictedSet, []);
+      w.splinterTimers = removeSplinterTimers(w.splinterTimers, newlyEvictedSet);
+    }
+
+    const keepPhysicalSplinters = check.mode === 'full';
+    const chosen = breakCrate(body, pose, hitVoxel, nextSerial, frame, impact, lod, keepPhysicalSplinters);
+    if (keepPhysicalSplinters) detailedUsed += 1;
+    nextSerial = chosen.nextSerial;
+    const fragmentBodies = chosen.fragments.map((fragment) => fragment.body);
+    replacements.set(body.id, fragmentBodies);
+    brokenIds.add(body.id);
+    addedCrateBreaks.push({ crateId: body.id, at, frame });
     requests.push({
       parentId: body.id,
-      fragments: result.fragments.map((fragment) => ({ physics: fragment.physics, inheritMotion: fragment.inheritMotion })),
+      fragments: chosen.fragments.map((fragment) => ({ physics: fragment.physics, inheritMotion: fragment.inheritMotion })),
     });
-    const delta = result.fragments.length - 1;
-    bodies += delta;
-    awake += delta;
-    w.stats = { ...w.stats, fractures: w.stats.fractures + 1 };
-    w.players = w.players.map((player) => ({
-      ...player,
-      grab: player.grab?.bodyId === body.id ? null : player.grab,
-      torch: player.torch?.bodyId === body.id ? null : player.torch,
-    }));
+    const bodyDelta = chosen.fragments.length - 1;
+    const pieceDelta = chosen.fragments.length - (parentIsPiece ? 1 : 0);
+    liveBodies += bodyDelta;
+    livePieces += pieceDelta;
+    awake += bodyDelta;
+    cratePieceOrder = applyCratePieceEdit(cratePieceOrder, new Set([body.id]), fragmentBodies);
   }
-  fragmentizePhysicsBodies(w.physics, requests);
+
+  if (requests.length === 0) return { smashed: 0, detailed: 0 };
+
+  const nextBodies: YardBody[] = [];
+  for (const body of w.bodies) {
+    if (evictedSet.has(body.id)) continue;
+    const replacement = replacements.get(body.id);
+    if (replacement) nextBodies.push(...replacement);
+    else nextBodies.push(body);
+  }
+  w.bodies = nextBodies;
+  w.cratePieceOrder = cratePieceOrder;
+  w.nextSerial = nextSerial;
+  w.contraptions = { ...w.contraptions, crateBreaks: [...w.contraptions.crateBreaks, ...addedCrateBreaks] };
+  w.stats = { ...w.stats, fractures: w.stats.fractures + requests.length };
+  const removed = new Set<string>([...brokenIds, ...evictedSet]);
+  w.splinterTimers = removeSplinterTimers(w.splinterTimers, removed);
+  releaseReplacedTools(w, removed);
+  fragmentizePhysicsBodies(w.physics, requests, evictedIds.length > 0 ? evictedIds : undefined);
+  return { smashed: requests.length, detailed: detailedUsed };
 }
 
-function retireSplinters(w: Working, inputs: readonly YardInput[], previous: YardGameState['splinterTimers']): YardGameState['splinterTimers'] {
-  if (w.frame % SPLINTER_CHECK_INTERVAL !== 0) return previous;
+function retireSplinters(w: Working, inputs: readonly YardInput[]): void {
+  if (w.frame % SPLINTER_CHECK_INTERVAL !== 0) return;
   const activePlayers = w.players.filter((player) => player.active);
   const viewUnknown = activePlayers.some((player) => player.ridingVehicle || inputs[player.slot]?.tool === TOOL.none);
   const { timers, removed } = selectSplinterRetirements(w.physics, w.bodies, activePlayers,
-    viewUnknown ? null : activePlayers.map(getPlayerRay), previous, w.frame);
+    viewUnknown ? null : activePlayers.map(getPlayerRay), w.splinterTimers, w.frame, w.cratePieceOrder);
   if (removed.length > 0) {
     removePhysicsBodies(w.physics, removed);
     const retired = new Set(removed);
     w.bodies = w.bodies.filter((body) => !retired.has(body.id));
+    w.cratePieceOrder = applyCratePieceEdit(w.cratePieceOrder, retired, []);
+    releaseReplacedTools(w, retired);
   }
+  w.splinterTimers = timers;
   perfCount('sim.splintersRetired', removed.length);
-  return timers;
 }
 
 /** Meters around the flame point that stay hot: the torch carve radius plus one voxel. */
@@ -1185,9 +1287,15 @@ function keepFlameHeat(w: Working, point: Vec3): void {
 /** A scorch that has cooled for HEAT.burntSeconds turns burnt. Colors only: the collider stays. */
 function coolBodies(w: Working): void {
   const coolTicks = Math.round(HEAT.burntSeconds * TICK_RATE);
-  w.bodies = w.bodies.map((body) => (body.heat && w.frame - body.heat.frame >= coolTicks
-    ? { ...body, voxels: coolVoxels(body.voxels), heat: null }
-    : body));
+  let next: YardBody[] | null = null;
+  for (let index = 0; index < w.bodies.length; index += 1) {
+    const body = w.bodies[index]!;
+    if (body.heat && w.frame - body.heat.frame >= coolTicks) {
+      if (!next) next = w.bodies.slice();
+      next[index] = { ...body, voxels: coolVoxels(body.voxels), heat: null };
+    }
+  }
+  if (next) w.bodies = next;
 }
 
 function setImpactCooldown(w: Working, id: string, frame: number): void {
@@ -1210,18 +1318,60 @@ function applyFractures(w: Working, frame: number): void {
       if (pending.contact.scorch !== false) {
         const at = scale(add(pending.contact.start, pending.contact.end), 0.5);
         w.bodies = w.bodies.map((entry) => (entry.id === pending.bodyId ? { ...entry, heat: { frame, at } } : entry));
+        w.splinterTimers = removeSplinterTimers(w.splinterTimers, new Set([pending.bodyId]));
       }
       continue;
     }
+    let keptFragments = result.fragments;
+    if (source.storageBay !== undefined && result.fragments.length > 0) {
+      const allowance = allowedCrateCutFragments({
+        liveBodies: w.physics.bodyIds.size,
+        livePieces: w.cratePieceOrder?.length ?? 0,
+        attractions: w.attractions,
+        hasStorageStack: w.physics.bodyIds.has(STORAGE_STACK_ID),
+        parentIsPiece: isCratePiece(source),
+        requestedFragments: result.fragments.length,
+      });
+      let maxFragments = allowance.maxFragments;
+      if (maxFragments === 0 && allowance.evictNeededForPrimary > 0) {
+        const evicted = selectInlineCrateEvictions(
+          w.physics,
+          w.bodies,
+          w.cratePieceOrder,
+          w.players,
+          allowance.evictNeededForPrimary,
+          new Set([pending.bodyId]),
+        );
+        if (evicted.length < allowance.evictNeededForPrimary) continue;
+        removePhysicsBodies(w.physics, evicted);
+        const evictedSet = new Set(evicted);
+        w.bodies = w.bodies.filter((entry) => !evictedSet.has(entry.id));
+        w.cratePieceOrder = applyCratePieceEdit(w.cratePieceOrder, evictedSet, []);
+        w.splinterTimers = removeSplinterTimers(w.splinterTimers, evictedSet);
+        releaseReplacedTools(w, evictedSet);
+        maxFragments = 1;
+      }
+      if (maxFragments < result.fragments.length) {
+        keptFragments = result.fragments.slice(0, maxFragments);
+      }
+    }
     perfCount('fracture.removedVoxels', sourceCount - remaining);
-    perfCount('fracture.fragments', result.fragments.length);
+    perfCount('fracture.fragments', keptFragments.length);
     const editStart = beginPhase('fracture.edit');
     const capturedPowerJoints = capturePowerLineJoints(w.physics, pending.bodyId);
-    w.nextSerial = result.nextSerial;
+    w.nextSerial = keptFragments === result.fragments
+      ? result.nextSerial
+      : w.nextSerial + keptFragments.filter((fragment) => fragment.body.id !== pending.bodyId).length;
     const index = w.bodies.findIndex((entry) => entry.id === pending.bodyId);
-    w.bodies = [...w.bodies.slice(0, index), ...result.fragments.map((fragment) => fragment.body), ...w.bodies.slice(index + 1)];
-    const replacing = result.fragments.find((fragment) => fragment.body.id === pending.bodyId);
-    const added = result.fragments.filter((fragment) => fragment.body.id !== pending.bodyId).map((fragment) => fragment.physics);
+    const fragmentBodies = keptFragments.map((fragment) => fragment.body);
+    w.bodies = [...w.bodies.slice(0, index), ...fragmentBodies, ...w.bodies.slice(index + 1)];
+    if (source.storageBay !== undefined || fragmentBodies.some(isCratePiece)) {
+      const editRemoved = new Set([pending.bodyId]);
+      w.cratePieceOrder = applyCratePieceEdit(w.cratePieceOrder, editRemoved, fragmentBodies);
+      w.splinterTimers = removeSplinterTimers(w.splinterTimers, editRemoved);
+    }
+    const replacing = keptFragments.find((fragment) => fragment.body.id === pending.bodyId);
+    const added = keptFragments.filter((fragment) => fragment.body.id !== pending.bodyId).map((fragment) => fragment.physics);
     if (replacing) replacePhysicsBody(w.physics, replacing.physics, added);
     else if (added.length > 0 && added.every((entry) => entry.body.kind === 'dynamic')) {
       fragmentizePhysicsBodies(w.physics, [{ parentId: pending.bodyId, fragments: added.map((physics) => ({ physics })) }]);
@@ -1229,7 +1379,7 @@ function applyFractures(w: Working, frame: number): void {
       removePhysicsBody(w.physics, pending.bodyId);
       addPhysicsBodies(w.physics, added);
     }
-    reattachPowerLineJoints(w.physics, capturedPowerJoints, result.fragments);
+    reattachPowerLineJoints(w.physics, capturedPowerJoints, keptFragments);
     endPhase('fracture.edit', editStart);
     w.stats = pending.countsAsCut
       ? { ...w.stats, torchCuts: w.stats.torchCuts + 1 }
@@ -1261,12 +1411,53 @@ function applyLava(w: Working): void {
     (at[2] - (body.dims.z - 1) / 2) * VOXEL_SIZE,
   ];
   const result = fragmentVoxelBody(body, pose, voxels, { start: at, end: at, worldPoint: add(pose.position, rotate(local, pose.rotation)), impulseBoost: 0 }, w.nextSerial, w.frame);
+  let keptFragments = result.fragments;
+  if (body.storageBay !== undefined && result.fragments.length > 0) {
+    const allowance = allowedCrateCutFragments({
+      liveBodies: w.physics.bodyIds.size,
+      livePieces: w.cratePieceOrder?.length ?? 0,
+      attractions: w.attractions,
+      hasStorageStack: w.physics.bodyIds.has(STORAGE_STACK_ID),
+      parentIsPiece: isCratePiece(body),
+      requestedFragments: result.fragments.length,
+    });
+    let maxFragments = allowance.maxFragments;
+    if (maxFragments === 0 && allowance.evictNeededForPrimary > 0) {
+      const evicted = selectInlineCrateEvictions(
+        w.physics,
+        w.bodies,
+        w.cratePieceOrder,
+        w.players,
+        allowance.evictNeededForPrimary,
+        new Set([body.id]),
+      );
+      if (evicted.length < allowance.evictNeededForPrimary) return;
+      removePhysicsBodies(w.physics, evicted);
+      const evictedSet = new Set(evicted);
+      w.bodies = w.bodies.filter((entry) => !evictedSet.has(entry.id));
+      w.cratePieceOrder = applyCratePieceEdit(w.cratePieceOrder, evictedSet, []);
+      w.splinterTimers = removeSplinterTimers(w.splinterTimers, evictedSet);
+      releaseReplacedTools(w, evictedSet);
+      maxFragments = 1;
+    }
+    if (maxFragments < result.fragments.length) {
+      keptFragments = result.fragments.slice(0, maxFragments);
+    }
+  }
   perfCount('lava.removedVoxels', erosion.removed);
   const index = w.bodies.findIndex((entry) => entry.id === body.id);
-  w.bodies = [...w.bodies.slice(0, index), ...result.fragments.map((fragment) => fragment.body), ...w.bodies.slice(index + 1)];
-  w.nextSerial = result.nextSerial;
-  const replacing = result.fragments.find((fragment) => fragment.body.id === body.id);
-  const additions = result.fragments.filter((fragment) => fragment.body.id !== body.id).map((fragment) => fragment.physics);
+  const fragmentBodies = keptFragments.map((fragment) => fragment.body);
+  w.bodies = [...w.bodies.slice(0, index), ...fragmentBodies, ...w.bodies.slice(index + 1)];
+  if (body.storageBay !== undefined || fragmentBodies.some(isCratePiece)) {
+    const editRemoved = new Set([body.id]);
+    w.cratePieceOrder = applyCratePieceEdit(w.cratePieceOrder, editRemoved, fragmentBodies);
+    w.splinterTimers = removeSplinterTimers(w.splinterTimers, editRemoved);
+  }
+  w.nextSerial = keptFragments === result.fragments
+    ? result.nextSerial
+    : w.nextSerial + keptFragments.filter((fragment) => fragment.body.id !== body.id).length;
+  const replacing = keptFragments.find((fragment) => fragment.body.id === body.id);
+  const additions = keptFragments.filter((fragment) => fragment.body.id !== body.id).map((fragment) => fragment.physics);
   if (replacing) replacePhysicsBody(w.physics, replacing.physics, additions);
   else if (additions.length > 0 && additions.every((entry) => entry.body.kind === 'dynamic')) {
     fragmentizePhysicsBodies(w.physics, [{ parentId: body.id, fragments: additions.map((physics) => ({ physics })) }]);
@@ -1274,7 +1465,7 @@ function applyLava(w: Working): void {
     removePhysicsBody(w.physics, body.id);
     addPhysicsBodies(w.physics, additions);
   }
-  if (result.fragments.length > 1) w.stats = { ...w.stats, fractures: w.stats.fractures + 1 };
+  if (keptFragments.length > 1) w.stats = { ...w.stats, fractures: w.stats.fractures + 1 };
   w.players = w.players.map((player) => ({
     ...player,
     grab: !replacing && player.grab?.bodyId === body.id ? null : player.grab,
@@ -1286,6 +1477,9 @@ function applyLava(w: Working): void {
 function removeYardBody(w: Working, id: string): void {
   w.bodies = w.bodies.filter((body) => body.id !== id);
   removePhysicsBody(w.physics, id);
+  const removed = new Set([id]);
+  w.cratePieceOrder = applyCratePieceEdit(w.cratePieceOrder, removed, []);
+  w.splinterTimers = removeSplinterTimers(w.splinterTimers, removed);
   w.players = w.players.map((player) => ({
     ...player,
     grab: player.grab?.bodyId === id ? null : player.grab,
@@ -1347,9 +1541,24 @@ function dropDrum(w: Working): void {
 }
 
 /** Lit drums whose fuse has run out explode; old explosions leave the state. */
+interface BlastTickBudget {
+  smashesRemaining: number;
+  detailedRemaining: number;
+  readonly simultaneousDrums: number;
+}
+
+const BLAST_BURST_DETAILED_SMASHES = 2;
+
 function stepDrums(w: Working): void {
   const due = w.contraptions.drums.filter((drum) => drum.detonateAt !== null && drum.detonateAt <= w.frame);
-  for (const drum of due) explodeDrum(w, drum.bodyId);
+  if (due.length > 0) {
+    const budget: BlastTickBudget = {
+      smashesRemaining: BLAST.crateSmashes,
+      detailedRemaining: due.length > 1 ? BLAST_BURST_DETAILED_SMASHES : BLAST.crateSmashes,
+      simultaneousDrums: due.length,
+    };
+    for (const drum of due) explodeDrum(w, drum.bodyId, budget);
+  }
   w.contraptions = {
     ...w.contraptions,
     drums: w.contraptions.drums.filter((drum) => findBody(w.bodies, drum.bodyId)),
@@ -1364,11 +1573,12 @@ function stepDrums(w: Working): void {
  * from it (impulse × falloff / mass, so light bodies fly further), bodies
  * close to it also break, other drums take damage, and players are thrown.
  */
-function explodeDrum(w: Working, id: string): void {
+function explodeDrum(w: Working, id: string, budget: BlastTickBudget): void {
   const physics = physicsBodyById(w.physics, id);
   if (!physics) return;
   const at: Vec3 = [physics.x, physics.y, physics.z];
 
+  const detachStart = beginPhase('sim.blastDetach');
   const half = STORAGE.size / 2;
   const blastReaches = ([x, y, z]: Vec3) => Math.hypot(
     Math.max(0, Math.abs(x - at[0]) - half),
@@ -1392,6 +1602,7 @@ function explodeDrum(w: Working, id: string): void {
   w.bodies = w.bodies.filter((body) => body.id !== id);
   releaseReplacedTools(w, new Set([id]));
   detachFusedCells(w, blastCells, { wake: false, extraRemoveIds: [id], blastReaches });
+  endPhase('sim.blastDetach', detachStart);
   w.contraptions = {
     ...w.contraptions,
     drums: w.contraptions.drums.filter((drum) => drum.bodyId !== id),
@@ -1411,9 +1622,11 @@ function explodeDrum(w: Working, id: string): void {
     if (falloff > 0) hurtLamp(w, lens.lampId, FLOODLIGHT.blastDamage * falloff, w.frame - 1);
   }
 
+  const wakeStart = beginPhase('sim.blastWake');
   unfreezeStorageInRadius(w.physics, w.bodies, at, BLAST.radius + 0.5);
+  endPhase('sim.blastWake', wakeStart);
 
-  const awakeBeforeBlast = w.physics.world.readCounters().awakeBodyCount;
+  const explodeStart = beginPhase('sim.blastExplode');
   const report = w.physics.world.explodeWithReport({
     mode: 'velocity',
     position: vec3(meters, at[0], at[1], at[2]),
@@ -1424,7 +1637,9 @@ function explodeDrum(w: Working, id: string): void {
     upwardBias: BLAST.upwardBias,
     maskBits: WORLD_CATEGORY,
   });
+  endPhase('sim.blastExplode', explodeStart);
 
+  const awakeAfterBlast = w.physics.world.readCounters().awakeBodyCount;
   const crates: { readonly body: YardBody; readonly reach: number }[] = [];
   for (const hit of report.affected) {
     if (hit.bodyKey === undefined) continue;
@@ -1440,10 +1655,25 @@ function explodeDrum(w: Working, id: string): void {
     else if (shatters) queueBlastBreak(w, body, at);
   }
 
-  // The nearest crates smash, up to BLAST.crateSmashes, so one blast adds a bounded number of
-  // bodies. They smash after the push, so their pieces fly with it. The rest only fly.
-  const smashed = [...crates].sort((a, b) => a.reach - b.reach).slice(0, BLAST.crateSmashes);
-  smashCrates(w, smashed.map(({ body }) => ({ body, at })), w.frame, { awake: awakeBeforeBlast });
+  // The nearest crates smash, sharing the per-tick blast smash allowance across simultaneous drums.
+  // Equal hit distances tie-break by stable body ID. Under load, only the nearest targets get full detail.
+  if (budget.smashesRemaining > 0 && crates.length > 0) {
+    const smashStart = beginPhase('sim.blastSmash');
+    const smashed = [...crates]
+      .sort((a, b) => a.reach - b.reach || (a.body.id < b.body.id ? -1 : a.body.id > b.body.id ? 1 : 0))
+      .slice(0, budget.smashesRemaining);
+    const underLoad = budget.simultaneousDrums > 1 || awakeAfterBlast >= CRATE_BREAK.mediumAwakeBodies;
+    const detailedLimit = underLoad
+      ? Math.min(budget.detailedRemaining, BLAST_BURST_DETAILED_SMASHES)
+      : budget.detailedRemaining;
+    const result = smashCrates(w, smashed.map(({ body }) => ({ body, at })), w.frame, {
+      awake: awakeAfterBlast,
+      detailedLimit,
+    });
+    budget.smashesRemaining = Math.max(0, budget.smashesRemaining - result.smashed);
+    budget.detailedRemaining = Math.max(0, budget.detailedRemaining - result.detailed);
+    endPhase('sim.blastSmash', smashStart);
+  }
 
   w.players = w.players.map((player) => {
     if (!player.active || player.ridingVehicle) return player;
@@ -1552,9 +1782,16 @@ function stepContraptions(w: Working, before: ReturnType<typeof readDynamicBodyC
   const explosions = w.stats.explosions;
   stepDrums(w);
   if (w.stats.explosions === explosions && w.attractions.pendingStorageCrates?.length) {
-    const released = releasePendingStorage(w.physics, w.attractions, w.bodies);
+    const releaseStart = beginPhase('sim.storageRelease');
+    const released = releasePendingStorage(
+      w.physics,
+      w.attractions,
+      w.bodies,
+      w.physics.world.readCounters().awakeBodyCount,
+    );
     w.attractions = released.attractions;
     w.bodies = released.bodies;
+    endPhase('sim.storageRelease', releaseStart);
   }
   for (const previous of before) {
     const now = physicsBodyById(w.physics, previous.id);
@@ -1592,6 +1829,8 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardGameState, in
     nextSerial: state.nextSerial,
     fractures: [],
     paint: state.paint,
+    cratePieceOrder: syncCratePieceOrder(state.cratePieceOrder, state.bodies),
+    splinterTimers: pruneSplinterTimers(state.splinterTimers, state.bodies),
     frame: state.frame + 1,
   };
 
@@ -1601,6 +1840,10 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardGameState, in
   const requested = applyAttractionRequests(w.physics, w.attractions, w.bodies, w.players, inputs, w.frame);
   w.bodies = requested.bodies;
   w.attractions = requested.attractions;
+  if (requested.removedIds.size > 0) {
+    w.cratePieceOrder = applyCratePieceEdit(w.cratePieceOrder, requested.removedIds, []);
+    w.splinterTimers = removeSplinterTimers(w.splinterTimers, requested.removedIds);
+  }
 
   // Apply erosion before the solver processes the edited bodies.
   const lavaStart = beginPhase('sim.lava');
@@ -1722,8 +1965,12 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardGameState, in
   perfCount('torch.cuts', w.stats.torchCuts - cutsBefore);
   workStart = beginPhase('sim.cooling');
   coolBodies(w);
-  const splinterTimers = retireSplinters(w, inputs, state.splinterTimers);
+  const retireStart = beginPhase('sim.retire');
+  retireSplinters(w, inputs);
+  endPhase('sim.retire', retireStart);
+  const freezeStart = beginPhase('sim.rubbleFreeze');
   freezeSettledStorageRubble(w.physics, w.bodies, w.players);
+  endPhase('sim.rubbleFreeze', freezeStart);
   endPhase('sim.cooling', workStart);
   if (perfActive()) {
     perfCount('sim.hotBodies', w.bodies.reduce((sum, body) => sum + Number(body.heat !== null), 0));
@@ -1733,6 +1980,8 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardGameState, in
   }
 
   const paint = prunePaintMarks(w.paint, state.bodies, w.bodies, physics.bodyIds);
+  const cratePieceOrder = syncCratePieceOrder(w.cratePieceOrder, w.bodies);
+  const splinterTimers = pruneSplinterTimers(w.splinterTimers, w.bodies);
   const game: YardGameState = Object.freeze({
     showcase: w.showcase,
     frame: state.frame + 1,
@@ -1746,6 +1995,7 @@ export function stepYard(physics: OpenYardPhysicsWorld, state: YardGameState, in
     impacts: keepImpacts(state.impacts, impacts, state.frame),
     ...(paint === undefined ? {} : { paint }),
     ...(splinterTimers === undefined ? {} : { splinterTimers }),
+    ...(cratePieceOrder === undefined ? {} : { cratePieceOrder }),
     attractions: w.attractions,
     nextSerial: w.nextSerial,
   });

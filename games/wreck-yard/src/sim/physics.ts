@@ -623,9 +623,14 @@ export interface BodyMotionSnapshot {
   readonly nativeId: PhysicsBodyId3D;
   readonly kind: PhysicsBody3D['kind'];
   readonly sleeping: boolean;
+  readonly teleported: boolean;
   readonly x: number;
   readonly y: number;
   readonly z: number;
+  readonly qx: number;
+  readonly qy: number;
+  readonly qz: number;
+  readonly qw: number;
   /** Linear velocity in meters per second. */
   readonly vx: number;
   readonly vy: number;
@@ -636,7 +641,7 @@ export interface BodyMotionSnapshot {
   readonly wz: number;
 }
 
-/** Reads every keyed body's kind, sleep state, position, and linear/angular velocity in one batch call. */
+/** Reads every keyed body's kind, sleep state, position, orientation, and linear/angular velocity in one batch call. */
 export function readBodyMotionSnapshots(open: OpenYardPhysicsWorld, include?: Pick<ReadonlySet<string>, 'has'>): readonly BodyMotionSnapshot[] {
   const { poses, velocities, ids, status, teleports, keys } = MOTION_BATCH;
   const { count } = open.world.writeBodyMotionInto(poses, velocities, ids, status, teleports, keys);
@@ -654,9 +659,14 @@ export function readBodyMotionSnapshots(open: OpenYardPhysicsWorld, include?: Pi
       nativeId: ids[row]! as PhysicsBodyId3D,
       kind,
       sleeping: (flags & 0x10) !== 0,
+      teleported: teleports[row] !== 0,
       x: poses[p]!,
       y: poses[p + 1]!,
       z: poses[p + 2]!,
+      qx: poses[p + 3]!,
+      qy: poses[p + 4]!,
+      qz: poses[p + 5]!,
+      qw: poses[p + 6]!,
       vx: velocities[v]!,
       vy: velocities[v + 1]!,
       vz: velocities[v + 2]!,

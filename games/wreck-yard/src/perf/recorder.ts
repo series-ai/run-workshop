@@ -34,6 +34,13 @@ export const CPU_PHASES = [
   'sim.roadCourse',
   'sim.stationForces',
   'sim.stationResults',
+  'sim.blastDetach',
+  'sim.blastWake',
+  'sim.blastExplode',
+  'sim.blastSmash',
+  'sim.storageRelease',
+  'sim.retire',
+  'sim.rubbleFreeze',
 ] as const;
 
 export const COUNTER_LABELS = [

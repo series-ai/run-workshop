@@ -295,6 +295,8 @@ export interface YardState {
   readonly paint?: readonly PaintMark[];
   /** First settled and hidden sample frames for debris that can expire. */
   readonly splinterTimers?: Readonly<Record<string, readonly [settledSince: number, hiddenSince: number | null]>>;
+  /** Live broken crate piece IDs in deterministic birth order (oldest first). */
+  readonly cratePieceOrder?: readonly string[];
   readonly nextSerial: number;
 }
 

@@ -7,12 +7,12 @@ import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { OrbitControls as OrbitControlsImpl } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CAMERA_BASE, CAMERA_LOOK_AT } from './viewConstants';
-import { ANGLE_SCALE, TOOL, type Tool, type YardInput } from '../sim/input';
+import { normalizeYardInput, TOOL, type Tool, type YardInput } from '../sim/input';
 import type { MatchController } from '../game/match';
 import type { YardControllerInput } from '../ui/useControllerInput';
 import type { YardBody } from '../sim/state';
 import type { YardRender } from './presentation';
-import { bodyGeometryChanged, wrapYaw } from './inputPresentation';
+import { bodyGeometryChanged, quantizeAngle, wrapYaw } from './inputPresentation';
 import { CHASE_FOLLOW_RATE, chaseCameraPose, recenterChaseView } from './chaseCamera';
 import { updateReturnsCameraNear } from './portalScene';
 import {
@@ -433,11 +433,11 @@ export function PointerInput({
       jetpack: frameTool !== 'orbit' && jetpack,
       moveX: frameTool !== 'orbit' ? moveX : 0,
       moveZ: frameTool !== 'orbit' ? moveZ : 0,
-      yaw: Math.round(wrapYaw(aim.yaw) * ANGLE_SCALE),
-      pitch: Math.round(aim.pitch * ANGLE_SCALE) || 0,
+      yaw: quantizeAngle(wrapYaw(aim.yaw)),
+      pitch: quantizeAngle(aim.pitch),
     };
     // Behind the gate or the pause menu: keep the view and tool, stop the rest.
-    return inputLive(gateRef.current.state) ? playInput : pausedInput(playInput);
+    return normalizeYardInput(inputLive(gateRef.current.state) ? playInput : pausedInput(playInput));
   };
 
   const sampleInputForTick = (frame: number): YardInput => {

@@ -108,4 +108,44 @@ describe('state codec', () => {
   it('rejects a snapshot with missing game sections', () => {
     expect(() => decodeFixtureGame(0, [])).toThrow('WRECK_YARD_STATE_BYTES_INVALID');
   });
+
+  it('validates cratePieceOrder and splinterTimers against decoded bodies', () => {
+    const sim = testSim(1);
+    const splinter = sim.state.bodies.find((body) => body.storageBay === 'returns');
+    if (!splinter?.storageBay) throw new Error('TEST_MISSING_RETURNS_CRATE');
+    const brokenBody = { ...splinter, id: 'codec-piece-1', renderModel: undefined, crateOrigin: [0, 0, 0] as const };
+    const withPiece = {
+      ...sim.state,
+      frame: 40,
+      bodies: [...sim.state.bodies, brokenBody],
+      cratePieceOrder: ['codec-piece-1'] as const,
+      splinterTimers: { 'codec-piece-1': [16, 24] as const },
+    };
+    const decoded = decodeFixtureGame(40, fixtureGameBytes(withPiece));
+    expect(decoded.cratePieceOrder).toEqual(['codec-piece-1']);
+    expect(decoded.splinterTimers).toEqual({ 'codec-piece-1': [16, 24] });
+
+    // Rejects non-undefined cratePieceOrder when no pieces exist.
+    expect(() => decodeFixtureGame(0, fixtureGameBytes({ ...sim.state, cratePieceOrder: [] }))).toThrow('crate piece order');
+    // Rejects missing pieces.
+    expect(() => decodeFixtureGame(40, fixtureGameBytes({ ...withPiece, cratePieceOrder: undefined }))).toThrow('crate piece order');
+    // Rejects duplicates.
+    expect(() => decodeFixtureGame(40, fixtureGameBytes({ ...withPiece, cratePieceOrder: ['codec-piece-1', 'codec-piece-1'] }))).toThrow('crate piece order');
+    // Rejects unknown IDs.
+    expect(() => decodeFixtureGame(40, fixtureGameBytes({ ...withPiece, cratePieceOrder: ['no-such-piece'] }))).toThrow('crate piece order');
+    // Rejects excess length (> 256).
+    expect(() => decodeFixtureGame(40, fixtureGameBytes({
+      ...withPiece,
+      cratePieceOrder: Array.from({ length: 257 }, (_, i) => `p-${i}`),
+    }))).toThrow('crate piece order');
+    // Rejects timers for unknown/non-piece bodies and invalid ranges.
+    expect(() => decodeFixtureGame(40, fixtureGameBytes({ ...withPiece, splinterTimers: { [splinter.id]: [8, 16] } }))).toThrow('splinter timers');
+    expect(() => decodeFixtureGame(40, fixtureGameBytes({ ...withPiece, splinterTimers: { 'codec-piece-1': [24, 16] } }))).toThrow('splinter timers');
+    expect(() => decodeFixtureGame(40, fixtureGameBytes({ ...withPiece, splinterTimers: { 'codec-piece-1': [48, null] } }))).toThrow('splinter timers');
+    // Rejects invalid pending storage indices.
+    expect(() => decodeFixtureGame(0, fixtureGameBytes({
+      ...sim.state,
+      attractions: { ...sim.state.attractions, pendingStorageCrates: [999] },
+    }))).toThrow('pending storage crates');
+  });
 });

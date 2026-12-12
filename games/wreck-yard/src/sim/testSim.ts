@@ -7,6 +7,7 @@ import { onTestFinished } from 'vitest';
 import { perfCount } from '../perf/recorder';
 import { yardGameCodec } from './codec';
 import { PLAYER_EYE_OFFSET, TICK_RATE } from './constants';
+import { pruneSplinterTimers, syncCratePieceOrder } from './cratePieceBudget';
 import type { YardInput } from './input';
 import type { Vec3 } from './math';
 import {
@@ -192,7 +193,20 @@ export function initialState(playerCount = 1): YardState {
 }
 
 export function patchState(sim: YardFixture, change: (state: YardState) => YardState): void {
-  sim.state = change(sim.state);
+  const previous = sim.state;
+  const next = change(previous);
+  if (next.bodies !== previous.bodies && next.cratePieceOrder === previous.cratePieceOrder) {
+    const { cratePieceOrder: _prevOrder, splinterTimers: _prevTimers, ...rest } = next;
+    const cratePieceOrder = syncCratePieceOrder(next.cratePieceOrder, next.bodies);
+    const splinterTimers = pruneSplinterTimers(next.splinterTimers, next.bodies);
+    sim.state = {
+      ...rest,
+      ...(cratePieceOrder === undefined ? {} : { cratePieceOrder }),
+      ...(splinterTimers === undefined ? {} : { splinterTimers }),
+    };
+    return;
+  }
+  sim.state = next;
 }
 
 export function patchPlayer(sim: YardFixture, patch: Partial<PlayerState>, slot = 0): void {

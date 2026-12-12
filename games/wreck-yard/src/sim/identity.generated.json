@@ -4,9 +4,9 @@
     "abiVersion": 1,
     "tickRate": 30,
     "inputSchemaId": "a87d8e9ebd8357560302a02a77e6ef2a0b247d9cbe0ef592c605c68d3cd6b646",
-    "stateSchemaId": "c6baf3ab085abea9fd8e92f6d225653754f95f51b061ac6494398877dc8116be",
+    "stateSchemaId": "5a8207baa876115c3340fa69e6a18291c069f0506217b861da69957c82031ae8",
     "deterministicVersion": "wreck-yard@1+syncplay@6.0.0-rc.201",
-    "engineIdentityHash": "4161c0ee31dac461e4574475b8c32b8e855af42f21f0dc5f5e0ea5cc16db6ded",
+    "engineIdentityHash": "fe7ec62b583834e9eaeefdd7d3c3bd189d3c3ba19da2880f1c21f2d6a62519ae",
     "stateDigestDomain": "syncplay.state-report/2"
   }
 }

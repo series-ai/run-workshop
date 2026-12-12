@@ -23,6 +23,7 @@ export function yardSessionMetadata(playerCount: number) {
     runtimeIdentity: { ...YARD_RUNTIME_IDENTITY },
     sessionConfigBytes,
     sessionConfigDigest: kinetixSessionConfigDigest(sessionConfigBytes),
+    wireProtocol: 3 as const,
   };
 }
 

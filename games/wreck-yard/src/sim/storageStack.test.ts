@@ -124,4 +124,76 @@ describe('fused lazy-detach storage stack', () => {
       sim.release(save);
     }
   });
+
+  it('maintains exact 400-cell accounting across a second blast during pending release and restores cleanly', () => {
+    const sim = testSim(1);
+    const frontLeft = STORAGE_CRATE_SPAWNS[storageCrateIndex(1, STORAGE.rows - 1, 0)]!;
+    const frontRight = STORAGE_CRATE_SPAWNS[storageCrateIndex(6, STORAGE.rows - 1, 0)]!;
+    const drum1 = sim.state.contraptions.drums[0]!.bodyId;
+    const drum2 = sim.state.contraptions.drums[1]!.bodyId;
+    sim.edit((physics) => {
+      replacePhysicsPose(physics, drum1, { x: frontLeft.position[0], y: FLOOR_Y + 0.7, z: frontLeft.position[2] + 1.0, vx: 0, vy: 0, vz: 0 });
+      replacePhysicsPose(physics, drum2, { x: frontRight.position[0], y: FLOOR_Y + 4.5, z: frontRight.position[2] + 1.0, vx: 0, vy: 0, vz: 0 });
+    });
+    patchState(sim, (state) => ({
+      ...state,
+      contraptions: {
+        ...state.contraptions,
+        drums: state.contraptions.drums.map((d) =>
+          d.bodyId === drum1 ? { ...d, damage: 100, detonateAt: state.frame + 1 }
+            : d.bodyId === drum2 ? { ...d, damage: 100, detonateAt: state.frame + 3 }
+              : d),
+      },
+    }));
+
+    const checkAccounting = () => {
+      const pending = sim.state.attractions.pendingStorageCrates ?? [];
+      // Pending indices are unique, strictly sorted, and disjoint from fused and live cells.
+      for (let i = 1; i < pending.length; i += 1) expect(pending[i]!).toBeGreaterThan(pending[i - 1]!);
+      const liveStorageWholeOrShellParents = new Set<string>();
+      for (const body of sim.state.bodies) {
+        if (body.storageBay !== 'storage') continue;
+        const base = body.id.replace(/-p\d+.*$/, '');
+        liveStorageWholeOrShellParents.add(base);
+      }
+      const fusedIds = new Set<string>();
+      for (const spawn of STORAGE_CRATE_SPAWNS) {
+        if (isStorageCrateFused(sim.state.attractions.storageHeights, spawn.body.id)) fusedIds.add(spawn.body.id);
+      }
+      for (const index of pending) {
+        const id = STORAGE_CRATE_SPAWNS[index]!.body.id;
+        expect(fusedIds.has(id)).toBe(false);
+        expect(liveStorageWholeOrShellParents.has(id)).toBe(false);
+      }
+      expect(fusedIds.size + pending.length + liveStorageWholeOrShellParents.size).toBe(STORAGE.count);
+    };
+
+    sim.step([NEUTRAL_INPUT]);
+    expect(sim.state.stats.explosions).toBe(1);
+    expect((sim.state.attractions.pendingStorageCrates ?? []).length).toBeGreaterThan(0);
+    checkAccounting();
+
+    // Release one pending tick, then detonate drum2 while pending cells still remain.
+    sim.step([NEUTRAL_INPUT]);
+    checkAccounting();
+    sim.step([NEUTRAL_INPUT]);
+    expect(sim.state.stats.explosions).toBe(2);
+    checkAccounting();
+
+    // Save mid-release, restore, and step until all pending cells finish releasing.
+    const save = sim.save();
+    try {
+      const restored = testSim(1);
+      restored.restoreSnapshot(sim.snapshot(save));
+      for (let tick = 0; tick < 12; tick += 1) {
+        sim.step([NEUTRAL_INPUT]);
+        restored.step([NEUTRAL_INPUT]);
+        checkAccounting();
+      }
+      expect(sim.state.attractions.pendingStorageCrates ?? []).toEqual([]);
+      expect(restored.state).toEqual(sim.state);
+    } finally {
+      sim.release(save);
+    }
+  });
 });
