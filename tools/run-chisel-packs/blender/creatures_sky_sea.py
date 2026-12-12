@@ -349,9 +349,9 @@ def build_avian_eagle_mesh(solver):
 def build_dragon_drake_mesh(solver):
     """Ember Drake on the 28-joint dragon rig.
 
-    Palette roles: primary = ember dorsal scales, secondary = obsidian wing membranes and back plates,
-    skin = ochre belly plates, hair = dark nostrils, mouth and horn bases, accent = ivory horns, teeth and claws,
-    metal = scale trim and spurs, eye = eyes.
+    Palette roles: skin = ember scales & belly (race-locked), secondary = obsidian wing membranes,
+    hair = dark nostrils, mouth & horn bases, metal = ivory/horn spurs, teeth & claws (material-locked),
+    primary = dorsal ridge war-plates & tail spade, accent = faction crest markings, eye = glowing eyes.
     Each chunk has rigid weights. The four feet rest on y = 0.
     """
     part = pk.Part('body_ember_drake')
@@ -371,34 +371,37 @@ def build_dragon_drake_mesh(solver):
         ((0, 0.890, 0.930), 0.078, 0.074, 0.078, bone(neck=0.3, head=0.7)),
     )
     hull(part, [section(c, rx, up, down) for c, rx, up, down, _ in trunk], [skin for *_, skin in trunk],
-         lambda row, column: 'skin' if column in (4, 5, 6) else 'primary',
-         band_ao=[-0.06, -0.01, 0.0, 0.03, 0.01, -0.02, 0.03, -0.03, 0.02], cap_start='primary')
+         lambda row, column: 'skin',
+         band_ao=[-0.06, -0.01, 0.0, 0.03, 0.01, -0.02, 0.03, -0.03, 0.02], cap_start='skin')
 
-    # ---- dorsal ridge: back plates from the neck to the hips ------------------------------------------------------
-    for z, top, joint, size in ((0.800, 0.955, 'neck', 0.040), (0.680, 0.900, 'neck', 0.046),
-                                (0.520, 0.850, 'chest', 0.054), (0.330, 0.846, 'chest', 0.062),
-                                (0.110, 0.795, 'spine_01', 0.058), (-0.110, 0.795, 'spine_01', 0.054),
-                                (-0.330, 0.815, 'pelvis', 0.050)):
+    # ---- dorsal ridge: faction-tinted war-plates from the neck to the hips ---------------------------------------
+    for idx, (z, top, joint, size) in enumerate((
+        (0.800, 0.955, 'neck', 0.040), (0.680, 0.900, 'neck', 0.046),
+        (0.520, 0.850, 'chest', 0.054), (0.330, 0.846, 'chest', 0.062),
+        (0.110, 0.795, 'spine_01', 0.058), (-0.110, 0.795, 'spine_01', 0.054),
+        (-0.330, 0.815, 'pelvis', 0.050),
+    )):
         with part.skinned(bone(**{joint: 1.0})):
-            spike(part, V(0, top - 0.040, z + 0.050), V(0, top + 0.075, z - 0.085), size, 'secondary', n=4, flat=0.4,
-                  up=Z, ao=-0.02)
+            reg = 'accent' if idx in (2, 3) else 'primary'
+            spike(part, V(0, top - 0.040, z + 0.050), V(0, top + 0.075, z - 0.085), size, reg, n=4, flat=0.4,
+                  up=Z, ao=0.04)
 
-    # ---- tail: whip with belly plates, dorsal spikes and a barbed spade -------------------------------------------
+    # ---- tail: whip with biological scales, faction dorsal spikes and a barbed spade -----------------------------
     tail = (((0, 0.650, -0.540), 0.098, bone(pelvis=0.45, tail_01=0.55)), ((0, 0.635, -0.760), 0.084, bone(tail_01=1.0)),
             ((0, 0.620, -0.960), 0.070, bone(tail_01=0.50, tail_02=0.50)), ((0, 0.610, -1.180), 0.055, bone(tail_02=1.0)),
             ((0, 0.600, -1.400), 0.041, bone(tail_02=0.50, tail_03=0.50)), ((0, 0.600, -1.600), 0.028, bone(tail_03=1.0)))
     hull(part, [pk.ring(V(*c), X, Y, radius, radius, 6, phase=math.pi / 6) for c, radius, _ in tail],
-         [skin for *_, skin in tail], lambda row, column: 'skin' if column in (3, 4) else 'primary',
+         [skin for *_, skin in tail], lambda row, column: 'skin',
          band_ao=[0.0, -0.03, 0.02, -0.03, 0.02])
     for z, top, joint, size in ((-0.560, 0.745, 'tail_01', 0.042), (-0.760, 0.716, 'tail_01', 0.038),
                                 (-0.960, 0.688, 'tail_02', 0.034)):
         with part.skinned(bone(**{joint: 1.0})):
-            spike(part, V(0, top - 0.030, z + 0.040), V(0, top + 0.055, z - 0.070), size, 'secondary', n=3, flat=0.45,
+            spike(part, V(0, top - 0.030, z + 0.040), V(0, top + 0.055, z - 0.070), size, 'primary', n=3, flat=0.45,
                   up=Z)
     with part.skinned(bone(tail_03=1.0)):
         part.loft([pk.ring(V(0, 0.600, -1.580), X, Y, 0.030, 0.028, 4),
-                   pk.ring(V(0, 0.600, -1.700), X, Y, 0.120, 0.020, 4)], 'secondary', tip_end=V(0, 0.600, -1.930),
-                  ao=-0.02)
+                   pk.ring(V(0, 0.600, -1.700), X, Y, 0.120, 0.020, 4)], 'primary', tip_end=V(0, 0.600, -1.930),
+                  ao=0.02)
 
     # ---- head: armoured skull and snout, horns, brow, eyes, nostrils, upper teeth ---------------------------------
     with part.skinned(bone(head=1.0)):
@@ -408,17 +411,17 @@ def build_dragon_drake_mesh(solver):
         # Column 4 is the flat underside. On the snout it is the roof of the mouth.
         hull(part, [pk.ring(V(*c), X, Y, rx, ry, 6, squareness=0.85) for c, rx, ry in skull],
              [bone(neck=0.40, head=0.60), part.skin, part.skin, part.skin, part.skin],
-             lambda row, column: 'hair' if column == 4 and row >= 1 else 'primary', band_ao=[-0.04, 0.02, 0.0, 0.04],
-             cap_end='primary')
+             lambda row, column: 'hair' if column == 4 and row >= 1 else 'skin', band_ao=[-0.04, 0.02, 0.0, 0.04],
+             cap_end='skin')
         part.slab([V(0, 0.972, 0.940), V(0.062, 0.968, 1.000), V(0, 0.944, 1.110), V(-0.062, 0.968, 1.000)], 0.022,
-                  'secondary', normal=V(0, 1, 0.2), shrink=0.7, ao=0.04)
+                  'primary', normal=V(0, 1, 0.2), shrink=0.7, ao=0.04)
         for side in (1, -1):
-            # Main horn: a dark base collar, then an ivory curve that sweeps back and up.
+            # Main horn: dark base collar, then ivory/bone horn curve (material-locked, never faction-dyed).
             part.tube([V(side * 0.066, 0.940, 0.950), V(side * 0.084, 0.990, 0.880), V(side * 0.110, 1.060, 0.780)],
-                      [0.038, 0.032, 0.022], 4, 'accent', up=Z, tip_end=V(side * 0.128, 1.170, 0.640),
-                      band_regions=['hair', 'accent'], band_ao=[-0.04, 0.04])
-            spike(part, V(side * 0.100, 0.860, 0.960), V(side * 0.170, 0.850, 0.840), 0.026, 'accent', n=3, up=Y,
-                  ao=0.04)
+                      [0.038, 0.032, 0.022], 4, 'metal', up=Z, tip_end=V(side * 0.128, 1.170, 0.640),
+                      band_regions=['hair', 'metal'], band_ao=[-0.04, 0.08])
+            spike(part, V(side * 0.100, 0.860, 0.960), V(side * 0.170, 0.850, 0.840), 0.026, 'metal', n=3, up=Y,
+                  ao=0.06)
             part.plate(V(side * 0.103, 0.912, 1.030), V(side * 0.86, 0.22, 0.46), Y, 0.052, 0.020, 0.008, 'eye',
                        shrink=0.8, ao=0.25)
             spike(part, V(side * 0.092, 0.936, 1.075), V(side * 0.138, 0.988, 0.930), 0.026, 'metal', n=3, flat=0.5,
@@ -427,7 +430,7 @@ def build_dragon_drake_mesh(solver):
                       0.006, 'hair', normal=V(side * 0.3, 1, 0.1), shrink=0.7, ao=-0.2)
             for x, z, y in ((0.051, 1.110, 0.835), (0.043, 1.182, 0.835), (0.033, 1.258, 0.835)):
                 spike(part, V(side * x, y, z), V(side * x, y - 0.027, z - 0.005), 0.009,
-                      'accent', n=3, up=Z, ao=0.10)
+                      'metal', n=3, up=Z, ao=0.14)
 
     with part.skinned(bone(jaw=1.0)):
         jaw = ((0.939, 0.858, 0.048, 0.029), (1.025, 0.831, 0.084, 0.039),
@@ -436,7 +439,7 @@ def build_dragon_drake_mesh(solver):
         for side in (1, -1):
             for x, z in ((0.051, 1.143), (0.039, 1.213)):
                 spike(part, V(side * x, 0.823, z), V(side * x, 0.843, z - 0.004), 0.008,
-                      'accent', up=Z, ao=0.10)
+                      'metal', up=Z, ao=0.14)
 
     with part.mirrored():
         # ---- wing: arm bones, three fingers, thumb claw, faceted membrane -----------------------------------------
@@ -444,7 +447,7 @@ def build_dragon_drake_mesh(solver):
         upper, mid, tip = bone(wing_upper_l=1.0), bone(wing_mid_l=1.0), bone(wing_tip_l=1.0)
         wrist = elbow.lerp(wrist, 0.78) - Z * 0.095
         part.tube([shoulder + V(-0.060, -0.030, 0), shoulder.lerp(elbow, 0.5), elbow, elbow.lerp(wrist, 0.5), wrist],
-                  [(0.075, 0.054), (0.086, 0.048), (0.052, 0.040), (0.043, 0.024), (0.033, 0.023)], 5, 'primary', up=Y,
+                  [(0.075, 0.054), (0.086, 0.048), (0.052, 0.040), (0.043, 0.024), (0.033, 0.023)], 5, 'skin', up=Y,
                   ring_skins=[bone(chest=0.55, wing_upper_l=0.45), upper,
                               bone(wing_upper_l=0.50, wing_mid_l=0.50), mid,
                               bone(wing_mid_l=0.50, wing_tip_l=0.50)],
@@ -452,8 +455,8 @@ def build_dragon_drake_mesh(solver):
         fingers = (V(1.888, 0.641, 0.155), V(1.671, 0.610, -0.229), V(1.338, 0.621, -0.391))
         with part.skinned(tip):
             for finger in fingers:
-                spike(part, wrist, finger, 0.022, 'primary', n=3, up=Y, ao=0.04)
-            spike(part, wrist + V(0, 0.010, 0.010), wrist + V(0.044, 0.031, 0.050), 0.024, 'accent', n=3, up=Y, ao=0.08)
+                spike(part, wrist, finger, 0.022, 'skin', n=3, up=Y, ao=0.04)
+            spike(part, wrist + V(0, 0.010, 0.010), wrist + V(0.044, 0.031, 0.050), 0.024, 'metal', n=3, up=Y, ao=0.10)
         # Membrane rows go from the leading edge to the trailing edge. The middle point of each row sags.
         rows = (
             (shoulder + V(-0.020, -0.020, -0.020), V(0.130, 0.740, 0.020), bone(wing_upper_l=0.6, chest=0.4),
@@ -483,7 +486,7 @@ def build_dragon_drake_mesh(solver):
                      if front else
                      [(0.090, 0.140), (0.100, 0.152), (0.077, 0.119), (0.062, 0.074), (0.035, 0.042), (0.039, 0.042)])
             part.tube([hip + V(0, 0.100, 0), hip + V(0, -0.020, 0), hip.lerp(knee, 0.55) + bulge, knee,
-                       knee.lerp(ankle, 0.52) - Z * 0.028, ankle], radii, 5, 'primary', up=Z, cap_start=True,
+                       knee.lerp(ankle, 0.52) - Z * 0.028, ankle], radii, 5, 'skin', up=Z, cap_start=True,
                       ring_skins=[bone(**{trunk_bone: 0.70, upper_name: 0.30}),
                                   bone(**{trunk_bone: 0.25, upper_name: 0.75}), thigh,
                                   bone(**{upper_name: 0.50, lower_name: 0.50}), shin,
@@ -496,14 +499,14 @@ def build_dragon_drake_mesh(solver):
             with part.skinned(foot):
                 pad = [pk.ring(V(ankle.x, y, ankle.z + dz), X, Z, w, d, 6) for y, dz, w, d in
                        ((ankle.y, 0.0, 0.039, 0.042), (0, 0.055, 0.065, 0.078))]
-                part.loft(pad, 'primary', cap_end=True,
+                part.loft(pad, 'skin', cap_end=True,
                           ring_skins=[bone(**{lower_name: 0.45, foot_name: 0.55}), foot])
                 for dx in (-0.042, 0, 0.042):
                     base = V(ankle.x + dx, 0.020, ankle.z + 0.094 - abs(dx) * 0.3)
                     knuckle = base + V(dx * 0.26, 0.002, 0.039)
                     rim = pk.ring(knuckle, X, Y, 0.020, 0.017, 3, phase=math.pi / 2)
-                    part.loft([rim], 'primary', tip_start=base - Z * 0.060)
-                    part.loft([rim], 'accent', tip_end=knuckle + V(dx * 0.22, -0.021, 0.049))
+                    part.loft([rim], 'skin', tip_start=base - Z * 0.060)
+                    part.loft([rim], 'metal', tip_end=knuckle + V(dx * 0.22, -0.021, 0.049))
 
     return part.to_mesh(solver)
 

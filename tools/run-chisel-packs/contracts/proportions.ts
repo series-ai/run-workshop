@@ -66,7 +66,13 @@ export function humanStatureFor(proportions: ProportionLike): HumanStature {
   return { legY, torsoY, armReach }
 }
 
-export const ARM_SHIELD_HELD_IDS = new Set(['held_heater_shield', 'held_spiked_buckler', 'held_cyber_riot_shield'])
+export const ARM_SHIELD_HELD_IDS = new Set([
+  'held_heater_shield',
+  'held_spiked_buckler',
+  'held_cyber_riot_shield',
+  'held_bone_shield',
+  'held_scale_shield',
+])
 
 export function isArmShieldHeldItem(id?: string | null): boolean {
   return Boolean(id && ARM_SHIELD_HELD_IDS.has(id))
@@ -76,6 +82,12 @@ export function isArmShieldHeldItem(id?: string | null): boolean {
 export function armThicknessFactorFor(bodyId: string, build = 0): number {
   if (bodyId === 'body_orc') return 1.08
   if (bodyId === 'body_troll') return 0.98
+  if (bodyId === 'body_goblin') return 0.90
+  if (bodyId === 'body_skeleton') return 0.74
+  if (bodyId === 'body_ogre') return 1.24
+  if (bodyId === 'body_kobold') return 0.84
+  if (bodyId === 'body_lizardman') return 1.04
+  if (bodyId === 'body_demon') return 1.06
   const baseCoord = bodyId === 'body_slim' ? -1 : bodyId === 'body_heavy' ? 1 : 0
   const targetCoord = clamp(baseCoord + build, -1, 1)
   return targetCoord < 0 ? 1 + (0.88 - 1) * -targetCoord : 1 + (1.02 - 1) * targetCoord

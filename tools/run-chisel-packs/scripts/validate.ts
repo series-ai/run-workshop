@@ -3524,8 +3524,19 @@ async function main(): Promise<void> {
     { presetId: 'cyber_netrunner', clips: ['A_TPose', 'Idle_TalkingPhone_Loop', 'Jog_Fwd_Loop', 'Idle_Loop', 'Walk_Loop'] },
     { presetId: 'cyber_enforcer', clips: ['A_TPose', 'Pistol_Idle_Loop', 'Pistol_Shoot', 'Idle_Loop', 'Walk_Loop'] },
     { presetId: 'cyber_ronin', clips: ['A_TPose', 'Sword_Attack', 'Sword_Idle', 'Jog_Fwd_Loop', 'Idle_Loop'] },
-    { presetId: 'monster_orc_warlord', clips: ['A_TPose', 'Sword_Attack', 'Idle_Shield_Loop', 'Idle_Loop', 'Walk_Loop'] },
-    { presetId: 'monster_troll_brute', clips: ['A_TPose', 'Sword_Idle', 'Sword_Attack', 'Idle_Loop', 'Walk_Loop'] },
+    { presetId: 'monster_orc_warlord', clips: ['A_TPose', 'Sword_Attack', 'Idle_Shield_Loop', 'Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop'] },
+    { presetId: 'monster_orc_raider', clips: ['A_TPose', 'Sword_Idle', 'Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop'] },
+    { presetId: 'monster_troll_brute', clips: ['A_TPose', 'Sword_Idle', 'Sword_Attack', 'Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop'] },
+    { presetId: 'monster_goblin_sapper', clips: ['A_TPose', 'Sword_Idle', 'Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop'] },
+    { presetId: 'monster_goblin_swarmer', clips: ['A_TPose', 'Sword_Idle', 'Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop'] },
+    { presetId: 'monster_dark_elf_archer', clips: ['A_TPose', 'Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop'] },
+    { presetId: 'monster_dark_elf_assassin', clips: ['A_TPose', 'Sword_Idle', 'Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop'] },
+    { presetId: 'monster_skeleton_warrior', clips: ['A_TPose', 'Sword_Idle', 'Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop'] },
+    { presetId: 'monster_lich_lord', clips: ['A_TPose', 'Idle_Shield_Loop', 'Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop'] },
+    { presetId: 'monster_ogre_siege', clips: ['A_TPose', 'Sword_Idle', 'Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop'] },
+    { presetId: 'monster_kobold_sapper', clips: ['A_TPose', 'Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop'] },
+    { presetId: 'monster_lizardman_phalanx', clips: ['A_TPose', 'Sword_Idle', 'Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop'] },
+    { presetId: 'monster_demon_fiend', clips: ['A_TPose', 'Sword_Idle', 'Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop'] },
   ]
   const STATIONARY_GROUNDED_CLIPS = new Set([
     'A_TPose',
@@ -3551,7 +3562,7 @@ async function main(): Promise<void> {
       sampleHz: 24,
     })
     for (const report of reports) {
-      if (report.errors > 0) {
+      if (report.errors > 0 || (preset.id.startsWith('monster_') && (preset.rigId ?? 'ual1') === 'ual1' && report.warnings > 0)) {
         const msg = `Animation audit failed on ${preset.id} ${serializeReportSummary(report)}`
         if (process.env.VALIDATE_ALL === '1') console.error('CLIP ERROR:', msg)
         else throw new Error(msg)

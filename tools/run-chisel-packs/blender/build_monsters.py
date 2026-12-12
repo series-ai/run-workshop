@@ -28,6 +28,7 @@ from creatures_land import (  # noqa: E402
     build_warhorse_mesh,
 )
 from build_core import build_body  # noqa: E402
+import monster_races as mr  # noqa: E402
 from build_packs import (  # noqa: E402
     PACK_TABLE,
     SKIN_BACK,
@@ -206,13 +207,13 @@ def head_orc(part):
     # Heavy furrowed brow + piercing eyes + pointed ears + upward ivory tusks
     with part.mirrored():
         ez = pk.head_front_z(shape, 1.868)
-        part.plate(V(0.046, 1.868, ez), Z, Y, 0.032, 0.014, 0.005, 'accent', shrink=0.82, ao=0.18)
+        part.plate(V(0.046, 1.868, ez), Z, Y, 0.032, 0.014, 0.005, 'eye', shrink=0.82, ao=0.18)
         part.plate(V(0.046, 1.894, pk.head_front_z(shape, 1.894) + 0.002), Z, V(-0.22, 0.97, 0),
                    0.056, 0.020, 0.014, 'hair', shrink=0.95)
         part.prism(V(0.114, 1.842, pk.HEAD_Z - 0.008), V(0.186, 1.868, pk.HEAD_Z - 0.032),
                    0.026, 0.004, 3, 'skin', up=Y, cap_start=False, cap_end=False, ao=-0.04)
         t_base = V(0.048, 1.766, pk.head_front_z(shape, 1.766) + 0.002)
-        part.prism(t_base, t_base + V(0.010, 0.056, 0.018), 0.013, 0.003, 4, 'accent', up=X, cap_start=False, ao=0.14)
+        part.prism(t_base, t_base + V(0.010, 0.056, 0.018), 0.013, 0.003, 4, 'skin', up=X, cap_start=False, ao=0.34)
     part.plate(V(0, 1.772, pk.head_front_z(shape, 1.772) + 0.001), Z, Y, 0.090, 0.016, 0.005, 'hair', shrink=0.95, ao=-0.4)
 
 
@@ -234,15 +235,15 @@ def head_troll(part):
     part.plate(V(0, 1.772, front(1.772) - 0.002), Z, Y, 0.104, 0.014, 0.004, 'hair', shrink=0.9, ao=-0.4)
     part.box(V(0, 1.744, front(1.744) - 0.006), (0.136, 0.034, 0.030), 'skin', taper=0.84, ao=-0.04)
     with part.mirrored():
-        spike(part, V(0.048, 1.858, front(1.858) - 0.004), V(0.048, 1.858, front(1.858) + 0.008), 0.017, 'accent',
+        spike(part, V(0.048, 1.858, front(1.858) - 0.004), V(0.048, 1.858, front(1.858) + 0.008), 0.017, 'eye',
               n=4, flat=0.6, up=Y, ao=0.2)
         # Long drooping ear.
         spike(part, V(0.098, 1.846, pk.HEAD_Z - 0.012), V(0.262, 1.872, pk.HEAD_Z - 0.066), 0.040, 'skin', n=4,
               flat=0.4, up=Y, ao=-0.04)
-        # Lower tusk that curves up past the lip.
+        # Lower tusk that curves up past the lip (race-locked biology, never faction-dyed).
         base = V(0.060, 1.750, front(1.750) - 0.008)
-        part.tube([base, base + V(0.014, 0.046, 0.026)], [0.017, 0.012], 3, 'accent', up=X,
-                  tip_end=base + V(0.004, 0.108, 0.016), ao=0.12)
+        part.tube([base, base + V(0.014, 0.046, 0.026)], [0.017, 0.012], 3, 'skin', up=X,
+                  tip_end=base + V(0.004, 0.108, 0.016), ao=0.34)
     # Three tufts of a ragged crest (tagged 'hair' so hidesHair headwear hides them cleanly) and a chin tuft.
     with part.tagged('hair'):
         for z_offset, height, lean in ((0.050, 0.085, 0.020), (-0.006, 0.110, 0.045), (-0.062, 0.080, 0.070)):
@@ -315,8 +316,8 @@ def torso_troll_hide(part, body):
 
     # 1. Hide yoke: low on the left ribs, high on the right shoulder, with narrowed lateral flare under the pauldron.
     spec = [
-        (1.372, 0.038, -0.125, {'widen': -0.030, 'front': 0.010, 'back': 0.008}),
-        (1.405, 0.038, -0.125, {'widen': -0.038, 'front': 0.012, 'back': 0.008}),
+        (1.396, 0.036, -0.100, {'widen': -0.030, 'front': 0.010, 'back': 0.008}),
+        (1.425, 0.038, -0.100, {'widen': -0.038, 'front': 0.012, 'back': 0.008}),
         (shoulder, 0.040, 0.0, {'widen': -0.036, 'front': 0.010, 'back': 0.008}),
         (neck, 0.022, 0.0, {}),
     ]
@@ -325,12 +326,12 @@ def torso_troll_hide(part, body):
     with part.skinned(pk.SKIN_TORSO):
         part.loft(rings, 'primary', refs=refs, ring_skins=[None, None, None, SKIN_NECK],
                   band_regions=['hair', 'primary', 'primary'], band_ao=[0.06, -0.04, -0.06])
-        # Fur tufts that hang from the hem on the left side (front, side and back).
-        for column, drop in ((2, 0.060), (1, 0.085), (0, 0.100), (9, 0.085), (8, 0.060)):
+        # Fur tufts that hang from the hem on the left side (kept cleanly above pelvis/thigh arc).
+        for column, drop in ((2, 0.042), (1, 0.058), (0, 0.068), (9, 0.058), (8, 0.042)):
             hem, inner = rings[0][column], refs[0][column]
             out = V(hem.x - inner.x, 0, hem.z - inner.z).normalized()
             with part.anchored(inner):
-                spike(part, hem + V(0, 0.022, 0) - out * 0.012, hem + out * 0.026 - V(0, drop, 0), 0.040, 'hair', n=3,
+                spike(part, hem + V(0, 0.022, 0) - out * 0.012, hem + out * 0.026 - V(0, drop, 0), 0.036, 'hair', n=3,
                       flat=0.5, up=out, ao=-0.06)
 
     # 2. Fur pauldron on the left shoulder, with three tufts on its rim.
@@ -348,22 +349,22 @@ def torso_troll_hide(part, body):
             spike(part, rim - V(0.034, 0, 0) - out * 0.014, rim + V(0.080, -0.020, 0) + out * 0.024, 0.038, 'hair',
                   n=3, flat=0.5, up=out, ao=-0.1)
 
-    # 3. Leather cross-strap: right hip, over the chest, over the left shoulder, down the back.
-    torso_strap(part, b, [('front', 1.200, -0.66, 0.012), ('front', 1.330, -0.26, 0.016), ('front', 1.455, 0.22, 0.046),
+    # 3. Leather cross-strap: right ribs, over the chest, over the left shoulder, down the back.
+    torso_strap(part, b, [('front', 1.288, -0.66, 0.014), ('front', 1.375, -0.26, 0.018), ('front', 1.465, 0.22, 0.046),
                           ('front', shoulder, 0.54, 0.050), ('top', shoulder, 0.56, 0.046),
                           ('back', shoulder, 0.48, 0.050),
-                          ('back', 1.360, -0.08, 0.016), ('back', 1.200, -0.62, 0.012)], 'secondary')
+                          ('back', 1.385, -0.08, 0.018), ('back', 1.288, -0.62, 0.014)], 'secondary')
     # Forged iron ring where the strap crosses the chest, and two rivets.
     with part.skinned(pk.SKIN_TORSO):
-        with part.anchored(torso_at(b, 1.330, -0.26)):
-            part.plate(torso_at(b, 1.330, -0.26, 0.026), Z, Y, 0.082, 0.082, 0.014, 'metal', corner=0.024, shrink=0.8,
+        with part.anchored(torso_at(b, 1.375, -0.26)):
+            part.plate(torso_at(b, 1.375, -0.26, 0.026), Z, Y, 0.080, 0.080, 0.014, 'metal', corner=0.024, shrink=0.8,
                        ao=0.05)
-            part.plate(torso_at(b, 1.330, -0.26, 0.040), Z, Y, 0.036, 0.036, 0.004, 'secondary', shrink=0.8, ao=-0.3)
-            # Bone talismans that hang from the ring.
-            for dx, drop in ((-0.022, 0.092), (0.020, 0.074)):
-                top = torso_at(b, 1.300, -0.26, 0.030) + V(dx, 0, 0)
+            part.plate(torso_at(b, 1.375, -0.26, 0.040), Z, Y, 0.036, 0.036, 0.004, 'secondary', shrink=0.8, ao=-0.3)
+            # Bone talismans that hang from the ring (kept cleanly above spine_01/pelvis seam).
+            for dx, drop in ((-0.022, 0.052), (0.020, 0.044)):
+                top = torso_at(b, 1.350, -0.26, 0.030) + V(dx, 0, 0)
                 spike(part, top, top + V(dx * 0.6, -drop, 0.006), 0.014, 'accent', n=3, up=Z, ao=0.1)
-        for height, fraction, grow in ((1.455, 0.22, 0.058), (1.232, -0.56, 0.024)):
+        for height, fraction, grow in ((1.465, 0.22, 0.058), (1.300, -0.56, 0.024)):
             with part.anchored(torso_at(b, height, fraction)):
                 spike(part, torso_at(b, height, fraction, grow), torso_at(b, height, fraction, grow + 0.022), 0.015,
                       'metal', n=4, up=Y, ao=0.1)
@@ -465,11 +466,11 @@ def legs_troll_wraps(part, body):
                             (6, 0.002, 0.154), (7, 0.001, 0.112)],
                   'skin', band_regions=['skin', 'skin', 'secondary', 'primary', 'primary', 'secondary', 'skin'],
                   band_ao=[0, 0, -0.04, 0.02, 0.02, -0.18, 0])
-        # Three bone claws on each foot (raised cleanly above toe swing arc).
+        # Three biological claws on each foot (race-locked skin/bone channel, never faction-dyed).
         with part.skinned(pk.SKIN_FOOT_L):
             for sx in (-0.028, 0.0, 0.028):
                 base = V(pk.ANKLE.x + sx, 0.032, 0.148)
-                spike(part, base, base + V(sx * 0.25, 0.004, 0.028), 0.012, 'accent', n=3, up=Y, ao=0.06)
+                spike(part, base, base + V(sx * 0.25, 0.004, 0.028), 0.012, 'skin', n=3, up=Y, ao=0.30)
 
 
 def headwear_orc_horned(part, shape=pk.HEAD_ENVELOPE):
@@ -532,17 +533,17 @@ def held_orc_cleaver(part):
 
 
 def held_troll_club(part):
-    # Canonical grip frame: handle along +Y. A heavy wooden club with rope lashing, two iron bands and iron spikes.
+    # Canonical grip frame: handle along +Y. Heavy natural-wood club (secondary) with iron bands & faction-wrapped neck.
     with part.placed(Matrix.Translation(V(0.004, 0.0, 0.004)) @ Matrix.Rotation(math.radians(-6), 4, 'Z') @ Matrix.Rotation(math.radians(-6), 4, 'X')):
         part.tube([V(0, -0.14, 0), V(0, 0.24, 0), V(0, 0.46, 0.004), V(0, 0.66, 0.006), V(0, 0.84, 0.0)],
-                  [0.021, 0.027, 0.068, 0.098, 0.068], 6, 'primary', up=Z, cap_start=True, cap_end=True,
-                  band_ao=[-0.08, -0.02, 0.0, -0.04])
+                  [0.021, 0.027, 0.068, 0.098, 0.068], 6, 'secondary', up=Z, cap_start=True, cap_end=True,
+                  band_ao=[-0.04, 0.04, 0.08, 0.02])
         # Pommel knob and leather grip wrap.
-        part.lathe([(0.020, -0.180), (0.036, -0.150), (0.024, -0.124)], 6, 'secondary', cap_start=True, ao=-0.06)
-        part.lathe([(0.024, -0.085), (0.028, -0.010), (0.025, 0.105)], 6, 'secondary', band_ao=[-0.04, -0.1])
-        # Rope lashing at the neck of the club.
-        part.lathe([(0.046, 0.300), (0.062, 0.350), (0.058, 0.400)], 6, 'accent', center=(0, 0, 0.003),
-                   band_ao=[-0.12, -0.04])
+        part.lathe([(0.020, -0.180), (0.036, -0.150), (0.024, -0.124)], 6, 'secondary', cap_start=True, ao=-0.08)
+        part.lathe([(0.024, -0.085), (0.028, -0.010), (0.025, 0.105)], 6, 'secondary', band_ao=[-0.06, -0.12])
+        # Faction war-cloth lashing at the neck of the club.
+        part.lathe([(0.046, 0.300), (0.062, 0.350), (0.058, 0.400)], 6, 'primary', center=(0, 0, 0.003),
+                   band_ao=[-0.08, 0.02])
         # Two forged iron bands with a row of spikes on each.
         for low, high, radius, turn in ((0.500, 0.566, 0.090, 0.0), (0.690, 0.756, 0.104, 45.0)):
             part.lathe([(radius - 0.012, low), (radius + 0.002, (low + high) / 2), (radius - 0.010, high)], 6,
@@ -1177,8 +1178,9 @@ def wolf_clips():
 def build_giant_spider_mesh(solver):
     """Giant Spider on the 28-joint arachnid rig.
 
-    Palette roles: primary = dark chitin, secondary = armour plates and femur shells, hair = grooves,
-    accent = eyes, hourglass marks and leg tips, metal = fangs and knee spurs.
+    Palette roles: skin = dark chitin body & legs (race-locked), secondary = armour plates & femur shells,
+    hair = carapace grooves, primary = dorsal faction war-markings, accent = hourglass emblem,
+    metal = fangs & knee spurs, eye = 8-eye arachnid cluster (never faction-dyed).
     The joint names have the side inside the name (leg_1_l_coxa), so the legs use a loop over both sides.
     """
     part = pk.Part('body_giant_spider')
@@ -1192,7 +1194,7 @@ def build_giant_spider_mesh(solver):
     with part.skinned(bone(body=1.0)):
         shell = (((0, 0.330, -0.100), 0.100, 0.070, 0.070), ((0, 0.345, -0.020), 0.175, 0.110, 0.090),
                  ((0, 0.345, 0.100), 0.185, 0.115, 0.090), ((0, 0.335, 0.200), 0.130, 0.085, 0.075))
-        part.loft([section(c, rx, up, down) for c, rx, up, down in shell], 'primary', cap_start=True, cap_end=True,
+        part.loft([section(c, rx, up, down) for c, rx, up, down in shell], 'skin', cap_start=True, cap_end=True,
                   band_ao=[-0.06, 0.02, -0.02])
         part.slab([V(0, 0.444, 0.205), V(0.112, 0.444, 0.105), V(0.104, 0.444, -0.040), V(0, 0.444, -0.095),
                    V(-0.104, 0.444, -0.040), V(-0.112, 0.444, 0.105)], 0.036, 'secondary', normal=Y, shrink=0.66, ao=0.06)
@@ -1209,9 +1211,9 @@ def build_giant_spider_mesh(solver):
         bulb = (((0, 0.370, -0.070), 0.090, 0.080, 0.070), ((0, 0.420, -0.200), 0.220, 0.200, 0.160),
                 ((0, 0.460, -0.400), 0.290, 0.260, 0.200), ((0, 0.450, -0.580), 0.260, 0.230, 0.190),
                 ((0, 0.410, -0.730), 0.150, 0.130, 0.120))
-        part.loft([section(c, rx, up, down) for c, rx, up, down in bulb], 'primary', cap_start=True,
+        part.loft([section(c, rx, up, down) for c, rx, up, down in bulb], 'skin', cap_start=True,
                   ring_skins=[bone(body=0.45, abdomen=0.55), part.skin, part.skin, part.skin, part.skin],
-                  tip_end=V(0, 0.370, -0.835), band_regions=['primary', 'secondary', 'primary', 'secondary'],
+                  tip_end=V(0, 0.370, -0.835), band_regions=['skin', 'secondary', 'skin', 'secondary'],
                   band_ao=[-0.06, 0.02, 0.0, -0.06])
 
         def top(z):
@@ -1222,15 +1224,15 @@ def build_giant_spider_mesh(solver):
                     return (c0[1] + up0) + ((c1[1] + up1) - (c0[1] + up0)) * t
             raise ValueError(f'z = {z} is outside the abdomen.')
 
-        def mark(points, depth=0.014):
+        def mark(points, depth=0.014, region='accent'):
             outline = [V(x, top(z) - 0.004, z) for x, z in points]
-            part.slab(outline, depth, 'accent', shrink=0.78, ao=0.16,
+            part.slab(outline, depth, region, shrink=0.78, ao=0.16,
                       normal=pk.polygon_normal(outline) * (1 if pk.polygon_normal(outline).y > 0 else -1))
 
-        # Hourglass on the back: two triangles that meet at the middle, and a small rear mark.
-        mark([(-0.096, -0.225), (0.096, -0.225), (0.0, -0.392)])
-        mark([(0.0, -0.408), (0.104, -0.570), (-0.104, -0.570)])
-        mark([(0.0, -0.600), (0.050, -0.700), (-0.050, -0.700)], depth=0.010)
+        # Dorsal faction war-marking + hourglass emblem on the back.
+        mark([(-0.096, -0.225), (0.096, -0.225), (0.0, -0.392)], region='accent')
+        mark([(0.0, -0.408), (0.104, -0.570), (-0.104, -0.570)], region='primary')
+        mark([(0.0, -0.600), (0.050, -0.700), (-0.050, -0.700)], depth=0.010, region='accent')
         for z, lean in ((-0.300, 0.050), (-0.490, 0.085)):
             for side in (1, -1):
                 base = V(side * 0.165, top(z) - 0.045, z)
@@ -1242,16 +1244,16 @@ def build_giant_spider_mesh(solver):
     with part.skinned(bone(head=1.0)):
         skull = (((0, 0.335, 0.185), 0.118, 0.080, 0.070), ((0, 0.335, 0.285), 0.126, 0.086, 0.070),
                  ((0, 0.326, 0.350), 0.086, 0.060, 0.054))
-        part.loft([section(c, rx, up, down) for c, rx, up, down in skull], 'primary', cap_start=True, cap_end=True,
+        part.loft([section(c, rx, up, down) for c, rx, up, down in skull], 'skin', cap_start=True, cap_end=True,
                   ring_skins=[bone(body=0.45, head=0.55), part.skin, part.skin], band_ao=[0.02, -0.02])
         for side in (1, -1):
             # Two main eyes on the front, then three smaller eyes up the side of the head.
-            part.plate(V(side * 0.034, 0.366, 0.336), V(0, 0.42, 0.9), Y, 0.036, 0.032, 0.010, 'accent', shrink=0.7, ao=0.25)
+            part.plate(V(side * 0.034, 0.366, 0.336), V(0, 0.42, 0.9), Y, 0.036, 0.032, 0.010, 'eye', shrink=0.7, ao=0.25)
             for x, y, z, out, size in ((0.074, 0.380, 0.312, V(0.5, 0.6, 0.62), 0.016),
                                        (0.050, 0.412, 0.270, V(0.2, 1.0, 0.25), 0.014),
                                        (0.104, 0.380, 0.262, V(0.9, 0.42, 0.1), 0.013)):
                 base = V(side * x, y, z)
-                spike(part, base, base + V(side * out.x, out.y, out.z).normalized() * 0.020, size, 'accent', n=4, up=Z,
+                spike(part, base, base + V(side * out.x, out.y, out.z).normalized() * 0.020, size, 'eye', n=4, up=Z,
                       ao=0.25)
             # Chelicera: a thick base segment, then a curved fang with a barb.
             part.tube([V(side * 0.044, 0.312, 0.330), V(side * 0.052, 0.240, 0.404)], [0.042, 0.034], 5, 'secondary', up=X,
@@ -1261,8 +1263,8 @@ def build_giant_spider_mesh(solver):
             spike(part, V(side * 0.046, 0.200, 0.428), V(side * 0.052, 0.176, 0.474), 0.012, 'metal', n=3, up=X, ao=0.08)
             # Pedipalp: a short feeler with two segments beside the fangs.
             part.tube([V(side * 0.100, 0.316, 0.300), V(side * 0.152, 0.340, 0.420), V(side * 0.136, 0.246, 0.496)],
-                      [0.030, 0.027, 0.021], 4, 'primary', up=Y, tip_end=V(side * 0.112, 0.160, 0.512),
-                      band_regions=['primary', 'secondary'], band_ao=[0.0, 0.04])
+                      [0.030, 0.027, 0.021], 4, 'skin', up=Y, tip_end=V(side * 0.112, 0.160, 0.512),
+                      band_regions=['skin', 'secondary'], band_ao=[0.0, 0.04])
 
     # ---- eight legs: coxa, armoured femur, knee spur, tapered tibia, tip on y = 0 --------------------------------
     leg_tips = {1: V(0.60, 0.0, 0.66), 2: V(0.76, 0.0, 0.28), 3: V(0.76, 0.0, -0.18), 4: V(0.62, 0.0, -0.60)}
@@ -1278,12 +1280,12 @@ def build_giant_spider_mesh(solver):
             skins = [bone(body=0.55, **{coxa: 0.45}), bone(**{coxa: 1.0}), bone(**{coxa: 0.50, femur: 0.50}),
                      bone(**{femur: 1.0}), bone(**{femur: 0.50, tibia: 0.50}), bone(**{tibia: 1.0}),
                      bone(**{tibia: 1.0})]
-            part.tube(path, radii, 6, 'primary', up=Y, ring_skins=skins, tip_end=tip,
-                      band_regions=['primary', 'primary', 'secondary', 'secondary', 'primary', 'accent'],
-                      band_ao=[-0.06, -0.02, 0.04, 0.0, -0.02, 0.06])
+            part.tube(path, radii, 6, 'skin', up=Y, ring_skins=skins, tip_end=tip,
+                      band_regions=['skin', 'skin', 'secondary', 'secondary', 'skin', 'secondary'],
+                      band_ao=[-0.06, -0.02, 0.14, 0.10, -0.02, -0.04])
             with part.skinned(bone(**{femur: 0.40, tibia: 0.60})):
                 spike(part, t - V(0, 0.020, 0), t + V(0, 0.120, 0) + out * 0.050, 0.034, 'metal', n=3, flat=0.6, up=out,
-                      ao=0.06)
+                      ao=0.14)
             with part.skinned(bone(**{femur: 1.0})):
                 middle = f.lerp(t, 0.48)
                 spike(part, middle + V(0, 0.030, 0), middle + V(0, 0.125, 0) - out * 0.030, 0.026, 'secondary', n=3,
@@ -1455,40 +1457,84 @@ def spider_clips():
 
 def build_ual1_monsters(core, solver, builder, parts):
     parts_file = 'monsters-parts.glb'
-    for body_id, label, fn in (
-        ('body_orc', 'Orc Muscular', build_orc_body),
-        ('body_troll', 'Troll Hulking', build_troll_body),
+    for body_id, label, fn, body_spec in (
+        ('body_orc', 'Orc Muscular', build_orc_body, MONSTER_BODIES['body_orc']),
+        ('body_troll', 'Troll Hulking', build_troll_body, MONSTER_BODIES['body_troll']),
+        ('body_goblin', 'Goblin Wiry', mr.build_goblin_body, mr.GOBLIN_BODY),
+        ('body_skeleton', 'Undead Skeleton', mr.build_skeleton_body, mr.SKELETON_BODY),
+        ('body_ogre', 'Ogre Siege Juggernaut', mr.build_ogre_body, mr.OGRE_BODY),
+        ('body_kobold', 'Kobold Draconic', mr.build_kobold_body, mr.KOBOLD_BODY),
+        ('body_lizardman', 'Lizardman Reptilian', mr.build_lizardman_body, mr.LIZARDMAN_BODY),
+        ('body_demon', 'Demon Fiend', mr.build_demon_body, mr.DEMON_BODY),
     ):
         part = pk.Part(body_id)
-        fn(part, MONSTER_BODIES[body_id])
+        fn(part, body_spec)
         mesh = part.to_mesh(solver)
         builder.add_mesh(mesh)
         parts.append(pk.part_entry(mesh, PACK, 'body', label, parts_file, rig_id='ual1'))
 
-    for head_id, label, fn in (('head_orc', 'Orc Tusked', head_orc), ('head_troll', 'Troll Snout', head_troll)):
+    for head_id, label, fn in (
+        ('head_orc', 'Orc Tusked', head_orc),
+        ('head_troll', 'Troll Snout', head_troll),
+        ('head_goblin', 'Goblin Ears', mr.head_goblin),
+        ('head_dark_elf', 'Dark Elf Chiseled', mr.head_dark_elf),
+        ('head_skull', 'Undead Skull', mr.head_skull),
+        ('head_ogre', 'Ogre Heavy Jaw', mr.head_ogre),
+        ('head_kobold', 'Kobold Draconic Snout', mr.head_kobold),
+        ('head_lizardman', 'Lizardman Crested', mr.head_lizardman),
+        ('head_demon', 'Demon Forked Horns', mr.head_demon),
+    ):
         part = pk.Part(head_id)
         fn(part)
         mesh = part.to_mesh(solver)
         builder.add_mesh(mesh)
         parts.append(pk.part_entry(mesh, PACK, 'head', label, parts_file, rig_id='ual1'))
 
-    hair_mesh = pk.build_head_skinned('hair_orc_mohawk', hair_orc_mohawk, solver)
-    builder.add_mesh(hair_mesh)
-    parts.append(pk.part_entry(hair_mesh, PACK, 'hair', 'Orc War-Mohawk', parts_file, rig_id='ual1'))
+    for hair_id, label, fn in (
+        ('hair_orc_mohawk', 'Orc War-Mohawk', hair_orc_mohawk),
+        ('hair_dark_elf_swept', 'Dark Elf Swept Mane', mr.hair_dark_elf_swept),
+    ):
+        hair_mesh = pk.build_head_skinned(hair_id, fn, solver)
+        builder.add_mesh(hair_mesh)
+        parts.append(pk.part_entry(hair_mesh, PACK, 'hair', label, parts_file, rig_id='ual1'))
 
-    # Morphable monster gear built across all UAL1 body archetypes (athletic + heavy + slim + orc + troll)
-    for slot, fn, label, rules in (
-        ('torso', torso_orc_harness, 'Orc War Harness', {}),
-        ('torso', torso_troll_hide, 'Troll Fetish Hide', {}),
-        ('legs', legs_orc_kilt, 'Orc War Kilt & Greaves', {}),
-        ('legs', legs_troll_wraps, 'Troll Loincloth & Wraps', {}),
-        ('headwear', headwear_orc_horned, 'Orc Horned Helm', {'hides_hair': True}),
-        ('back', back_orc_trophy, 'Orc Trophy Rack', {}),
+    # Morphable monster gear built across standard + expanded UAL1 monster body archetypes
+    for slot, fn, label, rules, pool in (
+        ('torso', torso_orc_harness, 'Orc War Harness', {}, None),
+        ('torso', torso_troll_hide, 'Troll Fetish Hide', {}, None),
+        ('torso', mr.torso_goblin_scraps, 'Goblin Scrap Vest', {}, mr.ALL_EXPANDED_BODIES),
+        ('torso', mr.torso_elf_lamellar, 'Dark Elf Lamellar', {}, None),
+        ('torso', mr.torso_risen_mail, 'Risen Tattered Mail', {}, mr.ALL_EXPANDED_BODIES),
+        ('torso', mr.torso_lich_gorget, 'Lich Funerary Gorget', {}, mr.ALL_EXPANDED_BODIES),
+        ('torso', mr.torso_ogre_siege, 'Ogre Gut-Plate Harness', {}, mr.ALL_EXPANDED_BODIES),
+        ('torso', mr.torso_kobold_miner, 'Kobold Sapper Harness', {}, mr.ALL_EXPANDED_BODIES),
+        ('torso', mr.torso_lizard_scale, 'Lizardman Scale Collar', {}, mr.ALL_EXPANDED_BODIES),
+        ('torso', mr.torso_demon_obsidian, 'Demon Obsidian Armor', {}, mr.ALL_EXPANDED_BODIES),
+        ('legs', legs_orc_kilt, 'Orc War Kilt & Greaves', {}, None),
+        ('legs', legs_troll_wraps, 'Troll Loincloth & Wraps', {}, None),
+        ('legs', mr.legs_goblin_rags, 'Goblin Rags', {}, mr.ALL_EXPANDED_BODIES),
+        ('legs', mr.legs_elf_greaves, 'Dark Elf Greaves', {}, None),
+        ('legs', mr.legs_risen_tassets, 'Risen Tassets', {}, mr.ALL_EXPANDED_BODIES),
+        ('legs', mr.legs_lich_shroud, 'Lich Funerary Shroud', {}, mr.ALL_EXPANDED_BODIES),
+        ('legs', mr.legs_ogre_plate, 'Ogre Siege Greaves', {}, mr.ALL_EXPANDED_BODIES),
+        ('legs', mr.legs_kobold_wraps, 'Kobold Tail & Wraps', {}, mr.ALL_EXPANDED_BODIES),
+        ('legs', mr.legs_lizard_wraps, 'Lizardman Tail & Kilt', {}, mr.ALL_EXPANDED_BODIES),
+        ('legs', mr.legs_demon_hoof, 'Demon Hoof Greaves', {}, mr.ALL_EXPANDED_BODIES),
+        ('headwear', headwear_orc_horned, 'Orc Horned Helm', {'hides_hair': True}, None),
+        ('headwear', mr.headwear_elf_brow, 'Dark Elf Crescent Circlet', {'hides_hair': False}, None),
+        ('headwear', mr.headwear_lich_crown, 'Lich Floating Crown', {'hides_hair': True}, None),
+        ('headwear', mr.headwear_ogre_visor, 'Ogre Siege Pot-Visor', {'hides_hair': True}, None),
+        ('back', back_orc_trophy, 'Orc Trophy Rack', {}, None),
+        ('back', mr.back_goblin_keg, 'Goblin Powder Keg Pack', {}, mr.ALL_EXPANDED_BODIES),
+        ('back', mr.back_elf_split_mantle, 'Dark Elf Split Mantle', {}, None),
+        ('back', mr.back_lich_mantle, 'Lich Dorsal Halo', {}, mr.ALL_EXPANDED_BODIES),
+        ('back', mr.back_kobold_traps, 'Kobold Sapper Trap Pack', {}, mr.ALL_EXPANDED_BODIES),
+        ('back', mr.back_demon_spines, 'Demon Wing Spines', {}, mr.ALL_EXPANDED_BODIES),
     ):
         if slot == 'headwear':
             mesh = pk.build_head_skinned(fn.__name__, fn, solver)
         else:
-            mesh = pk.build_skinned(fn.__name__, fn, solver)
+            mesh = pk.build_skinned(fn.__name__, fn, solver, bodies=pool)
         builder.add_mesh(mesh)
         parts.append(pk.part_entry(mesh, PACK, slot, label, parts_file, rig_id='ual1', **rules))
 
@@ -1603,6 +1649,13 @@ def main():
         (held_orc_cleaver, 'Orc Cleaver', 'hand_r'),
         (held_troll_club, 'Troll Spiked Club', 'hand_r'),
         (held_spiked_buckler, 'Spiked Buckler', 'hand_l'),
+        (mr.held_bone_shield, 'Risen Bone Shield', 'hand_l'),
+        (mr.held_lich_staff, 'Lich Phylactery Staff', 'hand_r'),
+        (mr.held_goblin_blade, 'Goblin Serrated Blade', 'hand_r'),
+        (mr.held_ogre_hammer, 'Ogre Siege Hammer', 'hand_r'),
+        (mr.held_scale_shield, 'Lizardman Scale Shield', 'hand_l'),
+        (mr.held_lizard_blade, 'Lizardman War Spear', 'hand_r'),
+        (mr.held_demon_staff, 'Demon Rift Staff', 'hand_r'),
         *COLLECTIBLES_BY_PACK[PACK].COLLECTIBLE_HELD,
     ):
         part = pk.Part(build.__name__)
@@ -1655,20 +1708,100 @@ def main():
 
     presets = [
         preset('monsters', 'monster_orc_warlord', 'Orc Warlord', 'Sword_Attack',
-               {'skin': '#4f6b3a', 'hair': '#1d1c20', 'primary': '#6b4328', 'secondary': '#4a3a2f',
-                'accent': '#e2d4b0', 'metal': '#68727c', 'eye': '#9e3c24'},
+               {'skin': '#4f6b3a', 'hair': '#1d1c20', 'primary': '#963d35', 'secondary': '#4a3a2f',
+                'accent': '#e7d5af', 'metal': '#68727c', 'eye': '#e85a2c'},
                body='body_orc', head='head_orc', hair='hair_orc_mohawk', torso='torso_orc_harness',
                legs='legs_orc_kilt', headwear='headwear_orc_horned', back='back_orc_trophy',
                right='held_orc_cleaver', left='held_spiked_buckler',
                height=1.14, shoulderWidth=1.46, torsoBulk=1.38, waistScale=1.22, headScale=1.08,
                limbThickness=1.40, armLength=1.08),
+        preset('monsters', 'monster_orc_raider', 'Orc Shield Raider', 'Sword_Idle',
+               {'skin': '#4f6b3a', 'hair': '#1d1c20', 'primary': '#374a59', 'secondary': '#443830',
+                'accent': '#e3ce89', 'metal': '#727c87', 'eye': '#e85a2c'},
+               body='body_orc', head='head_orc', hair='hair_orc_mohawk', torso='torso_orc_harness',
+               legs='legs_orc_kilt', right='held_orc_cleaver', left='held_spiked_buckler',
+               height=1.10, shoulderWidth=1.46, torsoBulk=1.32, waistScale=1.18, headScale=1.05,
+               limbThickness=1.34, armLength=1.04),
         preset('monsters', 'monster_troll_brute', 'Troll Brute', 'Sword_Idle',
-               {'skin': '#4c6770', 'hair': '#a8926e', 'primary': '#6e4e35', 'secondary': '#463a31',
-                'accent': '#ddd1b4', 'metal': '#6a737c', 'eye': '#8a5628'},
+               {'skin': '#4c6770', 'hair': '#a8926e', 'primary': '#963d35', 'secondary': '#463a31',
+                'accent': '#e7d5af', 'metal': '#6a737c', 'eye': '#f0a63a'},
                body='body_troll', head='head_troll', hair=None, torso='torso_troll_hide',
                legs='legs_troll_wraps', right='held_troll_club',
-               height=1.34, legRatio=0.88, shoulderWidth=1.50, torsoBulk=1.34, waistScale=1.24, headScale=0.90,
+               height=1.30, legRatio=0.88, shoulderWidth=1.50, torsoBulk=1.34, waistScale=1.24, headScale=0.90,
                limbThickness=1.32, armLength=1.32),
+        preset('monsters', 'monster_goblin_sapper', 'Goblin Sapper', 'Sword_Idle',
+               {'skin': '#638047', 'hair': '#23201c', 'primary': '#963d35', 'secondary': '#483a2d',
+                'accent': '#e7d5af', 'metal': '#6e7680', 'eye': '#e8b63a'},
+               body='body_goblin', head='head_goblin', hair=None, torso='torso_goblin_scraps',
+               legs='legs_goblin_rags', back='back_goblin_keg', right='held_goblin_blade',
+               height=0.73, legRatio=0.99, shoulderWidth=1.18, torsoBulk=0.90, waistScale=0.84, headScale=1.22,
+               limbThickness=0.86, armLength=0.96),
+        preset('monsters', 'monster_goblin_swarmer', 'Goblin Swarmer', 'Sword_Idle',
+               {'skin': '#638047', 'hair': '#23201c', 'primary': '#963d35', 'secondary': '#483a2d',
+                'accent': '#e7d5af', 'metal': '#6e7680', 'eye': '#e8b63a'},
+               body='body_goblin', head='head_goblin', hair=None, torso='torso_goblin_scraps',
+               legs='legs_goblin_rags', right='held_goblin_blade',
+               height=0.72, legRatio=0.99, shoulderWidth=1.18, torsoBulk=0.88, waistScale=0.82, headScale=1.20,
+               limbThickness=0.84, armLength=0.95),
+        preset('monsters', 'monster_dark_elf_archer', 'Dark Elf Arbalest', 'Idle_Loop',
+               {'skin': '#7e768c', 'hair': '#d8dce8', 'primary': '#374a59', 'secondary': '#272934',
+                'accent': '#e3ce89', 'metal': '#8e99a8', 'eye': '#c496ff'},
+               body='body_slim', head='head_dark_elf', hair='hair_dark_elf_swept',
+               headwear='headwear_elf_brow', torso='torso_elf_lamellar', legs='legs_elf_greaves',
+               back='back_elf_split_mantle', left='held_recurve_bow',
+               height=0.99, legRatio=1.10, shoulderWidth=1.08, torsoBulk=0.88, waistScale=0.82, headScale=0.94,
+               limbThickness=0.84, armLength=1.04),
+        preset('monsters', 'monster_dark_elf_assassin', 'Dark Elf Assassin', 'Sword_Idle',
+               {'skin': '#7e768c', 'hair': '#d8dce8', 'primary': '#49385e', 'secondary': '#252630',
+                'accent': '#b3dcc1', 'metal': '#8e99a8', 'eye': '#c496ff'},
+               body='body_slim', head='head_dark_elf', hair='hair_dark_elf_swept',
+               headwear='headwear_elf_brow', torso='torso_elf_lamellar', legs='legs_elf_greaves',
+               back='back_elf_split_mantle', right='held_goblin_blade',
+               height=0.98, legRatio=1.08, shoulderWidth=1.04, torsoBulk=0.86, waistScale=0.80, headScale=0.94,
+               limbThickness=0.82, armLength=1.04),
+        preset('monsters', 'monster_skeleton_warrior', 'Risen Skeleton', 'Sword_Idle',
+               {'skin': '#d8ceb6', 'hair': '#1d1b1e', 'primary': '#49385e', 'secondary': '#3b332d',
+                'accent': '#b3dcc1', 'metal': '#6c737a', 'eye': '#6ef2b8'},
+               body='body_skeleton', head='head_skull', hair=None, torso='torso_risen_mail',
+               legs='legs_risen_tassets', right='held_broadsword', left='held_bone_shield',
+               height=0.92, legRatio=1.03, shoulderWidth=1.12, torsoBulk=0.82, waistScale=0.74, headScale=1.04,
+               limbThickness=0.74, armLength=0.96),
+        preset('monsters', 'monster_lich_lord', 'Lich Commander', 'Idle_Shield_Loop',
+               {'skin': '#ddd4be', 'hair': '#181620', 'primary': '#49385e', 'secondary': '#272030',
+                'accent': '#b3dcc1', 'metal': '#79818f', 'eye': '#6cf5c8'},
+               body='body_skeleton', head='head_skull', hair=None, headwear='headwear_lich_crown',
+               torso='torso_lich_gorget', legs='legs_lich_shroud', back='back_lich_mantle',
+               right='held_lich_staff',
+               height=1.08, legRatio=1.05, shoulderWidth=1.22, torsoBulk=0.88, waistScale=0.76, headScale=1.03,
+               limbThickness=0.78, armLength=0.98),
+        preset('monsters', 'monster_ogre_siege', 'Ogre Siege Breaker', 'Sword_Idle',
+               {'skin': '#9a7e67', 'hair': '#2a221d', 'primary': '#374a59', 'secondary': '#38302b',
+                'accent': '#e3ce89', 'metal': '#78828d', 'eye': '#f29f38'},
+               body='body_ogre', head='head_ogre', hair=None, headwear='headwear_ogre_visor',
+               torso='torso_ogre_siege', legs='legs_ogre_plate', right='held_ogre_hammer',
+               height=1.36, legRatio=0.87, shoulderWidth=1.68, torsoBulk=1.65, waistScale=1.65, headScale=0.98,
+               limbThickness=1.58, armLength=0.93),
+        preset('monsters', 'monster_kobold_sapper', 'Kobold Tunneler', 'Jog_Fwd_Loop',
+               {'skin': '#b85c32', 'hair': '#2a1d17', 'primary': '#326455', 'secondary': '#3d3026',
+                'accent': '#d8d69a', 'metal': '#7c7868', 'eye': '#f2c138'},
+               body='body_kobold', head='head_kobold', hair=None, torso='torso_kobold_miner',
+               legs='legs_kobold_wraps', back='back_kobold_traps', right='held_monsters_seam_pick',
+               height=0.77, legRatio=0.91, shoulderWidth=0.96, torsoBulk=0.84, waistScale=0.82, headScale=1.12,
+               limbThickness=0.82, armLength=0.96),
+        preset('monsters', 'monster_lizardman_phalanx', 'Lizardman Phalanx', 'Sword_Idle',
+               {'skin': '#3b7a5e', 'hair': '#1d362c', 'primary': '#326455', 'secondary': '#332d26',
+                'accent': '#d8d69a', 'metal': '#b89448', 'eye': '#f2c53d'},
+               body='body_lizardman', head='head_lizardman', hair=None, torso='torso_lizard_scale',
+               legs='legs_lizard_wraps', right='held_lizard_blade', left='held_scale_shield',
+               height=1.04, legRatio=0.94, shoulderWidth=1.42, torsoBulk=1.12, waistScale=0.92, headScale=1.05,
+               limbThickness=1.08, armLength=0.96),
+        preset('monsters', 'monster_demon_fiend', 'Demon Rift Fiend', 'Sword_Idle',
+               {'skin': '#6b2826', 'hair': '#1c1518', 'primary': '#63372f', 'secondary': '#2a2020',
+                'accent': '#e5a373', 'metal': '#5b5862', 'eye': '#ff9632'},
+               body='body_demon', head='head_demon', hair=None, torso='torso_demon_obsidian',
+               legs='legs_demon_hoof', back='back_demon_spines', right='held_demon_staff',
+               height=1.15, legRatio=1.04, shoulderWidth=1.40, torsoBulk=1.23, waistScale=0.90, headScale=0.96,
+               limbThickness=1.24, armLength=1.14),
         creature_preset(
             'monster_dire_wolf', 'Dire Wolf', 'quadruped', 'Run', 'body_dire_wolf',
             {'skin': '#a7adb5', 'hair': '#22252b', 'primary': '#687080', 'secondary': '#3a404b',
@@ -1684,7 +1817,7 @@ def main():
         ),
         creature_preset(
             'monster_giant_spider', 'Giant Spider', 'arachnid', 'Attack', 'body_giant_spider',
-            {'skin': '#383244', 'hair': '#1d1926', 'primary': '#332c42', 'secondary': '#514366',
+            {'skin': '#352e45', 'hair': '#1d1926', 'primary': '#8c2e3e', 'secondary': '#514366',
              'accent': '#de3a4c', 'metal': '#a3abb9', 'eye': '#de3a4c'},
         ),
         creature_preset(
@@ -1695,8 +1828,8 @@ def main():
         ),
         creature_preset(
             'monster_ember_drake', 'Ember Wyvern', 'dragon', 'Fly_Flap', 'body_ember_drake',
-            {'skin': '#d9934c', 'hair': '#1c181d', 'primary': '#ad2a22', 'secondary': '#2b2530',
-             'accent': '#ebe0c5', 'metal': '#cc8e3d', 'eye': '#ffab24'},
+            {'skin': '#b53a28', 'hair': '#261e1d', 'primary': '#63372f', 'secondary': '#2b2530',
+             'accent': '#e5a373', 'metal': '#d4be96', 'eye': '#ffab24'},
         ),
         creature_preset(
             'monster_tyrant_rex', 'Tyrant Rex', 'kaiju', 'Roar', 'body_tyrant_rex',

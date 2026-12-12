@@ -91,6 +91,26 @@ export function applyFactionTeamPalette(
   }
 }
 
+export interface MonsterFactionLivery {
+  readonly primary: string
+  readonly accent: string
+}
+
+/**
+ * Apply a faction's cloth/livery colors onto any monster race while keeping
+ * race-locked biology (`skin`, `hair`, `eye`) and material-locked gear (`secondary`, `metal`) untouched.
+ */
+export function applyMonsterFactionPalette(
+  base: PaletteColors,
+  livery: MonsterFactionLivery,
+): PaletteColors {
+  return {
+    ...base,
+    primary: livery.primary,
+    accent: livery.accent,
+  }
+}
+
 /**
  * 2-Faction medieval team palette presets loaded from the single shared JSON
  * source (`contracts/data/faction-palettes.json`) used by both TS & Python:

@@ -15,6 +15,12 @@ const BASE_MASS_BY_BODY: Readonly<Record<string, number>> = {
   body_heavy: 88,
   body_orc: 94,
   body_troll: 108,
+  body_goblin: 36,
+  body_skeleton: 42,
+  body_ogre: 168,
+  body_kobold: 40,
+  body_lizardman: 88,
+  body_demon: 102,
   body_dire_wolf: 65,
   body_giant_spider: 95,
 }

@@ -36,6 +36,7 @@ const POSES: Readonly<Record<string, Readonly<Record<string, ArmPose>>>> = {
   Walk_Formal_Loop: {
     held_cyberpunk_flux_fork: CARRY,
     held_cyberpunk_receipt_roller: CARRY,
+    held_monsters_seam_pick: CARRY,
     held_ww2_dispatch: CARRY,
   },
   Jog_Fwd_Loop: {
@@ -45,6 +46,7 @@ const POSES: Readonly<Record<string, Readonly<Record<string, ArmPose>>>> = {
     held_monsters_wick_lamp: { shoulder: [4, 0], wrist: [12, 0] },
   },
   Sword_Attack: {
+    held_ogre_hammer: { shoulder: [22, 0], wrist: [28, 0] },
     held_troll_club: { shoulder: [4, 0], wrist: [12, 0] },
   },
 }

@@ -4,7 +4,13 @@ import { AVATAR_SLOTS, REQUIRED_SLOTS } from './catalog'
 import { authoredPaletteSchema } from './colorDirection'
 import { fragmentedStructureDefSchema } from './destructible'
 import { leavesFor, POLY_PACK_KEYS } from './packs'
-import { applyFactionTeamPalette, MEDIEVAL_FACTION_PALETTES, PALETTE_REGIONS, PALETTE_REGION_U } from './palette'
+import {
+  applyFactionTeamPalette,
+  applyMonsterFactionPalette,
+  MEDIEVAL_FACTION_PALETTES,
+  PALETTE_REGIONS,
+  PALETTE_REGION_U,
+} from './palette'
 import {
   AQUATIC_RIG,
   ARACHNID_RIG,
@@ -170,6 +176,29 @@ describe('run-chisel-packs contracts', () => {
     expect(custom.skin).toBe('#5c3825')
     expect(custom.hair).toBe('#cfa563')
     expect(custom.primary).toBe(MEDIEVAL_FACTION_PALETTES[0]!.avatarTeam.primary)
+
+    const orcBase = {
+      skin: '#4f6b3a',
+      hair: '#1d1c20',
+      primary: '#963d35',
+      secondary: '#4a3a2f',
+      accent: '#e7d5af',
+      metal: '#68727c',
+      eye: '#e85a2c',
+    }
+    const recoloredA = applyMonsterFactionPalette(orcBase, { primary: '#374a59', accent: '#e3ce89' })
+    const recoloredB = applyMonsterFactionPalette(orcBase, { primary: '#49385e', accent: '#b3dcc1' })
+    for (const r of [recoloredA, recoloredB]) {
+      expect(r.skin).toBe(orcBase.skin)
+      expect(r.hair).toBe(orcBase.hair)
+      expect(r.secondary).toBe(orcBase.secondary)
+      expect(r.metal).toBe(orcBase.metal)
+      expect(r.eye).toBe(orcBase.eye)
+    }
+    expect(recoloredA.primary).toBe('#374a59')
+    expect(recoloredA.accent).toBe('#e3ce89')
+    expect(recoloredB.primary).toBe('#49385e')
+    expect(recoloredB.accent).toBe('#b3dcc1')
   })
 
   it('validates FragmentedStructureDef DAG invariants and rejects cyclic or unanchored graphs', () => {
