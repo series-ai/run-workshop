@@ -1208,6 +1208,55 @@
         }
       ]
     },
+    "prop_cyberpunk_env_canyon_portal_gate_open": {
+      "emissive": [
+        {
+          "region": "eye",
+          "strength": 1.25
+        },
+        {
+          "region": "accent",
+          "strength": 1.1
+        }
+      ],
+      "halos": [
+        {
+          "kind": "glow",
+          "offset": [
+            0,
+            4.95,
+            0.78
+          ],
+          "color": "#5ceeff",
+          "radius": 1.5,
+          "intensity": 0.24
+        },
+        {
+          "kind": "wall",
+          "offset": [
+            0,
+            3.14,
+            0.16
+          ],
+          "color": "#5ceeff",
+          "radius": 1.45,
+          "intensity": 0.14
+        }
+      ]
+    },
+    "prop_cyberpunk_env_harbor_water_strip": {
+      "emissive": [
+        {
+          "region": "eye",
+          "strength": 0.72
+        },
+        {
+          "region": "accent",
+          "strength": 0.62
+        }
+      ],
+      "halos": []
+    },
     "prop_cyberpunk_env_canyon_noodle_cart": {
       "emissive": [
         {
@@ -4369,6 +4418,126 @@
         "strength": 1
       },
       "halos": []
+    },
+    "prop_hover_car": {
+      "emissive": {
+        "region": "eye",
+        "strength": 1
+      },
+      "halos": [
+        {
+          "kind": "glow",
+          "offset": [
+            0,
+            0.43,
+            2.46
+          ],
+          "color": "#ffc247",
+          "radius": 1.0,
+          "intensity": 0.35
+        },
+        {
+          "kind": "floor",
+          "offset": [
+            0,
+            0.02,
+            0
+          ],
+          "color": "#ffc247",
+          "radius": 2.4,
+          "intensity": 0.22
+        }
+      ]
+    },
+    "prop_hover_coupe": {
+      "emissive": {
+        "region": "eye",
+        "strength": 1
+      },
+      "halos": [
+        {
+          "kind": "glow",
+          "offset": [
+            0,
+            0.38,
+            2.6
+          ],
+          "color": "#7ff6ff",
+          "radius": 1.0,
+          "intensity": 0.35
+        },
+        {
+          "kind": "floor",
+          "offset": [
+            0,
+            0.02,
+            0
+          ],
+          "color": "#7ff6ff",
+          "radius": 2.4,
+          "intensity": 0.22
+        }
+      ]
+    },
+    "prop_cyber_bike": {
+      "emissive": {
+        "region": "eye",
+        "strength": 1
+      },
+      "halos": [
+        {
+          "kind": "glow",
+          "offset": [
+            0,
+            0.84,
+            0.86
+          ],
+          "color": "#ff3fa4",
+          "radius": 0.65,
+          "intensity": 0.32
+        },
+        {
+          "kind": "floor",
+          "offset": [
+            0,
+            0.02,
+            0
+          ],
+          "color": "#ff3fa4",
+          "radius": 1.2,
+          "intensity": 0.2
+        }
+      ]
+    },
+    "prop_hover_bike": {
+      "emissive": {
+        "region": "eye",
+        "strength": 1
+      },
+      "halos": [
+        {
+          "kind": "glow",
+          "offset": [
+            0,
+            0.41,
+            1.26
+          ],
+          "color": "#5ff6ff",
+          "radius": 0.65,
+          "intensity": 0.32
+        },
+        {
+          "kind": "floor",
+          "offset": [
+            0,
+            0.02,
+            0
+          ],
+          "color": "#5ff6ff",
+          "radius": 1.2,
+          "intensity": 0.22
+        }
+      ]
     }
   }
 }

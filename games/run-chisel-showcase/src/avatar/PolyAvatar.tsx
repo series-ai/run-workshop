@@ -386,6 +386,7 @@ function LoadedAvatar({
   // Animation: shared clips, one mixer for each avatar.
   const mixer = useMemo(() => new AnimationMixer(rig.root), [rig])
   const action = useRef<AnimationAction | null>(null)
+  const activeSourceClip = useRef<string | null>(null)
   useEffect(() => {
     const baseClip = core.clips.get(selection.clip) ?? core.clips.values().next().value
     if (!baseClip) throw new Error(`The ${plan.rigId} rig has no clip "${selection.clip}".`)
@@ -394,39 +395,121 @@ function LoadedAvatar({
       : baseClip
     const next = mixer.clipAction(clip)
     const previous = action.current
-    if (previous === next) return
-    next.reset()
-    if (clip.name === 'Death' || clip.name.startsWith('Death')) {
-      next.setLoop(LoopOnce, 1)
-      next.clampWhenFinished = true
-      if (clip.duration > 0) next.time = Math.min(clip.duration, timeOffset % clip.duration)
-    } else {
-      next.setLoop(LoopRepeat, Infinity)
-      next.clampWhenFinished = false
-      if (clip.duration > 0) {
-        next.time = previous?.getClip().name === clip.name ? previous.time : timeOffset % clip.duration
+    const isDeath = clip.name === 'Death' || clip.name.startsWith('Death')
+    const isTransitionOneShot = ONE_SHOT_AVATAR_CLIPS.has(clip.name)
+    const isOneShot = isDeath || isTransitionOneShot
+    const followUpName = FOLLOW_UP_AVATAR_CLIP[clip.name]
+    const inFollowUp =
+      !!followUpName &&
+      activeSourceClip.current === selection.clip &&
+      previous !== null &&
+      previous.getClip().name === followUpName
+
+    if (inFollowUp && holdPhase === null) {
+      const followBase = core.clips.get(followUpName)
+      if (followBase) {
+        const followClip = plan.rigId === 'ual1'
+          ? heldCarryClip(followBase, core.template, selection.heldLeft, selection.heldRight)
+          : followBase
+        const followAction = mixer.clipAction(followClip)
+        if (followAction !== previous) {
+          followAction.reset()
+          followAction.setLoop(LoopRepeat, Infinity)
+          followAction.clampWhenFinished = false
+          if (followClip.duration > 0) followAction.time = previous.time % followClip.duration
+          followAction.play()
+          followAction.crossFadeFrom(previous, CROSS_FADE_SECONDS, false)
+          action.current = followAction
+        } else {
+          previous.paused = false
+        }
+      } else {
+        previous.paused = false
       }
+      return
     }
-    next.play()
-    if (previous) {
-      next.crossFadeFrom(previous, CROSS_FADE_SECONDS, false)
-    } else {
-      // Apply the first posed frame immediately so avatars never flash a bind T-pose on frame 0.
-      if (holdPhase !== null) {
-        next.paused = true
-        next.time = holdPhase * clip.duration
+
+    activeSourceClip.current = selection.clip
+
+    if (previous !== next) {
+      next.reset()
+      if (isOneShot) {
+        next.setLoop(LoopOnce, 1)
+        next.clampWhenFinished = true
+        if (clip.duration > 0) {
+          if (holdPhase !== null) {
+            next.time = holdPhase * clip.duration
+          } else if (previous?.getClip().name === clip.name) {
+            next.time = Math.min(clip.duration, previous.time)
+          } else if (isTransitionOneShot) {
+            next.time = 0
+          } else {
+            next.time = Math.min(clip.duration, timeOffset % clip.duration)
+          }
+        }
+      } else {
+        next.setLoop(LoopRepeat, Infinity)
+        next.clampWhenFinished = false
+        if (clip.duration > 0) {
+          next.time = previous?.getClip().name === clip.name ? previous.time : timeOffset % clip.duration
+        }
       }
-      unscaleAnimatedPelvis(rig.pelvis, rig.restPelvis, pelvisScaleRef.current)
-      mixer.update(0)
-      scaleAnimatedPelvis(rig.pelvis, rig.restPelvis, proportionsRef.current, plan.rigId, pelvisScaleRef.current)
+      next.play()
+      if (previous) {
+        if (holdPhase !== null) next.paused = true
+        next.crossFadeFrom(previous, CROSS_FADE_SECONDS, false)
+      } else {
+        // Apply the first posed frame immediately so avatars never flash a bind T-pose on frame 0.
+        if (holdPhase !== null) {
+          next.paused = true
+          next.time = holdPhase * clip.duration
+        }
+        unscaleAnimatedPelvis(rig.pelvis, rig.restPelvis, pelvisScaleRef.current)
+        mixer.update(0)
+        scaleAnimatedPelvis(rig.pelvis, rig.restPelvis, proportionsRef.current, plan.rigId, pelvisScaleRef.current)
+      }
+      action.current = next
+    } else if (holdPhase !== null) {
+      next.paused = true
+      if (clip.duration > 0) next.time = holdPhase * clip.duration
+    } else {
+      next.paused = false
     }
-    action.current = next
+
+    if (!followUpName || holdPhase !== null) return
+    const startFollowUp = () => {
+      const followBase = core.clips.get(followUpName)
+      if (!followBase) return
+      const followClip = plan.rigId === 'ual1'
+        ? heldCarryClip(followBase, core.template, selection.heldLeft, selection.heldRight)
+        : followBase
+      const followAction = mixer.clipAction(followClip)
+      followAction.reset()
+      followAction.setLoop(LoopRepeat, Infinity)
+      followAction.clampWhenFinished = false
+      followAction.play()
+      followAction.crossFadeFrom(next, 0.12, false)
+      action.current = followAction
+    }
+    if (clip.duration > 0 && next.time >= clip.duration - 1e-4) {
+      startFollowUp()
+      return
+    }
+    const onFinished = (event: { action: AnimationAction }) => {
+      if (event.action !== next) return
+      startFollowUp()
+    }
+    mixer.addEventListener('finished', onFinished)
+    return () => {
+      mixer.removeEventListener('finished', onFinished)
+    }
   }, [mixer, core, plan.rigId, selection.clip, selection.heldLeft, selection.heldRight, timeOffset, holdPhase, rig])
   useEffect(
     () => () => {
       mixer.stopAllAction()
       mixer.uncacheRoot(rig.root)
       action.current = null
+      activeSourceClip.current = null
     },
     [mixer, rig],
   )
@@ -503,9 +586,16 @@ function LoadedAvatar({
           : plan.rigId === 'kaiju' || plan.rigId === 'quadruped' || plan.rigId === 'serpent' || plan.rigId === 'aquatic'
             ? 1.45 * height * (0.45 + 0.3 * torsoBulk + 0.25 * bodyLength)
             : 1.25 * (0.5 + 0.5 * shoulderWidth) * (1 + 0.1 * buildQuant)
+  // Vehicle_Enter_L / Vehicle_Exit_L are authored in seat_driver space (seat_driver.y = +0.11 m
+  // above road level) so standing feet meet y = 0 when mounted on a vehicle seat. Lift standalone
+  // showcase previews by the same seat height so standing poses rest flush on the preview floor.
+  const standaloneSeatLift =
+    plan.rigId === 'ual1' && VEHICLE_SEAT_MOUNTED_CLIPS.has(selection.clip) ? VEHICLE_SEAT_HEIGHT : 0
   return (
     <group position={position} rotation={rotation} scale={scale}>
-      <primitive object={rig.root} />
+      <group position={[0, standaloneSeatLift, 0]}>
+        <primitive object={rig.root} />
+      </group>
       {blob && (
         <mesh
           geometry={blob.geometry}
@@ -524,7 +614,7 @@ type PolyPropLook =
   | { material: MeshStandardMaterial; palette?: undefined }
 
 const ONE_SHOT_PROP_CLIPS = new Set([
-  'Close', 'Deploy', 'Disable', 'Dispense', 'Drop', 'Erupt', 'Hatch', 'Hit', 'Land',
+  'Close', 'Deploy', 'Disable', 'Dispense', 'Door_L_Opening', 'Door_R_Opening', 'Drop', 'Erupt', 'Hatch', 'Hit', 'Land',
   'Launch', 'Opening', 'Pop', 'Raise', 'Reset', 'Score', 'Shatter', 'SlideOpen', 'Snap',
 ])
 const ONE_SHOT_PROP_CLIPS_BY_ASSET = new Set([
@@ -545,6 +635,14 @@ export type PolyPropProps = Placement &
     /** Hold the clip at this part of its duration (0 to 1). `null` or no value plays the clip. */
     holdPhase?: number | null
   }
+
+const ONE_SHOT_AVATAR_CLIPS = new Set(['Vehicle_Enter_L', 'Vehicle_Exit_L', 'HandsUp_Enter'])
+const FOLLOW_UP_AVATAR_CLIP: Readonly<Record<string, string>> = {
+  Vehicle_Enter_L: 'Driving_Loop',
+  HandsUp_Enter: 'HandsUp_Idle_Loop',
+}
+const VEHICLE_SEAT_MOUNTED_CLIPS = new Set(['Vehicle_Enter_L', 'Vehicle_Exit_L'])
+const VEHICLE_SEAT_HEIGHT = 0.11
 
 /** A pack model (world prop, static or animated, or held item) with the palette shader. */
 export function PolyProp(props: PolyPropProps) {

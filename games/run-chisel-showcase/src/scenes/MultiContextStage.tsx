@@ -650,7 +650,7 @@ export function MultiContextStage({
       <StageExposure exposure={lighting.exposure} />
       {useDesktopPost && <StagePostProcessing context={activeContext} />}
       {useDesktopPost && activeContext !== 'all' && <StageParticles context={activeContext} layoutId={kitLayout?.id} />}
-      {useDesktopPost && activeContext !== 'all' && <StageDecals context={activeContext} layoutId={kitLayout?.id} />}
+      {Boolean(preview) && activeContext !== 'all' && <StageDecals context={activeContext} layoutId={kitLayout?.id} />}
       {routeLights.map((pl, idx) => (
         <pointLight key={`rpl-${idx}`} position={[...pl.position]} color={pl.color} intensity={pl.intensity} distance={pl.distance} decay={2} />
       ))}
