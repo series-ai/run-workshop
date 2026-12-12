@@ -170,8 +170,9 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
     { presetId: 'cyber_drone_rigger', position: [0.35, 0, 10.6], rotationY: -1.8, clip: 'Walk_Loop', holdPhase: 0.4 },
   ],
   'cyberpunk/mercy_line_open': [
-    // Pharmacy caller, night-market ramen vendor & patron, northern clinic ripperdoc & patient, and med-van attendant.
-    { presetId: 'cyber_neon_hacker', position: [-4.9, 0, 11.0], rotationY: 1.35, clip: 'Idle_TalkingPhone_Loop', unarmed: true },
+    // Foreground boulevard duo, night-market ramen vendor & patron, northern cryo-clinic ripperdoc & patient, med-van attendant.
+    { presetId: 'cyber_neon_hacker', position: [-4.9, 0, 14.8], rotationY: 1.35, clip: 'Idle_TalkingPhone_Loop', unarmed: true },
+    { presetId: 'cyber_street_samurai', position: [4.9, 0, 15.2], rotationY: -1.45, clip: 'Idle_FoldArms_Loop', unarmed: true },
     { presetId: 'cyber_street_vendor', position: [-16.5, 0, -5.77], rotationY: 3.14, clip: 'Shopkeeper_Serve', unarmed: true },
     { presetId: 'cyber_corp_exec', position: [-16.5, 0, -7.9], rotationY: 0, clip: 'Idle_Loop', unarmed: true },
     { presetId: 'cyber_ripperdoc', position: [-5.3, 0, -27.6], rotationY: 0, clip: 'Idle_Talking_Loop', unarmed: true },
@@ -205,7 +206,8 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
     { presetId: 'cyber_drone_rigger', position: [5.0, 0, 2.0], rotationY: -1.57, clip: 'Idle_Loop', unarmed: true },
   ],
   'cyberpunk/floodline_interchange_open': [
-    // Expressway security, east portal marshal, staged checkpoint inspection (HandsUp), north patrol, and west bay tech.
+    // Curbside HUMAN FOOD ramen patrons, expressway security, east portal marshal, staged checkpoint inspection, north patrol, west tech.
+    { presetId: 'cyber_neon_hacker', position: [-20.5, 0, 8.6], rotationY: 0, clip: 'Idle_TalkingPhone_Loop', unarmed: true },
     { presetId: 'cyber_corp_sec', position: [-14.0, 0, 9.15], rotationY: 2.4, clip: 'Idle_FoldArms_Loop' },
     { presetId: 'cyber_transit_worker', position: [24.9, 0, 9.1], rotationY: 2.5, clip: 'Idle_Loop', unarmed: true },
     { presetId: 'cyber_heavy_trooper', position: [-9.1, 0, 14.0], rotationY: 1.57, clip: 'Idle_Loop' },
@@ -214,11 +216,11 @@ const ROUTE_CAST: Readonly<Partial<Record<`${ContextPackKey}/${string}`, readonl
     { presetId: 'cyber_bench_technician', position: [-24.8, 0, -9.15], rotationY: 0.7, clip: 'Idle_Loop', unarmed: true },
   ],
   'cyberpunk/quay_aid_post_open': [
-    // Taxi caller, aid-post clinic medics, open triage intake team, waterfront tram attendant, and east-dock operator.
+    // Taxi caller, aid-post clinic medics, open cryo triage intake team, waterfront tram attendant, and east-dock operator.
     { presetId: 'cyber_corp_exec', position: [-5.25, 0, 4.0], rotationY: -0.4, clip: 'Idle_TalkingPhone_Loop', unarmed: true },
     { presetId: 'cyber_ripperdoc', position: [-5.92, 0, -8.55], rotationY: -1.83, clip: 'Idle_Talking_Loop', unarmed: true },
     { presetId: 'cyber_bio_mechanic', position: [-7.25, 0, -8.95], rotationY: 1.3, clip: 'Idle_Loop', unarmed: true },
-    { presetId: 'cyber_ripperdoc', position: [-7.74, 0.122, -14.15], rotationY: 1.15, clip: 'Idle_Talking_Loop', unarmed: true },
+    { presetId: 'cyber_ripperdoc', position: [-7.74, 0, -14.15], rotationY: 1.15, clip: 'Idle_Talking_Loop', unarmed: true },
     { presetId: 'cyber_nomad', position: [-6.25, 0, -13.48], rotationY: -1.99, clip: 'Idle_Loop', unarmed: true },
     { presetId: 'cyber_transit_worker', position: [-10.0, 0, 21.25], rotationY: 0, clip: 'Idle_Loop', unarmed: true },
     { presetId: 'cyber_drone_rigger', position: [21.25, 0, -6.26], rotationY: 2.05, clip: 'Idle_FoldArms_Loop', unarmed: true },
