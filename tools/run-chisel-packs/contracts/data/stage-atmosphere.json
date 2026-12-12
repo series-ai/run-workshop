@@ -2691,33 +2691,73 @@
       "lights": [
         {
           "position": [
-            -6.2,
-            3.4,
-            12.0
+            -5.8,
+            3.2,
+            16.0
           ],
-          "color": "#38f4ff",
+          "color": "#ff9e38",
           "intensity": 16,
           "distance": 14
         },
         {
           "position": [
             5.8,
-            3.6,
-            12.0
+            3.2,
+            16.0
           ],
-          "color": "#ff42c8",
-          "intensity": 13,
-          "distance": 13
+          "color": "#ff38c2",
+          "intensity": 15,
+          "distance": 14
         },
         {
           "position": [
-            -7.0,
-            2.8,
-            -26.5
+            -5.2,
+            3.6,
+            11.5
           ],
           "color": "#38f4ff",
-          "intensity": 11,
-          "distance": 13
+          "intensity": 16,
+          "distance": 15
+        },
+        {
+          "position": [
+            5.2,
+            3.6,
+            11.5
+          ],
+          "color": "#ff42c8",
+          "intensity": 14,
+          "distance": 14
+        },
+        {
+          "position": [
+            0.0,
+            5.5,
+            6.0
+          ],
+          "color": "#3cf6ff",
+          "intensity": 14,
+          "distance": 16
+        },
+        {
+          "position": [
+            -6.8,
+            2.6,
+            -25.8
+          ],
+          "color": "#38f4ff",
+          "intensity": 13,
+          "distance": 14
+        },
+        {
+          "position": [
+            -9.2,
+            2.2,
+            -26.8
+          ],
+          "color": "#ff4ad8",
+          "intensity": 10,
+          "distance": 11
         },
         {
           "position": [
@@ -2726,7 +2766,7 @@
             -8.0
           ],
           "color": "#ff9e38",
-          "intensity": 14,
+          "intensity": 15,
           "distance": 14
         },
         {
@@ -2736,7 +2776,7 @@
             -7.4
           ],
           "color": "#38f4ff",
-          "intensity": 13,
+          "intensity": 14,
           "distance": 14
         },
         {
@@ -2758,115 +2798,270 @@
         ],
         "spread": [
           27,
-          3.6,
+          3.8,
           27
         ],
-        "count": 72,
-        "color": "#6cf6ff",
-        "size": 7,
-        "opacity": 0.36,
-        "riseSpeed": 0.34,
+        "count": 115,
+        "color": "#7ff6ff",
+        "size": 7.5,
+        "opacity": 0.42,
+        "riseSpeed": 0.4,
         "additive": true
       },
       "volumetrics": {
         "center": [
           0,
-          2.4,
-          0
+          2.2,
+          6
         ],
         "spread": [
-          20,
+          18,
           2.6,
-          20
+          22
         ],
-        "count": 26,
-        "color": "#3ce8ff",
-        "baseSize": 108,
-        "opacity": 0.06
+        "count": 42,
+        "color": "#ff9ee0",
+        "baseSize": 104,
+        "opacity": 0.09
       },
       "sunbeams": {
         "center": [
           0.0,
-          6.2,
-          12.0
+          6.0,
+          10.0
         ],
         "spread": [
-          10,
+          12,
           3.2,
-          12
+          16
         ],
-        "count": 9,
-        "color": "#4cf4ff",
-        "baseSize": 210,
-        "opacity": 0.085,
-        "angleDeg": 22
+        "count": 14,
+        "color": "#5ef0ff",
+        "baseSize": 220,
+        "opacity": 0.125,
+        "angleDeg": -22
       },
       "decals": [
         {
-          "id": "mercy-open-clinic",
+          "id": "mercy-open-ramen-fg",
           "position": [
-            -4.8,
-            4.1,
-            13.8
+            -5.2,
+            2.85,
+            16.5
           ],
-          "rotationY": 1.5708,
+          "rotationY": 1.35,
           "size": [
-            2.8,
+            2.4,
             0.72
           ],
-          "bg": "#06232e",
-          "border": "#38f4ff",
-          "text": "MERCY BIO-CLINIC",
-          "subtext": "24H MED-EVAC \u00b7 PHARMACY",
-          "fg": "#8cfcff",
+          "bg": "#2a0814",
+          "border": "#ff9b38",
+          "text": "\u30e9\u30fc\u30e1\u30f3",
+          "subtext": "CYBER RAMEN 24H",
+          "fg": "#ffe668",
+          "emissive": true,
+          "style": "ad-ramen"
+        },
+        {
+          "id": "mercy-open-holomap",
+          "position": [
+            -4.352,
+            2.7,
+            14.045
+          ],
+          "rotationY": 1.15,
+          "size": [
+            1.05,
+            1.45
+          ],
+          "bg": "#081c2c",
+          "border": "#ff4ad8",
+          "text": "SECTOR 07",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-map"
+        },
+        {
+          "id": "mercy-open-nekocat",
+          "position": [
+            5.75,
+            2.25,
+            19.2
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            0.85,
+            0.34
+          ],
+          "bg": "#091224",
+          "border": "#ff44cc",
+          "text": "NEKO",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "vending-cat"
+        },
+        {
+          "id": "mercy-open-nekovend",
+          "position": [
+            5.5,
+            3.35,
+            18.8
+          ],
+          "rotationY": -1.35,
+          "size": [
+            2.2,
+            0.62
+          ],
+          "bg": "#1d0928",
+          "border": "#ff44cc",
+          "text": "NEKO VEND",
+          "subtext": "SYNTH DRINKS \u00b7 24H",
+          "fg": "#ff88e4",
           "emissive": true,
           "style": "sign"
+        },
+        {
+          "id": "mercy-open-holokoi",
+          "position": [
+            0.0,
+            5.8,
+            6.0
+          ],
+          "rotationY": 0.12,
+          "size": [
+            4.2,
+            2.1
+          ],
+          "bg": "#081628",
+          "border": "#ff4ad8",
+          "text": "CYBER 07",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-koi"
         },
         {
           "id": "mercy-open-bridge",
           "position": [
             0.0,
-            11.2,
-            13.45
+            11.4,
+            13.55
           ],
           "rotationY": 0.0,
           "size": [
-            5.4,
-            1.05
+            4.8,
+            0.92
           ],
-          "bg": "#1a0a28",
-          "border": "#ff42c8",
-          "text": "MERCY LINE BLVD",
-          "subtext": "SECTOR 02 \u00b7 NIGHT MARKET",
-          "fg": "#ffd4f6",
+          "bg": "#0a1628",
+          "border": "#38f6ff",
+          "text": "MERCY LINE",
+          "subtext": "\u96fb\u8133\u5e02\u5834 \u00b7 SECTOR 07",
+          "fg": "#72faff",
           "emissive": true,
           "style": "sign"
         },
         {
+          "id": "mercy-open-freshair",
+          "position": [
+            -5.0,
+            5.4,
+            9.2
+          ],
+          "rotationY": 1.32,
+          "size": [
+            2.8,
+            0.92
+          ],
+          "bg": "#0a221c",
+          "border": "#52ff9a",
+          "text": "FRESH AIR\u2122",
+          "subtext": "CANNED OXYGEN \u00b7 99%",
+          "fg": "#8cffbe",
+          "emissive": true,
+          "style": "ad-soda"
+        },
+        {
+          "id": "mercy-open-blade-l",
+          "position": [
+            -5.166,
+            6.8,
+            15.294
+          ],
+          "rotationY": 0.35,
+          "size": [
+            0.95,
+            3.6
+          ],
+          "bg": "#1a0824",
+          "border": "#ff44cc",
+          "text": "\u96fb\u8133\u5e02\u5834",
+          "fg": "#ff9ef6",
+          "emissive": true,
+          "style": "blade-vertical"
+        },
+        {
+          "id": "mercy-open-blade-r",
+          "position": [
+            4.771,
+            6.8,
+            15.374
+          ],
+          "rotationY": -0.35,
+          "size": [
+            0.95,
+            3.6
+          ],
+          "bg": "#081c2c",
+          "border": "#38f4ff",
+          "text": "\u62c9\u9eba\u9152\u5834",
+          "fg": "#8efcff",
+          "emissive": true,
+          "style": "blade-vertical"
+        },
+        {
           "id": "mercy-open-kanji",
           "position": [
+            4.6,
             4.8,
-            4.3,
             13.6
           ],
           "rotationY": -1.5708,
           "size": [
             2.2,
-            0.68
+            0.72
           ],
-          "bg": "#240822",
-          "border": "#ff48cc",
-          "text": "\u96fb\u8133\u5e02\u5834",
-          "subtext": "NIGHT MARKET \u00b7 OPEN",
-          "fg": "#ff9ef6",
+          "bg": "#1c0618",
+          "border": "#ff3e5c",
+          "text": "\u96fb\u8133\u8857",
+          "subtext": "NIGHT MARKET",
+          "fg": "#ff7898",
           "emissive": true,
           "style": "neon-kanji"
         },
         {
+          "id": "mercy-open-syntek",
+          "position": [
+            5.0,
+            6.0,
+            2.0
+          ],
+          "rotationY": -1.35,
+          "size": [
+            2.0,
+            2.4
+          ],
+          "bg": "#140826",
+          "border": "#ff4ad8",
+          "text": "SYN-TEK",
+          "subtext": "NEURAL AUGMENT",
+          "fg": "#78f8ff",
+          "emissive": true,
+          "style": "poster-cyber"
+        },
+        {
           "id": "mercy-open-triage",
           "position": [
-            -7.3,
-            3.65,
+            -7.5,
+            3.35,
             -26.8
           ],
           "rotationY": 1.5708,
@@ -2876,11 +3071,30 @@
           ],
           "bg": "#072630",
           "border": "#38f4ff",
-          "text": "RIPPERDOC TRIAGE",
+          "text": "RIPPERDOC",
           "subtext": "\u6551\u6025 \u00b7 BIO-CLINIC 24H",
           "fg": "#8efcff",
           "emissive": true,
           "style": "sign"
+        },
+        {
+          "id": "mercy-open-triage-map",
+          "position": [
+            -5.2,
+            2.7,
+            -23.5
+          ],
+          "rotationY": 1.1,
+          "size": [
+            0.95,
+            1.3
+          ],
+          "bg": "#081c2c",
+          "border": "#38f4ff",
+          "text": "BIO-SCAN",
+          "fg": "#72faff",
+          "emissive": true,
+          "style": "holo-map"
         },
         {
           "id": "mercy-open-market",
@@ -2892,7 +3106,7 @@
           "rotationY": 3.1416,
           "size": [
             2.4,
-            0.62
+            0.68
           ],
           "bg": "#2a0c12",
           "border": "#ff9e38",
@@ -2906,7 +3120,7 @@
           "id": "mercy-open-medbay",
           "position": [
             13.0,
-            3.6,
+            3.3,
             -7.2
           ],
           "rotationY": 0.0,
@@ -2950,20 +3164,30 @@
           "position": [
             0.0,
             4.1,
-            8.0
+            9.5
           ],
           "color": "#ff9e38",
-          "intensity": 16,
+          "intensity": 17,
           "distance": 14
         },
         {
           "position": [
             0.0,
             4.1,
-            -5.0
+            1.5
+          ],
+          "color": "#ff3cb8",
+          "intensity": 15,
+          "distance": 14
+        },
+        {
+          "position": [
+            0.0,
+            4.1,
+            -6.5
           ],
           "color": "#ff9e38",
-          "intensity": 15,
+          "intensity": 16,
           "distance": 14
         },
         {
@@ -2973,8 +3197,18 @@
             7.2
           ],
           "color": "#38f4ff",
-          "intensity": 13,
-          "distance": 11
+          "intensity": 14,
+          "distance": 12
+        },
+        {
+          "position": [
+            3.0,
+            2.8,
+            7.2
+          ],
+          "color": "#ff9830",
+          "intensity": 14,
+          "distance": 12
         },
         {
           "position": [
@@ -2983,8 +3217,18 @@
             -7.2
           ],
           "color": "#ff48c8",
+          "intensity": 14,
+          "distance": 12
+        },
+        {
+          "position": [
+            -3.0,
+            2.8,
+            -7.2
+          ],
+          "color": "#38f4ff",
           "intensity": 13,
-          "distance": 11
+          "distance": 12
         },
         {
           "position": [
@@ -2993,8 +3237,8 @@
             -25.8
           ],
           "color": "#ff9e38",
-          "intensity": 14,
-          "distance": 13
+          "intensity": 15,
+          "distance": 14
         },
         {
           "position": [
@@ -3003,8 +3247,18 @@
             9.0
           ],
           "color": "#ff9e38",
+          "intensity": 14,
+          "distance": 13
+        },
+        {
+          "position": [
+            26.2,
+            2.8,
+            -9.0
+          ],
+          "color": "#38f4ff",
           "intensity": 13,
-          "distance": 12
+          "distance": 13
         }
       ],
       "particles": {
@@ -3015,31 +3269,31 @@
         ],
         "spread": [
           25,
-          3.6,
+          3.8,
           24
         ],
-        "count": 72,
+        "count": 115,
         "color": "#ffb458",
-        "size": 7,
-        "opacity": 0.34,
-        "riseSpeed": 0.36,
+        "size": 7.5,
+        "opacity": 0.4,
+        "riseSpeed": 0.4,
         "additive": true
       },
       "volumetrics": {
         "center": [
           0,
-          2.6,
-          0
+          2.4,
+          1
         ],
         "spread": [
-          16,
+          14,
           2.8,
-          20
+          22
         ],
-        "count": 28,
+        "count": 44,
         "color": "#ff8842",
         "baseSize": 106,
-        "opacity": 0.065
+        "opacity": 0.095
       },
       "sunbeams": {
         "center": [
@@ -3048,33 +3302,33 @@
           2.0
         ],
         "spread": [
-          7,
-          3.0,
-          14
+          8,
+          3.2,
+          16
         ],
-        "count": 10,
+        "count": 14,
         "color": "#ffad48",
-        "baseSize": 200,
-        "opacity": 0.09,
+        "baseSize": 215,
+        "opacity": 0.13,
         "angleDeg": 20
       },
       "decals": [
         {
           "id": "krow-open-ramen-e",
           "position": [
-            3.15,
-            3.45,
-            7.2
+            2.705,
+            3.3,
+            7.268
           ],
-          "rotationY": -1.5708,
+          "rotationY": -1.42,
           "size": [
             2.4,
-            0.62
+            0.68
           ],
           "bg": "#2a0a12",
           "border": "#ff9e38",
-          "text": "KETTLE RAMEN",
-          "subtext": "\u30e9\u30fc\u30e1\u30f3 \u00b7 24H",
+          "text": "NOODLE 24H",
+          "subtext": "\u30e9\u30fc\u30e1\u30f3 \u00b7 KETTLE ROW",
           "fg": "#ffe86c",
           "emissive": true,
           "style": "ad-ramen"
@@ -3082,38 +3336,194 @@
         {
           "id": "krow-open-arcade-w",
           "position": [
-            -3.15,
-            3.45,
-            7.2
+            -2.68,
+            3.3,
+            7.27
           ],
-          "rotationY": 1.5708,
+          "rotationY": 1.42,
           "size": [
             2.4,
-            0.62
+            0.68
           ],
           "bg": "#1e082e",
           "border": "#ff48c8",
-          "text": "NEON ARCADE",
+          "text": "HEX9 ARCADE",
           "subtext": "CYBER DECK \u00b7 24H",
           "fg": "#ff9ef6",
           "emissive": true,
           "style": "sign"
         },
         {
+          "id": "krow-open-holokoi",
+          "position": [
+            0.0,
+            5.0,
+            1.8
+          ],
+          "rotationY": -0.1,
+          "size": [
+            3.8,
+            1.9
+          ],
+          "bg": "#100824",
+          "border": "#ff48d8",
+          "text": "HEX9",
+          "fg": "#6cf6ff",
+          "emissive": true,
+          "style": "holo-koi"
+        },
+        {
+          "id": "krow-open-holomap",
+          "position": [
+            -2.9,
+            3.0,
+            2.2
+          ],
+          "rotationY": 1.15,
+          "size": [
+            0.95,
+            1.3
+          ],
+          "bg": "#081c2c",
+          "border": "#ff9e38",
+          "text": "KETTLE ROW",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-map"
+        },
+        {
+          "id": "krow-open-sike",
+          "position": [
+            -3.105,
+            5.6,
+            8.844
+          ],
+          "rotationY": 1.35,
+          "size": [
+            2.5,
+            0.92
+          ],
+          "bg": "#0d4f72",
+          "border": "#58f2ff",
+          "text": "SIKE",
+          "subtext": "AIR BOOST 2099",
+          "fg": "#ffffff",
+          "emissive": true,
+          "style": "ad-sneaker"
+        },
+        {
+          "id": "krow-open-freshair",
+          "position": [
+            2.91,
+            4.6,
+            4.288
+          ],
+          "rotationY": -1.35,
+          "size": [
+            2.5,
+            0.84
+          ],
+          "bg": "#0a221c",
+          "border": "#52ff9a",
+          "text": "FRESH AIR\u2122",
+          "subtext": "CANNED OXYGEN \u00b7 99%",
+          "fg": "#8cffbe",
+          "emissive": true,
+          "style": "ad-soda"
+        },
+        {
+          "id": "krow-open-splat",
+          "position": [
+            -3.3,
+            5.4,
+            -4.5
+          ],
+          "rotationY": 1.35,
+          "size": [
+            2.5,
+            0.9
+          ],
+          "bg": "#2a0d4e",
+          "border": "#ff6ee0",
+          "text": "SPLATIFIER",
+          "subtext": "MODEL 9000 \u00b7 PRO",
+          "fg": "#8efcff",
+          "emissive": true,
+          "style": "ad-blaster"
+        },
+        {
+          "id": "krow-open-syntek",
+          "position": [
+            2.854,
+            3.2,
+            1.051
+          ],
+          "rotationY": -1.4,
+          "size": [
+            1.5,
+            2.0
+          ],
+          "bg": "#140826",
+          "border": "#ff4ad8",
+          "text": "SYN-TEK",
+          "subtext": "CYBER DECKS",
+          "fg": "#78f8ff",
+          "emissive": true,
+          "style": "poster-cyber"
+        },
+        {
+          "id": "krow-open-blade-l",
+          "position": [
+            -3.526,
+            6.2,
+            11.439
+          ],
+          "rotationY": 0.3,
+          "size": [
+            0.85,
+            3.4
+          ],
+          "bg": "#220624",
+          "border": "#ff44e0",
+          "text": "\u96fb\u8133\u8857",
+          "fg": "#ff9ef6",
+          "emissive": true,
+          "style": "blade-vertical"
+        },
+        {
+          "id": "krow-open-blade-r",
+          "position": [
+            3.585,
+            6.2,
+            10.248
+          ],
+          "rotationY": -0.3,
+          "size": [
+            0.85,
+            3.4
+          ],
+          "bg": "#2a0c12",
+          "border": "#ff9e38",
+          "text": "\u96fb\u8133\u5e02\u5834",
+          "fg": "#ffe86c",
+          "emissive": true,
+          "style": "blade-vertical"
+        },
+        {
           "id": "krow-open-kanji",
           "position": [
             -3.15,
-            5.2,
+            4.8,
             -1.0
           ],
           "rotationY": 1.5708,
           "size": [
             2.0,
-            0.66
+            0.68
           ],
           "bg": "#220624",
           "border": "#ff44e0",
-          "text": "\u96fb\u8133\u9eba",
+          "text": "\u96fb\u8133\u9152\u5834",
           "subtext": "LANTERN ROW",
           "fg": "#ff9ef6",
           "emissive": true,
@@ -3124,12 +3534,12 @@
           "position": [
             6.0,
             3.15,
-            -26.0
+            -25.65
           ],
           "rotationY": 0.0,
           "size": [
             2.8,
-            0.7
+            0.72
           ],
           "bg": "#2a0814",
           "border": "#ff9e38",
@@ -3142,14 +3552,14 @@
         {
           "id": "krow-open-westtruck",
           "position": [
-            -27.2,
-            3.1,
+            -27.0,
+            3.4,
             9.0
           ],
           "rotationY": 1.5708,
           "size": [
             2.6,
-            0.66
+            0.68
           ],
           "bg": "#240a16",
           "border": "#ff9e38",
@@ -3169,7 +3579,7 @@
           "rotationY": -1.5708,
           "size": [
             2.6,
-            0.66
+            0.68
           ],
           "bg": "#0b2234",
           "border": "#38f4ff",
@@ -3185,13 +3595,33 @@
       "lights": [
         {
           "position": [
+            -19.5,
+            3.8,
+            11.2
+          ],
+          "color": "#38e8ff",
+          "intensity": 14,
+          "distance": 14
+        },
+        {
+          "position": [
             -17.0,
             3.4,
             17.5
           ],
           "color": "#ffa428",
-          "intensity": 15,
+          "intensity": 16,
           "distance": 15
+        },
+        {
+          "position": [
+            -11.5,
+            4.0,
+            14.5
+          ],
+          "color": "#ff3cb8",
+          "intensity": 14,
+          "distance": 14
         },
         {
           "position": [
@@ -3200,8 +3630,18 @@
             -19.2
           ],
           "color": "#38e8ff",
-          "intensity": 11,
-          "distance": 13
+          "intensity": 13,
+          "distance": 14
+        },
+        {
+          "position": [
+            25.2,
+            2.6,
+            -19.4
+          ],
+          "color": "#ff38b8",
+          "intensity": 13,
+          "distance": 12
         },
         {
           "position": [
@@ -3210,7 +3650,7 @@
             -17.0
           ],
           "color": "#ffa428",
-          "intensity": 12,
+          "intensity": 13,
           "distance": 13
         },
         {
@@ -3220,7 +3660,7 @@
             -8.5
           ],
           "color": "#ffa428",
-          "intensity": 13,
+          "intensity": 14,
           "distance": 13
         },
         {
@@ -3230,8 +3670,18 @@
             -8.0
           ],
           "color": "#ff4838",
-          "intensity": 12,
-          "distance": 12
+          "intensity": 13,
+          "distance": 13
+        },
+        {
+          "position": [
+            0.0,
+            4.4,
+            6.0
+          ],
+          "color": "#38e8ff",
+          "intensity": 13,
+          "distance": 14
         },
         {
           "position": [
@@ -3252,14 +3702,14 @@
         ],
         "spread": [
           27,
-          3.4,
+          3.6,
           26
         ],
-        "count": 64,
+        "count": 100,
         "color": "#ffc064",
-        "size": 6.5,
-        "opacity": 0.3,
-        "riseSpeed": 0.32,
+        "size": 7,
+        "opacity": 0.38,
+        "riseSpeed": 0.36,
         "additive": true
       },
       "volumetrics": {
@@ -3270,13 +3720,13 @@
         ],
         "spread": [
           20,
-          2.4,
+          2.6,
           20
         ],
-        "count": 24,
+        "count": 40,
         "color": "#ff9632",
-        "baseSize": 102,
-        "opacity": 0.055
+        "baseSize": 104,
+        "opacity": 0.088
       },
       "sunbeams": {
         "center": [
@@ -3286,16 +3736,74 @@
         ],
         "spread": [
           14,
-          3.0,
-          14
+          3.2,
+          16
         ],
-        "count": 8,
+        "count": 13,
         "color": "#ffae42",
-        "baseSize": 200,
-        "opacity": 0.08,
+        "baseSize": 215,
+        "opacity": 0.12,
         "angleDeg": 24
       },
       "decals": [
+        {
+          "id": "spill-open-leftwall-map",
+          "position": [
+            -21.5,
+            3.1,
+            10.1
+          ],
+          "rotationY": 0.25,
+          "size": [
+            1.2,
+            1.55
+          ],
+          "bg": "#081c2c",
+          "border": "#ffa428",
+          "text": "YARD 01",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-map"
+        },
+        {
+          "id": "spill-open-leftwall-poster",
+          "position": [
+            -18.2,
+            3.6,
+            10.1
+          ],
+          "rotationY": 0.15,
+          "size": [
+            1.8,
+            2.3
+          ],
+          "bg": "#180a26",
+          "border": "#ff4ad8",
+          "text": "SYN-TEK",
+          "subtext": "ORBITAL CARGO",
+          "fg": "#ffe078",
+          "emissive": true,
+          "style": "poster-cyber"
+        },
+        {
+          "id": "spill-open-leftwall-blade",
+          "position": [
+            -14.2,
+            5.8,
+            10.1
+          ],
+          "rotationY": 0.35,
+          "size": [
+            0.95,
+            3.5
+          ],
+          "bg": "#241204",
+          "border": "#ffa428",
+          "text": "\u591c\u52e4\u8ca8\u7269",
+          "fg": "#ffe078",
+          "emissive": true,
+          "style": "blade-vertical"
+        },
         {
           "id": "spill-open-bay1",
           "position": [
@@ -3337,11 +3845,89 @@
           "style": "sign"
         },
         {
+          "id": "spill-open-holomap",
+          "position": [
+            -11.5,
+            3.4,
+            18.8
+          ],
+          "rotationY": 2.8,
+          "size": [
+            1.15,
+            1.5
+          ],
+          "bg": "#081c2c",
+          "border": "#ffa428",
+          "text": "DISPATCH GRID",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-map"
+        },
+        {
+          "id": "spill-open-syntek",
+          "position": [
+            -23.5,
+            4.4,
+            18.8
+          ],
+          "rotationY": 2.9,
+          "size": [
+            1.8,
+            2.3
+          ],
+          "bg": "#180a26",
+          "border": "#ff4ad8",
+          "text": "SYN-TEK",
+          "subtext": "HEAVY FREIGHT",
+          "fg": "#ffe078",
+          "emissive": true,
+          "style": "poster-cyber"
+        },
+        {
+          "id": "spill-open-blade1",
+          "position": [
+            -6.2,
+            6.2,
+            18.2
+          ],
+          "rotationY": 2.4,
+          "size": [
+            0.95,
+            3.6
+          ],
+          "bg": "#241204",
+          "border": "#ffa428",
+          "text": "\u8ca8\u7269\u533a\u57df",
+          "fg": "#ffe078",
+          "emissive": true,
+          "style": "blade-vertical"
+        },
+        {
+          "id": "spill-open-fruito",
+          "position": [
+            -6.0,
+            5.6,
+            8.0
+          ],
+          "rotationY": 1.35,
+          "size": [
+            2.6,
+            0.92
+          ],
+          "bg": "#120c28",
+          "border": "#ff4ad8",
+          "text": "FRUITO T67",
+          "subtext": "ORDER NOW \u00b7 NEURAL LINK",
+          "fg": "#ffffff",
+          "emissive": true,
+          "style": "ad-phone"
+        },
+        {
           "id": "spill-open-dispatch",
           "position": [
             22.6,
-            3.7,
-            -19.2
+            3.25,
+            -18.0
           ],
           "rotationY": 0.0,
           "size": [
@@ -3355,6 +3941,45 @@
           "fg": "#8efcff",
           "emissive": true,
           "style": "sign"
+        },
+        {
+          "id": "spill-open-dispatch-map",
+          "position": [
+            18.0,
+            3.0,
+            -18.8
+          ],
+          "rotationY": 0.25,
+          "size": [
+            1.1,
+            1.4
+          ],
+          "bg": "#081c2c",
+          "border": "#ff4ad8",
+          "text": "BAY 04",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-map"
+        },
+        {
+          "id": "spill-open-splat",
+          "position": [
+            14.5,
+            4.8,
+            -19.2
+          ],
+          "rotationY": 0.15,
+          "size": [
+            2.6,
+            0.92
+          ],
+          "bg": "#2a0d4e",
+          "border": "#ff6ee0",
+          "text": "SPLATIFIER",
+          "subtext": "CARGO SEC \u00b7 9000",
+          "fg": "#8efcff",
+          "emissive": true,
+          "style": "ad-blaster"
         },
         {
           "id": "spill-open-gantry2",
@@ -3402,13 +4027,43 @@
       "lights": [
         {
           "position": [
+            -10.0,
+            4.2,
+            22.0
+          ],
+          "color": "#ff48d8",
+          "intensity": 15,
+          "distance": 15
+        },
+        {
+          "position": [
             0.0,
-            4.4,
+            4.6,
             3.2
           ],
           "color": "#38f4ff",
-          "intensity": 19,
+          "intensity": 20,
           "distance": 18
+        },
+        {
+          "position": [
+            -5.5,
+            3.4,
+            9.4
+          ],
+          "color": "#ff4ad8",
+          "intensity": 15,
+          "distance": 14
+        },
+        {
+          "position": [
+            5.5,
+            3.4,
+            9.4
+          ],
+          "color": "#ff4ad8",
+          "intensity": 15,
+          "distance": 14
         },
         {
           "position": [
@@ -3417,7 +4072,7 @@
             -17.8
           ],
           "color": "#ff9c38",
-          "intensity": 14,
+          "intensity": 15,
           "distance": 14
         },
         {
@@ -3427,7 +4082,7 @@
             -17.8
           ],
           "color": "#ff48d8",
-          "intensity": 14,
+          "intensity": 15,
           "distance": 14
         },
         {
@@ -3437,7 +4092,7 @@
             27.0
           ],
           "color": "#ff9c38",
-          "intensity": 13,
+          "intensity": 14,
           "distance": 13
         },
         {
@@ -3447,18 +4102,28 @@
             -26.8
           ],
           "color": "#ff9c38",
+          "intensity": 14,
+          "distance": 13
+        },
+        {
+          "position": [
+            -12.0,
+            3.4,
+            16.5
+          ],
+          "color": "#38f4ff",
           "intensity": 13,
           "distance": 13
         },
         {
           "position": [
-            5.5,
-            3.2,
-            9.4
+            11.5,
+            3.4,
+            3.5
           ],
-          "color": "#ff54dc",
-          "intensity": 12,
-          "distance": 12
+          "color": "#ff9c38",
+          "intensity": 13,
+          "distance": 13
         }
       ],
       "particles": {
@@ -3472,11 +4137,11 @@
           4.0,
           24
         ],
-        "count": 76,
+        "count": 120,
         "color": "#6cf6ff",
         "size": 7.5,
-        "opacity": 0.38,
-        "riseSpeed": 0.36,
+        "opacity": 0.42,
+        "riseSpeed": 0.4,
         "additive": true
       },
       "volumetrics": {
@@ -3490,10 +4155,10 @@
           2.8,
           18
         ],
-        "count": 28,
+        "count": 44,
         "color": "#ff58d4",
         "baseSize": 110,
-        "opacity": 0.068
+        "opacity": 0.095
       },
       "sunbeams": {
         "center": [
@@ -3502,23 +4167,118 @@
           3.2
         ],
         "spread": [
-          10,
-          3.2,
-          10
+          12,
+          3.4,
+          12
         ],
-        "count": 10,
+        "count": 14,
         "color": "#4cf4ff",
-        "baseSize": 220,
-        "opacity": 0.095,
+        "baseSize": 225,
+        "opacity": 0.135,
         "angleDeg": 22
       },
       "decals": [
         {
+          "id": "kcourt-open-south-koi",
+          "position": [
+            -6.5,
+            5.2,
+            22.0
+          ],
+          "rotationY": -1.45,
+          "size": [
+            4.0,
+            2.0
+          ],
+          "bg": "#081428",
+          "border": "#ff48d8",
+          "text": "KETTLE 09",
+          "fg": "#6cf6ff",
+          "emissive": true,
+          "style": "holo-koi"
+        },
+        {
+          "id": "kcourt-open-south-blade",
+          "position": [
+            -15.2,
+            6.2,
+            18.2
+          ],
+          "rotationY": -1.2,
+          "size": [
+            0.95,
+            3.5
+          ],
+          "bg": "#220624",
+          "border": "#ff48d8",
+          "text": "\u96fb\u8133\u5e83\u5834",
+          "fg": "#ff9ef6",
+          "emissive": true,
+          "style": "blade-vertical"
+        },
+        {
+          "id": "kcourt-open-south-map",
+          "position": [
+            -11.664,
+            3.2,
+            18.421
+          ],
+          "rotationY": -1.25,
+          "size": [
+            1.05,
+            1.4
+          ],
+          "bg": "#081c2c",
+          "border": "#38f4ff",
+          "text": "SOUTH GATE",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-map"
+        },
+        {
+          "id": "kcourt-open-holokoi",
+          "position": [
+            0.0,
+            7.6,
+            -4.5
+          ],
+          "rotationY": 0.08,
+          "size": [
+            4.4,
+            2.2
+          ],
+          "bg": "#081428",
+          "border": "#ff48d8",
+          "text": "DRAGON 09",
+          "fg": "#6cf6ff",
+          "emissive": true,
+          "style": "holo-koi"
+        },
+        {
+          "id": "kcourt-open-holomap",
+          "position": [
+            -5.8,
+            3.2,
+            -13.5
+          ],
+          "rotationY": 0.4,
+          "size": [
+            1.1,
+            1.45
+          ],
+          "bg": "#081c2c",
+          "border": "#ff4ad8",
+          "text": "KETTLE PLAZA",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-map"
+        },
+        {
           "id": "kcourt-open-ramen-n",
           "position": [
-            -6.2,
+            -4.75,
             3.6,
-            -17.8
+            -18.0
           ],
           "rotationY": 3.1416,
           "size": [
@@ -3536,9 +4296,9 @@
         {
           "id": "kcourt-open-arcade-n",
           "position": [
-            6.2,
+            4.75,
             3.6,
-            -17.8
+            -18.0
           ],
           "rotationY": 3.1416,
           "size": [
@@ -3554,16 +4314,54 @@
           "style": "sign"
         },
         {
+          "id": "kcourt-open-blade-l",
+          "position": [
+            -11.5,
+            6.6,
+            -16.8
+          ],
+          "rotationY": 2.85,
+          "size": [
+            0.95,
+            3.6
+          ],
+          "bg": "#220624",
+          "border": "#ff48d8",
+          "text": "\u96fb\u8133\u65c5\u9928",
+          "fg": "#ff9ef6",
+          "emissive": true,
+          "style": "blade-vertical"
+        },
+        {
+          "id": "kcourt-open-blade-r",
+          "position": [
+            11.5,
+            6.6,
+            -16.8
+          ],
+          "rotationY": -2.85,
+          "size": [
+            0.95,
+            3.6
+          ],
+          "bg": "#081c2c",
+          "border": "#38f4ff",
+          "text": "\u96fb\u8133\u5e02\u5834",
+          "fg": "#8efcff",
+          "emissive": true,
+          "style": "blade-vertical"
+        },
+        {
           "id": "kcourt-open-sike",
           "position": [
             -13.4,
             4.2,
-            17.6
+            18.2
           ],
           "rotationY": 0.0,
           "size": [
             2.8,
-            0.9
+            0.95
           ],
           "bg": "#0d4f72",
           "border": "#58f2ff",
@@ -3572,6 +4370,46 @@
           "fg": "#ffffff",
           "emissive": true,
           "style": "ad-sneaker"
+        },
+        {
+          "id": "kcourt-open-freshair",
+          "position": [
+            10.5,
+            5.2,
+            16.5
+          ],
+          "rotationY": 0.15,
+          "size": [
+            2.6,
+            0.86
+          ],
+          "bg": "#0a221c",
+          "border": "#52ff9a",
+          "text": "FRESH AIR\u2122",
+          "subtext": "CANNED OXYGEN \u00b7 99%",
+          "fg": "#8cffbe",
+          "emissive": true,
+          "style": "ad-soda"
+        },
+        {
+          "id": "kcourt-open-fruito",
+          "position": [
+            11.2,
+            5.8,
+            -5.0
+          ],
+          "rotationY": -1.35,
+          "size": [
+            2.6,
+            0.92
+          ],
+          "bg": "#120c28",
+          "border": "#ff4ad8",
+          "text": "FRUITO T67",
+          "subtext": "ORDER NOW \u00b7 NEURAL LINK",
+          "fg": "#ffffff",
+          "emissive": true,
+          "style": "ad-phone"
         },
         {
           "id": "kcourt-open-southfood",
@@ -3583,7 +4421,7 @@
           "rotationY": 3.1416,
           "size": [
             2.4,
-            0.62
+            0.66
           ],
           "bg": "#2a0814",
           "border": "#ff9e38",
@@ -3603,7 +4441,7 @@
           "rotationY": 1.5708,
           "size": [
             2.6,
-            0.9
+            0.92
           ],
           "bg": "#2a0d4e",
           "border": "#ff6ee0",
@@ -3612,6 +4450,46 @@
           "fg": "#8efcff",
           "emissive": true,
           "style": "ad-blaster"
+        },
+        {
+          "id": "kcourt-open-kanji",
+          "position": [
+            -12.0,
+            4.8,
+            12.0
+          ],
+          "rotationY": 0.25,
+          "size": [
+            2.2,
+            0.72
+          ],
+          "bg": "#220624",
+          "border": "#ff44e0",
+          "text": "\u96fb\u8133\u9152\u5834",
+          "subtext": "DRAGON LOFTS",
+          "fg": "#ff9ef6",
+          "emissive": true,
+          "style": "neon-kanji"
+        },
+        {
+          "id": "kcourt-open-poster",
+          "position": [
+            11.4,
+            3.8,
+            8.8
+          ],
+          "rotationY": -1.4,
+          "size": [
+            1.8,
+            2.3
+          ],
+          "bg": "#140826",
+          "border": "#38f4ff",
+          "text": "NEON DRIFT",
+          "subtext": "CYBER CLUB \u00b7 24H",
+          "fg": "#ff9ef6",
+          "emissive": true,
+          "style": "poster-cyber"
         },
         {
           "id": "kcourt-open-west",
@@ -3623,7 +4501,7 @@
           "rotationY": 0.0,
           "size": [
             2.8,
-            0.7
+            0.72
           ],
           "bg": "#240818",
           "border": "#ff9e38",
@@ -3637,6 +4515,96 @@
     },
     "cyberpunk/floodline_interchange_open": {
       "lights": [
+        {
+          "position": [
+            -20.5,
+            3.0,
+            8.2
+          ],
+          "color": "#ff9e38",
+          "intensity": 17,
+          "distance": 15
+        },
+        {
+          "position": [
+            -15.0,
+            3.4,
+            4.0
+          ],
+          "color": "#ff38b8",
+          "intensity": 16,
+          "distance": 15
+        },
+        {
+          "position": [
+            -8.0,
+            4.2,
+            4.0
+          ],
+          "color": "#38f4ff",
+          "intensity": 15,
+          "distance": 16
+        },
+        {
+          "position": [
+            10.0,
+            4.0,
+            4.0
+          ],
+          "color": "#ff42c8",
+          "intensity": 15,
+          "distance": 15
+        },
+        {
+          "position": [
+            20.5,
+            3.0,
+            -8.2
+          ],
+          "color": "#ff42c8",
+          "intensity": 16,
+          "distance": 15
+        },
+        {
+          "position": [
+            14.0,
+            3.6,
+            -4.0
+          ],
+          "color": "#38f4ff",
+          "intensity": 15,
+          "distance": 15
+        },
+        {
+          "position": [
+            -8.5,
+            2.8,
+            15.0
+          ],
+          "color": "#ff9c38",
+          "intensity": 15,
+          "distance": 14
+        },
+        {
+          "position": [
+            8.5,
+            2.8,
+            -15.0
+          ],
+          "color": "#ff9c38",
+          "intensity": 14,
+          "distance": 14
+        },
+        {
+          "position": [
+            0.0,
+            4.2,
+            -16.0
+          ],
+          "color": "#38f4ff",
+          "intensity": 14,
+          "distance": 15
+        },
         {
           "position": [
             35.2,
@@ -3666,36 +4634,6 @@
           "color": "#7a6cff",
           "intensity": 17,
           "distance": 17
-        },
-        {
-          "position": [
-            -8.5,
-            2.8,
-            15.0
-          ],
-          "color": "#ff9c38",
-          "intensity": 14,
-          "distance": 13
-        },
-        {
-          "position": [
-            8.5,
-            2.8,
-            -15.0
-          ],
-          "color": "#ff9c38",
-          "intensity": 13,
-          "distance": 13
-        },
-        {
-          "position": [
-            -10.0,
-            4.4,
-            8.6
-          ],
-          "color": "#ff42c8",
-          "intensity": 12,
-          "distance": 13
         }
       ],
       "particles": {
@@ -3706,14 +4644,14 @@
         ],
         "spread": [
           28,
-          3.8,
+          4.0,
           28
         ],
-        "count": 72,
+        "count": 130,
         "color": "#5ef0ff",
-        "size": 7,
-        "opacity": 0.35,
-        "riseSpeed": 0.35,
+        "size": 7.5,
+        "opacity": 0.42,
+        "riseSpeed": 0.4,
         "additive": true
       },
       "volumetrics": {
@@ -3723,33 +4661,309 @@
           0
         ],
         "spread": [
-          22,
-          2.6,
-          20
+          24,
+          2.8,
+          22
         ],
-        "count": 26,
-        "color": "#38d8ff",
-        "baseSize": 108,
-        "opacity": 0.06
+        "count": 46,
+        "color": "#ff58d4",
+        "baseSize": 112,
+        "opacity": 0.095
       },
       "sunbeams": {
         "center": [
-          2.0,
-          6.4,
-          4.0
+          0.0,
+          6.2,
+          2.0
         ],
         "spread": [
-          16,
-          3.2,
-          10
+          18,
+          3.4,
+          14
         ],
-        "count": 10,
+        "count": 16,
         "color": "#5ef0ff",
-        "baseSize": 220,
-        "opacity": 0.09,
+        "baseSize": 235,
+        "opacity": 0.14,
         "angleDeg": 24
       },
       "decals": [
+        {
+          "id": "flood-open-humanfood-e",
+          "position": [
+            -20.5,
+            3.45,
+            9.0
+          ],
+          "rotationY": 2.9,
+          "size": [
+            2.8,
+            0.78
+          ],
+          "bg": "#2a0814",
+          "border": "#ff9b38",
+          "text": "HUMAN FOOD",
+          "subtext": "\u30e9\u30fc\u30e1\u30f3 \u00b7 NOODLE 24H",
+          "fg": "#ffe668",
+          "emissive": true,
+          "style": "ad-ramen"
+        },
+        {
+          "id": "flood-open-kanji-e",
+          "position": [
+            -17.5,
+            2.9,
+            8.6
+          ],
+          "rotationY": 2.75,
+          "size": [
+            2.2,
+            0.72
+          ],
+          "bg": "#220624",
+          "border": "#ff44e0",
+          "text": "\u96fb\u8133\u9eba",
+          "subtext": "OPEN 24H",
+          "fg": "#ff9ef6",
+          "emissive": true,
+          "style": "neon-kanji"
+        },
+        {
+          "id": "flood-open-fruito",
+          "position": [
+            -13.8,
+            6.2,
+            8.5
+          ],
+          "rotationY": 2.8,
+          "size": [
+            2.8,
+            0.98
+          ],
+          "bg": "#120c28",
+          "border": "#ff4ad8",
+          "text": "FRUITO T67",
+          "subtext": "ORDER NOW \u00b7 NEURAL LINK",
+          "fg": "#ffffff",
+          "emissive": true,
+          "style": "ad-phone"
+        },
+        {
+          "id": "flood-open-sike",
+          "position": [
+            -11.329,
+            4.4,
+            -8.03
+          ],
+          "rotationY": 0.35,
+          "size": [
+            2.6,
+            0.96
+          ],
+          "bg": "#0d4f72",
+          "border": "#58f2ff",
+          "text": "SIKE",
+          "subtext": "HOVER KICKS +9",
+          "fg": "#ffffff",
+          "emissive": true,
+          "style": "ad-sneaker"
+        },
+        {
+          "id": "flood-open-freshair",
+          "position": [
+            11.333,
+            5.2,
+            8.029
+          ],
+          "rotationY": -2.8,
+          "size": [
+            2.8,
+            0.92
+          ],
+          "bg": "#0a221c",
+          "border": "#52ff9a",
+          "text": "FRESH AIR\u2122",
+          "subtext": "CANNED OXYGEN \u00b7 99%",
+          "fg": "#8cffbe",
+          "emissive": true,
+          "style": "ad-soda"
+        },
+        {
+          "id": "flood-open-splat",
+          "position": [
+            22.0,
+            5.0,
+            -8.8
+          ],
+          "rotationY": -0.35,
+          "size": [
+            2.8,
+            0.98
+          ],
+          "bg": "#2a0d4e",
+          "border": "#ff6ee0",
+          "text": "SPLATIFIER",
+          "subtext": "MODEL 9000 \u00b7 PRO",
+          "fg": "#8efcff",
+          "emissive": true,
+          "style": "ad-blaster"
+        },
+        {
+          "id": "flood-open-holokoi",
+          "position": [
+            -4.0,
+            6.4,
+            4.0
+          ],
+          "rotationY": -1.45,
+          "size": [
+            4.4,
+            2.2
+          ],
+          "bg": "#081428",
+          "border": "#ff4ad8",
+          "text": "FLOODLINE",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-koi"
+        },
+        {
+          "id": "flood-open-holomap",
+          "position": [
+            26.8,
+            3.2,
+            8.2
+          ],
+          "rotationY": -1.9,
+          "size": [
+            1.1,
+            1.45
+          ],
+          "bg": "#081c2c",
+          "border": "#ff4ad8",
+          "text": "GATE 04",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-map"
+        },
+        {
+          "id": "flood-open-blade-e",
+          "position": [
+            27.5,
+            6.6,
+            -1.5
+          ],
+          "rotationY": -1.25,
+          "size": [
+            0.95,
+            3.6
+          ],
+          "bg": "#1a0824",
+          "border": "#ff44cc",
+          "text": "\u62c9\u9eba\u9152\u5834",
+          "fg": "#ff9ef6",
+          "emissive": true,
+          "style": "blade-vertical"
+        },
+        {
+          "id": "flood-open-blade-n",
+          "position": [
+            -5.8,
+            6.6,
+            -24.5
+          ],
+          "rotationY": 0.3,
+          "size": [
+            0.95,
+            3.6
+          ],
+          "bg": "#241204",
+          "border": "#ffaa38",
+          "text": "\u96fb\u8133\u9ad8\u901f",
+          "fg": "#ffe078",
+          "emissive": true,
+          "style": "blade-vertical"
+        },
+        {
+          "id": "flood-open-poster",
+          "position": [
+            5.424,
+            4.4,
+            -20.137
+          ],
+          "rotationY": -0.3,
+          "size": [
+            1.9,
+            2.4
+          ],
+          "bg": "#140826",
+          "border": "#38f4ff",
+          "text": "NEON DRIFT",
+          "subtext": "EXPRESSWAY \u00b7 24H",
+          "fg": "#ff9ef6",
+          "emissive": true,
+          "style": "poster-cyber"
+        },
+        {
+          "id": "flood-open-kanji-w",
+          "position": [
+            19.8,
+            3.3,
+            -9.0
+          ],
+          "rotationY": -0.2,
+          "size": [
+            2.4,
+            0.74
+          ],
+          "bg": "#220624",
+          "border": "#ff44e0",
+          "text": "\u96fb\u8133\u62c9\u9eba",
+          "subtext": "WEST LANE \u00b7 24H",
+          "fg": "#ff9ef6",
+          "emissive": true,
+          "style": "neon-kanji"
+        },
+        {
+          "id": "flood-open-gantry-e",
+          "position": [
+            18.4,
+            5.4,
+            4.0
+          ],
+          "rotationY": -1.5708,
+          "size": [
+            4.2,
+            0.85
+          ],
+          "bg": "#120c28",
+          "border": "#3cf6ff",
+          "text": "CYBER CITY",
+          "subtext": "FLOODLINE EXPRESSWAY",
+          "fg": "#6cfaff",
+          "emissive": true,
+          "style": "sign"
+        },
+        {
+          "id": "flood-open-checkpoint",
+          "position": [
+            -8.7,
+            2.5,
+            18.2
+          ],
+          "rotationY": 0.0,
+          "size": [
+            3.0,
+            0.72
+          ],
+          "bg": "#261406",
+          "border": "#ff9c38",
+          "text": "CHECKPOINT 07",
+          "subtext": "NCPD \u00b7 INSPECTION BAY",
+          "fg": "#ffe078",
+          "emissive": true,
+          "style": "sign"
+        },
         {
           "id": "flood-open-portal-e",
           "position": [
@@ -3926,46 +5140,6 @@
           "fg": "#b8adff",
           "emissive": true,
           "style": "sign"
-        },
-        {
-          "id": "flood-open-gantry-e",
-          "position": [
-            18.4,
-            5.4,
-            4.0
-          ],
-          "rotationY": -1.5708,
-          "size": [
-            4.2,
-            0.85
-          ],
-          "bg": "#1e0826",
-          "border": "#ff42c8",
-          "text": "FLOODLINE EXPRESS",
-          "subtext": "KEEP LANES CLEAR \u00b7 SCAN",
-          "fg": "#ffb4f6",
-          "emissive": true,
-          "style": "sign"
-        },
-        {
-          "id": "flood-open-checkpoint",
-          "position": [
-            -8.5,
-            2.8,
-            18.2
-          ],
-          "rotationY": 0.0,
-          "size": [
-            3.0,
-            0.72
-          ],
-          "bg": "#261406",
-          "border": "#ff9c38",
-          "text": "CHECKPOINT 07",
-          "subtext": "NCPD \u00b7 INSPECTION BAY",
-          "fg": "#ffe078",
-          "emissive": true,
-          "style": "sign"
         }
       ]
     },
@@ -3973,13 +5147,13 @@
       "lights": [
         {
           "position": [
-            -6.8,
-            2.8,
-            -14.8
+            -7.4,
+            2.6,
+            -15.4
           ],
           "color": "#38f4ff",
-          "intensity": 12,
-          "distance": 13
+          "intensity": 14,
+          "distance": 14
         },
         {
           "position": [
@@ -3988,8 +5162,28 @@
             -3.0
           ],
           "color": "#38f4ff",
+          "intensity": 15,
+          "distance": 14
+        },
+        {
+          "position": [
+            5.5,
+            3.4,
+            4.5
+          ],
+          "color": "#ff42c8",
           "intensity": 14,
           "distance": 14
+        },
+        {
+          "position": [
+            -5.4,
+            2.8,
+            10.6
+          ],
+          "color": "#ffc247",
+          "intensity": 14,
+          "distance": 13
         },
         {
           "position": [
@@ -3998,7 +5192,7 @@
             21.8
           ],
           "color": "#ffaa38",
-          "intensity": 14,
+          "intensity": 15,
           "distance": 14
         },
         {
@@ -4008,7 +5202,7 @@
             23.0
           ],
           "color": "#ffaa38",
-          "intensity": 12,
+          "intensity": 13,
           "distance": 13
         },
         {
@@ -4018,69 +5212,89 @@
             -7.0
           ],
           "color": "#ffaa38",
-          "intensity": 13,
+          "intensity": 14,
           "distance": 13
         },
         {
           "position": [
-            6.0,
-            2.4,
-            30.0
+            5.0,
+            2.6,
+            30.5
           ],
           "color": "#38e8ff",
+          "intensity": 15,
+          "distance": 20
+        },
+        {
+          "position": [
+            -8.0,
+            2.6,
+            32.0
+          ],
+          "color": "#ff4ad8",
           "intensity": 12,
           "distance": 18
+        },
+        {
+          "position": [
+            0.0,
+            3.2,
+            -35.2
+          ],
+          "color": "#38f4ff",
+          "intensity": 13,
+          "distance": 15
         }
       ],
       "particles": {
         "center": [
           0,
           3.0,
-          2
+          4
         ],
         "spread": [
-          25,
-          3.4,
-          25
+          26,
+          3.6,
+          28
         ],
-        "count": 68,
+        "count": 115,
         "color": "#6cf6ff",
-        "size": 7,
-        "opacity": 0.34,
-        "riseSpeed": 0.32,
+        "size": 7.5,
+        "opacity": 0.4,
+        "riseSpeed": 0.38,
         "additive": true
       },
       "volumetrics": {
         "center": [
           0,
           2.2,
-          2
+          4
         ],
         "spread": [
           20,
-          2.4,
-          20
+          2.6,
+          22
         ],
-        "count": 24,
+        "count": 42,
         "color": "#38e8ff",
-        "baseSize": 106,
-        "opacity": 0.058
+        "baseSize": 108,
+        "opacity": 0.09
       },
       "sunbeams": {
         "center": [
-          -4.0,
+          -2.0,
           5.8,
-          -4.0
+          2.0
         ],
         "spread": [
-          10,
-          3.0,
-          14
+          12,
+          3.2,
+          16
         ],
-        "count": 9,
+        "count": 14,
         "color": "#4cf4ff",
-        "baseSize": 205,
-        "opacity": 0.085,
+        "baseSize": 220,
+        "opacity": 0.13,
         "angleDeg": 22
       },
       "decals": [
@@ -4088,7 +5302,7 @@
           "id": "quay-open-clinic",
           "position": [
             -5.3,
-            3.6,
+            3.15,
             -3.0
           ],
           "rotationY": 1.5708,
@@ -4107,9 +5321,9 @@
         {
           "id": "quay-open-intake",
           "position": [
-            -7.1,
-            3.4,
-            -14.8
+            -6.95,
+            2.8,
+            -14.72
           ],
           "rotationY": 1.05,
           "size": [
@@ -4119,15 +5333,169 @@
           "bg": "#06232e",
           "border": "#38f4ff",
           "text": "MED-EVAC INTAKE",
-          "subtext": "TRIAGE BAY \u00b7 ACTIVE",
+          "subtext": "CRYO BAY \u00b7 ACTIVE",
           "fg": "#8efcff",
           "emissive": true,
           "style": "sign"
         },
         {
+          "id": "quay-open-cryomap",
+          "position": [
+            -5.6,
+            2.5,
+            -13.0
+          ],
+          "rotationY": 1.25,
+          "size": [
+            0.95,
+            1.3
+          ],
+          "bg": "#081c2c",
+          "border": "#38f4ff",
+          "text": "CRYO VITALS",
+          "fg": "#72faff",
+          "emissive": true,
+          "style": "holo-map"
+        },
+        {
+          "id": "quay-open-holokoi",
+          "position": [
+            0.0,
+            5.6,
+            -3.5
+          ],
+          "rotationY": 0.1,
+          "size": [
+            4.0,
+            2.0
+          ],
+          "bg": "#081828",
+          "border": "#38f4ff",
+          "text": "HARBOR 03",
+          "fg": "#6cf6ff",
+          "emissive": true,
+          "style": "holo-koi"
+        },
+        {
+          "id": "quay-open-blade-l",
+          "position": [
+            -5.2,
+            6.4,
+            8.2
+          ],
+          "rotationY": 0.3,
+          "size": [
+            0.95,
+            3.5
+          ],
+          "bg": "#081c2c",
+          "border": "#38f4ff",
+          "text": "\u6e2f\u6e7e\u533b\u7642",
+          "fg": "#8efcff",
+          "emissive": true,
+          "style": "blade-vertical"
+        },
+        {
+          "id": "quay-open-blade-r",
+          "position": [
+            5.156,
+            6.4,
+            8.343
+          ],
+          "rotationY": -0.3,
+          "size": [
+            0.95,
+            3.5
+          ],
+          "bg": "#220624",
+          "border": "#ff48d8",
+          "text": "\u96fb\u8133\u57e0\u982d",
+          "fg": "#ff9ef6",
+          "emissive": true,
+          "style": "blade-vertical"
+        },
+        {
+          "id": "quay-open-freshair",
+          "position": [
+            4.615,
+            5.2,
+            -3.069
+          ],
+          "rotationY": -1.35,
+          "size": [
+            2.6,
+            0.86
+          ],
+          "bg": "#0a221c",
+          "border": "#52ff9a",
+          "text": "FRESH AIR\u2122",
+          "subtext": "HARBOR OXYGEN \u00b7 99%",
+          "fg": "#8cffbe",
+          "emissive": true,
+          "style": "ad-soda"
+        },
+        {
+          "id": "quay-open-sike",
+          "position": [
+            -5.2,
+            5.4,
+            5.0
+          ],
+          "rotationY": 1.35,
+          "size": [
+            2.5,
+            0.9
+          ],
+          "bg": "#0d4f72",
+          "border": "#58f2ff",
+          "text": "SIKE",
+          "subtext": "WATERPROOF KICKS",
+          "fg": "#ffffff",
+          "emissive": true,
+          "style": "ad-sneaker"
+        },
+        {
+          "id": "quay-open-baykoi",
+          "position": [
+            -4.0,
+            4.8,
+            34.5
+          ],
+          "rotationY": 2.9,
+          "size": [
+            4.6,
+            2.2
+          ],
+          "bg": "#061628",
+          "border": "#ff4ad8",
+          "text": "QUAY BAY",
+          "fg": "#6cf6ff",
+          "emissive": true,
+          "style": "holo-koi"
+        },
+        {
+          "id": "quay-open-baymap",
+          "position": [
+            9.3,
+            2.85,
+            27.0
+          ],
+          "rotationY": 2.7,
+          "size": [
+            1.1,
+            1.45
+          ],
+          "bg": "#081c2c",
+          "border": "#38f4ff",
+          "text": "QUAY MARINA",
+          "fg": "#5cf6ff",
+          "emissive": true,
+          "style": "holo-map"
+        },
+        {
           "id": "quay-open-taxi",
           "position": [
-            -5.4,
+            -5.2,
             2.4,
             10.6
           ],
@@ -4149,7 +5517,7 @@
           "position": [
             6.0,
             3.0,
-            21.3
+            20.75
           ],
           "rotationY": 3.1416,
           "size": [
@@ -4167,7 +5535,7 @@
         {
           "id": "quay-open-dock",
           "position": [
-            23.3,
+            21.55,
             3.2,
             -7.0
           ],
