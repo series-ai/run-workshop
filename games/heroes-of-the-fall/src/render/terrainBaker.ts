@@ -32,6 +32,27 @@ export function bakeSectorTerrain(
     ctx.drawImage(atlas, col * TILE_PX, row * TILE_PX, TILE_PX, TILE_PX, tx * TILE_PX, ty * TILE_PX, TILE_PX, TILE_PX)
   }
 
+  // Track chosen ground variants & rare flecks so identical micro-marks never clump side-by-side.
+  const pickedVariant = new Uint8Array(MAP_TILES_W * MAP_TILES_H)
+  const hasFleck = new Uint8Array(MAP_TILES_W * MAP_TILES_H)
+  const isLandGround = new Uint8Array(MAP_TILES_W * MAP_TILES_H)
+
+  const pickCalmVariant = (tx: number, ty: number, salt: number): number => {
+    const r = hash2iInt(tx, ty, salt) & 31
+    // ~56% pure calm base (v=0), ~22% soft whisper (v=1), ~12.5% quiet shade (v=2), ~9.5% quiet wisp (v=3)
+    let v = r < 18 ? 0 : r < 25 ? 1 : r < 29 ? 2 : 3
+    if (v > 0) {
+      const idx = ty * MAP_TILES_W + tx
+      const west = tx > 0 ? pickedVariant[idx - 1]! : 0
+      const north = ty > 0 ? pickedVariant[idx - MAP_TILES_W]! : 0
+      const nw = tx > 0 && ty > 0 ? pickedVariant[idx - MAP_TILES_W - 1]! : 0
+      if (west === v || north === v || nw === v) v = 0
+    }
+    pickedVariant[ty * MAP_TILES_W + tx] = v
+    return v
+  }
+
+  // Pass 1 — Layer 0: Wang-16 Ground Transitions
   for (let ty = 0; ty < MAP_TILES_H; ty++) {
     for (let tx = 0; tx < MAP_TILES_W; tx++) {
       const raw: readonly EnvTileKind[] = [at(tx, ty), at(tx + 1, ty), at(tx, ty + 1), at(tx + 1, ty + 1)]
@@ -42,19 +63,20 @@ export function bakeSectorTerrain(
       const sw = raw[2] === 'cliff' ? fallback : raw[2]!
       const se = raw[3] === 'cliff' ? fallback : raw[3]!
 
-      const vr = hash2iInt(tx, ty, 313) & 15
-      const v = vr < 8 ? 0 : vr < 12 ? 1 : vr < 14 ? 2 : 3
       const maskOf = (k: EnvTileKind) =>
         (nw === k ? 1 : 0) | (ne === k ? 2 : 0) | (sw === k ? 4 : 0) | (se === k ? 8 : 0)
 
-      // Pass 1 — Layer 0: Wang-16 Ground Transitions
       const hMask = maskOf('hazard')
       if (hMask === 15) {
-        drawAtlas(v, 1, tx, ty)
+        const vr = hash2iInt(tx, ty, 313) & 15
+        const hv = vr < 8 ? 0 : vr < 12 ? 1 : vr < 14 ? 2 : 3
+        drawAtlas(hv, 1, tx, ty)
       } else if (hMask > 0) {
         const secCnt = [nw, ne, sw, se].filter((k) => k === 'secondary' || k === 'accent').length
         drawAtlas(hMask, secCnt > 1 ? 7 : 5, tx, ty)
       } else {
+        isLandGround[ty * MAP_TILES_W + tx] = 1
+        const v = pickCalmVariant(tx, ty, 313 + (sector.seed & 255))
         const aMask = maskOf('accent')
         if (aMask === 15) {
           drawAtlas(8 + v, 0, tx, ty)
@@ -64,29 +86,83 @@ export function bakeSectorTerrain(
         } else {
           const pMask = maskOf('primary')
           if (pMask === 15) {
-            const fl = hash2iInt(tx, ty, 77) & 31
-            if (fl >= 29) drawAtlas(14 + (v & 1), 1, tx, ty)
-            else drawAtlas(4 + v, 0, tx, ty)
+            const idx = ty * MAP_TILES_W + tx
+            const fl = hash2iInt(tx, ty, 77 + (sector.seed & 127)) & 63
+            const nearFleck =
+              (tx > 0 && hasFleck[idx - 1] === 1) ||
+              (ty > 0 && hasFleck[idx - MAP_TILES_W] === 1) ||
+              (tx > 0 && ty > 0 && hasFleck[idx - MAP_TILES_W - 1] === 1)
+            if (fl === 63 && !nearFleck) {
+              hasFleck[idx] = 1
+              drawAtlas(14 + (hash2iInt(tx, ty, 911) & 1), 1, tx, ty)
+            } else {
+              drawAtlas(4 + v, 0, tx, ty)
+            }
           } else if (pMask > 0) {
             drawAtlas(pMask, 2, tx, ty)
           } else {
-            const cr = hash2iInt(tx, ty, 505) & 31
-            if (cr >= 30) drawAtlas(11 + (v % 3), 1, tx, ty)
-            else drawAtlas(v, 0, tx, ty)
+            // Untouched dirt stays clean & natural (no random dark pothole craters stamped on open ground)
+            drawAtlas(v, 0, tx, ty)
           }
         }
       }
+    }
+  }
 
-      // Pass 2 — Layer 1: Alpha-Transparent High-Ground Plateaus & Cliffs
+  // Pass 1.5 — Subtle broad macro tonal clouding (pixel-snapped 4x4px blocks over 7-tile organic cells)
+  // Gives wide grass & dirt plains natural breadth without introducing any small repetitive markers.
+  const macroSeed = (sector.seed * 73 + 19) & 1023
+  const sampleMacro = (px: number, py: number): number => {
+    const cell = 56
+    const gx = Math.floor(px / cell)
+    const gy = Math.floor(py / cell)
+    const fx = (px - gx * cell) / cell
+    const fy = (py - gy * cell) / cell
+    const sx = fx * fx * (3 - 2 * fx)
+    const sy = fy * fy * (3 - 2 * fy)
+    const n00 = (hash2iInt(gx, gy, macroSeed) & 255) / 255
+    const n10 = (hash2iInt(gx + 1, gy, macroSeed) & 255) / 255
+    const n01 = (hash2iInt(gx, gy + 1, macroSeed) & 255) / 255
+    const n11 = (hash2iInt(gx + 1, gy + 1, macroSeed) & 255) / 255
+    const top = n00 + (n10 - n00) * sx
+    const bot = n01 + (n11 - n01) * sx
+    return top + (bot - top) * sy
+  }
+  for (let ty = 0; ty < MAP_TILES_H; ty++) {
+    for (let tx = 0; tx < MAP_TILES_W; tx++) {
+      if (isLandGround[ty * MAP_TILES_W + tx] === 0) continue
+      const bx0 = tx * TILE_PX
+      const by0 = ty * TILE_PX
+      for (let sy = 0; sy < TILE_PX; sy += 4) {
+        for (let sx = 0; sx < TILE_PX; sx += 4) {
+          const m = sampleMacro(bx0 + sx + 2, by0 + sy + 2)
+          if (m < 0.36) {
+            ctx.fillStyle = m < 0.24 ? 'rgba(10, 18, 14, 0.085)' : 'rgba(10, 18, 14, 0.045)'
+            ctx.fillRect(bx0 + sx, by0 + sy, 4, 4)
+          } else if (m > 0.66) {
+            ctx.fillStyle = m > 0.78 ? 'rgba(255, 250, 224, 0.042)' : 'rgba(255, 250, 224, 0.022)'
+            ctx.fillRect(bx0 + sx, by0 + sy, 4, 4)
+          }
+        }
+      }
+    }
+  }
+
+  // Pass 2 — Layer 1: Alpha-Transparent High-Ground Plateaus & Cliffs
+  for (let ty = 0; ty < MAP_TILES_H; ty++) {
+    for (let tx = 0; tx < MAP_TILES_W; tx++) {
+      const raw: readonly EnvTileKind[] = [at(tx, ty), at(tx + 1, ty), at(tx, ty + 1), at(tx + 1, ty + 1)]
       const cMask =
         (raw[0] === 'cliff' ? 1 : 0) |
         (raw[1] === 'cliff' ? 2 : 0) |
         (raw[2] === 'cliff' ? 4 : 0) |
         (raw[3] === 'cliff' ? 8 : 0)
       if (cMask === 15) {
-        const acc = hash2iInt(tx, ty, 41) & 15
-        if (acc >= 14) drawAtlas(4 + (v & 3), 1, tx, ty)
-        else drawAtlas(12 + v, 0, tx, ty)
+        const pr = hash2iInt(tx, ty, 617) & 31
+        const pv = pr < 18 ? 0 : pr < 25 ? 1 : pr < 29 ? 2 : 3
+        const acc = hash2iInt(tx, ty, 41) & 31
+        if (acc === 31) drawAtlas(4 + (pv & 3), 1, tx, ty)
+        else drawAtlas(12 + pv, 0, tx, ty)
       } else if (cMask > 0) {
         drawAtlas(cMask, 6, tx, ty)
       }
