@@ -1,0 +1,75 @@
+{
+  "rooms": [
+    {
+      "type": "orbital_bridge",
+      "deterministic": {
+        "commandsPerSecond": 10,
+        "admissionSnapshot": {
+          "entityTags": ["skycall_unlock", "cruiser_upgrade"],
+          "slotContainers": ["active_deck"],
+          "maxKeys": 64,
+          "refreshOnNewRound": true
+        }
+      },
+      "fillPolicy": {
+        "queue": "off",
+        "start": "immediate",
+        "admission": "both",
+        "teams": { "count": 1, "size": 4, "assign": "party" },
+        "transitions": { "allowRoomTransfer": true, "preserveSquad": true }
+      },
+      "config": {
+        "maxPlayers": 4,
+        "playerCount": 4,
+        "tickRateHz": 10
+      }
+    },
+    {
+      "type": "sector_mission",
+      "deterministic": {
+        "simulationHooks": {
+          "settleRecipeId": "settle_mission_contract",
+          "settlementTarget": "players"
+        },
+        "verification": {
+          "quorum": { "policy": "unanimous", "timeoutSeconds": 15 },
+          "bind": "checksum",
+          "onNoQuorum": "void",
+          "soloPolicy": {
+            "minDurationSeconds": 45,
+            "maxSettlementsPerWindow": 6,
+            "windowSeconds": 3600
+          }
+        },
+        "admissionSnapshot": {
+          "entityTags": ["skycall_unlock", "cruiser_upgrade"],
+          "slotContainers": ["active_deck"],
+          "maxKeys": 64,
+          "refreshOnNewRound": true
+        }
+      },
+      "fillPolicy": {
+        "directory": "public",
+        "queue": "off",
+        "admission": "both",
+        "teams": { "count": 1, "size": 4, "assign": "party" },
+        "transitions": { "allowRoomTransfer": true, "preserveSquad": true },
+        "start": {
+          "kind": "gather",
+          "targetHumans": 4,
+          "maxWaitSeconds": 3,
+          "atDeadline": { "kind": "start", "minHumans": 1, "fill": "bots" }
+        },
+        "seats": {
+          "vacancies": { "kind": "recycle", "holdSeconds": 30 },
+          "bots": { "onHumanLeave": "bot", "takeover": "open" }
+        }
+      },
+      "config": {
+        "maxPlayers": 4,
+        "playerCount": 4,
+        "tickRateHz": 30
+      }
+    }
+  ]
+}
