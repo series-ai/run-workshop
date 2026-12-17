@@ -88,7 +88,7 @@ export function model(name) {
       oval(0xff7c89, 0, -0.15, 0.507, 0.086, 0.044, 0.02);
       break;
     case 'basket':
-      box(yellow, 0, 0, 0, 1, 0.08, 0.65);
+      box(yellow, 0, 0, 0, 0.9, 0.08, 0.65);
       for (const i of pair) {
         box(teal, i * 0.46, 0.27, 0, 0.08, 0.54, 0.66);
         for (let j = 0; j < 4; j++) box(yellow, 0, 0.09 + 0.14 * j, i * 0.31, 0.95, 0.09, 0.06);
@@ -108,7 +108,7 @@ export function model(name) {
         box(yellow, i * 0.3, 0, 0, 0.09, 0.69, 0.4);
         box(ink, i * 0.15, 0.39, 0, 0.06, 0.16, 0.07);
       }
-      box(ink, 0, 0.46, 0, 0.35, 0.06, 0.07);
+      box(ink, 0, 0.46, 0, 0.35, 0.06, 0.08);
       box(teal, 0, 0, 0.19, 0.22, 0.16, 0.03, -0.23);
       break;
     case 'berry':
@@ -168,7 +168,7 @@ export function model(name) {
       }
       break;
     case 'desk':
-      box(0xba603f, 0, 69, 0, 136, 7, 82);
+      box(0xba603f, 0, 68.75, 0, 136, 6.5, 82);
       box(0xffce82, 0, 73, 0, 136, 2, 82);
       for (const side of pair) {
         for (const end of pair) box(0x88503d, side * 60, 33, end * 34, 7, 66, 7);
@@ -199,16 +199,16 @@ export function model(name) {
     case 'clip':
       for (const i of pair) {
         box(blue, 0, 0, i * 0.18, 0.76, 0.05, 0.05);
-        box(blue, i * 0.38, 0, 0, 0.05, 0.05, 0.39);
+        box(blue, i * 0.38, 0, 0, 0.05, 0.056, 0.39);
       }
       box(blue, 0.055, 0, 0.04, 0.64, 0.05, 0.05);
-      box(blue, -0.25, 0, -0.04, 0.05, 0.05, 0.2);
+      box(blue, -0.25, 0, -0.04, 0.05, 0.056, 0.2);
       box(blue, -0.05, 0, -0.12, 0.43, 0.05, 0.05);
       break;
     case 'key':
       ring(yellow, -0.28, 0, 0, 0.18, 0.055);
       box(yellow, 0.19, 0, 0, 0.62, 0.085, 0.1);
-      for (const i of pair) box(yellow, 0.36 + 0.09 * i, 0, 0.08, 0.07, 0.085, 0.2);
+      for (const i of pair) box(yellow, 0.36 + 0.09 * i, 0, 0.08, 0.07, 0.076, 0.2);
       break;
     case 'scissors':
       for (const side of pair) {
@@ -256,7 +256,7 @@ export function model(name) {
       ], 32), brown, 0, 0, 0);
       put(new T.TorusGeometry(0.34, 0.007, 5, 32).rotateX(Math.PI / 2), 0x64ebd6, 0, 0.134, 0);
       box(teal, 0.3, 0, 0.414, 0.62, 0.265, 0.033);
-      put(new T.BoxGeometry(0.193, 0.265, 0.034).rotateY(-0.55), 0x61edce, 0.684, 0, 0.462);
+      put(new T.BoxGeometry(0.193, 0.255, 0.034).rotateY(-0.55), 0x61edce, 0.684, 0, 0.462);
       break;
     }
     case 'cereal':
@@ -449,7 +449,7 @@ export function model(name) {
         box(milk, 0.27, 0.25, 0.25, 0.245, 0.13, 0.025);
         oval(blue, 0, 0, 0.31, 0.246, 0.246, 0.081);
       } else {
-        box(blue, 0, 0.516, 0, 1, 0.32, 0.49);
+        box(blue, 0, 0.518, 0, 1, 0.316, 0.49);
         oval(ink, 0, 0.479, 0.244, 0.263, 0.263, 0.09);
         for (const i of pair) oval(yellow, i * 0.35, 0.48, 0.25, 0.081);
       }
@@ -504,8 +504,8 @@ export function model(name) {
       break;
     case 'block':
       box(teal, 0, 0, 0, 1, 1, 1);
-      for (const i of pair) box(milk, 0.14 * i, 0, 0.5, 0.09, 0.74, 0.04, i * 0.35);
-      box(milk, 0, -0.06, 0.5, 0.33, 0.08, 0.04);
+      for (const i of pair) box(milk, 0.14 * i, 0, 0.5, 0.09, 0.74, 0.04 + i * 0.004, i * 0.35);
+      box(milk, 0, -0.06, 0.5, 0.33, 0.08, 0.05);
       break;
     case 'sock':
       pad(
