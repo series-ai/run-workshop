@@ -1,0 +1,25 @@
+{
+  "name": "popform-bedroom",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "SEE LICENSE IN ../../LICENSE.md",
+  "scripts": {
+    "export": "node scripts/export.mjs",
+    "stage": "node scripts/stage.mjs",
+    "dev": "npm run stage && vite",
+    "build": "npm run stage && vite build --base=./",
+    "test": "npm run stage && node scripts/test.mjs",
+    "preview": "vite preview",
+    "offline": "npm run build && node scripts/offline.mjs",
+    "thumbs": "npm run build && node scripts/thumbs.mjs",
+    "proof": "npm run offline && node scripts/proof.mjs && node scripts/check-offline.mjs"
+  },
+  "dependencies": {
+    "three": "0.178.0"
+  },
+  "devDependencies": {
+    "playwright": "1.59.1",
+    "vite": "7.3.8"
+  }
+}

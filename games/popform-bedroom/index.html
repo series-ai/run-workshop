@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f8f4eb" />
+    <title>Popform Bedroom</title>
+  </head>
+  <body>
+    <header class="masthead">
+      <a href="./" class="brand">popform</a>
+      <span class="edition"><a href="./pack/License.txt" download>RUN LICENSE ↓</a></span>
+    </header>
+    <main>
+      <section class="showcase" aria-labelledby="title">
+        <div class="intro">
+          <p class="eyebrow">3D PROP COLLECTION</p>
+          <h1 id="title">Popform<br />Bedroom<span>.</span></h1>
+          <p class="description">52 low-poly models · Vertex colors · GLB</p>
+        </div>
+        <div id="stage" role="region" aria-label="Interactive 3D preview">
+          <p id="status" role="status">Loading collection…</p>
+          <div class="stage-tools">
+            <span>Drag to orbit · Scroll or pinch to zoom</span>
+            <button id="reset" type="button">Reset view</button>
+          </div>
+        </div>
+        <div class="details">
+          <div>
+            <h2 id="asset-name">Bedroom set</h2>
+            <p id="stats">Collection preview</p>
+          </div>
+          <a class="download" id="download" hidden>Download model ↓</a>
+        </div>
+      </section>
+      <aside aria-labelledby="catalog-title">
+        <div class="catalog-heading">
+          <h2 id="catalog-title">Model catalog</h2>
+          <span id="count"></span>
+        </div>
+        <div class="filters">
+          <input type="search" id="search" aria-label="Search models" placeholder="Search models" />
+          <select id="category" aria-label="Filter by category">
+            <option value="">All categories</option>
+          </select>
+        </div>
+        <button type="button" class="set-button" id="set" aria-pressed="true">
+          Bedroom set <span aria-hidden="true">↗</span>
+        </button>
+        <div id="results"></div>
+      </aside>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
