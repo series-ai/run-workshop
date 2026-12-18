@@ -2737,6 +2737,86 @@
       "triangles": 96
     },
     {
+      "id": "held_cyber_tactical_pistol",
+      "pack": "cyberpunk",
+      "leaf": "characters",
+      "relativePath": "held/held_cyber_tactical_pistol.glb",
+      "nodeName": "held_cyber_tactical_pistol",
+      "label": "Suppressed Cyber Pistol",
+      "hand": "hand_r",
+      "triangles": 152
+    },
+    {
+      "id": "held_cyber_shotgun",
+      "pack": "cyberpunk",
+      "leaf": "characters",
+      "relativePath": "held/held_cyber_shotgun.glb",
+      "nodeName": "held_cyber_shotgun",
+      "label": "Cyber Pump Shotgun",
+      "hand": "hand_r",
+      "triangles": 180
+    },
+    {
+      "id": "held_cyber_sniper",
+      "pack": "cyberpunk",
+      "leaf": "characters",
+      "relativePath": "held/held_cyber_sniper.glb",
+      "nodeName": "held_cyber_sniper",
+      "label": "Cyber Rail Sniper",
+      "hand": "hand_r",
+      "triangles": 188
+    },
+    {
+      "id": "held_cyber_grenade",
+      "pack": "cyberpunk",
+      "leaf": "characters",
+      "relativePath": "held/held_cyber_grenade.glb",
+      "nodeName": "held_cyber_grenade",
+      "label": "Cyber EMP Grenade",
+      "hand": "hand_r",
+      "triangles": 176
+    },
+    {
+      "id": "held_cyber_revolver",
+      "pack": "cyberpunk",
+      "leaf": "characters",
+      "relativePath": "held/held_cyber_revolver.glb",
+      "nodeName": "held_cyber_revolver",
+      "label": "Cyber Heavy Revolver",
+      "hand": "hand_r",
+      "triangles": 148
+    },
+    {
+      "id": "held_cyber_heavy_lmg",
+      "pack": "cyberpunk",
+      "leaf": "characters",
+      "relativePath": "held/held_cyber_heavy_lmg.glb",
+      "nodeName": "held_cyber_heavy_lmg",
+      "label": "Cyber Squad LMG",
+      "hand": "hand_r",
+      "triangles": 177
+    },
+    {
+      "id": "held_cyber_launcher",
+      "pack": "cyberpunk",
+      "leaf": "characters",
+      "relativePath": "held/held_cyber_launcher.glb",
+      "nodeName": "held_cyber_launcher",
+      "label": "Cyber Micro-Missile Launcher",
+      "hand": "hand_r",
+      "triangles": 184
+    },
+    {
+      "id": "held_cyber_flashbang",
+      "pack": "cyberpunk",
+      "leaf": "characters",
+      "relativePath": "held/held_cyber_flashbang.glb",
+      "nodeName": "held_cyber_flashbang",
+      "label": "Cyber Flashbang Grenade",
+      "hand": "hand_r",
+      "triangles": 148
+    },
+    {
       "id": "held_cyberpunk_pocket_beacon",
       "pack": "cyberpunk",
       "leaf": "characters",
@@ -13059,6 +13139,292 @@
         "Door_L_Open",
         "Door_R_Opening",
         "Door_R_Open"
+      ]
+    },
+    {
+      "id": "prop_police_cruiser",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_police_cruiser.glb",
+      "nodeName": "prop_police_cruiser",
+      "label": "Patrol Hover Cruiser (Drivable)",
+      "triangles": 2242,
+      "bounds": {
+        "min": [
+          -1.05244,
+          0,
+          -2.5135
+        ],
+        "max": [
+          1.05244,
+          2.18164,
+          2.5135
+        ],
+        "size": [
+          2.10488,
+          2.18164,
+          5.027
+        ]
+      },
+      "clips": [
+        "Hover",
+        "Siren",
+        "Drive",
+        "Pursuit",
+        "Boost",
+        "Opening",
+        "Open",
+        "Close",
+        "Door_L_Opening",
+        "Door_L_Open",
+        "Door_R_Opening",
+        "Door_R_Open"
+      ]
+    },
+    {
+      "id": "prop_medic_van",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_medic_van.glb",
+      "nodeName": "prop_medic_van",
+      "label": "Trauma Hover Van (Drivable)",
+      "triangles": 2040,
+      "bounds": {
+        "min": [
+          -1.1,
+          0,
+          -2.46
+        ],
+        "max": [
+          1.1,
+          2.38,
+          2.46
+        ],
+        "size": [
+          2.2,
+          2.38,
+          4.92
+        ]
+      },
+      "clips": [
+        "Hover",
+        "Siren",
+        "Drive",
+        "Pursuit",
+        "Boost",
+        "Opening",
+        "Open",
+        "Close",
+        "Door_L_Opening",
+        "Door_L_Open",
+        "Door_R_Opening",
+        "Door_R_Open",
+        "Cargo_Opening",
+        "Cargo_Open",
+        "Cargo_Close"
+      ]
+    },
+    {
+      "id": "prop_service_van",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_service_van.glb",
+      "nodeName": "prop_service_van",
+      "label": "Utility Service Hover Van (Drivable)",
+      "triangles": 2054,
+      "bounds": {
+        "min": [
+          -1.1,
+          0,
+          -2.4875
+        ],
+        "max": [
+          1.1,
+          2.39,
+          2.4875
+        ],
+        "size": [
+          2.2,
+          2.39,
+          4.975
+        ]
+      },
+      "clips": [
+        "Hover",
+        "Beacon",
+        "Drive",
+        "Boost",
+        "Opening",
+        "Open",
+        "Close",
+        "Door_L_Opening",
+        "Door_L_Open",
+        "Door_R_Opening",
+        "Door_R_Open",
+        "Cargo_Opening",
+        "Cargo_Open",
+        "Cargo_Close"
+      ]
+    },
+    {
+      "id": "prop_swat_apc",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_swat_apc.glb",
+      "nodeName": "prop_swat_apc",
+      "label": "Tactical SWAT Hover APC (Drivable)",
+      "triangles": 2178,
+      "bounds": {
+        "min": [
+          -1.15,
+          0,
+          -2.517
+        ],
+        "max": [
+          1.15,
+          2.46,
+          2.517
+        ],
+        "size": [
+          2.3,
+          2.46,
+          5.034
+        ]
+      },
+      "clips": [
+        "Hover",
+        "Siren",
+        "Drive",
+        "Pursuit",
+        "Boost",
+        "Opening",
+        "Open",
+        "Close",
+        "Door_L_Opening",
+        "Door_L_Open",
+        "Door_R_Opening",
+        "Door_R_Open",
+        "Ramp_Opening",
+        "Ramp_Open",
+        "Ramp_Close"
+      ]
+    },
+    {
+      "id": "prop_fire_rescue",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_fire_rescue.glb",
+      "nodeName": "prop_fire_rescue",
+      "label": "Cyber Fire Rescue Hover Engine (Drivable)",
+      "triangles": 1934,
+      "bounds": {
+        "min": [
+          -1.1,
+          0,
+          -2.58
+        ],
+        "max": [
+          1.1,
+          2.77007,
+          2.58
+        ],
+        "size": [
+          2.2,
+          2.77007,
+          5.16
+        ]
+      },
+      "clips": [
+        "Hover",
+        "Siren",
+        "Rescue",
+        "Drive",
+        "Pursuit",
+        "Boost",
+        "Opening",
+        "Open",
+        "Close",
+        "Door_L_Opening",
+        "Door_L_Open",
+        "Door_R_Opening",
+        "Door_R_Open"
+      ]
+    },
+    {
+      "id": "prop_tow_truck",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_tow_truck.glb",
+      "nodeName": "prop_tow_truck",
+      "label": "Recovery Tow Hover Truck (Drivable)",
+      "triangles": 2108,
+      "bounds": {
+        "min": [
+          -1.1,
+          0,
+          -2.5025
+        ],
+        "max": [
+          1.1,
+          2.38,
+          2.5025
+        ],
+        "size": [
+          2.2,
+          2.38,
+          5.005
+        ]
+      },
+      "clips": [
+        "Hover",
+        "Beacon",
+        "Drive",
+        "Boost",
+        "Opening",
+        "Open",
+        "Close",
+        "Door_L_Opening",
+        "Door_L_Open",
+        "Door_R_Opening",
+        "Door_R_Open",
+        "Boom_Raising",
+        "Boom_Up",
+        "Boom_Lowering"
+      ]
+    },
+    {
+      "id": "prop_police_bike",
+      "pack": "cyberpunk",
+      "leaf": "world",
+      "relativePath": "props/prop_police_bike.glb",
+      "nodeName": "prop_police_bike",
+      "label": "Patrol Interceptor Hover Bike (Drivable)",
+      "triangles": 1012,
+      "bounds": {
+        "min": [
+          -0.41,
+          0,
+          -1.1825
+        ],
+        "max": [
+          0.41,
+          1.2625,
+          1.1825
+        ],
+        "size": [
+          0.82,
+          1.2625,
+          2.365
+        ]
+      },
+      "clips": [
+        "Hover",
+        "Siren",
+        "Drive",
+        "Pursuit",
+        "Lean_L",
+        "Lean_R",
+        "Boost"
       ]
     },
     {

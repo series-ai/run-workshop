@@ -9,6 +9,14 @@ const CARRY: ArmPose = { shoulder: [8, 0] }
 const POSES: Readonly<Record<string, Readonly<Record<string, ArmPose>>>> = {
   Idle_Loop: {
     held_bandage_roll: CARRY,
+    held_cyber_flashbang: { shoulder: [10, 0] },
+    held_cyber_grenade: { shoulder: [10, 0] },
+    held_cyber_heavy_lmg: { shoulder: [10, 0] },
+    held_cyber_launcher: { shoulder: [10, 0] },
+    held_cyber_revolver: CARRY,
+    held_cyber_shotgun: CARRY,
+    held_cyber_sniper: CARRY,
+    held_cyber_tactical_pistol: CARRY,
     held_cyberpunk_flux_fork: CARRY,
     held_cyberpunk_receipt_roller: CARRY,
     held_grappling_hook: CARRY,
@@ -28,6 +36,14 @@ const POSES: Readonly<Record<string, Readonly<Record<string, ArmPose>>>> = {
     held_ww2_thermos: CARRY,
   },
   Walk_Loop: {
+    held_cyber_flashbang: { shoulder: [10, 0] },
+    held_cyber_grenade: { shoulder: [10, 0] },
+    held_cyber_heavy_lmg: { shoulder: [10, 0] },
+    held_cyber_launcher: { shoulder: [10, 0] },
+    held_cyber_revolver: CARRY,
+    held_cyber_shotgun: CARRY,
+    held_cyber_sniper: CARRY,
+    held_cyber_tactical_pistol: CARRY,
     held_medieval_watch_bell: CARRY,
     held_monsters_wick_lamp: CARRY,
     held_pistol_crossbow: CARRY,
@@ -38,6 +54,8 @@ const POSES: Readonly<Record<string, Readonly<Record<string, ArmPose>>>> = {
     held_ww2_entry_stamp: CARRY,
   },
   Walk_Formal_Loop: {
+    held_cyber_flashbang: { shoulder: [10, 0] },
+    held_cyber_grenade: { shoulder: [10, 0] },
     held_cyberpunk_flux_fork: CARRY,
     held_cyberpunk_receipt_roller: CARRY,
     held_royal_orb: { shoulder: [12, 0] },
@@ -47,6 +65,8 @@ const POSES: Readonly<Record<string, Readonly<Record<string, ArmPose>>>> = {
     held_ww2_dispatch: CARRY,
   },
   Jog_Fwd_Loop: {
+    held_cyber_flashbang: { shoulder: [12, 0] },
+    held_cyber_grenade: { shoulder: [12, 0] },
     held_cyberpunk_pocket_beacon: { shoulder: [4, 0] },
     held_monsters_echo_fork: { shoulder: [4, 0], wrist: [0, -20] },
     held_monsters_seam_pick: { shoulder: [4, 24], wrist: [0, -35] },

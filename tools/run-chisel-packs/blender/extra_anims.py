@@ -1,19 +1,27 @@
 """Procedural vehicle, traversal, surrender, and shopkeeper animations targeting the 53-joint UAL1 skeleton:
-  - Vehicle_Enter_L       (1.3 s, stand outside open door at +1.08 m, duck & swing into exact Driving_Loop pose)
-  - Vehicle_Exit_L        (1.2 s, exit from exact Driving_Loop pose, step out & stand beside open door)
-  - Bike_Ride_Loop        (1.6 s, cyclic forward-leaning straddle ride aligned to bike saddle/pegs/grips)
-  - Drive_Shoot_L         (0.9 s, seated driver torso lean + left-arm aim & recoil out open driver window)
-  - Drive_Shoot_R         (0.9 s, seated passenger/driver lean + right-arm aim & recoil out open right window)
-  - Vault_Low             (1.0 s, dynamic one-hand parkour vault clearing 1.0 m barrier at raw & showcase scale)
-  - Climb_Vault_High      (1.4 s, high-ledge ~2.0 m reach, pull-up, knee-hook mantle & standing recovery)
-  - HandsUp_Enter         (0.7 s, smooth startled step-back raising splayed hands above shoulders)
-  - HandsUp_Idle_Loop     (2.0 s, cyclic nervous surrender hold with wary left-right glances)
-  - Shopkeeper_Idle_Loop  (2.8 s, cyclic counter-lean idle with palms cleanly above 0.98 m counter)
-  - Shopkeeper_Beckon     (1.5 s, left hand on counter while right arm smoothly waves/beckons customer)
-  - Shopkeeper_Serve      (1.4 s, clean pickup clear of torso, lift & present item forward across counter)
+  - Vehicle_Enter_L              (1.4 s, stand outside open left door at +1.16 m, duck & swing into exact Driving_Loop pose)
+  - Vehicle_Exit_L               (1.3 s, exit from exact Driving_Loop pose, step out & stand beside open left door)
+  - Vehicle_Enter_R              (1.4 s, stand outside open right door at -1.16 m, duck & swing into exact Vehicle_Passenger_Idle_Loop pose)
+  - Vehicle_Exit_R               (1.3 s, exit from exact Vehicle_Passenger_Idle_Loop pose, step out & stand beside open right door)
+  - Vehicle_Passenger_Idle_Loop  (3.2 s, cyclic relaxed passenger-seat idle with hands on thighs & one held window glance)
+  - Vehicle_Passenger_Brace_Loop (1.6 s, cyclic high-speed pursuit brace gripping the knee & the overhead grab handle)
+  - Vehicle_Driver_Reverse_Loop  (2.0 s, cyclic reverse-driving pose: left hand on wheel top, right arm back, looking over shoulder)
+  - Bike_Ride_Loop               (1.6 s, cyclic forward-leaning straddle ride aligned to bike saddle/pegs/grips)
+  - Vehicle_Bike_Mount_L         (1.3 s, stand left of bike, swing right leg over saddle into exact Bike_Ride_Loop pose)
+  - Vehicle_Bike_Dismount_L      (1.2 s, swing right leg back over saddle from exact Bike_Ride_Loop to standing left of bike)
+  - Drive_Shoot_L                (0.9 s, seated driver torso lean + left-arm aim & recoil out open driver window)
+  - Drive_Shoot_R                (0.9 s, seated passenger/driver lean + right-arm aim & recoil out open right window)
+  - Vault_Low                    (1.0 s, dynamic one-hand parkour vault clearing 1.0 m barrier at raw & showcase scale)
+  - Climb_Vault_High             (1.4 s, high-ledge ~2.0 m reach, pull-up, knee-hook mantle & standing recovery)
+  - HandsUp_Enter                (0.75 s, smooth startled step-back raising splayed hands above shoulders)
+  - HandsUp_Idle_Loop            (2.0 s, cyclic nervous surrender hold with wary left-right glances)
+  - Shopkeeper_Idle_Loop         (2.8 s, cyclic counter-lean idle with palms cleanly above 0.98 m counter)
+  - Shopkeeper_Beckon            (1.5 s, left hand on counter while right arm smoothly waves/beckons customer)
+  - Shopkeeper_Serve             (1.4 s, clean pickup clear of torso, lift & present item forward across counter)
 
 All clips enforce C1-smoothstep phasing, shortest-arc quaternion SLERP for hands/wrists, continuous
-elbow poles, per-frame continuity verification (< 35 deg/frame), and exact alignment with UAL1 `Driving_Loop`.
+elbow poles, per-frame continuity verification (< 38 deg/frame), and exact alignment with UAL1 `Driving_Loop`,
+`Vehicle_Passenger_Idle_Loop`, and `Bike_Ride_Loop`.
 """
 
 from __future__ import annotations
@@ -49,6 +57,14 @@ _DRIVE_FOOT_L = Vector((0.176, 0.153, 0.117))
 _DRIVE_FOOT_R = Vector((-0.216, 0.153, 0.117))
 _DRIVE_HAND_L = Vector((0.105, 0.930, 0.110))
 _DRIVE_HAND_R = Vector((-0.115, 0.915, 0.120))
+# Seated passenger hand anchors. Each hand rests on its thigh, so no hand floats when a vehicle has no armrest.
+_PASS_HAND_L = Vector((0.155, 0.720, 0.015))
+_PASS_HAND_R = Vector((-0.200, 0.722, -0.030))
+
+
+def _hold_pulse(u: float, rise0: float, rise1: float, fall0: float, fall1: float) -> float:
+    """Cyclic 0 -> 1 -> 0 pulse with eased edges and a hold. It is 0 at u = 0 and at u = 1."""
+    return _smoothstep((u - rise0) / (rise1 - rise0)) * (1.0 - _smoothstep((u - fall0) / (fall1 - fall0)))
 
 
 def _slerp_short(q0: Quaternion, q1: Quaternion, t: float) -> Quaternion:
@@ -174,49 +190,135 @@ def _verify_clip_continuity(
 
 
 # ==========================================================================
-# 1 & 2. VEHICLE ENTER L & VEHICLE EXIT L
+# 1 & 2. VEHICLE ENTER/EXIT (L & R) AND PASSENGER SEAT IDLE LOOP
 # ==========================================================================
+
+def _build_vehicle_passenger_idle(
+    u1: Ual1SkeletonState,
+    body_mesh,
+    driving_pose: tuple[dict[int, Quaternion], Vector] | None,
+) -> tuple[dict, tuple[dict[int, Quaternion], Vector]]:
+    """Cyclic passenger-seat idle on the seat_passenger socket: hands on thighs, breathing and one held window glance."""
+    name = 'Vehicle_Passenger_Idle_Loop'
+    duration = 3.2
+    hz = 24
+    steps = int(round(duration * hz))
+    times = np.linspace(0.0, duration, steps + 1, dtype=np.float32)
+    q_root_inv = u1.rest_q[u1.index['root']].inverted()
+    curls = _make_open_palm_curls(u1, left_deg=26.0, right_deg=24.0)
+
+    drive_pelvis_local = driving_pose[1] if driving_pose is not None else (q_root_inv @ _DRIVE_PELVIS)
+    drive_pelvis_world = u1.rest_q[u1.index['root']] @ drive_pelvis_local
+
+    q_pass_hl = _orient_hand_world(u1, 'l', Vector((0.06, -0.18, 0.98)), Vector((-0.24, -0.96, -0.14)))
+    q_pass_hr = _orient_hand_world(u1, 'r', Vector((-0.08, -0.12, 0.98)), Vector((0.20, -0.96, -0.10)))
+
+    frame_rots: list[dict[int, Quaternion]] = []
+    frame_pelvis: list[Vector] = []
+
+    for idx, t in enumerate(times):
+        u = float(t / duration)
+        ph = u * math.tau
+        breath = math.sin(ph)
+        bob = 0.002 * breath + 0.001 * math.sin(ph * 2.0)
+        sway = math.sin(ph)
+        # The head turns to the window, holds, then returns. A sine here reads as a head shake.
+        glance = _hold_pulse(u, 0.10, 0.34, 0.60, 0.88)
+
+        world_q, local_rot = _init_frame(u1)
+        p_world = drive_pelvis_world + Vector((0.0, bob, 0.0))
+
+        spine_deltas = {
+            'pelvis': _world_q_from_euler(-5.0, -2.0, -1.2),
+            'spine_01': _world_q_from_euler(-3.0 + 0.9 * breath, -2.5, -1.6),
+            'spine_02': _world_q_from_euler(-1.0 + 1.5 * breath, -3.0 + 1.8 * sway, -1.8),
+            'spine_03': _world_q_from_euler(1.2 + 2.2 * breath, -3.5 + 1.6 * sway - 5.0 * glance, -1.6),
+            'neck_01': _world_q_from_euler(1.5 - 0.6 * breath, -3.0 - 14.0 * glance, 0.0),
+            'Head': _world_q_from_euler(1.0 - 0.5 * breath + 2.0 * glance, -3.0 - 30.0 * glance, 2.0 * glance),
+        }
+        _set_world_chain(u1, world_q, local_rot, spine_deltas)
+        _apply_clavicles(u1, world_q, local_rot, spine_deltas['spine_03'],
+                         l_euler=(0.0, 0.0, -5.5), r_euler=(0.0, 0.0, 4.5))
+
+        fk_pos, _ = u1.fk(local_rot, q_root_inv @ p_world)
+        sh_l = fk_pos[u1.index['upperarm_l']]
+        sh_r = fk_pos[u1.index['upperarm_r']]
+        hip_l = fk_pos[u1.index['thigh_l']]
+        hip_r = fk_pos[u1.index['thigh_r']]
+
+        pole_l = hip_l + Vector((0.12, 0.10, 0.45))
+        pole_r = hip_r + Vector((-0.12, 0.10, 0.45))
+        _solve_and_write_leg(u1, world_q, local_rot, 'l', hip_l, _DRIVE_FOOT_L, pole_l, _world_q_from_euler(0.0, 4.0, 0.0))
+        _solve_and_write_leg(u1, world_q, local_rot, 'r', hip_r, _DRIVE_FOOT_R, pole_r, _world_q_from_euler(0.0, -4.0, 0.0))
+
+        tgt_hl = _PASS_HAND_L + Vector((0.0, 0.004 * breath, 0.003 * breath))
+        tgt_hr = _PASS_HAND_R + Vector((0.0, 0.004 * breath, -0.002 * breath))
+        pole_al = sh_l + Vector((0.26, -0.28, -0.20))
+        pole_ar = sh_r + Vector((-0.28, -0.26, -0.20))
+        _solve_and_write_arm(u1, world_q, local_rot, 'l', sh_l, tgt_hl, pole_al, q_pass_hl)
+        _solve_and_write_arm(u1, world_q, local_rot, 'r', sh_r, tgt_hr, pole_ar, q_pass_hr)
+        local_rot.update(curls)
+
+        p_local = q_root_inv @ p_world
+        if idx == steps // 4:
+            _log_contact_diagnostics(name, u1, body_mesh, local_rot, p_local, ('pelvis', 'foot_l', 'foot_r'))
+
+        frame_rots.append(local_rot)
+        frame_pelvis.append(p_local)
+
+    _verify_clip_continuity(u1, name, frame_rots, frame_pelvis)
+    clip = _pack_clip_tracks(u1, name, times, frame_rots, frame_pelvis)
+    return clip, (frame_rots[0], frame_pelvis[0])
+
 
 def _build_vehicle_enter_exit(
     u1: Ual1SkeletonState,
     body_mesh,
-    driving_pose: tuple[dict[int, Quaternion], Vector] | None,
+    seated_pose: tuple[dict[int, Quaternion], Vector] | None,
     *,
     exiting: bool,
+    side: str = 'l',
 ) -> dict:
-    name = 'Vehicle_Exit_L' if exiting else 'Vehicle_Enter_L'
+    is_left = (side == 'l')
+    sign = 1.0 if is_left else -1.0
+    suffix = 'L' if is_left else 'R'
+    name = f'Vehicle_Exit_{suffix}' if exiting else f'Vehicle_Enter_{suffix}'
     duration = 1.3 if exiting else 1.4
     hz = 24
     steps = int(round(duration * hz))
     times = np.linspace(0.0, duration, steps + 1, dtype=np.float32)
     q_root_inv = u1.rest_q[u1.index['root']].inverted()
-    curls = _make_grip_curls(u1, 34.0, 34.0)
+    curls = _make_grip_curls(u1, 34.0, 34.0) if is_left else _make_open_palm_curls(u1, 26.0, 24.0)
     u1_pelvis_y = u1.rest_pos[u1.index['pelvis']].y
     u1_ankle_y = u1.rest_pos[u1.index['foot_l']].y
 
-    drive_rots = driving_pose[0] if driving_pose is not None else None
-    drive_pelvis_local = driving_pose[1] if driving_pose is not None else (q_root_inv @ _DRIVE_PELVIS)
-    drive_pelvis_world = u1.rest_q[u1.index['root']] @ drive_pelvis_local
+    seat_rots = seated_pose[0] if seated_pose is not None else None
+    seat_pelvis_local = seated_pose[1] if seated_pose is not None else (q_root_inv @ _DRIVE_PELVIS)
+    seat_pelvis_world = u1.rest_q[u1.index['root']] @ seat_pelvis_local
 
-    # Smooth hand anchors for standing -> cabin brace -> steering wheel
-    q_stand_hl = _orient_hand_world(u1, 'l', Vector((-0.25, -0.92, 0.28)), Vector((-0.90, 0.25, -0.35)))
-    q_stand_hr = _orient_hand_world(u1, 'r', Vector((-0.35, -0.88, 0.32)), Vector((0.88, 0.30, 0.35)))
-    q_steer_hl = _orient_hand_world(u1, 'l', Vector((-0.18, 0.10, 0.98)), Vector((-0.96, -0.22, -0.15)))
-    q_steer_hr = _orient_hand_world(u1, 'r', Vector((0.18, 0.10, 0.98)), Vector((0.96, -0.22, -0.15)))
+    # Smooth hand anchors for standing -> cabin brace -> seated target (wheel on L, lap/armrest on R)
+    if is_left:
+        q_stand_hl = _orient_hand_world(u1, 'l', Vector((-0.25, -0.92, 0.28)), Vector((-0.90, 0.25, -0.35)))
+        q_stand_hr = _orient_hand_world(u1, 'r', Vector((-0.35, -0.88, 0.32)), Vector((0.88, 0.30, 0.35)))
+        q_seat_hl = _orient_hand_world(u1, 'l', Vector((-0.18, 0.10, 0.98)), Vector((-0.96, -0.22, -0.15)))
+        q_seat_hr = _orient_hand_world(u1, 'r', Vector((0.18, 0.10, 0.98)), Vector((0.96, -0.22, -0.15)))
+        seat_hand_l, seat_hand_r = _DRIVE_HAND_L, _DRIVE_HAND_R
+    else:
+        q_stand_hl = _orient_hand_world(u1, 'l', Vector((0.35, -0.88, 0.32)), Vector((-0.88, 0.30, 0.35)))
+        q_stand_hr = _orient_hand_world(u1, 'r', Vector((0.25, -0.92, 0.28)), Vector((0.90, 0.25, -0.35)))
+        q_seat_hl = _orient_hand_world(u1, 'l', Vector((0.06, -0.18, 0.98)), Vector((-0.24, -0.96, -0.14)))
+        q_seat_hr = _orient_hand_world(u1, 'r', Vector((-0.08, -0.12, 0.98)), Vector((0.20, -0.96, -0.10)))
+        seat_hand_l, seat_hand_r = _PASS_HAND_L, _PASS_HAND_R
 
     frame_rots: list[dict[int, Quaternion]] = []
     frame_pelvis: list[Vector] = []
 
     for idx, t in enumerate(times):
         u_raw = float(t / duration)
-        # s = 0: standing completely outside the open car door (+1.08 m outboard of seat_driver)
-        # s = 1: exact Driving_Loop seated pose (0 deg / 0 mm seam)
+        # s = 0: standing completely outside the open car door (+/-1.16 m outboard of seat socket)
+        # s = 1: exact seated pose (Driving_Loop for L, Vehicle_Passenger_Idle_Loop for R; 0 deg / 0 mm seam)
         s = (1.0 - u_raw) if exiting else u_raw
 
-        # Sub-phases along s:
-        # [0.00..0.24] Turn inward outside doorway, crouch/duck low BEFORE entering door frame
-        # [0.24..0.68] Step right foot across low sill, glide pelvis from X=+1.08 -> 0.00 under roof/door
-        # [0.68..1.00] Swing left leg in, square shoulders forward, blend 100% into exact Driving_Loop pose
         p_turn = _smoothstep(s / 0.24)
         p_duck = _smoothstep((s - 0.12) / 0.30) * (1.0 - _smoothstep((s - 0.58) / 0.32))
         p_slide = _smoothstep((s - 0.22) / 0.48)
@@ -224,24 +326,24 @@ def _build_vehicle_enter_exit(
 
         world_q, local_rot = _init_frame(u1)
 
-        # Pelvis starts cleanly OUTSIDE vehicle (X=+1.16 m in seat_driver space -> X_world=+1.54 m)
-        # Drops low (y=0.63 m) BEFORE crossing X=0.65 m so head clears both gull-wing/scissor doors and roof!
-        stand_p = Vector((1.16, u1_pelvis_y - 0.04, -0.26))
-        crouch_out_p = Vector((0.98, 0.66, -0.28))
-        mid_sill_p = Vector((0.46, 0.62, -0.32))
+        # Pelvis starts cleanly OUTSIDE vehicle (X=+/-1.16 m in seat space -> X_world=+/-1.54 m)
+        # A half crouch outside the door, then the pelvis lowers while it crosses the sill. The torso duck keeps
+        # the head below 1.35 m before it passes the roof rail at |X| = 0.35 m.
+        stand_p = Vector((sign * 1.16, u1_pelvis_y - 0.04, -0.26))
+        crouch_out_p = Vector((sign * 0.95, 0.78, -0.28))
+        mid_sill_p = Vector((sign * 0.46, 0.62, -0.32))
 
         if s < 0.24:
             p_world = stand_p.lerp(crouch_out_p, _smoothstep(s / 0.24))
         elif s < 0.54:
             p_world = crouch_out_p.lerp(mid_sill_p, _smoothstep((s - 0.24) / 0.30))
         else:
-            p_world = mid_sill_p.lerp(drive_pelvis_world, _smoothstep((s - 0.54) / 0.46))
+            p_world = mid_sill_p.lerp(seat_pelvis_world, _smoothstep((s - 0.54) / 0.46))
 
-        # Face inward (-X) toward seat while stepping in, then square forward (+Z)
-        yaw_in = -66.0 * (1.0 - p_settle) * (0.45 + 0.55 * p_turn)
-        # Deep head-clearing duck while crossing doorway (keeps skull top <= 1.38 m, well under 1.71 m roof!)
+        # Face inward (-X on left side, +X on right side) toward seat while stepping in, then square forward (+Z)
+        yaw_in = -sign * 66.0 * (1.0 - p_settle) * (0.45 + 0.55 * p_turn)
         pitch_duck = 42.0 * p_duck - 4.0 * p_settle
-        roll_in = -8.0 * p_duck
+        roll_in = -sign * 8.0 * p_duck
 
         spine_deltas = {
             'pelvis': _world_q_from_euler(pitch_duck * 0.30, yaw_in * 0.80, roll_in * 0.30),
@@ -260,17 +362,23 @@ def _build_vehicle_enter_exit(
         hip_l = fk_pos[u1.index['thigh_l']]
         hip_r = fk_pos[u1.index['thigh_r']]
 
-        # Feet: keep outside left foot planted at X=+1.18 until pelvis clears sill, while right foot steps in first
-        stand_fl = Vector((1.20, u1_ankle_y, -0.18))
-        stand_fr = Vector((1.02, u1_ankle_y, -0.34))
-        r_step = _smoothstep((s - 0.16) / 0.44)
-        l_step = _smoothstep((s - 0.52) / 0.40)
+        # Feet: keep outside foot planted until pelvis clears sill, while inboard foot steps in first
+        inner_step = _smoothstep((s - 0.16) / 0.44)
+        outer_step = _smoothstep((s - 0.52) / 0.40)
+        if is_left:
+            stand_fl = Vector((1.20, u1_ankle_y, -0.18))
+            stand_fr = Vector((1.02, u1_ankle_y, -0.34))
+            l_step, r_step = outer_step, inner_step
+        else:
+            stand_fl = Vector((-1.02, u1_ankle_y, -0.34))
+            stand_fr = Vector((-1.20, u1_ankle_y, -0.18))
+            l_step, r_step = inner_step, outer_step
 
         tgt_fr = stand_fr.lerp(_DRIVE_FOOT_R, r_step) + Vector((0.0, 0.24 * math.sin(r_step * math.pi), 0.0))
         tgt_fl = stand_fl.lerp(_DRIVE_FOOT_L, l_step) + Vector((0.0, 0.26 * math.sin(l_step * math.pi), 0.0))
 
-        # Knee poles swing smoothly from facing -X (inward) toward +Z (forward)
-        pole_dir = Vector((-0.38 * (1.0 - p_settle), 0.10, 0.20 + 0.30 * p_settle))
+        # Knee poles swing smoothly from facing inward (-sign * X) toward +Z (forward)
+        pole_dir = Vector((-sign * 0.38 * (1.0 - p_settle), 0.10, 0.20 + 0.30 * p_settle))
         pole_l = hip_l + pole_dir + Vector((0.12, 0.0, 0.08))
         pole_r = hip_r + pole_dir + Vector((-0.10, 0.0, 0.08))
         foot_yaw_l = yaw_in * (1.0 - l_step)
@@ -278,11 +386,17 @@ def _build_vehicle_enter_exit(
         _solve_and_write_leg(u1, world_q, local_rot, 'l', hip_l, tgt_fl, pole_l, _world_q_from_euler(0.0, foot_yaw_l, 0.0))
         _solve_and_write_leg(u1, world_q, local_rot, 'r', hip_r, tgt_fr, pole_r, _world_q_from_euler(0.0, foot_yaw_r, 0.0))
 
-        # Hands: smooth transition from outside ready -> cabin/sill brace -> steering wheel
-        stand_hl = Vector((1.14, 0.92, -0.04))
-        mid_hl = Vector((0.52, 0.88, 0.06))
-        stand_hr = Vector((0.96, 0.90, -0.40))
-        mid_hr = Vector((0.26, 0.88, 0.02))
+        # Hands: purposeful transition from outside ready -> dash/roof frame brace -> seated target
+        if is_left:
+            stand_hl = Vector((1.14, 0.92, -0.04))
+            mid_hl = Vector((0.50, 0.86, 0.02))
+            stand_hr = Vector((0.96, 0.90, -0.40))
+            mid_hr = Vector((0.22, 0.94, 0.14))
+        else:
+            stand_hl = Vector((-0.96, 0.90, -0.40))
+            mid_hl = Vector((-0.22, 0.94, 0.14))
+            stand_hr = Vector((-1.14, 0.92, -0.04))
+            mid_hr = Vector((-0.50, 0.86, 0.02))
 
         if s < 0.46:
             k = _smoothstep(s / 0.46)
@@ -290,28 +404,28 @@ def _build_vehicle_enter_exit(
             tgt_hr = stand_hr.lerp(mid_hr, k)
         else:
             k = _smoothstep((s - 0.46) / 0.54)
-            tgt_hl = mid_hl.lerp(_DRIVE_HAND_L, k)
-            tgt_hr = mid_hr.lerp(_DRIVE_HAND_R, k)
+            tgt_hl = mid_hl.lerp(seat_hand_l, k)
+            tgt_hr = mid_hr.lerp(seat_hand_r, k)
 
-        q_hl = _slerp_short(q_stand_hl, q_steer_hl, p_slide)
-        q_hr = _slerp_short(q_stand_hr, q_steer_hr, p_slide)
+        q_hl = _slerp_short(q_stand_hl, q_seat_hl, p_slide)
+        q_hr = _slerp_short(q_stand_hr, q_seat_hr, p_slide)
         pole_al = sh_l + Vector((0.24, -0.28, -0.18))
         pole_ar = sh_r + Vector((-0.24, -0.28, -0.18))
         _solve_and_write_arm(u1, world_q, local_rot, 'l', sh_l, tgt_hl, pole_al, q_hl)
         _solve_and_write_arm(u1, world_q, local_rot, 'r', sh_r, tgt_hr, pole_ar, q_hr)
         local_rot.update(curls)
 
-        # Ground feet at -0.108 m (exact asphalt Y=0.002 m when mounted to seat_driver at Y=+0.11 m!)
-        # then blend cleanly into exact Driving_Loop pelvis height over sill clearance
+        # Ground feet at -0.108 m (exact asphalt Y=0.002 m when mounted to seat socket at Y=+0.11 m!)
+        # then blend cleanly into exact seated pelvis height over sill clearance
         p_grounded = _ground_frame_to_mesh(u1, body_mesh, local_rot, p_world, q_root_inv, target_min_y=-0.108)
         p_raw = q_root_inv @ p_world
         p_local = p_grounded.lerp(p_raw, _smoothstep((s - 0.24) / 0.42))
 
-        # Final blend directly into exact sampled UAL1 Driving_Loop pose so seam is 0.0 deg / 0.0 mm
-        if drive_rots is not None and p_settle > 0.0:
+        # Final blend directly into exact seated reference pose so seam is 0.0 deg / 0.0 mm
+        if seat_rots is not None and p_settle > 0.0:
             for j in range(len(u1.names)):
-                local_rot[j] = _slerp_short(local_rot[j], drive_rots[j], p_settle)
-            p_local = p_local.lerp(drive_pelvis_local, p_settle)
+                local_rot[j] = _slerp_short(local_rot[j], seat_rots[j], p_settle)
+            p_local = p_local.lerp(seat_pelvis_local, p_settle)
 
         if idx == steps // 4:
             _log_contact_diagnostics(name, u1, body_mesh, local_rot, p_local, ('pelvis', 'foot_l', 'foot_r'))
@@ -323,8 +437,152 @@ def _build_vehicle_enter_exit(
     return _pack_clip_tracks(u1, name, times, frame_rots, frame_pelvis)
 
 
+def _build_vehicle_passenger_brace(
+    u1: Ual1SkeletonState,
+    body_mesh,
+    driving_pose: tuple[dict[int, Quaternion], Vector] | None,
+) -> dict:
+    """High-speed pursuit passenger brace: left hand grips the left knee, right hand holds the grab handle above the door."""
+    name = 'Vehicle_Passenger_Brace_Loop'
+    duration = 1.6
+    hz = 24
+    steps = int(round(duration * hz))
+    times = np.linspace(0.0, duration, steps + 1, dtype=np.float32)
+    q_root_inv = u1.rest_q[u1.index['root']].inverted()
+    curls = _make_grip_curls(u1, 46.0, 46.0)
+
+    drive_pelvis_local = driving_pose[1] if driving_pose is not None else (q_root_inv @ _DRIVE_PELVIS)
+    drive_pelvis_world = u1.rest_q[u1.index['root']] @ drive_pelvis_local
+
+    q_dash_hl = _orient_hand_world(u1, 'l', Vector((0.04, -0.34, 0.94)), Vector((-0.16, -0.93, -0.33)))
+    q_roof_hr = _orient_hand_world(u1, 'r', Vector((0.18, 0.86, 0.48)), Vector((0.92, -0.28, 0.26)))
+
+    frame_rots: list[dict[int, Quaternion]] = []
+    frame_pelvis: list[Vector] = []
+
+    for idx, t in enumerate(times):
+        u = float(t / duration)
+        ph = u * math.tau
+        jolt = math.sin(ph * 2.0)
+        sway = math.sin(ph)
+
+        world_q, local_rot = _init_frame(u1)
+        p_world = drive_pelvis_world + Vector((0.015 * sway, 0.004 * jolt, 0.01))
+
+        spine_deltas = {
+            'pelvis': _world_q_from_euler(2.0, 4.0, 2.5 * sway),
+            'spine_01': _world_q_from_euler(6.0 + 1.5 * jolt, 5.0, 4.0 * sway),
+            'spine_02': _world_q_from_euler(10.0 + 2.0 * jolt, 6.0, 5.5 * sway),
+            'spine_03': _world_q_from_euler(13.0 + 2.5 * jolt, 6.0, 6.5 * sway),
+            'neck_01': _world_q_from_euler(-3.0, 4.0 + 6.0 * sway, 0.0),
+            'Head': _world_q_from_euler(-6.0 - 2.0 * jolt, 14.0 * sway, -3.0 * sway),
+        }
+        _set_world_chain(u1, world_q, local_rot, spine_deltas)
+        _apply_clavicles(u1, world_q, local_rot, spine_deltas['spine_03'],
+                         l_euler=(4.0, 4.0, 2.0), r_euler=(8.0, -6.0, -8.0))
+
+        fk_pos, _ = u1.fk(local_rot, q_root_inv @ p_world)
+        sh_l, sh_r = fk_pos[u1.index['upperarm_l']], fk_pos[u1.index['upperarm_r']]
+        hip_l, hip_r = fk_pos[u1.index['thigh_l']], fk_pos[u1.index['thigh_r']]
+
+        pole_l = hip_l + Vector((0.12, 0.12, 0.45))
+        pole_r = hip_r + Vector((-0.12, 0.12, 0.45))
+        _solve_and_write_leg(u1, world_q, local_rot, 'l', hip_l, _DRIVE_FOOT_L, pole_l, _world_q_from_euler(0.0, 4.0, 0.0))
+        _solve_and_write_leg(u1, world_q, local_rot, 'r', hip_r, _DRIVE_FOOT_R, pole_r, _world_q_from_euler(0.0, -4.0, 0.0))
+
+        # The knee is always there. A dash 0.8 m from the shoulder is out of reach, and a hand at it floats.
+        tgt_hl = Vector((0.175, 0.715 + 0.004 * jolt, 0.045))
+        tgt_hr = Vector((-0.40 + 0.010 * sway, 1.36 + 0.008 * jolt, 0.04))
+        pole_al = sh_l + Vector((0.26, -0.26, -0.18))
+        pole_ar = sh_r + Vector((-0.30, -0.16, -0.14))
+        _solve_and_write_arm(u1, world_q, local_rot, 'l', sh_l, tgt_hl, pole_al, q_dash_hl)
+        _solve_and_write_arm(u1, world_q, local_rot, 'r', sh_r, tgt_hr, pole_ar, q_roof_hr)
+        local_rot.update(curls)
+
+        p_local = q_root_inv @ p_world
+        if idx == steps // 4:
+            _log_contact_diagnostics(name, u1, body_mesh, local_rot, p_local, ('pelvis', 'foot_l', 'foot_r'))
+        frame_rots.append(local_rot)
+        frame_pelvis.append(p_local)
+
+    _verify_clip_continuity(u1, name, frame_rots, frame_pelvis)
+    return _pack_clip_tracks(u1, name, times, frame_rots, frame_pelvis)
+
+
+def _build_vehicle_driver_reverse(
+    u1: Ual1SkeletonState,
+    body_mesh,
+    driving_pose: tuple[dict[int, Quaternion], Vector] | None,
+) -> dict:
+    """Driver backing-up pose: left hand on wheel top, right arm draped toward passenger seatback, looking rearward."""
+    name = 'Vehicle_Driver_Reverse_Loop'
+    duration = 2.0
+    hz = 24
+    steps = int(round(duration * hz))
+    times = np.linspace(0.0, duration, steps + 1, dtype=np.float32)
+    q_root_inv = u1.rest_q[u1.index['root']].inverted()
+    curls = _make_grip_curls(u1, 44.0, 26.0)
+
+    drive_pelvis_local = driving_pose[1] if driving_pose is not None else (q_root_inv @ _DRIVE_PELVIS)
+    drive_pelvis_world = u1.rest_q[u1.index['root']] @ drive_pelvis_local
+
+    q_wheel_hl = _orient_hand_world(u1, 'l', Vector((-0.26, -0.08, 0.96)), Vector((-0.18, -0.98, -0.08)))
+    q_seat_hr = _orient_hand_world(u1, 'r', Vector((-0.45, -0.18, -0.87)), Vector((0.15, -0.97, 0.16)))
+
+    frame_rots: list[dict[int, Quaternion]] = []
+    frame_pelvis: list[Vector] = []
+
+    for idx, t in enumerate(times):
+        u = float(t / duration)
+        ph = u * math.tau
+        steer = math.sin(ph)
+        breath = math.sin(ph)
+
+        world_q, local_rot = _init_frame(u1)
+        p_world = drive_pelvis_world + Vector((-0.02, 0.002 * breath, 0.01))
+
+        # Twist spine & head cleanly toward -X/-Z (over right shoulder) to check behind vehicle
+        spine_deltas = {
+            'pelvis': _world_q_from_euler(-2.0, -8.0, 2.0),
+            'spine_01': _world_q_from_euler(0.0, -18.0, 3.0),
+            'spine_02': _world_q_from_euler(2.0 + 1.0 * breath, -30.0, 3.5),
+            'spine_03': _world_q_from_euler(4.0 + 1.2 * breath, -42.0 - 3.0 * steer, 3.0),
+            'neck_01': _world_q_from_euler(2.0, -56.0 - 4.0 * steer, 0.0),
+            'Head': _world_q_from_euler(0.0, -74.0 - 6.0 * steer, 0.0),
+        }
+        _set_world_chain(u1, world_q, local_rot, spine_deltas)
+        _apply_clavicles(u1, world_q, local_rot, spine_deltas['spine_03'])
+
+        fk_pos, _ = u1.fk(local_rot, q_root_inv @ p_world)
+        sh_l, sh_r = fk_pos[u1.index['upperarm_l']], fk_pos[u1.index['upperarm_r']]
+        hip_l, hip_r = fk_pos[u1.index['thigh_l']], fk_pos[u1.index['thigh_r']]
+
+        pole_l = hip_l + Vector((0.12, 0.10, 0.45))
+        pole_r = hip_r + Vector((-0.12, 0.10, 0.45))
+        _solve_and_write_leg(u1, world_q, local_rot, 'l', hip_l, _DRIVE_FOOT_L, pole_l, _world_q_from_euler(0.0, 4.0, 0.0))
+        _solve_and_write_leg(u1, world_q, local_rot, 'r', hip_r, _DRIVE_FOOT_R, pole_r, _world_q_from_euler(0.0, -4.0, 0.0))
+
+        tgt_hl = Vector((0.02 + 0.045 * steer, 0.975, 0.145))
+        # Top inner corner of the passenger seatback (seat space). The arm passes above the driver seatback.
+        tgt_hr = Vector((-0.52, 1.00 + 0.006 * breath, -0.57))
+        pole_al = sh_l + Vector((0.26, -0.24, -0.14))
+        pole_ar = sh_r + Vector((-0.24, -0.22, -0.22))
+        _solve_and_write_arm(u1, world_q, local_rot, 'l', sh_l, tgt_hl, pole_al, q_wheel_hl)
+        _solve_and_write_arm(u1, world_q, local_rot, 'r', sh_r, tgt_hr, pole_ar, q_seat_hr)
+        local_rot.update(curls)
+
+        p_local = q_root_inv @ p_world
+        if idx == steps // 4:
+            _log_contact_diagnostics(name, u1, body_mesh, local_rot, p_local, ('pelvis', 'foot_l', 'foot_r'))
+        frame_rots.append(local_rot)
+        frame_pelvis.append(p_local)
+
+    _verify_clip_continuity(u1, name, frame_rots, frame_pelvis)
+    return _pack_clip_tracks(u1, name, times, frame_rots, frame_pelvis)
+
+
 # ==========================================================================
-# 3. BIKE RIDE LOOP
+# 3. BIKE RIDE LOOP + BIKE MOUNT / DISMOUNT L
 # ==========================================================================
 
 def _build_bike_ride_loop(u1: Ual1SkeletonState, body_mesh) -> dict:
@@ -388,6 +646,124 @@ def _build_bike_ride_loop(u1: Ual1SkeletonState, body_mesh) -> dict:
         local_rot.update(curls)
 
         p_local = q_root_inv @ p_world
+        if idx == steps // 4:
+            _log_contact_diagnostics(name, u1, body_mesh, local_rot, p_local, ('pelvis', 'foot_l', 'foot_r'))
+        frame_rots.append(local_rot)
+        frame_pelvis.append(p_local)
+
+    _verify_clip_continuity(u1, name, frame_rots, frame_pelvis)
+    clip = _pack_clip_tracks(u1, name, times, frame_rots, frame_pelvis)
+    return clip, (frame_rots[0], frame_pelvis[0])
+
+
+def _build_bike_mount_dismount(
+    u1: Ual1SkeletonState,
+    body_mesh,
+    bike_pose: tuple[dict[int, Quaternion], Vector],
+    *,
+    dismounting: bool,
+) -> dict:
+    """Mount or dismount motorcycle/hover-bike from left (+X) entry_l socket into exact Bike_Ride_Loop pose."""
+    name = 'Vehicle_Bike_Dismount_L' if dismounting else 'Vehicle_Bike_Mount_L'
+    duration = 1.2 if dismounting else 1.3
+    hz = 24
+    steps = int(round(duration * hz))
+    times = np.linspace(0.0, duration, steps + 1, dtype=np.float32)
+    q_root_inv = u1.rest_q[u1.index['root']].inverted()
+    curls = _make_grip_curls(u1, 44.0, 44.0)
+    u1_pelvis_y = u1.rest_pos[u1.index['pelvis']].y
+    u1_ankle_y = u1.rest_pos[u1.index['foot_l']].y
+
+    bike_rots, bike_pelvis_local = bike_pose
+    bike_pelvis_world = u1.rest_q[u1.index['root']] @ bike_pelvis_local
+
+    q_stand_hl = _orient_hand_world(u1, 'l', Vector((-0.30, -0.88, 0.36)), Vector((-0.88, 0.28, -0.38)))
+    q_stand_hr = _orient_hand_world(u1, 'r', Vector((-0.38, -0.84, 0.38)), Vector((0.88, 0.30, 0.36)))
+    q_grip_hl = _orient_hand_world(u1, 'l', Vector((-0.14, -0.20, 0.97)), Vector((0.0, -0.98, -0.20)))
+    q_grip_hr = _orient_hand_world(u1, 'r', Vector((0.14, -0.20, 0.97)), Vector((0.0, -0.98, -0.20)))
+
+    frame_rots: list[dict[int, Quaternion]] = []
+    frame_pelvis: list[Vector] = []
+
+    for idx, t in enumerate(times):
+        u_raw = float(t / duration)
+        s = (1.0 - u_raw) if dismounting else u_raw
+
+        p_reach = _smoothstep(s / 0.32)
+        p_swing = _smoothstep((s - 0.18) / 0.50)
+        p_settle = _smoothstep((s - 0.66) / 0.34)
+
+        world_q, local_rot = _init_frame(u1)
+
+        # Pelvis glides from standing left of bike (+0.74 m) smoothly onto saddle (0.0, 0.790, -0.22)
+        stand_p = Vector((0.74, u1_pelvis_y - 0.02, -0.20))
+        mid_p = Vector((0.36, 0.92, -0.22))
+        if s < 0.45:
+            p_world = stand_p.lerp(mid_p, _smoothstep(s / 0.45))
+        else:
+            p_world = mid_p.lerp(bike_pelvis_world, _smoothstep((s - 0.45) / 0.55))
+
+        yaw = -42.0 * (1.0 - p_settle) * (0.55 + 0.45 * p_reach)
+        pitch = 16.0 * p_reach + 16.0 * p_settle
+        roll = -10.0 * math.sin(p_swing * math.pi)
+        spine_deltas = {
+            'pelvis': _world_q_from_euler(pitch * 0.55, yaw * 0.75, roll * 0.40),
+            'spine_01': _world_q_from_euler(pitch * 0.75, yaw * 0.85, roll * 0.65),
+            'spine_02': _world_q_from_euler(pitch * 0.90, yaw * 0.92, roll * 0.85),
+            'spine_03': _world_q_from_euler(pitch, yaw, roll),
+            'neck_01': _world_q_from_euler(pitch * 0.25, yaw * 0.50, 0.0),
+            'Head': _world_q_from_euler(-4.0 * p_settle, yaw * 0.20, 0.0),
+        }
+        _set_world_chain(u1, world_q, local_rot, spine_deltas)
+        _apply_clavicles(u1, world_q, local_rot, spine_deltas['spine_03'])
+
+        fk_pos, _ = u1.fk(local_rot, q_root_inv @ p_world)
+        sh_l, sh_r = fk_pos[u1.index['upperarm_l']], fk_pos[u1.index['upperarm_r']]
+        hip_l, hip_r = fk_pos[u1.index['thigh_l']], fk_pos[u1.index['thigh_r']]
+
+        # Right leg swings high up & over rear saddle; left foot stays planted then lifts to left peg
+        stand_fl = Vector((0.76, u1_ankle_y, -0.14))
+        stand_fr = Vector((0.64, u1_ankle_y, -0.28))
+        peg_fl = Vector((0.32, 0.40, -0.18))
+        peg_fr = Vector((-0.32, 0.40, -0.18))
+        l_lift = _smoothstep((s - 0.58) / 0.36)
+
+        arc_r = math.sin(p_swing * math.pi)
+        # The ankle peaks at 0.80 m above the seat socket, so the sole clears the pillion and the panniers.
+        tgt_fr = stand_fr.lerp(peg_fr, p_swing) + Vector((0.0, 0.54 * arc_r, -0.12 * arc_r))
+        tgt_fl = stand_fl.lerp(peg_fl, l_lift) + Vector((0.0, 0.14 * math.sin(l_lift * math.pi), 0.0))
+
+        pole_l = hip_l + Vector((0.28, 0.08, 0.38))
+        pole_r = hip_r + Vector((-0.34, 0.22 * arc_r + 0.12, 0.36))
+        _solve_and_write_leg(u1, world_q, local_rot, 'l', hip_l, tgt_fl, pole_l, _world_q_from_euler(10.0 * l_lift, yaw * (1.0 - l_lift) + 10.0 * l_lift, 0.0))
+        _solve_and_write_leg(u1, world_q, local_rot, 'r', hip_r, tgt_fr, pole_r, _world_q_from_euler(14.0 * p_swing, yaw * (1.0 - p_swing) - 10.0 * p_swing, 0.0))
+
+        # Hands grab handlebars early for realistic support while swinging leg over
+        stand_hl = Vector((0.74, 0.96, 0.04))
+        stand_hr = Vector((0.58, 0.96, -0.26))
+        grip_hl = Vector((0.34, 1.06, 0.29))
+        grip_hr = Vector((-0.34, 1.06, 0.29))
+        k_hand = _smoothstep(s / 0.42)
+        tgt_hl = stand_hl.lerp(grip_hl, k_hand)
+        tgt_hr = stand_hr.lerp(grip_hr, _smoothstep((s - 0.10) / 0.45))
+
+        q_hl = _slerp_short(q_stand_hl, q_grip_hl, k_hand)
+        q_hr = _slerp_short(q_stand_hr, q_grip_hr, _smoothstep((s - 0.10) / 0.45))
+        pole_al = sh_l + Vector((0.26, -0.26, -0.18))
+        pole_ar = sh_r + Vector((-0.26, -0.26, -0.18))
+        _solve_and_write_arm(u1, world_q, local_rot, 'l', sh_l, tgt_hl, pole_al, q_hl)
+        _solve_and_write_arm(u1, world_q, local_rot, 'r', sh_r, tgt_hr, pole_ar, q_hr)
+        local_rot.update(curls)
+
+        p_grounded = _ground_frame_to_mesh(u1, body_mesh, local_rot, p_world, q_root_inv, target_min_y=0.002)
+        p_raw = q_root_inv @ p_world
+        p_local = p_grounded.lerp(p_raw, _smoothstep((s - 0.32) / 0.36))
+
+        if p_settle > 0.0:
+            for j in range(len(u1.names)):
+                local_rot[j] = _slerp_short(local_rot[j], bike_rots[j], p_settle)
+            p_local = p_local.lerp(bike_pelvis_local, p_settle)
+
         if idx == steps // 4:
             _log_contact_diagnostics(name, u1, body_mesh, local_rot, p_local, ('pelvis', 'foot_l', 'foot_r'))
         frame_rots.append(local_rot)
@@ -943,12 +1319,21 @@ def build_extra_action_clips(
     body_mesh,
     source_path: Path | None = None,
 ) -> list[dict]:
-    """Build all 12 vehicle, traversal, surrender, and shopkeeper UAL1 clips."""
+    """Build all 19 vehicle, traversal, surrender, and shopkeeper UAL1 clips."""
     driving_pose = _sample_driving_loop_pose(u1, source_path)
+    passenger_clip, passenger_pose = _build_vehicle_passenger_idle(u1, body_mesh, driving_pose)
+    bike_clip, bike_pose = _build_bike_ride_loop(u1, body_mesh)
     return [
-        _build_vehicle_enter_exit(u1, body_mesh, driving_pose, exiting=False),
-        _build_vehicle_enter_exit(u1, body_mesh, driving_pose, exiting=True),
-        _build_bike_ride_loop(u1, body_mesh),
+        _build_vehicle_enter_exit(u1, body_mesh, driving_pose, exiting=False, side='l'),
+        _build_vehicle_enter_exit(u1, body_mesh, driving_pose, exiting=True, side='l'),
+        _build_vehicle_enter_exit(u1, body_mesh, passenger_pose, exiting=False, side='r'),
+        _build_vehicle_enter_exit(u1, body_mesh, passenger_pose, exiting=True, side='r'),
+        passenger_clip,
+        _build_vehicle_passenger_brace(u1, body_mesh, driving_pose),
+        _build_vehicle_driver_reverse(u1, body_mesh, driving_pose),
+        bike_clip,
+        _build_bike_mount_dismount(u1, body_mesh, bike_pose, dismounting=False),
+        _build_bike_mount_dismount(u1, body_mesh, bike_pose, dismounting=True),
         _build_drive_shoot(u1, body_mesh, driving_pose, side='l'),
         _build_drive_shoot(u1, body_mesh, driving_pose, side='r'),
         _build_vault_low(u1, body_mesh),

@@ -1028,6 +1028,228 @@ def held_cyber_energy_pistol(part):
             part.box(V(side * 0.023, 0.068, 0.145), (0.009, 0.022, 0.185), 'accent', ao=0.28)
 
 
+def _gun_slab(part, pts, half_w, role, taper=1.0, ao=0.0):
+    """Extrude a convex side outline across X. A point is (z, y) or (z, y, width scale). `taper` narrows the top.
+
+    A width scale below 1 on the rear points makes a narrow tang, so the receiver stays clear of the palm.
+    """
+    low = min(point[1] for point in pts)
+    high = max(point[1] for point in pts)
+
+    def half(point):
+        scale = point[2] if len(point) > 2 else 1.0
+        return half_w * scale * (1.0 + (taper - 1.0) * (point[1] - low) / (high - low))
+
+    part.loft([[V(side * half(point), point[1], point[0]) for point in pts] for side in (-1, 1)], role,
+              cap_start=True, cap_end=True, ao=ao)
+
+
+def _gun_grip(part, rake=-14.0, y=-0.016, z=-0.004, depth=0.044, taper=0.90):
+    """Raked pistol grip on the grip centre. The palm contract depends on this box."""
+    with part.placed(Matrix.Translation(V(0, y, z)) @ Matrix.Rotation(math.radians(rake), 4, 'X')):
+        part.box(V(0, 0, 0), (0.022, 0.094, depth), 'secondary', taper=taper)
+
+
+def _gun_trigger(part, z0=0.012, z1=0.105, top=0.028):
+    """Solid trigger plate that joins the frame to the front of the grip."""
+    _gun_slab(part, [(z0, top), (z1, top), (z1 - 0.016, 0.002), (z0 + 0.010, -0.008)], 0.006, 'metal', ao=0.06)
+
+
+def _gun_bipod(part, z0, z1, y):
+    """Folded bipod: two three-sided legs that lie under the forend."""
+    for side in (-1, 1):
+        part.prism(V(side * 0.011, y, z0), V(side * 0.014, y - 0.004, z1), 0.008, 0.006, 3, 'metal', up=Y, ao=0.08)
+
+
+def held_cyber_tactical_pistol(part):
+    """Suppressed cyber sidearm: cut slide, dust cover, hex suppressor, laser module & micro red-dot (hand_r)."""
+    xform = Matrix.Translation(V(-0.014, 0.016, 0.022)) @ Matrix.Rotation(math.radians(-12), 4, 'Y')
+    with part.placed(xform):
+        _gun_grip(part, y=-0.014, z=0.0, depth=0.040)
+        part.box(V(0, -0.063, -0.012), (0.026, 0.016, 0.046), 'metal', taper=(0.90, 0.94), ao=0.12)
+        _gun_trigger(part, z0=0.010, z1=0.100, top=0.032)
+        # Dark frame with a dust cover, and the slide with a cut rear corner.
+        _gun_slab(part, [(-0.016, 0.028), (0.186, 0.032), (0.186, 0.054), (-0.016, 0.054)], 0.014, 'secondary', ao=-0.06)
+        _gun_slab(part, [(-0.022, 0.050), (0.194, 0.050), (0.194, 0.086), (-0.008, 0.086), (-0.022, 0.072)], 0.016,
+                  'metal', taper=0.84, ao=0.14)
+        # Locking collar and hex suppressor.
+        part.box(V(0, 0.067, 0.204), (0.036, 0.036, 0.026), 'primary', ao=0.10)
+        part.tube([V(0, 0.067, 0.214), V(0, 0.067, 0.400)], [0.0195, 0.0185], 6, 'secondary', up=Y,
+                  cap_start=True, cap_end=True, ao=-0.04)
+        # Under-barrel laser module with a glowing emitter.
+        part.box(V(0, 0.020, 0.150), (0.022, 0.024, 0.070), 'secondary', ao=-0.04)
+        part.plate(V(0, 0.020, 0.185), Z, Y, 0.014, 0.014, 0.005, 'accent', ao=0.28)
+        # Micro red-dot optic with a glowing lens, and one status bar that shows on both sides of the slide.
+        part.box(V(0, 0.097, 0.034), (0.024, 0.024, 0.046), 'secondary', taper=(0.88, 0.92), ao=-0.02)
+        part.plate(V(0, 0.097, 0.057), Z, Y, 0.016, 0.014, 0.004, 'accent', ao=0.28)
+        part.box(V(0, 0.068, 0.100), (0.036, 0.010, 0.120), 'accent', ao=0.28)
+
+
+def held_cyber_shotgun(part):
+    """Pump-action combat shotgun: cut receiver, twin tubes, hex pump with collar, heat shield & breacher brake (hand_r)."""
+    xform = Matrix.Translation(V(-0.017, 0.018, 0.022)) @ Matrix.Rotation(math.radians(-13), 4, 'Y')
+    with part.placed(xform):
+        _gun_grip(part)
+        _gun_trigger(part)
+        # One receiver outline: raked rear tang, flat top rail and a chamfered front.
+        _gun_slab(part, [(-0.018, 0.026, 0.5), (0.060, 0.026), (0.330, 0.026), (0.352, 0.050), (0.352, 0.094),
+                         (0.330, 0.104), (0.050, 0.104), (-0.018, 0.074, 0.5)], 0.022, 'primary', taper=0.86, ao=0.10)
+        # Barrel over tubular magazine, with a heat shield and a front bead.
+        part.tube([V(0, 0.084, 0.340), V(0, 0.084, 0.745)], [0.017, 0.016], 5, 'metal', up=Y, cap_end=True, ao=0.12)
+        part.tube([V(0, 0.050, 0.300), V(0, 0.050, 0.700)], [0.014, 0.014], 5, 'metal', up=Y, cap_end=True, ao=0.06)
+        part.box(V(0, 0.098, 0.500), (0.034, 0.012, 0.270), 'secondary', taper=(0.80, 0.96), ao=-0.02)
+        part.box(V(0, 0.110, 0.622), (0.008, 0.014, 0.020), 'accent', ao=0.28)
+        # Hex pump forend above the support hand, with a square action collar.
+        part.tube([V(0, 0.052, 0.285), V(0, 0.052, 0.495)], [0.026, 0.024], 6, 'secondary', up=Y,
+                  cap_start=True, cap_end=True, ao=-0.04)
+        part.box(V(0, 0.052, 0.390), (0.054, 0.052, 0.044), 'primary', ao=0.10)
+        # Flared breacher brake.
+        part.box(V(0, 0.072, 0.755), (0.040, 0.074, 0.050), 'metal', up=Z, right=X, taper=(1.14, 1.10), ao=0.14)
+        # Holographic sight with a glowing window, and one shell-counter bar that shows on both sides.
+        part.box(V(0, 0.118, 0.175), (0.030, 0.030, 0.090), 'secondary', taper=(0.86, 0.92), ao=-0.02)
+        part.plate(V(0, 0.118, 0.221), Z, Y, 0.022, 0.020, 0.005, 'accent', ao=0.28)
+        part.box(V(0, 0.070, 0.200), (0.050, 0.016, 0.190), 'accent', ao=0.28)
+
+
+def held_cyber_sniper(part):
+    """Rail sniper rifle: cut receiver, raked magazine, split accelerator rails, belled scope & folded bipod (hand_r)."""
+    xform = Matrix.Translation(V(-0.017, 0.018, 0.022)) @ Matrix.Rotation(math.radians(-13), 4, 'Y')
+    with part.placed(xform):
+        _gun_grip(part)
+        _gun_trigger(part, top=0.026)
+        _gun_slab(part, [(-0.018, 0.024, 0.58), (0.060, 0.024), (0.360, 0.024), (0.385, 0.046), (0.385, 0.090),
+                         (0.350, 0.100), (0.050, 0.100), (-0.018, 0.070, 0.58)], 0.019, 'primary', taper=0.86, ao=0.10)
+        _gun_slab(part, [(0.150, 0.030), (0.215, 0.030), (0.204, -0.018), (0.153, -0.012)], 0.012, 'secondary', ao=-0.08)
+        # Handguard, folded bipod, twin accelerator rails with a glowing core, and the slotted brake.
+        part.box(V(0, 0.062, 0.480), (0.036, 0.200, 0.042), 'secondary', up=Z, right=X, taper=(0.80, 0.86), ao=-0.04)
+        _gun_bipod(part, 0.540, 0.720, 0.038)
+        part.box(V(0, 0.090, 0.740), (0.018, 0.016, 0.540), 'metal', ao=0.14)
+        part.box(V(0, 0.056, 0.730), (0.018, 0.016, 0.520), 'metal', ao=0.10)
+        part.box(V(0, 0.073, 0.720), (0.012, 0.020, 0.470), 'accent', ao=0.28)
+        part.box(V(0, 0.073, 1.015), (0.034, 0.078, 0.056), 'metal', up=Z, right=X, taper=(1.12, 1.08), ao=0.14)
+        # Scope: riser, tube with an objective bell and a glowing lens.
+        part.box(V(0, 0.108, 0.175), (0.018, 0.020, 0.170), 'metal', ao=0.10)
+        part.tube([V(0, 0.134, 0.020), V(0, 0.134, 0.250), V(0, 0.134, 0.345)], [0.016, 0.016, 0.024], 5,
+                  'secondary', up=Y, cap_start=True, cap_end=True, ao=0.02)
+        part.plate(V(0, 0.134, 0.347), Z, Y, 0.028, 0.028, 0.005, 'accent', ao=0.28)
+
+
+def held_cyber_grenade(part):
+    """Cyber EMP grenade: faceted shell with a glowing core band, 4 cage ribs, fuse, bent safety lever & pin (hand_r)."""
+    # A 6-sided canister on the palm grip centre. The waist radius is 0.026 m, so minX stays above -0.032 m.
+    part.lathe([
+        (0.020, -0.054), (0.030, -0.038), (0.026, -0.012),
+        (0.026, 0.012), (0.030, 0.038), (0.020, 0.054),
+    ], 6, 'secondary', cap_start=True, cap_end=True,
+        band_regions=['secondary', 'primary', 'accent', 'primary', 'secondary'],
+        band_ao=[-0.06, 0.08, 0.28, 0.08, -0.06])
+    # Cage ribs. They touch the shell at both shoulders.
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            part.box(V(sx * 0.022, 0.0, sz * 0.022), (0.008, 0.084, 0.008), 'metal', ao=0.12)
+    # Hex fuse neck and striker cap.
+    part.lathe([(0.015, 0.054), (0.015, 0.068)], 6, 'metal', ao=0.06)
+    part.box(V(0, 0.076, 0.0), (0.034, 0.016, 0.034), 'metal', taper=(0.86, 0.86), ao=0.12)
+    # Safety lever: over the cap, then down the +Z side of the shell.
+    part.box(V(0, 0.087, 0.012), (0.014, 0.006, 0.044), 'metal', ao=0.10)
+    with part.placed(Matrix.Translation(V(0, 0.048, 0.038)) @ Matrix.Rotation(math.radians(6), 4, 'X')):
+        part.box(V(0, 0, 0), (0.014, 0.076, 0.007), 'metal', ao=0.10)
+    # Pull-pin through the cap, with a glowing arming tab on the -Z side.
+    part.box(V(0, 0.076, -0.024), (0.026, 0.007, 0.020), 'accent', ao=0.26)
+
+
+def held_cyber_revolver(part):
+    """Heavy cyber revolver: one-piece frame, exposed 6-shot cylinder with charge ring, lugged barrel & hammer (hand_r)."""
+    xform = Matrix.Translation(V(-0.014, 0.016, 0.022)) @ Matrix.Rotation(math.radians(-12), 4, 'Y')
+    with part.placed(xform):
+        _gun_grip(part, rake=-16.0, y=-0.014, z=0.0, depth=0.040, taper=0.88)
+        part.box(V(0, -0.062, -0.014), (0.025, 0.014, 0.044), 'metal', ao=0.12)
+        _gun_trigger(part, z0=0.010, z1=0.096, top=0.032)
+        # Frame with a raked back strap, and the spurred hammer.
+        _gun_slab(part, [(-0.014, 0.028), (0.126, 0.034), (0.126, 0.096), (0.012, 0.096), (-0.020, 0.064)], 0.013,
+                  'secondary', ao=-0.04)
+        with part.placed(Matrix.Translation(V(0, 0.094, -0.004)) @ Matrix.Rotation(math.radians(-30), 4, 'X')):
+            part.box(V(0, 0, 0), (0.012, 0.028, 0.014), 'metal', ao=0.14)
+        # Exposed 6-sided cylinder with a glowing charge ring.
+        part.tube([V(0, 0.066, 0.044), V(0, 0.066, 0.116)], [0.0245, 0.0245], 6, 'metal', up=Y,
+                  cap_start=True, cap_end=True, ao=0.12)
+        part.tube([V(0, 0.066, 0.070), V(0, 0.066, 0.092)], [0.0262, 0.0262], 6, 'accent', up=Y, ao=0.28)
+        # Barrel shroud with a cut muzzle, under-lug, top rib and a glowing sight blade.
+        _gun_slab(part, [(0.120, 0.054), (0.322, 0.058), (0.338, 0.068), (0.338, 0.088), (0.120, 0.092)], 0.015,
+                  'primary', taper=0.86, ao=0.10)
+        part.box(V(0, 0.046, 0.212), (0.022, 0.176, 0.024), 'metal', up=Z, right=X, taper=(0.9, 0.6), ao=0.08)
+        part.box(V(0, 0.096, 0.215), (0.012, 0.010, 0.180), 'secondary', ao=-0.02)
+        part.box(V(0, 0.106, 0.310), (0.008, 0.016, 0.024), 'accent', ao=0.28)
+
+
+def held_cyber_heavy_lmg(part):
+    """Cyber squad LMG: cut receiver, feed cover, carry handle, box magazine, hex shroud & folded bipod (hand_r)."""
+    xform = Matrix.Translation(V(-0.017, 0.018, 0.022)) @ Matrix.Rotation(math.radians(-13), 4, 'Y')
+    with part.placed(xform):
+        _gun_grip(part)
+        _gun_slab(part, [(-0.018, 0.030, 0.42), (0.066, 0.030), (0.360, 0.030), (0.375, 0.050), (0.375, 0.104),
+                         (0.060, 0.112), (-0.018, 0.080, 0.42)], 0.027, 'primary', taper=0.90, ao=0.10)
+        part.box(V(0, 0.116, 0.205), (0.044, 0.018, 0.240), 'secondary', taper=(0.84, 0.96), ao=-0.04)
+        # Carry handle: raked rear strut, top bar and front post.
+        _gun_slab(part, [(0.120, 0.122), (0.140, 0.122), (0.170, 0.154), (0.150, 0.154)], 0.008, 'metal', ao=0.10)
+        part.box(V(0, 0.147, 0.228), (0.016, 0.014, 0.156), 'metal', ao=0.12)
+        part.box(V(0, 0.134, 0.296), (0.016, 0.030, 0.020), 'metal', ao=0.10)
+        # Underslung box magazine with one ammo readout bar that shows on both sides.
+        part.box(V(0, 0.020, 0.185), (0.068, 0.064, 0.092), 'secondary', taper=(0.92, 0.96), ao=-0.08)
+        part.box(V(0, 0.020, 0.185), (0.072, 0.022, 0.064), 'accent', ao=0.28)
+        # Hex barrel shroud with thermal vents, barrel, flared flash hider and the folded bipod.
+        part.tube([V(0, 0.076, 0.365), V(0, 0.076, 0.570)], [0.027, 0.025], 6, 'metal', up=Y, cap_end=True, ao=0.12)
+        part.box(V(0, 0.076, 0.462), (0.056, 0.016, 0.150), 'accent', ao=0.28)
+        part.tube([V(0, 0.076, 0.560), V(0, 0.076, 0.785)], [0.018, 0.017], 5, 'metal', up=Y, cap_end=True, ao=0.12)
+        part.box(V(0, 0.076, 0.805), (0.032, 0.068, 0.034), 'secondary', up=Z, right=X, taper=(1.16, 1.16), ao=-0.02)
+        _gun_bipod(part, 0.540, 0.730, 0.046)
+
+
+def held_cyber_launcher(part):
+    """Twin-cell micro-missile launcher: chamfered housing, blast collar, exhaust bell, foregrip & targeting pod (hand_r)."""
+    xform = Matrix.Translation(V(-0.017, 0.018, 0.022)) @ Matrix.Rotation(math.radians(-13), 4, 'Y')
+    with part.placed(xform):
+        _gun_grip(part)
+        _gun_trigger(part, top=0.040)
+        # Lower chassis rail from the grip tang to the collar, and the foregrip. The rail underside and the
+        # foregrip keep the envelope that the support hand of Ranged_2H_Aiming clears on body_athletic.
+        _gun_slab(part, [(-0.016, 0.022, 0.58), (0.075, 0.039), (0.480, 0.039), (0.480, 0.066), (-0.016, 0.066, 0.58)],
+                  0.019, 'secondary', ao=-0.06)
+        part.box(V(0, 0.024, 0.285), (0.024, 0.050, 0.034), 'secondary', taper=0.90, ao=-0.04)
+        # Housing with chamfered long edges, flared blast collar and a necked exhaust bell.
+        part.box(V(0, 0.104, 0.300), (0.072, 0.440, 0.086), 'primary', up=Z, right=X, corner=0.016, ao=0.10)
+        part.box(V(0, 0.104, 0.540), (0.076, 0.052, 0.090), 'metal', up=Z, right=X, taper=(1.12, 1.10), ao=0.14)
+        part.box(V(0, 0.104, 0.066), (0.064, 0.044, 0.076), 'metal', up=Z, right=X, taper=(0.84, 0.86), ao=0.08)
+        # Dark muzzle face with two glowing warhead tips.
+        part.plate(V(0, 0.104, 0.566), Z, Y, 0.056, 0.074, 0.004, 'secondary', shrink=0.92, ao=-0.16)
+        for ty in (0.124, 0.084):
+            part.box(V(0, ty, 0.572), (0.026, 0.022, 0.014), 'accent', ao=0.28)
+        # Outboard targeting pod with a glowing lens, flip-up sight and the inboard status strip.
+        part.box(V(-0.048, 0.118, 0.275), (0.028, 0.038, 0.145), 'secondary', ao=-0.02)
+        part.plate(V(-0.048, 0.118, 0.349), Z, Y, 0.020, 0.026, 0.005, 'accent', ao=0.28)
+        part.box(V(0, 0.156, 0.200), (0.014, 0.020, 0.050), 'metal', ao=0.12)
+        part.box(V(0.036, 0.104, 0.305), (0.007, 0.022, 0.260), 'accent', ao=0.28)
+
+
+def held_cyber_flashbang(part):
+    """Cyber flashbang: hex core with 6 glowing flash ports, hex shock bumpers, arming collar, lever & pin (hand_r)."""
+    # A tall 6-sided core on the palm grip centre. The largest radius is 0.027 m, so minX stays above -0.032 m.
+    part.lathe([(0.022, -0.058), (0.022, 0.050)], 6, 'metal', ao=0.12)
+    part.lathe([(0.027, -0.075), (0.027, -0.056)], 6, 'secondary', cap_start=True, cap_end=True, ao=-0.08)
+    part.lathe([(0.027, 0.052), (0.027, 0.070)], 6, 'secondary', cap_start=True, cap_end=True, ao=-0.06)
+    part.lathe([(0.0245, 0.036), (0.0245, 0.052)], 6, 'primary', ao=0.10)
+    # Three bars go through the core. Each bar shows a glowing flash port on two opposite facets.
+    for k in range(3):
+        with part.placed(Matrix.Rotation(math.radians(60.0 * k), 4, 'Y')):
+            part.box(V(0, -0.012, 0), (0.0415, 0.066, 0.012), 'accent', ao=0.28)
+    # Striker cap, safety lever over the cap and down the +Z side, and the pull-pin.
+    part.box(V(0, 0.080, 0.0), (0.028, 0.020, 0.030), 'metal', taper=(0.86, 0.86), ao=0.14)
+    part.box(V(0, 0.093, 0.010), (0.012, 0.006, 0.040), 'metal', ao=0.10)
+    with part.placed(Matrix.Translation(V(0, 0.050, 0.033)) @ Matrix.Rotation(math.radians(4), 4, 'X')):
+        part.box(V(0, 0, 0), (0.012, 0.084, 0.007), 'metal', ao=0.10)
+    part.box(V(0, 0.082, -0.022), (0.024, 0.007, 0.020), 'accent', ao=0.26)
+
+
 # --------------------------------------------------------------------------
 # Registry Exports for build_packs.py
 # --------------------------------------------------------------------------
@@ -1060,6 +1282,14 @@ CYBERPUNK_EXTRA_HELD = [
     (held_cyber_stun_baton, 'Riot Shock Baton', 'hand_r'),
     (held_cyber_plasma_rifle, 'Sci-Fi Pulse Rifle', 'hand_r'),
     (held_cyber_energy_pistol, 'Cyber Rail Blaster', 'hand_r'),
+    (held_cyber_tactical_pistol, 'Suppressed Cyber Pistol', 'hand_r'),
+    (held_cyber_shotgun, 'Cyber Pump Shotgun', 'hand_r'),
+    (held_cyber_sniper, 'Cyber Rail Sniper', 'hand_r'),
+    (held_cyber_grenade, 'Cyber EMP Grenade', 'hand_r'),
+    (held_cyber_revolver, 'Cyber Heavy Revolver', 'hand_r'),
+    (held_cyber_heavy_lmg, 'Cyber Squad LMG', 'hand_r'),
+    (held_cyber_launcher, 'Cyber Micro-Missile Launcher', 'hand_r'),
+    (held_cyber_flashbang, 'Cyber Flashbang Grenade', 'hand_r'),
 ]
 
 
