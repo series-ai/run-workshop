@@ -146,6 +146,9 @@ function ThumbApp() {
           ? { kind: 'preset', entry: { ...resolvedItem.entry, heldRight: heldRightId, heldLeft: null } }
           : resolvedItem
       const riderPreset = riderId ? presets.find((p) => p.id === riderId) : undefined
+      if (riderId && item.kind !== 'prop') {
+        throw new Error(`Rider "${riderId}" requires a prop item, got "${item.kind}"`)
+      }
       if (riderId && (!riderPreset || !Number.isFinite(riderPhase))) {
         throw new Error(`Rider "${riderId}" needs a known preset and a numeric riderPhase`)
       }

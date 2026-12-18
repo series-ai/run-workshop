@@ -321,7 +321,8 @@ export function GalleryStageContent({
   const groupRef = useRef<Group>(null)
   const vehicleRef = useRef<Group>(null)
 
-  const riderKey = rider ? `:${rider.preset.id}:${rider.clip}:${rider.seat}:${rider.phase}` : ''
+  const showRider = Boolean(rider && item.kind === 'prop')
+  const riderKey = showRider && rider ? `:${rider.preset.id}:${rider.clip}:${rider.seat}:${rider.phase}` : ''
   const fitKey =
     item.kind === 'preset'
       ? `preset:${item.entry.id}:${clipOverride ?? item.entry.clip}:${yawDeg}:${pitchDeg}:${margin}:${focus}:${hideHeld ? 1 : 0}:${disableGlow ? 1 : 0}:${resetSeq}`
@@ -406,11 +407,12 @@ export function GalleryStageContent({
     <>
       <group ref={groupRef}>
         <group ref={vehicleRef}>{content}</group>
-        {rider && item.kind === 'prop' && (
+        {showRider && rider && (
           <SeatMount vehicleRef={vehicleRef} seat={rider.seat}>
           <PolyAvatar
             index={index}
             holdPhase={rider.phase}
+            mountedOnSeat
             selection={{
               rigId: rider.preset.rigId,
               clip: rider.clip,
@@ -434,7 +436,7 @@ export function GalleryStageContent({
         targetRef={groupRef}
         fitKey={fitKey}
         controlsRef={controlsRef}
-        readyWhen={rider ? hasVehicleAndRider : undefined}
+        readyWhen={showRider ? hasVehicleAndRider : undefined}
         margin={margin}
         yawDeg={yawDeg}
         pitchDeg={pitchDeg}

@@ -74,6 +74,8 @@ export interface PolyAvatarProps extends Placement {
   timeOffset?: number
   /** Hold the clip at this part of its duration (0 to 1). `null` or no value plays the clip. */
   holdPhase?: number | null
+  /** Set when parented to a vehicle seat socket so seat-space clips do not add standalone lift. */
+  mountedOnSeat?: boolean
 }
 
 const IDENTITY = new Matrix4()
@@ -226,6 +228,7 @@ function LoadedAvatar({
   perfSink,
   timeOffset = 0,
   holdPhase = null,
+  mountedOnSeat = false,
   position,
   rotation,
   scale,
@@ -586,11 +589,12 @@ function LoadedAvatar({
           : plan.rigId === 'kaiju' || plan.rigId === 'quadruped' || plan.rigId === 'serpent' || plan.rigId === 'aquatic'
             ? 1.45 * height * (0.45 + 0.3 * torsoBulk + 0.25 * bodyLength)
             : 1.25 * (0.5 + 0.5 * shoulderWidth) * (1 + 0.1 * buildQuant)
-  // Vehicle_Enter_L / Vehicle_Exit_L are authored in seat_driver space (seat_driver.y = +0.11 m
+  // Vehicle_Enter_L/R and Vehicle_Exit_L/R are authored in seat space (seat.y = +0.11 m
   // above road level) so standing feet meet y = 0 when mounted on a vehicle seat. Lift standalone
-  // showcase previews by the same seat height so standing poses rest flush on the preview floor.
+  // showcase previews by the same seat height so standing poses rest flush on the preview floor,
+  // unless already parented to a vehicle seat socket (`mountedOnSeat`).
   const standaloneSeatLift =
-    plan.rigId === 'ual1' && VEHICLE_SEAT_MOUNTED_CLIPS.has(selection.clip) ? VEHICLE_SEAT_HEIGHT : 0
+    !mountedOnSeat && plan.rigId === 'ual1' && VEHICLE_SEAT_MOUNTED_CLIPS.has(selection.clip) ? VEHICLE_SEAT_HEIGHT : 0
   return (
     <group position={position} rotation={rotation} scale={scale}>
       <group position={[0, standaloneSeatLift, 0]}>
