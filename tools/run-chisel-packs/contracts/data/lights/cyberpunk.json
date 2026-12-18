@@ -4479,6 +4479,291 @@
         }
       ]
     },
+    "prop_police_cruiser": {
+      "emissive": [
+        {
+          "region": "eye",
+          "strength": 1.25
+        },
+        {
+          "region": "accent",
+          "strength": 1.25
+        }
+      ],
+      "halos": [
+        {
+          "kind": "glow",
+          "offset": [
+            0.32,
+            1.94,
+            -0.13
+          ],
+          "color": "#ff3b52",
+          "radius": 0.9,
+          "intensity": 0.42
+        },
+        {
+          "kind": "glow",
+          "offset": [
+            -0.32,
+            1.94,
+            -0.13
+          ],
+          "color": "#38b6ff",
+          "radius": 0.9,
+          "intensity": 0.42
+        },
+        {
+          "kind": "floor",
+          "offset": [
+            0,
+            0.02,
+            0
+          ],
+          "color": "#38b6ff",
+          "radius": 2.4,
+          "intensity": 0.22
+        }
+      ]
+    },
+    "prop_medic_van": {
+      "emissive": [
+        {
+          "region": "eye",
+          "strength": 1.15
+        },
+        {
+          "region": "accent",
+          "strength": 1.1
+        }
+      ],
+      "halos": [
+        {
+          "kind": "glow",
+          "offset": [
+            0.34,
+            2.3,
+            0.4
+          ],
+          "color": "#ff384c",
+          "radius": 0.85,
+          "intensity": 0.4
+        },
+        {
+          "kind": "glow",
+          "offset": [
+            -0.34,
+            2.3,
+            0.4
+          ],
+          "color": "#46d8ff",
+          "radius": 0.85,
+          "intensity": 0.4
+        },
+        {
+          "kind": "floor",
+          "offset": [
+            0,
+            0.02,
+            0
+          ],
+          "color": "#46d8ff",
+          "radius": 2.5,
+          "intensity": 0.2
+        }
+      ]
+    },
+    "prop_service_van": {
+      "emissive": [
+        {
+          "region": "eye",
+          "strength": 1.0
+        },
+        {
+          "region": "accent",
+          "strength": 1.15
+        }
+      ],
+      "halos": [
+        {
+          "kind": "glow",
+          "offset": [
+            0,
+            2.3,
+            0.45
+          ],
+          "color": "#ff9824",
+          "radius": 0.95,
+          "intensity": 0.42
+        },
+        {
+          "kind": "floor",
+          "offset": [
+            0,
+            0.02,
+            0
+          ],
+          "color": "#56e6ff",
+          "radius": 2.5,
+          "intensity": 0.2
+        }
+      ]
+    },
+    "prop_swat_apc": {
+      "emissive": [
+        {
+          "region": "eye",
+          "strength": 1.25
+        },
+        {
+          "region": "accent",
+          "strength": 1.25
+        }
+      ],
+      "halos": [
+        {
+          "kind": "glow",
+          "offset": [
+            0.34,
+            2.26,
+            0.25
+          ],
+          "color": "#ff384e",
+          "radius": 0.9,
+          "intensity": 0.42
+        },
+        {
+          "kind": "glow",
+          "offset": [
+            -0.34,
+            2.26,
+            0.25
+          ],
+          "color": "#38b6ff",
+          "radius": 0.9,
+          "intensity": 0.42
+        },
+        {
+          "kind": "floor",
+          "offset": [
+            0,
+            0.02,
+            0
+          ],
+          "color": "#38b6ff",
+          "radius": 2.6,
+          "intensity": 0.2
+        }
+      ]
+    },
+    "prop_fire_rescue": {
+      "emissive": [
+        {
+          "region": "eye",
+          "strength": 1.1
+        },
+        {
+          "region": "accent",
+          "strength": 1.2
+        }
+      ],
+      "halos": [
+        {
+          "kind": "glow",
+          "offset": [
+            0.34,
+            2.3,
+            0.43
+          ],
+          "color": "#ff4228",
+          "radius": 0.95,
+          "intensity": 0.44
+        },
+        {
+          "kind": "floor",
+          "offset": [
+            0,
+            0.02,
+            0
+          ],
+          "color": "#52e4ff",
+          "radius": 2.6,
+          "intensity": 0.2
+        }
+      ]
+    },
+    "prop_tow_truck": {
+      "emissive": [
+        {
+          "region": "eye",
+          "strength": 1.0
+        },
+        {
+          "region": "accent",
+          "strength": 1.2
+        }
+      ],
+      "halos": [
+        {
+          "kind": "glow",
+          "offset": [
+            0,
+            2.3,
+            0.2
+          ],
+          "color": "#ffb020",
+          "radius": 1.0,
+          "intensity": 0.44
+        },
+        {
+          "kind": "floor",
+          "offset": [
+            0,
+            0.02,
+            0
+          ],
+          "color": "#4ce4ff",
+          "radius": 2.5,
+          "intensity": 0.2
+        }
+      ]
+    },
+    "prop_police_bike": {
+      "emissive": [
+        {
+          "region": "eye",
+          "strength": 1.25
+        },
+        {
+          "region": "accent",
+          "strength": 1.25
+        }
+      ],
+      "halos": [
+        {
+          "kind": "glow",
+          "offset": [
+            0,
+            1.2,
+            -0.96
+          ],
+          "color": "#38b6ff",
+          "radius": 0.72,
+          "intensity": 0.38
+        },
+        {
+          "kind": "floor",
+          "offset": [
+            0,
+            0.02,
+            0
+          ],
+          "color": "#38b6ff",
+          "radius": 1.25,
+          "intensity": 0.22
+        }
+      ]
+    },
     "prop_cyber_bike": {
       "emissive": {
         "region": "eye",

@@ -10100,6 +10100,69 @@
             "accent": "#ffb22e",
             "metal": "#7a828e",
             "eye": "#5ff6ff"
+          },
+          "prop_police_cruiser": {
+            "skin": "#eef2f7",
+            "hair": "#121e2e",
+            "primary": "#1b2434",
+            "secondary": "#14171f",
+            "accent": "#ff2e44",
+            "metal": "#7d8794",
+            "eye": "#38b6ff"
+          },
+          "prop_medic_van": {
+            "skin": "#f4f7fb",
+            "hair": "#142230",
+            "primary": "#e8edf3",
+            "secondary": "#202632",
+            "accent": "#f02c3e",
+            "metal": "#828c99",
+            "eye": "#46d8ff"
+          },
+          "prop_service_van": {
+            "skin": "#f2f4f8",
+            "hair": "#16202c",
+            "primary": "#e49d1e",
+            "secondary": "#212630",
+            "accent": "#ff881a",
+            "metal": "#7c8591",
+            "eye": "#56e6ff"
+          },
+          "prop_swat_apc": {
+            "skin": "#dce5f0",
+            "hair": "#101a28",
+            "primary": "#243044",
+            "secondary": "#161a22",
+            "accent": "#ff2e44",
+            "metal": "#6e7988",
+            "eye": "#38b6ff"
+          },
+          "prop_fire_rescue": {
+            "skin": "#f5f7fa",
+            "hair": "#14202e",
+            "primary": "#cc242c",
+            "secondary": "#1c2028",
+            "accent": "#ff6a24",
+            "metal": "#b4c0cc",
+            "eye": "#52e4ff"
+          },
+          "prop_tow_truck": {
+            "skin": "#f4f6fa",
+            "hair": "#15202c",
+            "primary": "#e06a18",
+            "secondary": "#1f242e",
+            "accent": "#ffb020",
+            "metal": "#828c98",
+            "eye": "#4ce4ff"
+          },
+          "prop_police_bike": {
+            "skin": "#eef2f7",
+            "hair": "#121e2e",
+            "primary": "#1b2434",
+            "secondary": "#151922",
+            "accent": "#ff2e44",
+            "metal": "#808a98",
+            "eye": "#38b6ff"
           }
         }
       },

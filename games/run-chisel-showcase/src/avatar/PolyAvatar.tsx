@@ -614,8 +614,9 @@ type PolyPropLook =
   | { material: MeshStandardMaterial; palette?: undefined }
 
 const ONE_SHOT_PROP_CLIPS = new Set([
-  'Close', 'Deploy', 'Disable', 'Dispense', 'Door_L_Opening', 'Door_R_Opening', 'Drop', 'Erupt', 'Hatch', 'Hit', 'Land',
-  'Launch', 'Opening', 'Pop', 'Raise', 'Reset', 'Score', 'Shatter', 'SlideOpen', 'Snap',
+  'Boom_Lowering', 'Boom_Raising', 'Cargo_Close', 'Cargo_Opening', 'Close', 'Deploy', 'Disable', 'Dispense',
+  'Door_L_Opening', 'Door_R_Opening', 'Drop', 'Erupt', 'Hatch', 'Hit', 'Land', 'Launch', 'Opening', 'Pop',
+  'Raise', 'Ramp_Close', 'Ramp_Opening', 'Reset', 'Score', 'Shatter', 'SlideOpen', 'Snap',
 ])
 const ONE_SHOT_PROP_CLIPS_BY_ASSET = new Set([
   'prop_catapult/Fire',
@@ -636,12 +637,17 @@ export type PolyPropProps = Placement &
     holdPhase?: number | null
   }
 
-const ONE_SHOT_AVATAR_CLIPS = new Set(['Vehicle_Enter_L', 'Vehicle_Exit_L', 'HandsUp_Enter'])
+const ONE_SHOT_AVATAR_CLIPS = new Set([
+  'Vehicle_Enter_L', 'Vehicle_Exit_L', 'Vehicle_Enter_R', 'Vehicle_Exit_R',
+  'Vehicle_Bike_Mount_L', 'Vehicle_Bike_Dismount_L', 'HandsUp_Enter',
+])
 const FOLLOW_UP_AVATAR_CLIP: Readonly<Record<string, string>> = {
   Vehicle_Enter_L: 'Driving_Loop',
+  Vehicle_Enter_R: 'Vehicle_Passenger_Idle_Loop',
+  Vehicle_Bike_Mount_L: 'Bike_Ride_Loop',
   HandsUp_Enter: 'HandsUp_Idle_Loop',
 }
-const VEHICLE_SEAT_MOUNTED_CLIPS = new Set(['Vehicle_Enter_L', 'Vehicle_Exit_L'])
+const VEHICLE_SEAT_MOUNTED_CLIPS = new Set(['Vehicle_Enter_L', 'Vehicle_Exit_L', 'Vehicle_Enter_R', 'Vehicle_Exit_R'])
 const VEHICLE_SEAT_HEIGHT = 0.11
 
 /** A pack model (world prop, static or animated, or held item) with the palette shader. */

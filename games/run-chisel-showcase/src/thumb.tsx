@@ -104,6 +104,11 @@ function ThumbApp() {
   const margin = marginRaw !== null && Number.isFinite(Number(marginRaw)) ? Number(marginRaw) : 1.38
   const hideHeld = params.get('hideHeld') === '1'
   const disableGlow = params.get('noGlow') === '1'
+  const heldRightId = params.get('heldRight')
+  const riderId = params.get('rider')
+  const riderClip = params.get('riderClip') ?? 'Driving_Loop'
+  const riderSeat = params.get('seat') ?? 'seat_driver'
+  const riderPhase = Number(params.get('riderPhase') ?? '0')
   const focusRaw = params.get('focus')
   const focus: CameraFocus =
     focusRaw === 'head' || focusRaw === 'upper' || focusRaw === 'lower' ? focusRaw : 'full'
@@ -131,13 +136,26 @@ function ThumbApp() {
         const items = tokens.map((t) => resolveAnyItem(bundle, t))
         return { mode: 'lineup' as const, index, presets, items }
       }
-      const item = resolveAnyItem(bundle, `${kind}:${id}`)
-      return { mode: 'single' as const, index, presets, item }
+      const resolvedItem = resolveAnyItem(bundle, `${kind}:${id}`)
+      if (heldRightId && !bundle.ordered.some((cat) => cat.heldItems.some((held) => held.id === heldRightId))) {
+        throw new Error(`Unknown held item "${heldRightId}"`)
+      }
+      // A fit review puts one right-hand item in the hand of a preset. The left hand stays empty.
+      const item: GalleryItem =
+        heldRightId && resolvedItem.kind === 'preset'
+          ? { kind: 'preset', entry: { ...resolvedItem.entry, heldRight: heldRightId, heldLeft: null } }
+          : resolvedItem
+      const riderPreset = riderId ? presets.find((p) => p.id === riderId) : undefined
+      if (riderId && (!riderPreset || !Number.isFinite(riderPhase))) {
+        throw new Error(`Rider "${riderId}" needs a known preset and a numeric riderPhase`)
+      }
+      const rider = riderPreset ? { preset: riderPreset, clip: riderClip, seat: riderSeat, phase: riderPhase } : null
+      return { mode: 'single' as const, index, presets, item, rider }
     } catch (err) {
       window.__thumbError = err instanceof Error ? err.message : String(err)
       return null
     }
-  }, [bundle, kind, id, lineupRaw])
+  }, [bundle, kind, id, lineupRaw, heldRightId, riderId, riderClip, riderSeat, riderPhase])
 
   const markReady = useCallback(() => {
     window.__thumbReady = true
@@ -186,6 +204,7 @@ function ThumbApp() {
               focus={focus}
               hideHeld={hideHeld}
               disableGlow={disableGlow}
+              rider={resolved.rider}
               onReady={markReady}
             />
           )}

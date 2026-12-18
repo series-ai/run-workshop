@@ -14,6 +14,7 @@ npm run snapshot -- --out out/review/knight.png --views medieval_knight         
 npm run snapshot -- --hero --out out/review/hero.png cyber_heavy_trooper medieval_king # Eye-level 3/4 hero framing (pitch 5°, catches neck/shoulder silhouette)
 npm run snapshot -- --turnaround --no-held --no-glow --out out/review/turn.png cyber_heavy_trooper # 4-angle unlit silhouette turnaround (0°/35°/90°/180°)
 npm run snapshot -- --out out/review/faces.png --views --focus head --size 768 core_athletic medieval_village_smith # Close-up face/joint review (--focus full|head|upper|lower)
+npm run snapshot -- --out out/review/cab_fit.png --clip Open --rider core_athletic --seat seat_driver --rider-clip Driving_Loop prop_hover_car # Seat a preset on a vehicle socket (--seat seat_driver|seat_passenger, --rider-phase 0..1)
 npm run lineup -- --out out/review/scale.png monster_warhorse  # Side-by-side scale check next to 1.80m human gauge
 npm run verify:visual -- --only '^(09|10)'                     # Capture the scenes and crowd bench after build:local
 npm run meter:layouts                                          # Draw calls and triangles of each kit layout; fails over 60 calls or 450,000 tris

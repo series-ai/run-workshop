@@ -31,7 +31,7 @@ const _tmpV = new Vector3()
 const _tmpBox = new Box3()
 const _tmpM = new Matrix4()
 
-function hasRenderableMesh(root: Object3D): boolean {
+function renderableMeshCount(root: Object3D): number {
   let count = 0
   root.traverse((obj) => {
     if (obj instanceof Mesh) {
@@ -42,7 +42,32 @@ function hasRenderableMesh(root: Object3D): boolean {
       }
     }
   })
-  return count > 0
+  return count
+}
+
+function hasRenderableMesh(root: Object3D): boolean {
+  return renderableMeshCount(root) > 0
+}
+
+/** The vehicle mesh and the merged avatar mesh must both be present before the camera fit. */
+function hasVehicleAndRider(root: Object3D): boolean {
+  return renderableMeshCount(root) >= 2
+}
+
+/** A preset that sits on a vehicle seat socket for a fit review. `seat` is the name of the socket joint. */
+export type SeatedRider = { preset: CharacterPreset; clip: string; seat: string; phase: number }
+
+/** Keeps its children on the live seat joint of the vehicle in `vehicleRef`, so the rider follows lift, pitch and roll. */
+function SeatMount({ vehicleRef, seat, children }: { vehicleRef: React.RefObject<Group | null>; seat: string; children: React.ReactNode }) {
+  const mountRef = useRef<Group>(null)
+  useFrame(() => {
+    const joint = vehicleRef.current?.getObjectByName(seat)
+    const mount = mountRef.current
+    if (!joint || !mount) return
+    joint.updateWorldMatrix(true, false)
+    joint.matrixWorld.decompose(mount.position, mount.quaternion, mount.scale)
+  }, -1)
+  return <group ref={mountRef}>{children}</group>
 }
 
 function computeAccurateBounds(root: Group): Box3 {
@@ -274,6 +299,7 @@ export function GalleryStageContent({
   focus = 'full',
   hideHeld = false,
   disableGlow = false,
+  rider = null,
   onReady,
 }: {
   item: GalleryItem
@@ -289,14 +315,17 @@ export function GalleryStageContent({
   focus?: CameraFocus
   hideHeld?: boolean
   disableGlow?: boolean
+  rider?: SeatedRider | null
   onReady?: () => void
 }) {
   const groupRef = useRef<Group>(null)
+  const vehicleRef = useRef<Group>(null)
 
+  const riderKey = rider ? `:${rider.preset.id}:${rider.clip}:${rider.seat}:${rider.phase}` : ''
   const fitKey =
     item.kind === 'preset'
       ? `preset:${item.entry.id}:${clipOverride ?? item.entry.clip}:${yawDeg}:${pitchDeg}:${margin}:${focus}:${hideHeld ? 1 : 0}:${disableGlow ? 1 : 0}:${resetSeq}`
-      : `${item.kind}:${item.entry.id}:${clipOverride ?? 'default'}:${yawDeg}:${pitchDeg}:${margin}:${focus}:${resetSeq}`
+      : `${item.kind}:${item.entry.id}:${clipOverride ?? 'default'}:${yawDeg}:${pitchDeg}:${margin}:${focus}:${resetSeq}${riderKey}`
 
   let content: React.ReactNode
   if (item.kind === 'preset') {
@@ -375,8 +404,43 @@ export function GalleryStageContent({
 
   return (
     <>
-      <group ref={groupRef}>{content}</group>
-      <FitItemCamera targetRef={groupRef} fitKey={fitKey} controlsRef={controlsRef} margin={margin} yawDeg={yawDeg} pitchDeg={pitchDeg} focus={focus} onReady={onReady} />
+      <group ref={groupRef}>
+        <group ref={vehicleRef}>{content}</group>
+        {rider && item.kind === 'prop' && (
+          <SeatMount vehicleRef={vehicleRef} seat={rider.seat}>
+          <PolyAvatar
+            index={index}
+            holdPhase={rider.phase}
+            selection={{
+              rigId: rider.preset.rigId,
+              clip: rider.clip,
+              body: rider.preset.body,
+              head: rider.preset.head,
+              hair: rider.preset.hair,
+              torso: rider.preset.torso,
+              legs: rider.preset.legs,
+              headwear: rider.preset.headwear,
+              back: rider.preset.back,
+              heldRight: null,
+              heldLeft: null,
+              palette: rider.preset.palette,
+              proportions: rider.preset.proportions,
+            }}
+          />
+          </SeatMount>
+        )}
+      </group>
+      <FitItemCamera
+        targetRef={groupRef}
+        fitKey={fitKey}
+        controlsRef={controlsRef}
+        readyWhen={rider ? hasVehicleAndRider : undefined}
+        margin={margin}
+        yawDeg={yawDeg}
+        pitchDeg={pitchDeg}
+        focus={focus}
+        onReady={onReady}
+      />
     </>
   )
 }

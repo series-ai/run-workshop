@@ -743,8 +743,36 @@
       "duration": 1.3
     },
     {
+      "name": "Vehicle_Enter_R",
+      "duration": 1.4
+    },
+    {
+      "name": "Vehicle_Exit_R",
+      "duration": 1.3
+    },
+    {
+      "name": "Vehicle_Passenger_Idle_Loop",
+      "duration": 3.2
+    },
+    {
+      "name": "Vehicle_Passenger_Brace_Loop",
+      "duration": 1.6
+    },
+    {
+      "name": "Vehicle_Driver_Reverse_Loop",
+      "duration": 2.0
+    },
+    {
       "name": "Bike_Ride_Loop",
       "duration": 1.6
+    },
+    {
+      "name": "Vehicle_Bike_Mount_L",
+      "duration": 1.3
+    },
+    {
+      "name": "Vehicle_Bike_Dismount_L",
+      "duration": 1.2
     },
     {
       "name": "Drive_Shoot_L",

@@ -1604,7 +1604,13 @@ function heldComparisonPresets(packs: PackCatalog[], presets: CharacterPreset[])
     held_repeating_crossbow: 'Ranged_2H_Aiming',
     held_blunderbuss: 'Ranged_2H_Aiming',
     held_siege_hand_mortar: 'Ranged_2H_Aiming',
+    held_cyber_shotgun: 'Ranged_2H_Aiming',
+    held_cyber_sniper: 'Ranged_2H_Aiming',
+    held_cyber_heavy_lmg: 'Ranged_2H_Aiming',
+    held_cyber_launcher: 'Ranged_2H_Aiming',
     held_pistol_crossbow: 'Pistol_Idle_Loop',
+    held_cyber_tactical_pistol: 'Pistol_Idle_Loop',
+    held_cyber_revolver: 'Pistol_Idle_Loop',
     held_medieval_crown_mace: 'Sword_Idle',
     held_wrench_tool: 'Sword_Idle',
   }
@@ -1687,6 +1693,10 @@ async function assertHeldBodyCollisionFree(
         || heldId === 'held_sniper_rifle'
         || heldId === 'held_bazooka'
         || heldId === 'held_cyber_plasma_rifle'
+        || heldId === 'held_cyber_shotgun'
+        || heldId === 'held_cyber_sniper'
+        || heldId === 'held_cyber_heavy_lmg'
+        || heldId === 'held_cyber_launcher'
         || heldId === 'held_repeating_crossbow'
         || heldId === 'held_heavy_arbalest'
         || heldId === 'held_handgonne'
@@ -1705,6 +1715,8 @@ async function assertHeldBodyCollisionFree(
         || heldId === 'held_pistol'
         || heldId === 'held_pistol_crossbow'
         || heldId === 'held_cyber_energy_pistol'
+        || heldId === 'held_cyber_tactical_pistol'
+        || heldId === 'held_cyber_revolver'
         || heldId === 'held_cyber_med_injector'
       ) {
         set.add('Idle_Loop')
