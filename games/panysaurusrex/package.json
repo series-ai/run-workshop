@@ -1,0 +1,32 @@
+{
+  "name": "panysaurusrex-creator-hub",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "SEE LICENSE IN ../../LICENSE.md",
+  "description": "Public RUN creator hub and blog example showcasing creator-wide Player Subscription perks across participating games.",
+  "keywords": [
+    "RUN.game",
+    "subscriptions",
+    "creator-hub"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run src",
+    "test:e2e": "playwright test",
+    "check:public": "node scripts/check-public.mjs"
+  },
+  "dependencies": {
+    "@series-inc/rundot-game-sdk": "5.50.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.59.1",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0",
+    "vitest": "^3.0.0"
+  }
+}
