@@ -1,0 +1,151 @@
+{
+  "entities": {
+    "currency_marks": {
+      "tags": ["currency", "mission_reward"],
+      "clientViewable": true,
+      "metadata": {
+        "displayName": "Bounty Marks",
+        "shortLabel": "MK",
+        "description": "Contract currency earned from extractions and objectives; spent in the Skycall Armory."
+      }
+    },
+    "currency_shards": {
+      "tags": ["currency", "mission_reward"],
+      "clientViewable": true,
+      "metadata": {
+        "displayName": "Rift Shards",
+        "shortLabel": "SH",
+        "description": "Rare orbital upgrade currency harvested from Colossal Bosses and sector ops."
+      }
+    },
+    "career_missions_cleared": {
+      "tags": ["career"],
+      "clientViewable": true,
+      "neverConsumable": true,
+      "metadata": {
+        "displayName": "Missions Cleared"
+      }
+    },
+    "career_total_kills": {
+      "tags": ["career"],
+      "clientViewable": true,
+      "neverConsumable": true,
+      "metadata": {
+        "displayName": "Total Hostiles Purged"
+      }
+    },
+    "bootcamp_grant_claimed": {
+      "tags": ["career", "flag"],
+      "clientViewable": true,
+      "neverConsumable": true,
+      "metadata": {
+        "displayName": "Boot Camp Commissioning Grant Claimed"
+      }
+    },
+    "campaign_progress": {
+      "tags": ["career", "campaign"],
+      "clientViewable": true,
+      "neverConsumable": true,
+      "metadata": {
+        "displayName": "Operation Firstfall Campaign Progress"
+      }
+    },
+    "skycall_cluster_airburst": {
+      "tags": ["skycall_unlock", "skycall_card", "faction:neutral"],
+      "clientViewable": true,
+      "neverConsumable": true,
+      "metadata": { "displayName": "Cluster Airburst", "skycallId": "cluster-airburst", "costMarks": 0 }
+    },
+    "skycall_marine_pod": {
+      "tags": ["skycall_unlock", "skycall_card", "faction:vanguard"],
+      "clientViewable": true,
+      "neverConsumable": true,
+      "metadata": { "displayName": "Drop-Pod Squad", "skycallId": "marine-pod", "costMarks": 0 }
+    },
+    "skycall_autocannon_pod": {
+      "tags": ["skycall_unlock", "skycall_card", "faction:vanguard"],
+      "clientViewable": true,
+      "neverConsumable": true,
+      "metadata": { "displayName": "Autocannon Turret", "skycallId": "autocannon-pod", "costMarks": 0 }
+    },
+    "skycall_nano_repair": {
+      "tags": ["skycall_unlock", "skycall_card", "faction:vanguard"],
+      "clientViewable": true,
+      "neverConsumable": true,
+      "metadata": { "displayName": "Nano-Repair Drop", "skycallId": "nano-repair", "costMarks": 0 }
+    },
+    "skycall_recon_flare": {
+      "tags": ["skycall_unlock", "skycall_card", "faction:solaris"],
+      "clientViewable": true,
+      "neverConsumable": true,
+      "metadata": { "displayName": "Recon Flare Sat", "skycallId": "recon-flare", "costMarks": 100 }
+    },
+    "skycall_emp_dome": {
+      "tags": ["skycall_unlock", "skycall_card", "faction:solaris"],
+      "clientViewable": true,
+      "neverConsumable": true,
+      "metadata": { "displayName": "EMP Static Dome", "skycallId": "emp-dome", "costMarks": 140 }
+    },
+    "skycall_micro_nova": {
+      "tags": ["skycall_unlock", "skycall_card", "faction:neutral"],
+      "clientViewable": true,
+      "neverConsumable": true,
+      "metadata": { "displayName": "Sunburst Warhead", "skycallId": "micro-nova", "costMarks": 180 }
+    },
+    "skycall_tesla_spire": {
+      "tags": ["skycall_unlock", "skycall_card", "faction:solaris"],
+      "clientViewable": true,
+      "neverConsumable": true,
+      "metadata": { "displayName": "Tesla Arc Spire", "skycallId": "tesla-spire", "costMarks": 220 }
+    },
+    "skycall_railcannon": {
+      "tags": ["skycall_unlock", "skycall_card", "faction:solaris"],
+      "clientViewable": true,
+      "neverConsumable": true,
+      "metadata": { "displayName": "Orbital Railcannon", "skycallId": "railcannon", "costMarks": 260 }
+    },
+    "skycall_tank_airlift": {
+      "tags": ["skycall_unlock", "skycall_card", "faction:vanguard"],
+      "clientViewable": true,
+      "neverConsumable": true,
+      "metadata": { "displayName": "Siege Tank Airlift", "skycallId": "tank-airlift", "costMarks": 320 }
+    },
+    "cruiser_rearm_catapult": {
+      "tags": ["cruiser_upgrade"],
+      "clientViewable": true,
+      "neverConsumable": true,
+      "metadata": { "displayName": "Valkyrie Launch Rails", "moduleId": "rearm-catapult", "maxTier": 2 }
+    },
+    "cruiser_beacon_relay": {
+      "tags": ["cruiser_upgrade"],
+      "clientViewable": true,
+      "neverConsumable": true,
+      "metadata": { "displayName": "Orbital Beacon Relay", "moduleId": "beacon-relay", "maxTier": 2 }
+    },
+    "cruiser_hull_plating": {
+      "tags": ["cruiser_upgrade"],
+      "clientViewable": true,
+      "neverConsumable": true,
+      "metadata": { "displayName": "Drop-Pod Bulkheads", "moduleId": "hull-plating", "maxTier": 2 }
+    },
+    "cruiser_ordnance_bay": {
+      "tags": ["cruiser_upgrade"],
+      "clientViewable": true,
+      "neverConsumable": true,
+      "metadata": { "displayName": "Expanded Ordnance Bay", "moduleId": "ordnance-bay", "maxTier": 2 }
+    },
+    "active_deck": {
+      "tags": ["loadout"],
+      "clientViewable": true,
+      "metadata": {
+        "displayName": "Active 4-Slot Skycall Deck"
+      },
+      "slots": {
+        "slot_q": { "allowedTags": ["skycall_card"], "maxItems": 1 },
+        "slot_e": { "allowedTags": ["skycall_card"], "maxItems": 1 },
+        "slot_r": { "allowedTags": ["skycall_card"], "maxItems": 1 },
+        "slot_f": { "allowedTags": ["skycall_card"], "maxItems": 1 }
+      }
+    }
+  }
+}

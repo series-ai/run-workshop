@@ -1,0 +1,6 @@
+{
+  "lifecycle": {
+    "onStart": "init_recruit_kit",
+    "onReset": "init_recruit_kit"
+  }
+}

@@ -44,6 +44,9 @@ are `- [x]`. So:
   `jam-ready-assets`, then sync the updated leaf hashes back into `src/pins.ts`
   with `npm run sync-pins -- --target <jam-ready-assets-checkout>` (for Chisel
   packs) and verify a pinned `npm run build`.
+- For `tools/micro-rts/` (**RUN Micro-RTS** — 8-way micro-RTS units, split-hull vehicles,
+  grounded buildings, `8×8` Wang-16 biome tilesets, combat VFX, and RTS UI chrome), follow
+  [`.agents/skills/micro-rts/SKILL.md`](.agents/skills/micro-rts/SKILL.md).
 
 ### Add or update Chisel assets
 
