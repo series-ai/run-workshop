@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { extname, join, relative, resolve } from 'node:path';
+import { extname, join, relative, resolve, sep } from 'node:path';
 
 const root = resolve(process.cwd());
 const errors = [];
@@ -148,7 +148,7 @@ function walk(dir) {
       walk(full);
       continue;
     }
-    scanFile(full, relative(root, full));
+    scanFile(full, relative(root, full).split(sep).join('/'));
   }
 }
 
