@@ -47,6 +47,7 @@ import {
 } from './trafficAppearance';
 import { SKYRIVER_URBAN_DISTRICT_ID_BASE } from './districts';
 import { SKYRIVER_RENDER_DISTRICT_STREET_LAMP_RGB } from './windowPalette';
+import { VEHICLE_PAINTS, VEHICLE_PALETTE_GLSL } from './vehicles/vehicleFinish';
 
 /** T15d. Tail light colour, linear RGB: a saturated red. Replaces the traffic tail colour for the lamps of this layer. */
 export const ARTERY_TAIL_RGB: readonly [number, number, number] = Object.freeze([1.0, 0.06, 0.03]);
@@ -603,6 +604,9 @@ varying float vVisible;
 
 #include <fog_pars_fragment>
 ${SKYRIVER_OUTPUT_PARS_GLSL}
+#ifdef ARTERY_HULL_PASS
+${VEHICLE_PALETTE_GLSL}
+#endif
 
 /** T15f. Two-dimensional cross product. */
 float cross2( vec2 x, vec2 y ) { return x.x * y.y - x.y * y.x; }
@@ -676,14 +680,8 @@ void main() {
   float glassM = max( ( 1.0 - smallH ) * cabA * cabC, smallH * canopyM );
   // Two-tone: the top is lighter than the belly.
   float topShade = mix( 0.55, 1.35, smoothstep( - 0.3, 0.5, c ) );
-  // Paint by hash: six colours, linear RGB.
-  float paintI = floor( fract( vSeed * 53.1 ) * 6.0 );
-  vec3 paint = vec3( 0.010, 0.010, 0.012 );
-  if ( paintI > 0.5 ) paint = vec3( 0.016, 0.016, 0.018 );
-  if ( paintI > 1.5 ) paint = vec3( 0.004, 0.008, 0.030 );
-  if ( paintI > 2.5 ) paint = vec3( 0.035, 0.004, 0.004 );
-  if ( paintI > 3.5 ) paint = vec3( 0.018, 0.018, 0.017 );
-  if ( paintI > 4.5 ) paint = vec3( 0.020, 0.014, 0.001 );
+  float paintI = floor( fract( vSeed * 53.1 ) * ${VEHICLE_PAINTS.length.toFixed(1)} );
+  vec3 paint = vehiclePaintPalette( paintI ) * 0.34;
   // Hauler seams: the cargo segments.
   float seam = min( min( abs( a + 0.55 ), abs( a + 0.10 ) ), abs( a - 0.35 ) );
   float seamShade = mix( 1.0, smoothstep( 0.0, 0.05, seam ), haulerH );

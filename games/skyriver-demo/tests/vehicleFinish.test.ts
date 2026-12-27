@@ -97,8 +97,8 @@ describe('current vehicle linear paint agreement', () => {
     }
   });
 
-  it('matches the authored dark swatches through independent Three color conversion', () => {
-    const authored = ['#781020', '#173852', '#154535', '#30363d', '#451725', '#694128', '#154552', '#91601d'];
+  it('matches the Chisel swatches through Three color conversion', () => {
+    const authored = ['#c43a4a', '#1f2f5a', '#2a5a3a', '#2b3447', '#bc1f5a', '#d98a3a', '#598fb0', '#d49b35'];
     expect(VEHICLE_PAINTS).toHaveLength(authored.length);
     for (const [family, hex] of authored.entries()) {
       const expected = new Color(hex).toArray();

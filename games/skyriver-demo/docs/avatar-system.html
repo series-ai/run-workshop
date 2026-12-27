@@ -12,12 +12,12 @@
 <body>
 <span class="tag">SKYRIVER / AVATARS / REUSE CONTRACT</span>
 <h1>One avatar module for several games.</h1>
-<p>The user accepted the Jack and Jill study. Keep the avatar system suitable for later extraction. The current study remains proof code. Apply this contract when its code enters the game.</p>
+<p>The city clubs use the avatar adapter to play the baked Chisel Cyberpunk figures. Keep the avatar system suitable for reuse in other games.</p>
 <h2>Module boundaries</h2>
 <div class="layers">
 <section><h3>Avatar data</h3><p>Define bodies, rig profiles, motion roles, clothing, equipment slots, and appearance as data. Use stable identifiers. Record rig compatibility and asset versions. Keep these records independent of Three.js, the DOM, and the game SDK.</p></section>
 <section><h3>Three.js adapter</h3><p>Load and validate assets. Create avatar instances. Apply motion and appearance. Attach equipment. Release owned resources. Keep this adapter independent of Skyriver scene code. This is the first rendering adapter.</p></section>
-<section><h3>CC0 asset packs</h3><p>Keep models, textures, baked clips, clothing, props, rig maps, and license records together. A pack supplies its URLs and compatible rig. Jack and Jill are pack entries. The runtime uses their data rather than their names.</p></section>
+<section><h3>Asset packs</h3><p>Keep models, textures, baked clips, clothing, props, rig maps, and license records together. A pack supplies its URLs and compatible rig. See the <a href="../public/assets/avatars/licenses.html">Skyriver avatar asset record</a>.</p></section>
 <section><h3>Game integration</h3><p>The game owns placement, behavior, input, simulation, collision, budgets, and style. Skyriver supplies its palette and hologram materials through the rendering adapter. Other games supply their own choices.</p></section>
 </div>
 <p class="flow">Game integration calls the avatar runtime. The runtime reads validated pack data. The runtime has no imports from game integration.</p>
@@ -40,7 +40,7 @@
 <li>Run the accepted clips and equipment on the actual exported models.</li>
 <li>Use the module from both the workshop and a small scene with no city setup.</li>
 <li>Check independent instances, shared resources, load failures, disposal, and repeatable pose sampling.</li>
-<li>Check asset compatibility and CC0 records at the import boundary.</li>
+<li>Check asset compatibility and license records at the import boundary.</li>
 <li>Measure draw counts and frame cost in the host game. Keep per-frame retargeting and cloth simulation outside the current scope.</li>
 </ul>
 <p>Preserve the study limits. Its clothing tests cover fitted layers. Precise grips, new garment shapes, and final foot or seat contact need authored work.</p>

@@ -11,6 +11,7 @@ import { createAffineContactHit, sweepSphereAffineBox } from '../world/affineCon
 import { skyriverDeclareStageRole } from './stageRoles';
 import { SKYRIVER_TRANSIT_MAX_ROUTES } from './transitMotion';
 import { deriveAvenueBoxRows, deriveCityMasses, deriveCityTrims, SKYRIVER_TRIM_GANTRY, SKYRIVER_TRIM_SKYBRIDGE, SKYRIVER_TRIM_CANTILEVER, SKYRIVER_TRIM_BALCONY } from '../world/cityGeometry';
+import { deriveCitySolids } from '../world/solids';
 import { skyriverSolidQueryFor, type SkyriverSolidComponent } from '../world/solidQuery';
 
 export interface SkyriverFixtureAnchor {
@@ -43,11 +44,32 @@ interface FixtureSupport {
 }
 
 const anchorsBySolids = new WeakMap<readonly SkyriverSolidComponent[], readonly SkyriverFixtureAnchor[]>();
+const sealedFixtureAnchors = new Map<number, { readonly solidsDigest: string; readonly anchors: readonly SkyriverFixtureAnchor[] }>();
+
+/** Installs precomputed light fixture anchors for a seed, bound to the active physical solids digest. */
+export function installLightFixtureAnchors(
+  seed: number,
+  solidsDigest: string,
+  anchors: readonly SkyriverFixtureAnchor[],
+): void {
+  if (!Number.isInteger(seed) || typeof solidsDigest !== 'string' || !/^[0-9a-f]{16}$/.test(solidsDigest)) {
+    throw new Error('SKYRIVER_FIXTURE_ANCHORS_SEAL_INVALID');
+  }
+  sealedFixtureAnchors.set(seed, Object.freeze({ solidsDigest, anchors: Object.freeze([...anchors]) }));
+}
 
 /** Place lamps on sealed surfaces. Each source keeps a separate seeded station. */
-function fixtureAnchors(layout: SkyriverCityLayout): readonly SkyriverFixtureAnchor[] {
+export function deriveLightFixtureAnchors(layout: SkyriverCityLayout): readonly SkyriverFixtureAnchor[] {
   const cached = anchorsBySolids.get(layout.boxes);
   if (cached) return cached;
+  const sealed = sealedFixtureAnchors.get(layout.seed);
+  if (sealed !== undefined) {
+    const solids = deriveCitySolids(layout.seed);
+    if (sealed.solidsDigest === solids.digest && layout.boxes === solids.components) {
+      anchorsBySolids.set(layout.boxes, sealed.anchors);
+      return sealed.anchors;
+    }
+  }
   const trims = deriveCityTrims(layout), masses = deriveCityMasses(layout);
   const avenueRows = deriveAvenueBoxRows(layout);
   const supports: FixtureSupport[] = [];
@@ -177,7 +199,7 @@ export class SkyriverLightFixtures {
   private readonly beam: SkyriverMutableBeamRecord = { slot: 0, start: [0, 0, 0], axis: [0, 0, 1], colorLinear: [0, 0, 0], lengthM: 1, widthStartM: 1, widthEndM: 1, seed: 0, intensity: 0, softness: 1, fadeStart: 1 };
 
   constructor(layout: SkyriverCityLayout) {
-    this.anchors = fixtureAnchors(layout);
+    this.anchors = deriveLightFixtureAnchors(layout);
     const rows: FixturePart[] = [];
     const add = (slot: number, part: FixturePart['part'], offset: FixturePart['offset'], size: FixturePart['size'], moving: boolean) => rows.push({ slot, part, offset, size, moving, index: rows.length, vertexStart: rows.length * 36, vertexCount: 36 });
     for (const a of this.anchors) {

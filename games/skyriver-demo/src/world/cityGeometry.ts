@@ -10596,7 +10596,8 @@ function assertSnapshotPhysicalAuthority(
       || site.materialOwner !== trimMaterialOwnerSeed(owner) || site.anchorV !== owner.anchorV)
       fail('SKYRIVER_SNAPSHOT_PHYSICAL_ATTACHMENT_OWNER');
   }
-  assertCityAttachmentSupport(parsed.attachments, baseRows.map(encodePhysicalComponent), SKYRIVER_CITY_VOID_BASE_Y);
+  const encodedBase = baseRows.map(encodePhysicalComponent);
+  assertCityAttachmentSupport(parsed.attachments, encodedBase, SKYRIVER_CITY_VOID_BASE_Y);
   assertCityTerraceSupport(parsed.terraces, cityTerraceInput(layout.seed, baseRows, physicalMasses, parsed.trims,
     parsed.signs, parsed.attachments, parsed.towerProfiles));
   if (rows.length !== boxes.length) {
@@ -10604,7 +10605,7 @@ function assertSnapshotPhysicalAuthority(
   }
 
   for (let index = 0; index < rows.length; index += 1) {
-    const encoded = encodePhysicalComponent(rows[index]!);
+    const encoded = index < encodedBase.length ? encodedBase[index]! : encodePhysicalComponent(rows[index]!);
     const authority = boxes[index]!;
     if (encoded.id !== authority.id || encoded.sourceKind !== authority.sourceKind
       || encoded.sourceIndex !== authority.sourceIndex) {
@@ -10638,7 +10639,30 @@ export function installCitySnapshot(layout: SkyriverCityLayout, snapshot: unknow
   }
 
   const seed = layout.seed;
-  clearCitySnapshot(seed);
+  // Clear avenue/snapshot caches without discarding the urban masses that assertSnapshotPhysicalAuthority
+  // just verified against the exact physical authority.
+  trimCache.delete(seed);
+  massCache.delete(seed);
+  massSeedIndexCache.delete(seed);
+  roofDetailCache.delete(seed);
+  trimReconciliationCache.delete(seed);
+  retainedMassSupportCache.delete(seed);
+  farTowerCache.delete(seed);
+  megaAnchorCache.delete(seed);
+  tierCache.delete(seed);
+  facadeFaceCache.delete(seed);
+  legacyFaceCache.delete(seed);
+  towerProfileCache.delete(seed);
+  signCache.delete(seed);
+  roofDetailHeroBoxCache.delete(seed);
+  heroCache.delete(seed);
+  attachmentCache.delete(seed);
+  terraceCache.delete(seed);
+  completeComponentCache.delete(seed);
+  avenueComponentCache.delete(seed);
+  signBlockerRowCache.delete(seed);
+  drawnComponentCache.delete(seed);
+  cardedMassKeyCache.delete(seed);
 
   massCache.set(seed, parsed.masses as SkyriverMass[]);
   massSeedIndexCache.set(seed, weakMap);

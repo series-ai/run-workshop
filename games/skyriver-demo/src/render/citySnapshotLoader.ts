@@ -4,9 +4,10 @@ import { presentCityLayout } from './presentationLayout';
 import { installCitySnapshot } from './city';
 import {
   CITY_GRAPH_SCHEMA_VERSION,
-  cityLayoutAuthoritySignature,
-  decodeCityGraphAsync,
+  cityLayoutAuthoritySignatureAsync,
+  decodeParsedCityGraphAsync,
 } from './citySnapshotCodec';
+import type { BootBundleLoadResult } from './bootBundleLoader';
 
 export interface CitySnapshotBinding {
   readonly codecVersion: number;
@@ -49,6 +50,28 @@ export interface SkyriverColdStartDiagnostic extends CitySnapshotLoadResult {
   readonly preparationEndMs: number;
   readonly appPublishMs?: number;
   readonly derivationCompleteMs?: number;
+  readonly bootBundle?: BootBundleLoadResult;
+}
+
+export interface PrefetchedBrowserCitySnapshot {
+  readonly binding: Promise<{ readonly ok: true; readonly res: Response } | { readonly ok: false; readonly error: unknown }>;
+  readonly gzip: Promise<{ readonly ok: true; readonly res: Response } | { readonly ok: false; readonly error: unknown }>;
+}
+
+/** Starts fetching both snapshot files so they overlap with the boot bundle fetch. */
+export function prefetchBrowserCitySnapshot(): PrefetchedBrowserCitySnapshot {
+  const bindingUrl = new URL('../data/browser/city-snapshot-424242.binding.json', import.meta.url);
+  const gzipUrl = new URL('../data/browser/city-snapshot-424242.json.gz', import.meta.url);
+  return {
+    binding: fetch(bindingUrl).then(
+      (res) => ({ ok: true as const, res }),
+      (error: unknown) => ({ ok: false as const, error }),
+    ),
+    gzip: fetch(gzipUrl).then(
+      (res) => ({ ok: true as const, res }),
+      (error: unknown) => ({ ok: false as const, error }),
+    ),
+  };
 }
 
 const MAX_RAW_PAYLOAD_BYTES = 64 * 1024 * 1024; // 64 MiB
@@ -253,7 +276,7 @@ export async function prepareCitySnapshot(
       throw new Error(`Canonical seed mismatch: expected ${binding.canonicalSeed}, got ${layout.seed}`);
     }
 
-    const layoutSignature = cityLayoutAuthoritySignature(layout);
+    const layoutSignature = await cityLayoutAuthoritySignatureAsync(layout);
     if (layoutSignature !== binding.layoutSignature) {
       throw new Error(`Layout signature mismatch: expected ${binding.layoutSignature}, got ${layoutSignature}`);
     }
@@ -351,7 +374,7 @@ export async function prepareCitySnapshot(
     }
 
     const tDecode0 = performance.now();
-    const decodedSnapshot = await decodeCityGraphAsync(envelope.payload);
+    const decodedSnapshot = await decodeParsedCityGraphAsync(envelope.payload);
     const decodeMs = performance.now() - tDecode0;
 
     const tInstall0 = performance.now();
@@ -405,25 +428,16 @@ export async function prepareCitySnapshot(
  */
 export async function prepareBrowserCitySnapshot(
   layout?: SkyriverAuthoritativeCityLayout,
+  prefetched?: PrefetchedBrowserCitySnapshot,
 ): Promise<CitySnapshotLoadResult> {
   const startMs = performance.now();
   let authorityDeriveMs = 0;
   const authoritySource: 'derived' | 'supplied' = layout === undefined ? 'derived' : 'supplied';
   try {
-    const bindingUrl = new URL('../data/browser/city-snapshot-424242.binding.json', import.meta.url);
-    const gzipUrl = new URL('../data/browser/city-snapshot-424242.json.gz', import.meta.url);
-
     // W2: neither asset depends on the layout, so the network starts before the derivation and the
     // two run together. Each promise takes its outcome at creation, so the long synchronous
     // derivation below cannot leave a rejected promise with no handler.
-    const bindingSettled = fetch(bindingUrl).then(
-      (res) => ({ ok: true as const, res }),
-      (error: unknown) => ({ ok: false as const, error }),
-    );
-    const gzipSettled = fetch(gzipUrl).then(
-      (res) => ({ ok: true as const, res }),
-      (error: unknown) => ({ ok: false as const, error }),
-    );
+    const { binding: bindingSettled, gzip: gzipSettled } = prefetched ?? prefetchBrowserCitySnapshot();
 
     // Scope one: the running-source authority. Nothing is derived when the caller supplied it.
     const authorityStartMs = performance.now();

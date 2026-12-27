@@ -7,27 +7,29 @@ export interface ClubDefinition {
   readonly name: string;
   readonly descriptor: string;
   readonly tagline: string;
-  readonly wardrobe: { readonly outfit: string; readonly trim: string };
   readonly poseOrder: readonly [PoseIndex, PoseIndex, PoseIndex, PoseIndex];
+}
+
+export const COSTUME_LAYERS = ['skin', 'outfit', 'trim', 'hair'] as const;
+
+export function costumeParts(club: ClubDefinition): readonly string[] {
+  return COSTUME_LAYERS.map(layer => `Chisel_${club.id}_${layer}`);
 }
 
 export const CLUBS: readonly ClubDefinition[] = Object.freeze([
   Object.freeze({
     id: 'afterhours', name: 'AFTERHOURS', descriptor: 'VIRTUAL DANCE CLUB',
     tagline: 'FREEDOM BILLED MONTHLY.',
-    wardrobe: Object.freeze({ outfit: 'Stage_Outfit', trim: 'Stage_Trim' }),
     poseOrder: Object.freeze([0, 1, 2, 3] as const),
   }),
   Object.freeze({
     id: 'circuit', name: 'CIRCUIT', descriptor: 'PRIVATE REALITY CLUB',
     tagline: 'PLEASURE. BY SUBSCRIPTION.',
-    wardrobe: Object.freeze({ outfit: 'Club_Circuit_Outfit', trim: 'Club_Circuit_Trim' }),
     poseOrder: Object.freeze([1, 2, 3, 0] as const),
   }),
   Object.freeze({
     id: 'low-orbit', name: 'LOW ORBIT', descriptor: 'GRAVITY IS OPTIONAL',
     tagline: 'ESCAPE FEES APPLY.',
-    wardrobe: Object.freeze({ outfit: 'Club_LowOrbit_Outfit', trim: 'Club_LowOrbit_Trim' }),
     poseOrder: Object.freeze([2, 3, 0, 1] as const),
   }),
 ]);

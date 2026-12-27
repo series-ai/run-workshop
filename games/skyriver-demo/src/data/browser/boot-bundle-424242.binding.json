@@ -1,0 +1,12 @@
+{
+  "version": 4,
+  "canonicalSeed": 424242,
+  "solidsDigest": "fba09d4bd3c543a6",
+  "layoutSignature": "ed8b5c30f25d92a2912fd2a55f9b500a381c2bfed8a12e36c230066240eb4517",
+  "trafficRouteIdentityDigest": "a12b88fd585f7972",
+  "forecastInputDigest": "7c5dd91ed65cdc3b",
+  "rawBytes": 27245856,
+  "rawSha256": "e664d2bda62844dc9018c2d19b1f8402b668ec1dd72cbc0e1f3acf78218e75ce",
+  "gzipBytes": 5273316,
+  "gzipSha256": "6cc6347558d3cfa04524d709b3877ca073b9a829709a4b675da49ea6e50aaf76"
+}

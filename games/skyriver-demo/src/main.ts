@@ -26,7 +26,12 @@ import type {
   SkyriverLightSource,
 } from './render/city';
 import type { SkyriverLandingPad, SkyriverSkyGate } from './render/sandboxCity';
-import { prepareBrowserCitySnapshot, type SkyriverColdStartDiagnostic } from './render/citySnapshotLoader';
+import {
+  prefetchBrowserCitySnapshot,
+  prepareBrowserCitySnapshot,
+  type SkyriverColdStartDiagnostic,
+} from './render/citySnapshotLoader';
+import { prepareBrowserBootBundle, type BootBundleLoadResult } from './render/bootBundleLoader';
 import { writeThrustControl } from './render/thrustControl';
 import { configureInitialSignMediaSize, prepareSignMediaAtlas, type SignMediaAtlasSize } from './render/signMedia';
 import { prepareSignMaterialResolution } from './render/signShaders';
@@ -2929,13 +2934,10 @@ function bootWithBoundary(
     };
 
     boundary.setStage(SKYRIVER_LOADING_STAGE.warmingFirstFrame);
-    void boundary
-      .flush()
-      .then(() => app.start())
-      .catch((error: unknown) => {
-        console.error('[skyriver] start failed', error);
-        boundary.markError(error);
-      });
+    void app.start().catch((error: unknown) => {
+      console.error('[skyriver] start failed', error);
+      boundary.markError(error);
+    });
 
     return app;
   } catch (error) {
@@ -2970,10 +2972,13 @@ if (typeof document !== 'undefined') {
     configureInitialSignMediaSize(mediaBootSize);
 
     let prepResult: Awaited<ReturnType<typeof prepareBrowserCitySnapshot>> | null = null;
+    let bootBundleResult: BootBundleLoadResult | undefined;
     let prepEnd = performance.now();
     try {
-      const cityPreparation = prepareBrowserCitySnapshot();
       const mediaPreparation = prepareSignMediaAtlas(mediaBootSize);
+      const prefetchedSnapshot = prefetchBrowserCitySnapshot();
+      bootBundleResult = await prepareBrowserBootBundle();
+      const cityPreparation = prepareBrowserCitySnapshot(undefined, prefetchedSnapshot);
       prepResult = await cityPreparation;
       await mediaPreparation;
       prepEnd = performance.now();
@@ -2983,7 +2988,6 @@ if (typeof document !== 'undefined') {
     }
 
     boundary.setStage(SKYRIVER_LOADING_STAGE.raisingSkyline);
-    await boundary.flush();
 
     bootWithBoundary(root, boundary, initialBootDecision);
     const appPublishMs = performance.now();
@@ -2994,6 +2998,7 @@ if (typeof document !== 'undefined') {
         preparationEndMs: prepEnd,
         appPublishMs,
         derivationCompleteMs: appPublishMs,
+        ...(bootBundleResult === undefined ? {} : { bootBundle: bootBundleResult }),
       };
 
       (window as unknown as { __skyriverColdStart?: SkyriverColdStartDiagnostic }).__skyriverColdStart = Object.freeze(diagnostic);

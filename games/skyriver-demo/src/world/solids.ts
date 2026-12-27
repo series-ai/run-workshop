@@ -35,6 +35,7 @@
 import { deriveRawCityLayout, presentRawCityLayout } from './layout';
 import { deriveDrawnComponents } from './cityGeometry';
 import { AFFINE_STRIDE } from './affine';
+import { unpackPhysicalAuthorityBytes } from './authorityBytes';
 import { encodePhysicalComponent } from './physicalEncoding';
 import {
   skyriverSolidQueryFor,
@@ -141,6 +142,41 @@ export function deriveCitySolids(seed: number): SkyriverCitySolids {
   solidsCache.set(seed, solids);
   // Build the index eagerly against this exact frozen array, so every later holder of the rows —
   // the simulation, the renderer, the camera rig — reaches the same one instead of its own copy.
+  skyriverSolidQueryFor(solids.components, solids.digest);
+  return solids;
+}
+
+/**
+ * Installs precomputed physical solids packed by `packPhysicalAuthorityBytes` for a seed.
+ * Verifies the 64-bit FNV-1a digest over every row's id and uploaded matrix bits before admitting.
+ */
+export function installCitySolids(
+  seed: number,
+  packedBytes: Uint8Array,
+  expectedDigest: string,
+): SkyriverCitySolids {
+  assertSeed(seed);
+  if (typeof expectedDigest !== 'string' || !/^[0-9a-f]{16}$/.test(expectedDigest)) {
+    fail('SKYRIVER_SOLIDS_DIGEST_INVALID');
+  }
+  const components = unpackPhysicalAuthorityBytes(packedBytes);
+  if (components.length === 0) fail('SKYRIVER_SOLIDS_EMPTY');
+
+  let hash: [number, number] = [0x811c9dc5, 0x1000193f];
+  for (let index = 0; index < components.length; index += 1) {
+    const component = components[index]!;
+    hash = fnvStep(hash, component.id);
+    for (let k = 0; k < AFFINE_STRIDE; k += 1) hash = fnvStep(hash, floatBits(component.matrix[k]!));
+  }
+  const digest = hex8(hash[1]) + hex8(hash[0]);
+  if (digest !== expectedDigest) fail(`SKYRIVER_SOLIDS_DIGEST_MISMATCH:${seed}:${digest}:${expectedDigest}`);
+
+  const solids: SkyriverCitySolids = Object.freeze({
+    seed,
+    components,
+    digest,
+  });
+  solidsCache.set(seed, solids);
   skyriverSolidQueryFor(solids.components, solids.digest);
   return solids;
 }

@@ -223,6 +223,137 @@ export function placeTrafficFreeHome(obstacles: TrafficCorridorObstacles, id: nu
 
 const forecastCache = new Map<string, TrafficForecast>();
 
+export interface TrafficForecastFreeHomesSeal {
+  readonly seed: number;
+  readonly cpuCount: number;
+  readonly ownerDigest: string;
+  readonly inputDigest: string;
+  readonly homeX: Float32Array;
+  readonly homeY: Float32Array;
+}
+
+const forecastFreeHomesSeals = new Map<string, TrafficForecastFreeHomesSeal>();
+
+const forecastBitsView = new DataView(new ArrayBuffer(8));
+
+function forecastFnvStep(hash: [number, number], word: number): void {
+  hash[0] = Math.imul(hash[0] ^ word, 0x01000193) >>> 0;
+  hash[1] = Math.imul(hash[1] ^ (word ^ 0x9e3779b9), 0x01000193) >>> 0;
+}
+
+function forecastHashF64(hash: [number, number], value: number): void {
+  forecastBitsView.setFloat64(0, value, true);
+  forecastFnvStep(hash, forecastBitsView.getUint32(0, true));
+  forecastFnvStep(hash, forecastBitsView.getUint32(4, true));
+}
+
+function forecastHashString(hash: [number, number], text: string): void {
+  forecastFnvStep(hash, text.length);
+  for (let i = 0; i < text.length; i += 1) forecastFnvStep(hash, text.charCodeAt(i));
+}
+
+function forecastDigestHex(hash: readonly [number, number]): string {
+  return (hash[1] >>> 0).toString(16).padStart(8, '0') + (hash[0] >>> 0).toString(16).padStart(8, '0');
+}
+
+/**
+ * Installs precomputed free-car home placements for `createTrafficForecast`.
+ * Bound by `ownerDigest` and the exact free-car input digest; any mismatch falls back to live search.
+ */
+export function installTrafficForecastFreeHomes(seal: TrafficForecastFreeHomesSeal): void {
+  if (!Number.isInteger(seal.seed) || seal.seed < 0 || seal.seed > 0xffffffff
+    || !Number.isInteger(seal.cpuCount) || seal.cpuCount < 1 || seal.cpuCount > 2400
+    || !(seal.homeX instanceof Float32Array) || !(seal.homeY instanceof Float32Array)
+    || seal.homeX.length !== seal.cpuCount || seal.homeY.length !== seal.cpuCount) {
+    throw new Error('SKYRIVER_TRAFFIC_FORECAST_SEAL_INVALID');
+  }
+  const key = `${seal.seed}:${seal.cpuCount}`;
+  forecastFreeHomesSeals.set(key, Object.freeze({
+    seed: seal.seed,
+    cpuCount: seal.cpuCount,
+    ownerDigest: seal.ownerDigest,
+    inputDigest: seal.inputDigest,
+    homeX: new Float32Array(seal.homeX),
+    homeY: new Float32Array(seal.homeY),
+  }));
+}
+
+/** Build-time generator seam: derives the exact free-car placement seal for a seed. */
+export function deriveTrafficForecastFreeHomesSeal(
+  seed: number,
+  cpuCount: number = TRAFFIC_FORECAST_CPU_COUNT,
+): TrafficForecastFreeHomesSeal {
+  const obstacles = deriveTrafficCorridorObstacles(seed);
+  const reaches = profileReaches();
+  const params = deriveTrafficParams(seed, cpuCount);
+  const cumulative: number[] = [];
+  let share = 0;
+  for (const stream of STREAMS) { share += stream[9]!; cumulative.push(share); }
+  const homeXOut = new Float32Array(cpuCount);
+  const homeYOut = new Float32Array(cpuCount);
+  const hash: [number, number] = [0x811c9dc5, 0x1000193f];
+  forecastFnvStep(hash, seed);
+  forecastFnvStep(hash, cpuCount);
+  forecastHashString(hash, obstacles.ownerDigest);
+
+  for (let id = 0; id < cpuCount; id += 1) {
+    const h = (channel: number): number => hash01(id ^ (seed | 0), channel);
+    const chase = id >= ESCORT_COUNT && id < ESCORT_COUNT + CHASE_COUNT;
+    let stream = 255;
+    if (chase) {
+      if (h(0x41) < 0.8) stream = h(0x42) < 0.65 ? 0 : 1;
+    } else if (id >= ESCORT_COUNT && h(0x41) < 0.85) {
+      const pick = h(0x42) * share;
+      stream = 0;
+      while (stream < STREAMS.length - 1 && cumulative[stream]! <= pick) stream += 1;
+    }
+    if (stream !== 255) continue;
+    const driftA = Math.fround(12 + h(0x31) * 50);
+    const climbA = Math.fround(6 + h(0x34) * 34);
+    let homeX = 0;
+    let homeY = 0;
+    if (chase) {
+      homeX = (h(0x21) * 2 - 1) * 175;
+      homeY = (h(0x22) * 2 - 1) * 70;
+      if (Math.abs(homeX) < 35 && Math.abs(homeY) < 20) homeY = Math.sign(homeY || 1) * (20 + h(0x23) * 30);
+      if (homeY < -10 && Math.abs(homeX) < 110) homeX = Math.sign(homeX || 1) * (110 + h(0x24) * 100);
+    } else {
+      homeX = (h(0x21) * 2 - 1) * Math.max(0, HALF_CORRIDOR_M - driftA - 18);
+      const lowY = 120 + climbA + 18;
+      const highY = 2600 - climbA - 18;
+      homeY = lowY + Math.pow(h(0x22), 0.9) * (highY - lowY);
+    }
+    const variant = (Math.floor(hash01(id, 0x7e57) * 0x100000000) & 1) !== 0;
+    const profile = trafficRenderProfile(params.archetype[id]!, variant, false);
+    const scale = Math.fround(chase ? 3.2 + hash01(id, 0x4e8d) * 1.4 : 1.5 + hash01(id, 0x4e8d));
+    const radius = reaches[profile]! * scale;
+    homeX = Math.fround(homeX);
+    homeY = Math.fround(homeY);
+    const searchDirection = h(0x21) < 0.5 ? -1 : 1;
+    forecastFnvStep(hash, id);
+    forecastFnvStep(hash, chase ? 1 : 0);
+    forecastFnvStep(hash, searchDirection < 0 ? 0 : 1);
+    forecastHashF64(hash, homeX);
+    forecastHashF64(hash, homeY);
+    forecastHashF64(hash, driftA);
+    forecastHashF64(hash, climbA);
+    forecastHashF64(hash, radius);
+    const placed = chase
+      ? placeFreeCarWithinBounds(obstacles, id, homeX, driftA, homeY, 120, 2600, climbA, radius, searchDirection)
+      : placeTrafficFreeHome(obstacles, id, homeX, driftA, homeY, climbA, radius, searchDirection);
+    homeXOut[id] = Math.fround(placed.homeX);
+    homeYOut[id] = Math.fround(placed.homeY);
+  }
+  return Object.freeze({
+    seed,
+    cpuCount,
+    ownerDigest: obstacles.ownerDigest,
+    inputDigest: forecastDigestHex(hash),
+    homeX: homeXOut,
+    homeY: homeYOut,
+  });
+}
+
 /** One source set per session. It does not read renderer admission or avoidance state. */
 interface StreamWarpRange {
   minX: number;
@@ -324,6 +455,60 @@ export function createTrafficForecast(seed: number, options: TrafficForecastOpti
   const cumulative: number[] = [];
   let share = 0;
   for (const stream of STREAMS) { share += stream[9]!; cumulative.push(share); }
+  const candidateSeal = forecastFreeHomesSeals.get(`${seed}:${cpuCount}`);
+  let activeSeal: TrafficForecastFreeHomesSeal | null = null;
+  if (candidateSeal !== undefined && candidateSeal.ownerDigest === obstacles.ownerDigest) {
+    const hash: [number, number] = [0x811c9dc5, 0x1000193f];
+    forecastFnvStep(hash, seed);
+    forecastFnvStep(hash, cpuCount);
+    forecastHashString(hash, obstacles.ownerDigest);
+    for (let id = 0; id < cpuCount; id += 1) {
+      const h = (channel: number): number => hash01(id ^ (seed | 0), channel);
+      const chase = id >= ESCORT_COUNT && id < ESCORT_COUNT + CHASE_COUNT;
+      let stream = 255;
+      if (chase) {
+        if (h(0x41) < 0.8) stream = h(0x42) < 0.65 ? 0 : 1;
+      } else if (id >= ESCORT_COUNT && h(0x41) < 0.85) {
+        const pick = h(0x42) * share;
+        stream = 0;
+        while (stream < STREAMS.length - 1 && cumulative[stream]! <= pick) stream += 1;
+      }
+      if (stream !== 255) continue;
+      const driftA = Math.fround(12 + h(0x31) * 50);
+      const climbA = Math.fround(6 + h(0x34) * 34);
+      let hx = 0;
+      let hy = 0;
+      if (chase) {
+        hx = (h(0x21) * 2 - 1) * 175;
+        hy = (h(0x22) * 2 - 1) * 70;
+        if (Math.abs(hx) < 35 && Math.abs(hy) < 20) hy = Math.sign(hy || 1) * (20 + h(0x23) * 30);
+        if (hy < -10 && Math.abs(hx) < 110) hx = Math.sign(hx || 1) * (110 + h(0x24) * 100);
+      } else {
+        hx = (h(0x21) * 2 - 1) * Math.max(0, HALF_CORRIDOR_M - driftA - 18);
+        const lowY = 120 + climbA + 18;
+        const highY = 2600 - climbA - 18;
+        hy = lowY + Math.pow(h(0x22), 0.9) * (highY - lowY);
+      }
+      const variant = (Math.floor(hash01(id, 0x7e57) * 0x100000000) & 1) !== 0;
+      const profile = trafficRenderProfile(params.archetype[id]!, variant, false);
+      const scale = Math.fround(chase ? 3.2 + hash01(id, 0x4e8d) * 1.4 : 1.5 + hash01(id, 0x4e8d));
+      const radius = reaches[profile]! * scale;
+      hx = Math.fround(hx);
+      hy = Math.fround(hy);
+      const searchDirection = h(0x21) < 0.5 ? -1 : 1;
+      forecastFnvStep(hash, id);
+      forecastFnvStep(hash, chase ? 1 : 0);
+      forecastFnvStep(hash, searchDirection < 0 ? 0 : 1);
+      forecastHashF64(hash, hx);
+      forecastHashF64(hash, hy);
+      forecastHashF64(hash, driftA);
+      forecastHashF64(hash, climbA);
+      forecastHashF64(hash, radius);
+    }
+    if (forecastDigestHex(hash) === candidateSeal.inputDigest) {
+      activeSeal = candidateSeal;
+    }
+  }
   const sources: CpuSource[] = [];
   for (let id = 0; id < cpuCount; id += 1) {
     const h = (channel: number): number => hash01(id ^ (seed | 0), channel);
@@ -385,14 +570,19 @@ export function createTrafficForecast(seed: number, options: TrafficForecastOpti
     radii[id] = reaches[profile]! * scale;
     homeX = Math.fround(homeX); homeY = Math.fround(homeY);
     if (stream === 255) {
-      const searchDirection = h(0x21) < 0.5 ? -1 : 1;
-      if (chase) {
-        const placed = placeFreeCarWithinBounds(obstacles, id, homeX, driftA, homeY,
-          120, 2600, climbA, radii[id]!, searchDirection);
-        homeX = Math.fround(placed.homeX); homeY = Math.fround(placed.homeY);
+      if (activeSeal !== null) {
+        homeX = Math.fround(activeSeal.homeX[id]!);
+        homeY = Math.fround(activeSeal.homeY[id]!);
       } else {
-        const placed = placeTrafficFreeHome(obstacles, id, homeX, driftA, homeY, climbA, radii[id]!, searchDirection);
-        homeX = Math.fround(placed.homeX); homeY = Math.fround(placed.homeY);
+        const searchDirection = h(0x21) < 0.5 ? -1 : 1;
+        if (chase) {
+          const placed = placeFreeCarWithinBounds(obstacles, id, homeX, driftA, homeY,
+            120, 2600, climbA, radii[id]!, searchDirection);
+          homeX = Math.fround(placed.homeX); homeY = Math.fround(placed.homeY);
+        } else {
+          const placed = placeTrafficFreeHome(obstacles, id, homeX, driftA, homeY, climbA, radii[id]!, searchDirection);
+          homeX = Math.fround(placed.homeX); homeY = Math.fround(placed.homeY);
+        }
       }
     }
     sources.push(Object.freeze({ phase, stream, row, appearance, direction, speed: Math.fround(speed),

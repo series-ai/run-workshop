@@ -42,6 +42,7 @@ import {
   type SkyriverStageOffset,
 } from './districtField';
 import { encodePhysicalComponent } from './physicalEncoding';
+import { deriveCitySolids } from './solids';
 import type { SkyriverSolidComponent } from './solidQuery';
 import {
   CitySpatialGrid2D,
@@ -265,6 +266,30 @@ export function deriveUrbanMassReport(seed: number): UrbanMassReport {
   });
   urbanReportCache.set(seed, report);
   return report;
+}
+
+/** Installs a precomputed UrbanMassReport for a seed, bound to the active physical solids digest. */
+export function installUrbanMassReport(
+  seed: number,
+  solidsDigest: string,
+  report: UrbanMassReport,
+): UrbanMassReport {
+  const solids = deriveCitySolids(seed);
+  if (solidsDigest !== solids.digest) {
+    fail(`SKYRIVER_URBAN_MASS_SEAL_SOLIDS:${seed}:${solidsDigest}:${solids.digest}`);
+  }
+  const frozen: UrbanMassReport = Object.freeze({
+    masses: Object.freeze(report.masses),
+    buildings: Object.freeze(report.buildings),
+    kept: Object.freeze({ ...report.kept }),
+    rejected: Object.freeze({
+      deck: Object.freeze({ ...report.rejected.deck }),
+      stage: Object.freeze({ ...report.rejected.stage }),
+    }),
+  });
+  urbanReportCache.set(seed, frozen);
+  urbanIndexCache.delete(seed);
+  return frozen;
 }
 
 /** Test-only: forget the cached masses, so a test can check a fresh derivation. */

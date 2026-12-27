@@ -407,6 +407,130 @@ interface TrafficGpuTubeGroupBounds {
 }
 
 const trafficRouteCache = new WeakMap<RenderTrafficModel, Map<string, TrafficRouteCacheEntry>>();
+
+export interface TrafficRouteSealSummary {
+  readonly tubeCount: number;
+  readonly tubeDigest: string;
+  readonly routeClasses: readonly Readonly<{ routeClass: string; tubeCount: number }>[];
+  readonly footprints: readonly Readonly<{
+    footprintKind: 'cpu-hull-cube' | 'gpu-lamp-oriented-box' | 'gpu-lamp-world-cube';
+    lampSide?: 'front' | 'rear';
+    tubeCount: number;
+  }>[];
+  readonly candidatePairCount: number;
+  readonly excludedPairCount: number;
+}
+
+export interface TrafficRouteSeal {
+  readonly seed: number;
+  readonly maxCarCount: number;
+  readonly independentCapacity: number;
+  readonly ownerDigest: string;
+  readonly componentCount: number;
+  readonly identityDigest: string;
+  readonly homeX: Float32Array;
+  readonly homeY: Float32Array;
+  readonly chaseFreeHomeX: Float32Array;
+  readonly chaseFreeHomeY: Float32Array;
+  readonly chaseLateralShiftM: Float32Array;
+  readonly routes: TrafficRouteSealSummary;
+}
+
+const sealedTrafficRoutes = new Map<string, TrafficRouteSeal>();
+let lastCapturedTrafficRouteSeal: TrafficRouteSeal | null = null;
+let captureNextTrafficRouteSeal = false;
+const trafficSealF64 = new Float64Array(1);
+const trafficSealU32 = new Uint32Array(trafficSealF64.buffer);
+
+function hashTrafficRouteIdentity(
+  identity: readonly ArrayLike<number>[],
+  seed: number,
+  maxCarCount: number,
+  independentCapacity: number,
+  ownerDigest: string,
+  componentCount: number,
+): string {
+  let h0 = 0x811c9dc5;
+  let h1 = 0x1000193f;
+  const step = (word: number): void => {
+    h0 = Math.imul(h0 ^ word, 0x01000193) >>> 0;
+    h1 = Math.imul(h1 ^ (word ^ 0x9e3779b9), 0x01000193) >>> 0;
+  };
+  step(seed);
+  step(maxCarCount);
+  step(independentCapacity);
+  step(componentCount);
+  step(ownerDigest.length);
+  for (let i = 0; i < ownerDigest.length; i += 1) step(ownerDigest.charCodeAt(i));
+  step(identity.length);
+  for (let a = 0; a < identity.length; a += 1) {
+    const arr = identity[a]!;
+    const len = arr.length;
+    step(len);
+    if (arr instanceof Float32Array) {
+      const u32 = new Uint32Array(arr.buffer, arr.byteOffset, len);
+      for (let i = 0; i < len; i += 1) {
+        const w = u32[i]!;
+        h0 = Math.imul(h0 ^ w, 0x01000193) >>> 0;
+        h1 = Math.imul(h1 ^ (w ^ 0x9e3779b9), 0x01000193) >>> 0;
+      }
+    } else if (arr instanceof Uint8Array) {
+      for (let i = 0; i < len; i += 1) {
+        const w = arr[i]!;
+        h0 = Math.imul(h0 ^ w, 0x01000193) >>> 0;
+        h1 = Math.imul(h1 ^ (w ^ 0x9e3779b9), 0x01000193) >>> 0;
+      }
+    } else {
+      for (let i = 0; i < len; i += 1) {
+        trafficSealF64[0] = arr[i]!;
+        const w0 = trafficSealU32[0]!;
+        const w1 = trafficSealU32[1]!;
+        h0 = Math.imul(h0 ^ w0, 0x01000193) >>> 0;
+        h1 = Math.imul(h1 ^ (w0 ^ 0x9e3779b9), 0x01000193) >>> 0;
+        h0 = Math.imul(h0 ^ w1, 0x01000193) >>> 0;
+        h1 = Math.imul(h1 ^ (w1 ^ 0x9e3779b9), 0x01000193) >>> 0;
+      }
+    }
+  }
+  return (h1 >>> 0).toString(16).padStart(8, '0') + (h0 >>> 0).toString(16).padStart(8, '0');
+}
+
+/** Installs a precomputed traffic route placement and certificate summary for a seed/capacity pair. */
+export function installTrafficRouteSeal(seal: TrafficRouteSeal): void {
+  if (!Number.isInteger(seal.seed) || !Number.isInteger(seal.maxCarCount) || !Number.isInteger(seal.independentCapacity)
+    || seal.homeX.length !== seal.maxCarCount || seal.homeY.length !== seal.maxCarCount
+    || seal.chaseFreeHomeX.length !== seal.maxCarCount || seal.chaseFreeHomeY.length !== seal.maxCarCount
+    || seal.chaseLateralShiftM.length !== seal.maxCarCount) {
+    throw new Error('SKYRIVER_TRAFFIC_ROUTE_SEAL_INVALID');
+  }
+  const key = `${seal.seed}:${seal.maxCarCount}:${seal.independentCapacity}`;
+  sealedTrafficRoutes.set(key, Object.freeze({
+    ...seal,
+    homeX: new Float32Array(seal.homeX),
+    homeY: new Float32Array(seal.homeY),
+    chaseFreeHomeX: new Float32Array(seal.chaseFreeHomeX),
+    chaseFreeHomeY: new Float32Array(seal.chaseFreeHomeY),
+    chaseLateralShiftM: new Float32Array(seal.chaseLateralShiftM),
+  }));
+}
+
+/** Build-time generator seam: runs unsealed traffic route placement & certification and extracts its seal. */
+export function deriveTrafficRouteSealForBuild(options: SkyriverTrafficOptions): TrafficRouteSeal {
+  const prevCaptured = lastCapturedTrafficRouteSeal;
+  lastCapturedTrafficRouteSeal = null;
+  captureNextTrafficRouteSeal = true;
+  try {
+    const built = createSkyriverTraffic(options);
+    built.dispose();
+    if (lastCapturedTrafficRouteSeal === null) {
+      throw new Error('SKYRIVER_TRAFFIC_ROUTE_SEAL_NOT_CAPTURED');
+    }
+    return lastCapturedTrafficRouteSeal;
+  } finally {
+    captureNextTrafficRouteSeal = false;
+    lastCapturedTrafficRouteSeal = prevCaptured;
+  }
+}
 interface TrafficGpuCarrierSlice {
   readonly rowBounds: ReturnType<typeof trafficPathRowBounds>;
   readonly warpHeadingRangeRad: readonly [number, number];
@@ -3052,7 +3176,7 @@ if (vTrafficLamp < 0.5 && vTrafficGlass < 0.5) {
   if (abs(vTrafficPart - ${VEHICLE_PART.recess.toFixed(1)}) < .25) {
     surface = vec3(${VEHICLE_FINISH_MATERIALS.recess.map(n=>n.toFixed(8)).join(',')});carArmorPlateMask=1.0;
   }
-  if (abs(vTrafficPart - ${VEHICLE_PART.cowl.toFixed(1)}) < .25) surface *= .46;
+  if (abs(vTrafficPart - ${VEHICLE_PART.cowl.toFixed(1)}) < .25) surface = vec3(${VEHICLE_FINISH_MATERIALS.polymer.map(n=>n.toFixed(8)).join(',')});
   if (abs(vTrafficPart - ${VEHICLE_PART.metal.toFixed(1)}) < .25) surface = vec3(${VEHICLE_FINISH_MATERIALS.metal.map(n=>n.toFixed(8)).join(',')});
   if (abs(vTrafficPart - ${VEHICLE_PART.core.toFixed(1)}) < .25) surface = vec3(.010,.034,.062)*(.4+vTrafficDrive.x);
   surfaceAlbedo=vehicleFinishAlbedo(surface,carFinish)*vTrafficSurfaceShade;
@@ -3789,19 +3913,19 @@ if (vTrafficGlass > 0.5) {
   chaseFreeHomeX.set(carHomeX);
   chaseFreeHomeY.set(carHomeY);
   const routeIdentity: ArrayLike<number>[] = [
-    new Float64Array(Array.from(carStream)),
-    new Float64Array(Array.from(renderArchetype)),
-    new Float64Array(Array.from(sizeScale)),
-    new Float64Array(Array.from(carRouteA)),
-    new Float64Array(Array.from(carRouteB)),
-    new Float64Array(Array.from(carPassAmpM)),
-    new Float64Array(Array.from(carRow)),
-    new Float64Array(Array.from(carAppearance)),
-    new Float64Array(Array.from(carPhase)),
-    new Float64Array(Array.from(carHomeX)),
-    new Float64Array(Array.from(carHomeY)),
-    new Float64Array(Array.from(carDriftA)),
-    new Float64Array(Array.from(carClimbA)),
+    new Uint8Array(carStream),
+    new Uint8Array(renderArchetype),
+    new Float32Array(sizeScale),
+    new Uint8Array(carRouteA),
+    new Uint8Array(carRouteB),
+    new Float32Array(carPassAmpM),
+    new Float32Array(carRow),
+    new Float32Array(carAppearance),
+    new Float32Array(carPhase),
+    new Float32Array(carHomeX),
+    new Float32Array(carHomeY),
+    new Float32Array(carDriftA),
+    new Float32Array(carClimbA),
   ];
   const uploadedPathArray = (impostorGeometry.getAttribute('aImp') as InstancedBufferAttribute).array as Float32Array;
   const uploadedFlowArray = (impostorGeometry.getAttribute('aFlow') as InstancedBufferAttribute).array as Float32Array;
@@ -3809,10 +3933,10 @@ if (vTrafficGlass > 0.5) {
   const uploadedAppearanceArray = (impostorGeometry.getAttribute('aAppearance') as InstancedBufferAttribute).array as Float32Array;
   const gpuFirst = cpuTwinCount;
   routeIdentity.push(
-    new Float64Array(uploadedPathArray.slice(gpuFirst * 4, (gpuFirst + independentCapacity) * 4)),
-    new Float64Array(uploadedFlowArray.slice(gpuFirst * 4, (gpuFirst + independentCapacity) * 4)),
-    new Float64Array(uploadedRouteArray.slice(gpuFirst * 4, (gpuFirst + independentCapacity) * 4)),
-    new Float64Array(uploadedAppearanceArray.slice(gpuFirst, gpuFirst + independentCapacity)),
+    uploadedPathArray.slice(gpuFirst * 4, (gpuFirst + independentCapacity) * 4),
+    uploadedFlowArray.slice(gpuFirst * 4, (gpuFirst + independentCapacity) * 4),
+    uploadedRouteArray.slice(gpuFirst * 4, (gpuFirst + independentCapacity) * 4),
+    uploadedAppearanceArray.slice(gpuFirst, gpuFirst + independentCapacity),
   );
   const gpuProfileCount = TRAFFIC_APPEARANCE_PROFILES.length;
   const gpuPathCohortCount = WARP_ROW * gpuProfileCount;
@@ -3992,7 +4116,7 @@ if (vTrafficGlass > 0.5) {
     trafficRouteCache.set(model, cacheByModel);
   }
   const cacheKey = `${maxCarCount}:${independentCapacity}`;
-  const cachedRoute = cacheByModel.get(cacheKey);
+  const cachedRoute = captureNextTrafficRouteSeal ? undefined : cacheByModel.get(cacheKey);
   let trafficRouteCertificate: TrafficRouteBoundaryCertificate;
   if (cachedRoute !== undefined && trafficIdentityMatches(cachedRoute.identity, routeIdentity)) {
     carHomeX.set(cachedRoute.homeX);
@@ -4004,36 +4128,59 @@ if (vTrafficGlass > 0.5) {
   } else {
     const cpuFreeOriginalHomeX = new Float32Array(carHomeX);
     const cpuFreeOriginalHomeY = new Float32Array(carHomeY);
-    for (let car = ESCORT_COUNT; car < maxCarCount && car < ESCORT_COUNT + CHASE_COUNT; car += 1) {
-      if (carStream[car] === 255 || chaseRouteSources[car]!.length === 0 || chaseShiftIsClear(car, 0)) continue;
-      let meanLateral = 0;
-      for (const route of chaseRouteSources[car]!) meanLateral += (route.lateralMinM + route.lateralMaxM) * 0.5;
-      const direction = meanLateral > 0 ? -1 : meanLateral < 0 ? 1 : (hash01(car ^ seedSalt, 0x21) < 0.5 ? -1 : 1);
-      let found = false;
-      for (let step = 1; step <= 2048; step += 1) {
-        const shiftM = Math.fround(direction * step / 16);
-        if (!chaseShiftIsClear(car, shiftM)) continue;
-        chaseLateralShiftM[car] = shiftM;
-        found = true;
-        break;
+    const sealKey = `${options.seed}:${maxCarCount}:${independentCapacity}`;
+    const candidateSeal = captureNextTrafficRouteSeal ? undefined : sealedTrafficRoutes.get(sealKey);
+    const identityDigest = (candidateSeal !== undefined || captureNextTrafficRouteSeal)
+      ? hashTrafficRouteIdentity(
+        routeIdentity, options.seed, maxCarCount, independentCapacity,
+        routeObstacles.ownerDigest, routeObstacles.componentCount,
+      )
+      : '';
+    const activeRouteSeal = (
+      candidateSeal !== undefined
+      && candidateSeal.ownerDigest === routeObstacles.ownerDigest
+      && candidateSeal.componentCount === routeObstacles.componentCount
+      && candidateSeal.identityDigest === identityDigest
+    ) ? candidateSeal : null;
+
+    if (activeRouteSeal !== null) {
+      carHomeX.set(activeRouteSeal.homeX);
+      carHomeY.set(activeRouteSeal.homeY);
+      chaseFreeHomeX.set(activeRouteSeal.chaseFreeHomeX);
+      chaseFreeHomeY.set(activeRouteSeal.chaseFreeHomeY);
+      chaseLateralShiftM.set(activeRouteSeal.chaseLateralShiftM);
+    } else {
+      for (let car = ESCORT_COUNT; car < maxCarCount && car < ESCORT_COUNT + CHASE_COUNT; car += 1) {
+        if (carStream[car] === 255 || chaseRouteSources[car]!.length === 0 || chaseShiftIsClear(car, 0)) continue;
+        let meanLateral = 0;
+        for (const route of chaseRouteSources[car]!) meanLateral += (route.lateralMinM + route.lateralMaxM) * 0.5;
+        const direction = meanLateral > 0 ? -1 : meanLateral < 0 ? 1 : (hash01(car ^ seedSalt, 0x21) < 0.5 ? -1 : 1);
+        let found = false;
+        for (let step = 1; step <= 2048; step += 1) {
+          const shiftM = Math.fround(direction * step / 16);
+          if (!chaseShiftIsClear(car, shiftM)) continue;
+          chaseLateralShiftM[car] = shiftM;
+          found = true;
+          break;
+        }
+        if (!found) throw new Error(`SKYRIVER_TRAFFIC_CHASE_SHIFT_NO_CLEAR_ROUTE:${car}:${chaseShiftFirstBlocker(car)}`);
       }
-      if (!found) throw new Error(`SKYRIVER_TRAFFIC_CHASE_SHIFT_NO_CLEAR_ROUTE:${car}:${chaseShiftFirstBlocker(car)}`);
-    }
-    for (let car = 0; car < maxCarCount; car += 1) {
-      if (carStream[car] !== 255) continue;
-      const preferred = carHomeX[car]!;
-      const direction = hash01(car ^ seedSalt, 0x21) < 0.5 ? -1 : 1;
-      if (chaseCar[car] === 1) {
-        const placement = placeFreeCarWithinBounds(routeObstacles, car,
-          chaseFreeHomeX[car]!, carDriftA[car]!, chaseFreeHomeY[car]!,
-          CAR_MIN_Y_M, CAR_MAX_Y_M, carClimbA[car]!, carReach[car]!, direction);
-        chaseFreeHomeX[car] = Math.fround(placement.homeX);
-        chaseFreeHomeY[car] = Math.fround(placement.homeY);
-      } else {
-        const placement = placeTrafficFreeHome(routeObstacles, car, preferred, carDriftA[car]!,
-          carHomeY[car]!, carClimbA[car]!, carReach[car]!, direction);
-        carHomeX[car] = Math.fround(placement.homeX);
-        carHomeY[car] = Math.fround(placement.homeY);
+      for (let car = 0; car < maxCarCount; car += 1) {
+        if (carStream[car] !== 255) continue;
+        const preferred = carHomeX[car]!;
+        const direction = hash01(car ^ seedSalt, 0x21) < 0.5 ? -1 : 1;
+        if (chaseCar[car] === 1) {
+          const placement = placeFreeCarWithinBounds(routeObstacles, car,
+            chaseFreeHomeX[car]!, carDriftA[car]!, chaseFreeHomeY[car]!,
+            CAR_MIN_Y_M, CAR_MAX_Y_M, carClimbA[car]!, carReach[car]!, direction);
+          chaseFreeHomeX[car] = Math.fround(placement.homeX);
+          chaseFreeHomeY[car] = Math.fround(placement.homeY);
+        } else {
+          const placement = placeTrafficFreeHome(routeObstacles, car, preferred, carDriftA[car]!,
+            carHomeY[car]!, carClimbA[car]!, carReach[car]!, direction);
+          carHomeX[car] = Math.fround(placement.homeX);
+          carHomeY[car] = Math.fround(placement.homeY);
+        }
       }
     }
     const chaseFreeFallbackHomes = Object.freeze(Array.from({ length: maxCarCount }, (_, sourceId) => sourceId)
@@ -4129,8 +4276,54 @@ if (vTrafficGlass > 0.5) {
         profile: curve.profile,
         scale: curve.scale,
       }));
-    const routes = certifyTrafficRoutes(routeObstacles,
-      (check) => trafficSourceTubes(model, routeObstacles, sourceSnapshot, check));
+    const routes: TrafficRouteCertificate = activeRouteSeal !== null
+      ? Object.freeze({
+        seed: routeObstacles.seed,
+        componentCount: routeObstacles.componentCount,
+        ownerIds: routeObstacles.ownerIds,
+        ownerDigest: routeObstacles.ownerDigest,
+        accounting: routeObstacles.accounting,
+        tubeCount: activeRouteSeal.routes.tubeCount,
+        tubeDigest: activeRouteSeal.routes.tubeDigest,
+        routeClasses: activeRouteSeal.routes.routeClasses,
+        footprints: activeRouteSeal.routes.footprints,
+        candidatePairCount: activeRouteSeal.routes.candidatePairCount,
+        excludedPairCount: activeRouteSeal.routes.excludedPairCount,
+        overlapPairCount: 0 as const,
+        forEachTube(visit: (tube: TrafficRouteTube, candidatePairCount: number) => void): void {
+          const live = certifyTrafficRoutes(routeObstacles,
+            (check) => trafficSourceTubes(model, routeObstacles, sourceSnapshot, check));
+          if (live.tubeCount !== activeRouteSeal.routes.tubeCount || live.tubeDigest !== activeRouteSeal.routes.tubeDigest) {
+            throw new Error('SKYRIVER_TRAFFIC_ROUTE_REPLAY_MISMATCH');
+          }
+          live.forEachTube(visit);
+        },
+      })
+      : certifyTrafficRoutes(routeObstacles,
+        (check) => trafficSourceTubes(model, routeObstacles, sourceSnapshot, check));
+    if (captureNextTrafficRouteSeal) {
+      lastCapturedTrafficRouteSeal = Object.freeze({
+        seed: options.seed,
+        maxCarCount,
+        independentCapacity,
+        ownerDigest: routeObstacles.ownerDigest,
+        componentCount: routeObstacles.componentCount,
+        identityDigest,
+        homeX: new Float32Array(carHomeX),
+        homeY: new Float32Array(carHomeY),
+        chaseFreeHomeX: new Float32Array(chaseFreeHomeX),
+        chaseFreeHomeY: new Float32Array(chaseFreeHomeY),
+        chaseLateralShiftM: new Float32Array(chaseLateralShiftM),
+        routes: Object.freeze({
+          tubeCount: routes.tubeCount,
+          tubeDigest: routes.tubeDigest,
+          routeClasses: routes.routeClasses,
+          footprints: routes.footprints,
+          candidatePairCount: routes.candidatePairCount,
+          excludedPairCount: routes.excludedPairCount,
+        }),
+      });
+    }
     const tubeCount = (routeClass: string): number => routes.routeClasses.find((entry) => entry.routeClass === routeClass)?.tubeCount ?? 0;
     let cpuStreamCount = 0;
     let cpuChaseStreamCount = 0;

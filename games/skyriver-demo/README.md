@@ -84,10 +84,20 @@ pass, traffic work changes, and the 72 fps measurement limits.
 
 ## Avatar system
 
-Follow the [avatar reuse contract](docs/avatar-system.html) when the accepted
-Jack and Jill study enters the game. Keep avatar data, the Three.js adapter,
-CC0 asset packs, and game behavior separate. The game and workshop must use
-the same runtime. Keep the module suitable for later use in other games.
+The three clubs use one baked [Chisel Cyberpunk GLB](public/assets/avatars/chisel-stage.glb).
+The [avatar adapter](docs/avatar-system.html) loads the shared rig and samples
+`Dance_Loop`. Each club has its own outfit and the same four projection layers.
+
+To bake the asset, build and export the catalog in the Chisel checkout's
+`tools/run-chisel-packs` directory with `npm run build` and `npm run catalog`.
+Then run this command from `games/skyriver-demo`.
+
+```sh
+node tools/avatars/bake-chisel-stage.mjs /path/to/chisel-checkout
+```
+
+See the [avatar asset record](public/assets/avatars/licenses.html) for the source
+packs and licenses.
 
 ## Vehicle design kit
 

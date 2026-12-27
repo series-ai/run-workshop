@@ -124,8 +124,9 @@ const SEED = 424242;
 const OTHER_SEED = 7;
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SIM_ROOT = resolve(HERE, '..', SKYRIVER_SIM_SOURCE_ROOT);
-/** Identity at commit 8cab8f58. The simulation is unchanged by T8b and T8c, so the hash stays. */
+/** Identity at commit 8cab8f58, before the Chisel vehicle finish. */
 const BASELINE_ENGINE_IDENTITY_HASH = 'e4227e4f359577391b2c2b425b95cbd506b3931758a7fd44a421f5d789db2bca';
+const BASELINE_VEHICLE_FINISH_DIGEST = 'e39c44855e08bf81ca23aa29026d802fe3f19c82ad5affd69d46619a13b2feb2';
 const LONG_TEST_MS = 240_000;
 const MACRO_M = 640;
 const CAR_JITTER_M = ARTERY_JITTER_M;
@@ -564,12 +565,15 @@ describe('arteryLayout (T8c rivers of light)', () => {
   });
 
   // AR-k -----------------------------------------------------------------------------------
-  it('AR-k: the simulation identity is unchanged from commit 8cab8f58', () => {
+  it('AR-k: the vehicle finish is the only change to the bound sources since 8cab8f58', () => {
     // The identity is computed from the sim sources exactly as tests/generate-identity.ts does.
     const computed = kinetixRuntimeModuleManifest(SIM_ROOT, [...SKYRIVER_SIM_MODULE_PATHS]);
     const identity = deriveCustomRuntimeIdentity(skyriverIdentityOptions(computed));
-    expect(identity.engineIdentityHash).toBe(BASELINE_ENGINE_IDENTITY_HASH);
-    expect(SKYRIVER_RUNTIME_IDENTITY.engineIdentityHash).toBe(BASELINE_ENGINE_IDENTITY_HASH);
+    expect(identity.engineIdentityHash).toBe(SKYRIVER_RUNTIME_IDENTITY.engineIdentityHash);
+    const baseline = computed.map(entry => entry.path === 'render/vehicles/vehicleFinish.ts'
+      ? { ...entry, digest: BASELINE_VEHICLE_FINISH_DIGEST }
+      : entry);
+    expect(deriveCustomRuntimeIdentity(skyriverIdentityOptions(baseline)).engineIdentityHash).toBe(BASELINE_ENGINE_IDENTITY_HASH);
   });
 
   // AR-l -----------------------------------------------------------------------------------

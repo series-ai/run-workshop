@@ -42,6 +42,7 @@ import {
 } from './districts';
 import { skyriverDeclareStageRole } from './stageRoles';
 import { SKYRIVER_COMPONENT_TOWER } from '../world/componentKind';
+import { deriveCitySolids } from '../world/solids';
 import { skyMath } from '../world/pinnedMath';
 import { skyriverSolidQueryFor, type SkyriverSolidComponent } from '../world/solidQuery';
 import { deriveAvenueBoxRows } from '../world/cityGeometry';
@@ -827,6 +828,31 @@ export function deriveSandboxCityPlan(layout: SkyriverCityLayout): SkyriverSandb
   });
   planCache.set(seed, plan);
   return plan;
+}
+
+/** Installs a precomputed SkyriverSandboxCityPlan for a seed, bound to the physical solids digest. */
+export function installSandboxCityPlan(
+  seed: number,
+  solidsDigest: string,
+  plan: SkyriverSandboxCityPlan,
+): SkyriverSandboxCityPlan {
+  if (!Number.isInteger(seed) || plan.seed !== seed || !/^[0-9a-f]{16}$/.test(solidsDigest)) {
+    throw new Error('SKYRIVER_SANDBOX_PLAN_SEAL_INVALID');
+  }
+  const solids = deriveCitySolids(seed);
+  if (solidsDigest !== solids.digest) {
+    throw new Error(`SKYRIVER_SANDBOX_PLAN_SEAL_SOLIDS:${seed}:${solidsDigest}:${solids.digest}`);
+  }
+  const frozen: SkyriverSandboxCityPlan = Object.freeze({
+    seed: plan.seed,
+    instances: Object.freeze(plan.instances),
+    landingPads: Object.freeze(plan.landingPads),
+    skyGates: Object.freeze(plan.skyGates),
+    lightSources: Object.freeze(plan.lightSources),
+    counts: Object.freeze({ ...plan.counts }),
+  });
+  planCache.set(seed, frozen);
+  return frozen;
 }
 
 const SANDBOX_VERTEX = /* glsl */ `

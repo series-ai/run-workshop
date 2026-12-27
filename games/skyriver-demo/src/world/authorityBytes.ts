@@ -143,6 +143,8 @@ function assertPlainRow(row: unknown, index: number, code: string): object {
 
 const TAG_CODE = 'SKYRIVER_AUTHORITY';
 
+const packedBytesCache = new WeakMap<readonly UnpackedPhysicalAuthorityRow[], Uint8Array>();
+
 /**
  * Packs the physical authority into bytes.
  *
@@ -150,6 +152,10 @@ const TAG_CODE = 'SKYRIVER_AUTHORITY';
  * are written in array order after the count, so order and count are both covered.
  */
 export function packPhysicalAuthorityBytes(boxes: unknown): Uint8Array {
+  if (Array.isArray(boxes)) {
+    const cached = packedBytesCache.get(boxes as readonly UnpackedPhysicalAuthorityRow[]);
+    if (cached !== undefined) return cached.slice();
+  }
   const rows = assertIndexOnlyArray(boxes, TAG_CODE);
   const total = SKYRIVER_AUTHORITY_HEADER_BYTES + rows.length * SKYRIVER_AUTHORITY_ROW_BYTES;
   const bytes = new Uint8Array(total);
@@ -199,4 +205,95 @@ export function packPhysicalAuthorityBytes(boxes: unknown): Uint8Array {
 
   if (offset !== total) fail(`${TAG_CODE}_PACK_LENGTH:${offset}:${total}`);
   return bytes;
+}
+
+/** Plain unpacked row shape matching SkyriverSolidComponent without importing solidQuery. */
+export interface UnpackedPhysicalAuthorityRow {
+  readonly id: number;
+  readonly sourceKind: 0 | 1;
+  readonly sourceIndex: number;
+  readonly matrix: readonly number[];
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minY: number;
+  readonly maxY: number;
+  readonly minZ: number;
+  readonly maxZ: number;
+}
+
+/**
+ * Inverse of `packPhysicalAuthorityBytes`: validates the header, stride, length, and every row's
+ * finite values, returning the exact frozen component rows in array order.
+ */
+export function unpackPhysicalAuthorityBytes(bytes: Uint8Array): readonly UnpackedPhysicalAuthorityRow[] {
+  if (!(bytes instanceof Uint8Array)) fail(`${TAG_CODE}_UNPACK_TYPE`);
+  if (bytes.byteLength < SKYRIVER_AUTHORITY_HEADER_BYTES) fail(`${TAG_CODE}_UNPACK_HEADER_SHORT`);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
+  let offset = 0;
+  const tagLen = view.getUint32(offset, true);
+  offset += 4;
+  if (tagLen !== SKYRIVER_PHYSICAL_AUTHORITY_TAG.length) fail(`${TAG_CODE}_UNPACK_TAG_LEN:${tagLen}`);
+  for (let i = 0; i < tagLen; i += 1) {
+    if (view.getUint8(offset) !== SKYRIVER_PHYSICAL_AUTHORITY_TAG.charCodeAt(i)) {
+      fail(`${TAG_CODE}_UNPACK_TAG_MISMATCH:${i}`);
+    }
+    offset += 1;
+  }
+  const count = view.getUint32(offset, true);
+  offset += 4;
+  const stride = view.getUint32(offset, true);
+  offset += 4;
+  if (stride !== SKYRIVER_AUTHORITY_ROW_BYTES) fail(`${TAG_CODE}_UNPACK_STRIDE:${stride}`);
+  const expectedLength = SKYRIVER_AUTHORITY_HEADER_BYTES + count * SKYRIVER_AUTHORITY_ROW_BYTES;
+  if (bytes.byteLength !== expectedLength) fail(`${TAG_CODE}_UNPACK_LENGTH:${bytes.byteLength}:${expectedLength}`);
+
+  const rows = new Array<UnpackedPhysicalAuthorityRow>(count);
+  for (let index = 0; index < count; index += 1) {
+    const id = view.getInt32(offset, true);
+    const sourceKindRaw = view.getInt32(offset + 4, true);
+    const sourceIndex = view.getInt32(offset + 8, true);
+    offset += 12;
+    if (sourceKindRaw !== 0 && sourceKindRaw !== 1) fail(`${TAG_CODE}_UNPACK_KIND:${index}:${sourceKindRaw}`);
+
+    const matrix = new Array<number>(SKYRIVER_AUTHORITY_MATRIX_LENGTH);
+    for (let k = 0; k < SKYRIVER_AUTHORITY_MATRIX_LENGTH; k += 1) {
+      const value = view.getFloat32(offset, true);
+      if (!Number.isFinite(value)) fail(`${TAG_CODE}_UNPACK_MATRIX:${index}:${k}`);
+      matrix[k] = value;
+      offset += 4;
+    }
+
+    const minX = view.getFloat64(offset, true);
+    const maxX = view.getFloat64(offset + 8, true);
+    const minY = view.getFloat64(offset + 16, true);
+    const maxY = view.getFloat64(offset + 24, true);
+    const minZ = view.getFloat64(offset + 32, true);
+    const maxZ = view.getFloat64(offset + 40, true);
+    offset += 48;
+    if (
+      !Number.isFinite(minX) || !Number.isFinite(maxX)
+      || !Number.isFinite(minY) || !Number.isFinite(maxY)
+      || !Number.isFinite(minZ) || !Number.isFinite(maxZ)
+    ) {
+      fail(`${TAG_CODE}_UNPACK_BOUNDS:${index}`);
+    }
+
+    rows[index] = Object.freeze({
+      id,
+      sourceKind: sourceKindRaw,
+      sourceIndex,
+      matrix: Object.freeze(matrix),
+      minX,
+      maxX,
+      minY,
+      maxY,
+      minZ,
+      maxZ,
+    });
+  }
+
+  const frozenRows = Object.freeze(rows);
+  packedBytesCache.set(frozenRows, bytes.slice());
+  return frozenRows;
 }

@@ -368,6 +368,20 @@ export function computeSha256HexBytes(data: Uint8Array): string {
   );
 }
 
+export async function computeSha256HexBytesWebCrypto(data: Uint8Array): Promise<string> {
+  const cryptoObj = typeof globalThis !== 'undefined' ? globalThis.crypto : undefined;
+  if (!cryptoObj || !cryptoObj.subtle || typeof cryptoObj.subtle.digest !== 'function') {
+    return computeSha256HexBytes(data);
+  }
+  const hashBuffer = await cryptoObj.subtle.digest('SHA-256', data as unknown as BufferSource);
+  const bytes = new Uint8Array(hashBuffer);
+  let hex = '';
+  for (let i = 0; i < bytes.length; i++) {
+    hex += HEX_BYTE_TABLE[bytes[i]];
+  }
+  return hex;
+}
+
 export async function computeSha256HexWebCrypto(text: string): Promise<string> {
   const cryptoObj = typeof globalThis !== 'undefined' ? globalThis.crypto : undefined;
   if (!cryptoObj || !cryptoObj.subtle || typeof cryptoObj.subtle.digest !== 'function') {
@@ -958,6 +972,59 @@ export function cityLayoutAuthoritySignature(layout: SkyriverAuthoritativeCityLa
   return computeSha256Hex(`${CITY_LAYOUT_AUTHORITY_TAG}\n${baseHash}\n${physicalHash}`);
 }
 
+/** Async WebCrypto twin of `cityLayoutAuthoritySignature` — identical digest, hardware SHA-256. */
+export async function cityLayoutAuthoritySignatureAsync(
+  layout: SkyriverAuthoritativeCityLayout,
+): Promise<string> {
+  const { base, boxes } = splitLayoutAuthority(layout);
+  const baseHash = encodeCityGraph(base).hash;
+  const physicalHash = await computeSha256HexBytesWebCrypto(packPhysicalAuthorityBytes(boxes));
+  return computeSha256HexBytesWebCrypto(encodeUtf8(`${CITY_LAYOUT_AUTHORITY_TAG}\n${baseHash}\n${physicalHash}`));
+}
+
+/** In-place preflight check for fresh `JSON.parse()` output (no getters, symbols, or cycles). */
+function validateParsedJsonWireValue(raw: unknown, depth: number, state: PreflightState): void {
+  if (depth > 64) {
+    throw new Error('Wire format exceeds maximum nesting depth');
+  }
+  state.totalItems++;
+  if (state.totalItems > MAX_GRAPH_PROPERTIES * 4) {
+    throw new Error('Wire format exceeds maximum items limit');
+  }
+  if (raw === null || typeof raw === 'boolean') return;
+  if (typeof raw === 'number') {
+    if (!Number.isFinite(raw)) throw new Error('Wire format cannot contain non-finite numbers');
+    return;
+  }
+  if (typeof raw === 'string') {
+    if (raw.length > MAX_STRING_LENGTH) throw new Error('Wire string exceeds MAX_STRING_LENGTH');
+    state.cumulativeText += raw.length;
+    if (state.cumulativeText > MAX_PAYLOAD_BYTES) throw new Error('Wire format exceeds MAX_PAYLOAD_BYTES');
+    return;
+  }
+  if (typeof raw !== 'object') throw new Error('Wire format cannot contain non-JSON values');
+  if (Array.isArray(raw)) {
+    const len = raw.length;
+    if (len > MAX_ARRAY_ELEMENTS) throw new Error('Wire array exceeds MAX_ARRAY_ELEMENTS');
+    for (let i = 0; i < len; i++) {
+      validateParsedJsonWireValue(raw[i], depth + 1, state);
+    }
+    return;
+  }
+  const obj = raw as Record<string, unknown>;
+  const keys = Object.keys(obj);
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i]!;
+    if (k === '__proto__' || k === 'toJSON') {
+      throw new Error('Wire format cannot contain unsafe key');
+    }
+    if (k.length > MAX_STRING_LENGTH) throw new Error('Wire key exceeds MAX_STRING_LENGTH');
+    state.cumulativeText += k.length;
+    if (state.cumulativeText > MAX_PAYLOAD_BYTES) throw new Error('Wire format exceeds MAX_PAYLOAD_BYTES');
+    validateParsedJsonWireValue(obj[k], depth + 1, state);
+  }
+}
+
 interface PreflightState {
   cumulativeText: number;
   totalItems: number;
@@ -1108,13 +1175,14 @@ function validateValueDescriptor(val: unknown, poolLength: number, allowHole: bo
 
 interface PreparedGraphPlan {
   readonly canonicalBody: string;
+  readonly canonicalBodyUtf8: Uint8Array;
   readonly expectedHash: string;
   readonly keys: readonly string[];
   readonly pool: readonly CityGraphNode[];
   readonly root: CityGraphValue;
 }
 
-function prepareCityGraph(rawPayload: unknown): PreparedGraphPlan {
+function prepareCityGraph(rawPayload: unknown, trustedFreshJson = false): PreparedGraphPlan {
   if (typeof rawPayload !== 'object' || rawPayload === null || Array.isArray(rawPayload)) {
     throw new Error('Payload must be a plain JSON object');
   }
@@ -1125,7 +1193,13 @@ function prepareCityGraph(rawPayload: unknown): PreparedGraphPlan {
     activeStack: new Set<object>(),
   };
 
-  const detachedPayload = cloneWireValue(rawPayload, 0, preflightState) as Record<string, unknown>;
+  let detachedPayload: Record<string, unknown>;
+  if (trustedFreshJson) {
+    validateParsedJsonWireValue(rawPayload, 0, preflightState);
+    detachedPayload = rawPayload as Record<string, unknown>;
+  } else {
+    detachedPayload = cloneWireValue(rawPayload, 0, preflightState) as Record<string, unknown>;
+  }
   checkExactKeys(detachedPayload, ['version', 'keys', 'root', 'pool', 'hash']);
 
   const version = detachedPayload.version;
@@ -1538,6 +1612,7 @@ function prepareCityGraph(rawPayload: unknown): PreparedGraphPlan {
 
   return {
     canonicalBody,
+    canonicalBodyUtf8: utf8Data,
     expectedHash: hash,
     keys: keysList,
     pool: poolRaw as unknown as readonly CityGraphNode[],
@@ -1785,8 +1860,21 @@ export function decodeCityGraph(payload: unknown): unknown {
  * Decode a CityGraphPayload into the reconstructed object graph asynchronously using Web Crypto.
  */
 export async function decodeCityGraphAsync(payload: unknown): Promise<unknown> {
-  const plan = prepareCityGraph(payload);
-  const computedHash = await computeSha256HexWebCrypto(plan.canonicalBody);
+  const plan = prepareCityGraph(payload, false);
+  const computedHash = await computeSha256HexBytesWebCrypto(plan.canonicalBodyUtf8);
+  if (computedHash !== plan.expectedHash) {
+    throw new Error('Integrity hash mismatch');
+  }
+  return restoreCityGraph(plan);
+}
+
+/**
+ * Fast async decoder for fresh `JSON.parse()` output: validates all bounds and the full SHA-256
+ * integrity hash in-place without deep-cloning 360k freshly parsed JSON nodes.
+ */
+export async function decodeParsedCityGraphAsync(payload: unknown): Promise<unknown> {
+  const plan = prepareCityGraph(payload, true);
+  const computedHash = await computeSha256HexBytesWebCrypto(plan.canonicalBodyUtf8);
   if (computedHash !== plan.expectedHash) {
     throw new Error('Integrity hash mismatch');
   }

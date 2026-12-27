@@ -3,6 +3,10 @@ import { createAffineBox, readAffineBox } from '../world/affine';
 import { affineBoxClosest, createAffineClosest } from '../world/affineContact';
 import type { SkyriverSolidComponent } from '../world/solidQuery';
 
+const signCaseBox = createAffineBox();
+const signCaseClosest = createAffineClosest();
+const signCaseCorners = new Float64Array(24);
+
 /** One convex contact envelope must cover the full case, including its corners. */
 export function signCaseProtected(
   solids: readonly SkyriverSolidComponent[], x: number, y: number, z: number,
@@ -11,21 +15,47 @@ export function signCaseProtected(
   const length = Math.hypot(nx, nz);
   nx /= length;
   nz /= length;
-  const corners: number[][] = [];
-  for (const sx of [-0.5, 0.5]) for (const sy of [-0.5, 0.5]) for (const depth of [-0.2, 0.2]) {
-    corners.push([x - nz * width * sx + nx * depth, y + height * sy, z + nx * width * sx + nz * depth]);
+  let minX = Infinity, maxX = -Infinity;
+  let minY = Infinity, maxY = -Infinity;
+  let minZ = Infinity, maxZ = -Infinity;
+  let ci = 0;
+  for (let sxi = 0; sxi < 2; sxi += 1) {
+    const sx = sxi === 0 ? -0.5 : 0.5;
+    for (let syi = 0; syi < 2; syi += 1) {
+      const sy = syi === 0 ? -0.5 : 0.5;
+      for (let di = 0; di < 2; di += 1) {
+        const depth = di === 0 ? -0.2 : 0.2;
+        const cx = x - nz * width * sx + nx * depth;
+        const cy = y + height * sy;
+        const cz = z + nx * width * sx + nz * depth;
+        signCaseCorners[ci] = cx;
+        signCaseCorners[ci + 1] = cy;
+        signCaseCorners[ci + 2] = cz;
+        ci += 3;
+        if (cx < minX) minX = cx;
+        if (cx > maxX) maxX = cx;
+        if (cy < minY) minY = cy;
+        if (cy > maxY) maxY = cy;
+        if (cz < minZ) minZ = cz;
+        if (cz > maxZ) maxZ = cz;
+      }
+    }
   }
-  const box = createAffineBox();
-  const closest = createAffineClosest();
-  for (const solid of solids) {
-    if (corners.some(p => p[0]! < solid.minX - 7.9 || p[0]! > solid.maxX + 7.9
-      || p[1]! < solid.minY - 7.9 || p[1]! > solid.maxY + 7.9
-      || p[2]! < solid.minZ - 7.9 || p[2]! > solid.maxZ + 7.9)) continue;
-    readAffineBox(solid.matrix, 0, box);
-    if (corners.every(p => {
-      affineBoxClosest(box, p[0]!, p[1]!, p[2]!, closest);
-      return closest.depth > 0 || closest.distance <= 7.9;
-    })) return true;
+  for (let i = 0; i < solids.length; i += 1) {
+    const solid = solids[i]!;
+    if (minX < solid.minX - 7.9 || maxX > solid.maxX + 7.9
+      || minY < solid.minY - 7.9 || maxY > solid.maxY + 7.9
+      || minZ < solid.minZ - 7.9 || maxZ > solid.maxZ + 7.9) continue;
+    readAffineBox(solid.matrix, 0, signCaseBox);
+    let allInside = true;
+    for (let k = 0; k < 24; k += 3) {
+      affineBoxClosest(signCaseBox, signCaseCorners[k]!, signCaseCorners[k + 1]!, signCaseCorners[k + 2]!, signCaseClosest);
+      if (!(signCaseClosest.depth > 0 || signCaseClosest.distance <= 7.9)) {
+        allInside = false;
+        break;
+      }
+    }
+    if (allInside) return true;
   }
   return false;
 }

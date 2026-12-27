@@ -19,7 +19,7 @@ scene.environment = environment.texture;scene.environmentIntensity = .42;room.di
 scene.add(new THREE.HemisphereLight(0xe2efff, 0x293642, 1));
 const key = new THREE.DirectionalLight(0xe6f0ff, 2.0);key.position.set(-6, 12, -3);scene.add(key);
 const rim = new THREE.DirectionalLight(0x8dc7df, 1.2);rim.position.set(8, 4, 6);scene.add(rim);
-const material = new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: .16, roughness: .40, clearcoat: .25, side: THREE.DoubleSide });
+const material = new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: .16, roughness: .58, clearcoat: .1, side: THREE.DoubleSide });
 const finishCenter={value:new THREE.Vector3()},finishSize={value:new THREE.Vector3(1,1,1)},roofSlots={value:1};
 material.onBeforeCompile = shader => {
   shader.uniforms.uFinishCenter=finishCenter;shader.uniforms.uFinishSize=finishSize;shader.uniforms.uRoofSlots=roofSlots;
@@ -31,7 +31,7 @@ material.onBeforeCompile = shader => {
   shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(vPart>1.5&&vPart<2.5)roughnessFactor=.15;roughnessFactor=clamp(roughnessFactor+finish.seam*.18+finish.vent*.22-finish.accent*.10,.15,.8);');
   shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif(vPart>3.5&&vPart<4.5)totalEmissiveRadiance=vec3(.8,.014,.01);if(vPart>6.5&&vPart<7.5)totalEmissiveRadiance=vec3(.4,.5,.55);');
 };
-material.customProgramCacheKey = () => 'vehicle-workshop-finish-v2';
+material.customProgramCacheKey = () => 'vehicle-workshop-finish-v3';
 const recipe=(window as unknown as {__vehicleWorkshopRecipe:VehicleRecipeInput|null}).__vehicleWorkshopRecipe;
 const custom=recipe?defineVehicleRecipe(recipe):null;
 const catalog=Object.fromEntries(VEHICLE_IDS.map(id=>[id,vehicleDefinition(id)]));if(custom)catalog[custom.id]=custom;

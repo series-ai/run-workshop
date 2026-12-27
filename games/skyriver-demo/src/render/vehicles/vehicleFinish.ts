@@ -12,18 +12,18 @@ function paint(hex: string): VehiclePaintRgb {
 }
 
 export const VEHICLE_PAINTS = Object.freeze([
-  { name: 'Oxblood', rgb: paint('#781020') },
-  { name: 'Midnight blue', rgb: paint('#173852') },
-  { name: 'Racing green', rgb: paint('#154535') },
-  { name: 'Graphite', rgb: paint('#30363d') },
-  { name: 'Black cherry', rgb: paint('#451725') },
-  { name: 'Bronze', rgb: paint('#694128') },
-  { name: 'Petrol', rgb: paint('#154552') },
-  { name: 'Taxi ochre', rgb: paint('#91601d') },
+  { name: 'Coupe red', rgb: paint('#c43a4a') },
+  { name: 'Patrol blue', rgb: paint('#1f2f5a') },
+  { name: 'Signal green', rgb: paint('#2a5a3a') },
+  { name: 'Tram slate', rgb: paint('#2b3447') },
+  { name: 'Sedan magenta', rgb: paint('#bc1f5a') },
+  { name: 'Hauler orange', rgb: paint('#d98a3a') },
+  { name: 'Van blue', rgb: paint('#598fb0') },
+  { name: 'Taxi amber', rgb: paint('#d49b35') },
 ].map(entry => Object.freeze(entry)));
 export const VEHICLE_FINISH_MATERIALS = Object.freeze({
-  recess: paint('#101419'), glass: paint('#0b1822'), metal: paint('#41464c'),
-  pinstripe: paint('#93603b'), polymer: paint('#15191e'),
+  recess: paint('#16202c'), glass: paint('#172236'), metal: paint('#6a717c'),
+  accent: paint('#a8b4c4'), polymer: paint('#1e2026'),
 });
 const DEFAULT_PAINT: Readonly<Record<VehicleId, number>> = Object.freeze({
   player: 3, cab: 7, interceptor: 4, commuter: 1, van: 5, bus: 2, flatbed: 3,
@@ -65,9 +65,9 @@ vec3 vehicleEnvironment(vec3 reflectedView, vec3 probe) {
 }
 vec3 vehicleClearcoat(vec3 reflectedView, float grazing, vec3 probe, float part) {
   float painted = 1.0-step(.25,min(abs(part-${VEHICLE_PART.body.toFixed(1)}),abs(part-${VEHICLE_PART.cowl.toFixed(1)})));
-  float key = pow(max(dot(reflectedView,normalize(vec3(-.45,.80,-.35))),0.0),32.0);
-  vec3 reflection = vehicleEnvironment(reflectedView,probe)*(.035+grazing*.16);
-  return (reflection+vec3(.065,.070,.080)*key)*painted;
+  float key = pow(max(dot(reflectedView,normalize(vec3(-.45,.80,-.35))),0.0),14.0);
+  vec3 reflection = vehicleEnvironment(reflectedView,probe)*(.018+grazing*.065);
+  return (reflection+vec3(.027,.030,.036)*key)*painted;
 }
 float vehicleFinishRoofSlots(float type) {
 ${TRAFFIC_VEHICLE_IDS.map((id,i)=>`  if(type < ${(i+.5).toFixed(1)}) return ${VEHICLE_DEFINITIONS[id].template==='sport'?'0.0':'1.0'};`).join('\n')}
@@ -128,9 +128,9 @@ VehicleFinishSample vehicleFinish(vec3 p, vec3 localNormal, float variant, float
   vec2 corner = abs(p.zy-vec2(-.47,-.18))-vec2(.097,.147);
   float bolt = 1.0-smoothstep(.009,.014+max(fwidth(corner.x),fwidth(corner.y)),length(corner));
   bolt *= side;
-  float stripe = vehicleFinishLine(p.y+.30,.005)*side;
+  float stripe = vehicleFinishLine(p.y+.29,.023)*side;
   stripe *= smoothstep(-.86,-.76,p.z)*(1.0-smoothstep(.75,.86,p.z));
-  float shoulder = vehicleFinishLine(abs(p.x)-.73,.005)*roof;
+  float shoulder = vehicleFinishLine(abs(p.x)-.73,.015)*roof;
   shoulder *= smoothstep(-.79,-.70,p.z)*(1.0-smoothstep(.84,.92,p.z));
   float mask = (body+cowl)*visibility;
   float seam = clamp(seams*mask,0.0,1.0);
@@ -143,7 +143,7 @@ VehicleFinishSample vehicleFinish(vec3 p, vec3 localNormal, float variant, float
   float roofBorder=vehicleFinishLine(roofPanel,.004)*roof*smoothstep(1.15,1.4,p.y);
   seam=max(seam,roofBorder*mask);
   float panel=clamp((max(ventArea,sideVentArea)+roofInsert*.6+servicePanel*.3)*mask,0.0,1.0);
-  return VehicleFinishSample(seam,vent,fastener,accent,panel,-seam*.010-vent*.016-panel*.003+fastener*.004);
+  return VehicleFinishSample(seam,vent,fastener,accent,panel,-seam*.005-vent*.008-panel*.002+fastener*.002);
 }
 vec3 vehicleFinishNormal(vec3 normal, vec3 worldPoint, float height) {
   vec3 dx=dFdx(worldPoint),dy=dFdy(worldPoint);
@@ -156,7 +156,7 @@ vec3 vehicleFinishAlbedo(vec3 albedo, VehicleFinishSample finish) {
   albedo=mix(albedo,albedo*.32+${vector(VEHICLE_FINISH_MATERIALS.polymer)}*.4,finish.panel*.82);
   albedo=mix(albedo,${vector(VEHICLE_FINISH_MATERIALS.polymer)},finish.vent*.90);
   albedo=mix(albedo,albedo*.38,finish.seam*.86);
-  albedo=mix(albedo,${vector(VEHICLE_FINISH_MATERIALS.pinstripe)},finish.accent*.62);
+  albedo=mix(albedo,${vector(VEHICLE_FINISH_MATERIALS.accent)},finish.accent*.48);
   albedo=mix(albedo,${vector(VEHICLE_FINISH_MATERIALS.metal)},finish.fastener*.65);
   return albedo;
 }

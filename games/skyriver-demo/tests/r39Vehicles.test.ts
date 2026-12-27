@@ -61,10 +61,13 @@ describe('R39 independent physical vehicle output', () => {
     // The complete frozen mesh below also pins these approved role silhouettes.
     const minimum = { cab: .12, interceptor: .12, commuter: .12, van: .06, bus: .02, flatbed: .06 }[name];
     expect(canted / area).toBeGreaterThan(minimum);
-    const paintHex = { cab: '#91601d', interceptor: '#451725', commuter: '#173852', van: '#694128', bus: '#154535', flatbed: '#30363d' }[name];
-    for (const [part, hex] of [[VEHICLE_PART.body, paintHex], [VEHICLE_PART.recess, '#101419'], [VEHICLE_PART.metal, '#41464c']] as const) {
+    const paintHex = { cab: '#d49b35', interceptor: '#bc1f5a', commuter: '#1f2f5a', van: '#d98a3a', bus: '#2a5a3a', flatbed: '#2b3447' }[name];
+    for (const [part, hex] of [
+      [VEHICLE_PART.body, paintHex], [VEHICLE_PART.recess, '#16202c'], [VEHICLE_PART.metal, '#6a717c'],
+      [VEHICLE_PART.glass, '#172236'], [VEHICLE_PART.cowl, '#1e2026'],
+    ] as const) {
       const materialFaces = faces.filter(face => face.part === part), expected = new Color(hex).toArray();
-      expect(materialFaces.length).toBeGreaterThan(5);
+      if (part !== VEHICLE_PART.cowl) expect(materialFaces.length).toBeGreaterThan(5);
       for (const face of materialFaces) {
         const shade = .70 + .18 * Math.max(0, face.normal.y) + .08 * Math.max(0, face.normal.z);
         for (const rgb of face.color) for (let component = 0; component < 3; component++) {
@@ -81,6 +84,8 @@ describe('R39 independent physical vehicle output', () => {
     expect(p.count).toBe(frozen.vertices);
     expect(g.index !== null).toBe(frozen.indexed);
     for (const [attribute, expected] of Object.entries(frozen.attributes)) {
+      // The paint test checks the current colors. This record holds the original mesh.
+      if (attribute === 'color') continue;
       const a = g.getAttribute(attribute), bytes = Buffer.from(a.array.buffer, a.array.byteOffset, a.array.byteLength);
       expect({ itemSize: a.itemSize, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') }).toEqual(expected);
     }

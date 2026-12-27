@@ -43,7 +43,7 @@
  * Units: metres, seconds. Coordinates are world (x, z). Heights are world y.
  */
 import { SKYRIVER_DISTRICT_ARCHETYPES, deriveCityDistrictField, queryDistrictFieldAt, type SkyriverCityDistrictField } from './districtField';
-import { deriveBlockBoxes, deriveCitySolidQuery } from './solids';
+import { deriveBlockBoxes, deriveCitySolidQuery, deriveCitySolids } from './solids';
 import type { SkyriverSolidComponent, SkyriverSolidQuery } from './solidQuery';
 import { URBAN_GRID_HALF_EXTENT_M, URBAN_MACRO_CELL_M, tourChasmDistanceM } from './urbanGrid';
 import { computeSha256HexBytes } from '../render/citySnapshotCodec';
@@ -1509,6 +1509,160 @@ export function profilesForSeedShifts(seed: number, shifts: ArteryJunctionShifts
 /** Test hook. Drops the cached layouts, so a test can derive the same seed again and compare. */
 export function clearArteryLayoutCacheForTests(): void {
   layoutCache.clear();
+}
+
+export interface PackedArteryMeta {
+  readonly index: number;
+  readonly axis: 'x' | 'z';
+  readonly lineM: number;
+  readonly startX: number;
+  readonly startZ: number;
+  readonly dirX: number;
+  readonly dirZ: number;
+  readonly lengthM: number;
+  readonly lastSample: number;
+  readonly city: boolean;
+  readonly districtIndices: readonly number[];
+  readonly usableM: number;
+  readonly streetUsableM: number;
+  readonly carCount: number;
+  readonly profileUsableM: readonly [number, number, number, number];
+}
+
+export interface PackedArteryLayout {
+  readonly seed: number;
+  readonly solidsDigest: string;
+  readonly candidateCount: number;
+  readonly cores: readonly ArteryDistrictCore[];
+  readonly arteries: readonly PackedArteryMeta[];
+  readonly totalLengthM: number;
+  readonly totalUsableM: number;
+  readonly totalStreetUsableM: number;
+  /** Flat concatenation of 15 Float64Arrays per artery (deckM, roofP90M, skyBaseM, then 4*(baseM, heightM, alpha)). */
+  readonly profileData: Float64Array;
+}
+
+/** Build-time serializer: packs an ArteryLayout (excluding cars, which rebuild in ~40 ms). */
+export function packArteryLayout(layout: ArteryLayout): PackedArteryLayout {
+  const solids = deriveCitySolids(layout.seed);
+  let totalDoubles = 0;
+  for (const artery of layout.arteries) {
+    totalDoubles += (artery.lastSample + 1) * 15;
+  }
+  const profileData = new Float64Array(totalDoubles);
+  let offset = 0;
+  const arteries: PackedArteryMeta[] = [];
+  for (const a of layout.arteries) {
+    const len = a.lastSample + 1;
+    profileData.set(a.deckM, offset); offset += len;
+    profileData.set(a.roofP90M, offset); offset += len;
+    profileData.set(a.skyBaseM, offset); offset += len;
+    for (let k = 0; k < 4; k += 1) {
+      const p = a.profiles[k]!;
+      profileData.set(p.baseM, offset); offset += len;
+      profileData.set(p.heightM, offset); offset += len;
+      profileData.set(p.alpha, offset); offset += len;
+    }
+    arteries.push(Object.freeze({
+      index: a.index,
+      axis: a.axis,
+      lineM: a.lineM,
+      startX: a.startX,
+      startZ: a.startZ,
+      dirX: a.dirX,
+      dirZ: a.dirZ,
+      lengthM: a.lengthM,
+      lastSample: a.lastSample,
+      city: a.city,
+      districtIndices: Object.freeze([...a.districtIndices]),
+      usableM: a.usableM,
+      streetUsableM: a.streetUsableM,
+      carCount: a.carCount,
+      profileUsableM: Object.freeze([
+        a.profiles[0].usableM,
+        a.profiles[1].usableM,
+        a.profiles[2].usableM,
+        a.profiles[3].usableM,
+      ] as const),
+    }));
+  }
+  return Object.freeze({
+    seed: layout.seed,
+    solidsDigest: solids.digest,
+    candidateCount: layout.candidateCount,
+    cores: Object.freeze(layout.cores.map((c) => Object.freeze({ ...c }))),
+    arteries: Object.freeze(arteries),
+    totalLengthM: layout.totalLengthM,
+    totalUsableM: layout.totalUsableM,
+    totalStreetUsableM: layout.totalStreetUsableM,
+    profileData,
+  });
+}
+
+/** Installs a precomputed ArteryLayout after verifying it matches the active physical solids digest. */
+export function installArteryLayout(packed: PackedArteryLayout): ArteryLayout {
+  const solids = deriveCitySolids(packed.seed);
+  if (packed.solidsDigest !== solids.digest) {
+    fail(`ARTERY_LAYOUT_SEAL_SOLIDS:${packed.seed}:${packed.solidsDigest}:${solids.digest}`);
+  }
+  const kept: Artery[] = [];
+  let offset = 0;
+  for (const meta of packed.arteries) {
+    const len = meta.lastSample + 1;
+    const deckM = packed.profileData.slice(offset, offset + len); offset += len;
+    const roofP90M = packed.profileData.slice(offset, offset + len); offset += len;
+    const skyBaseM = packed.profileData.slice(offset, offset + len); offset += len;
+    const profs: ArteryProfile[] = [];
+    for (let k = 0; k < 4; k += 1) {
+      const baseM = packed.profileData.slice(offset, offset + len); offset += len;
+      const heightM = packed.profileData.slice(offset, offset + len); offset += len;
+      const alpha = packed.profileData.slice(offset, offset + len); offset += len;
+      profs.push(Object.freeze({
+        kind: k,
+        baseM,
+        heightM,
+        alpha,
+        usableM: meta.profileUsableM[k]!,
+      }));
+    }
+    kept.push(Object.freeze({
+      index: meta.index,
+      axis: meta.axis,
+      lineM: meta.lineM,
+      startX: meta.startX,
+      startZ: meta.startZ,
+      dirX: meta.dirX,
+      dirZ: meta.dirZ,
+      lengthM: meta.lengthM,
+      lastSample: meta.lastSample,
+      city: meta.city,
+      districtIndices: Object.freeze([...meta.districtIndices]),
+      deckM,
+      roofP90M,
+      skyBaseM,
+      usableM: meta.usableM,
+      streetUsableM: meta.streetUsableM,
+      carCount: meta.carCount,
+      profiles: Object.freeze(profs) as unknown as readonly [ArteryProfile, ArteryProfile, ArteryProfile, ArteryProfile],
+    }));
+  }
+  if (offset !== packed.profileData.length) {
+    fail(`ARTERY_LAYOUT_SEAL_LENGTH:${offset}:${packed.profileData.length}`);
+  }
+  const counts = kept.map((a) => a.carCount);
+  const cars = buildCars(packed.seed, kept, counts);
+  const layout: ArteryLayout = Object.freeze({
+    seed: packed.seed,
+    arteries: Object.freeze(kept),
+    cars,
+    cores: Object.freeze(packed.cores.map((c) => Object.freeze({ ...c }))),
+    candidateCount: packed.candidateCount,
+    totalLengthM: packed.totalLengthM,
+    totalUsableM: packed.totalUsableM,
+    totalStreetUsableM: packed.totalStreetUsableM,
+  });
+  layoutCache.set(packed.seed, layout);
+  return layout;
 }
 
 /** A 64-bit digest of every number in the layout. Two equal layouts give equal digests. */

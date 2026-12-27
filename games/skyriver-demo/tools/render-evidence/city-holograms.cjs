@@ -104,7 +104,7 @@ async function validateAndDispose(){
 async function pendingLoadDisposal(page){
  let readyRoute,releaseRoute;const received=new Promise(resolve=>{readyRoute=resolve;}),released=new Promise(resolve=>{releaseRoute=resolve;});
  const handler=async route=>{const response=await route.fetch();const bytes=await response.body();readyRoute({url:route.request().url(),bytes:bytes.length,sha256:sha(bytes),status:response.status()});await released;await route.fulfill({response,body:bytes});};
- await page.route('**/assets/avatars/jill-stage.glb',handler);
+ await page.route('**/assets/avatars/chisel-stage.glb',handler);
  try{
   await page.evaluate(()=>{
    const T=window.THREE,s=window.__skyriver.scene,events=[],restores=[];
@@ -116,7 +116,7 @@ async function pendingLoadDisposal(page){
   releaseRoute();
   const after=await page.evaluate(async()=>{const p=window.__cityPendingLoad;await p.owner.ready;const counts={};for(const e of p.events){const key=e.kind+':'+e.uuid;counts[key]=(counts[key]??0)+1;}return{evidence:p.owner.evidence(),groupChildren:p.owner.group.children.length,resourceResidue:{marquees:p.owner.marquees.length,surfaces:p.owner.surfaces.length,projectors:p.owner.projectors.length,medium:p.owner.medium!==null},disposeEvents:p.events.slice(),eachResourceDisposedOnce:Object.values(counts).every(n=>n===1)};});
   return{asset,before,after};
- }finally{releaseRoute();await page.unroute('**/assets/avatars/jill-stage.glb',handler);await page.evaluate(()=>{window.__cityPendingLoad?.restore();delete window.__cityPendingLoad;});}
+ }finally{releaseRoute();await page.unroute('**/assets/avatars/chisel-stage.glb',handler);await page.evaluate(()=>{window.__cityPendingLoad?.restore();delete window.__cityPendingLoad;});}
 }
 function moreVisibleThanFigures(){
  const s=window.__skyriver.scene,k=window.__cityHologramEvidenceControl,T=window.THREE,c=s.camera,e=s.holograms.evidence(),centers=e.sites.map(site=>new T.Vector3(...site.bounds.center)),targets=[];
@@ -183,9 +183,9 @@ async function main(){
     check(tier+' real shader links',initial.glError===0&&initial.programs.every(p=>p.linked),{adapter:initial.adapter,programs:initial.programs});
     check(tier+' supported fixture margins',sites.every(site=>site.fixtures.length===7&&site.fixtures.every(f=>f.marginM>=1&&f.gapM>=-.001&&f.gapM<=.05)),sites.map(site=>({id:site.id,supportId:site.supportId,fixtures:site.fixtures})));
     check(tier+' three unique club identities',sites.length===3&&new Set(sites.map(site=>site.clubId)).size===3&&new Set(sites.map(site=>site.clubName)).size===3&&['AFTERHOURS','CIRCUIT','LOW ORBIT'].every(name=>sites.some(site=>site.clubName===name)),sites.map(site=>({id:site.id,clubId:site.clubId,clubName:site.clubName,outfitNodes:site.outfitNodes})));
-    const wardrobeByName={'AFTERHOURS':['Stage_Outfit','Stage_Trim'],'CIRCUIT':['Club_Circuit_Outfit','Club_Circuit_Trim'],'LOW ORBIT':['Club_LowOrbit_Outfit','Club_LowOrbit_Trim']};
-    check(tier+' distinct planned wardrobe pairs',new Set(sites.map(site=>site.outfitNodes.join(':'))).size===3&&sites.every(site=>JSON.stringify(site.outfitNodes)===JSON.stringify(wardrobeByName[site.clubName])),sites.map(site=>({club:site.clubName,outfitNodes:site.outfitNodes})));
-    check(tier+' four selected meshes per club',initial.clubInstances.every(item=>item.selected.length===4&&item.selected.some(mesh=>mesh.name==='Stage_Skin')&&item.selected.some(mesh=>mesh.name==='Stage_Hair')&&sites.find(site=>site.id===item.siteId).outfitNodes.every(name=>item.selected.some(mesh=>mesh.name===name))&&item.selected.reduce((n,mesh)=>n+mesh.triangles,0)<=6800),initial.clubInstances);
+    const costumeNames=clubId=>['skin','outfit','trim','hair'].map(layer=>`Chisel_${clubId}_${layer}`);
+    check(tier+' distinct planned wardrobe pairs',new Set(sites.map(site=>site.outfitNodes.join(':'))).size===3&&sites.every(site=>JSON.stringify(site.outfitNodes)===JSON.stringify(costumeNames(site.clubId).slice(1,3))),sites.map(site=>({club:site.clubName,outfitNodes:site.outfitNodes})));
+    check(tier+' four selected meshes per club',initial.clubInstances.every(item=>item.selected.length===4&&costumeNames(item.clubId).every(name=>item.selected.some(mesh=>mesh.name===name))&&item.selected.reduce((n,mesh)=>n+mesh.triangles,0)<=6800),initial.clubInstances);
     if(opt.mode==='lifecycle'){
      row.lifecycle=await page.evaluate(validateAndDispose);
      check(tier+' actual avatar validation',!!row.lifecycle.invalid.unknownClip&&!!row.lifecycle.invalid.nonfiniteSample,row.lifecycle.invalid);

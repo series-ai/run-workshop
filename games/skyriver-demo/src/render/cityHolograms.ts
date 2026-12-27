@@ -4,7 +4,7 @@ import type { SkyriverCityLayout } from '../sim/derive';
 import type { SkyriverFrame, SkyriverQualityTier } from './scene';
 import { deriveCityHologramSites, type CityHologramSite } from './cityHologramSites';
 import { sampleSignal, cycleSeconds, POSE_PHASES } from './holograms/cadence';
-import { assignClubIdentities, CLUBS, type ClubDefinition } from './holograms/clubs';
+import { assignClubIdentities, CLUBS, costumeParts, type ClubDefinition } from './holograms/clubs';
 import { createProjectionSurface } from './holograms/projection';
 import { createProjectionMedium } from './holograms/projection-medium';
 import { createMarquee } from './holograms/marquee';
@@ -12,10 +12,7 @@ import { createProjectors } from './holograms/projectors';
 import { createStance, stanceIndex } from './holograms/stance';
 import { skyriverDeclareStageRole } from './stageRoles';
 
-function costumeParts(club: ClubDefinition) {
-  return ['Stage_Skin', club.wardrobe.outfit, club.wardrobe.trim, 'Stage_Hair'] as const;
-}
-const ASSET_URL = '/assets/avatars/jill-stage.glb';
+const ASSET_URL = '/assets/avatars/chisel-stage.glb';
 interface HologramDetailPolicy {
   readonly figures: number;
   readonly rigRange: number;
@@ -112,39 +109,43 @@ export class SkyriverCityHolograms {
       const clip = asset.animations.find(item => item.name === 'Dance_Loop');
       if (!clip || clip.duration <= 0) throw new Error('SKYRIVER_HOLOGRAM_DANCE_CLIP_MISSING');
       this.clipDuration = clip.duration;
-      const body = asset.scene.getObjectByName('Jill_Body');
-      if (!(body instanceof THREE.SkinnedMesh)) throw new Error('SKYRIVER_HOLOGRAM_BODY_MISSING');
       const sourceMeshes = new Map<string, THREE.Mesh[]>();
       asset.scene.traverse(node => {
         if (!(node instanceof THREE.Mesh)) return;
         const named = sourceMeshes.get(node.name) ?? [];
         named.push(node); sourceMeshes.set(node.name, named);
       });
-      const trianglesByClub = new Map<ClubDefinition['id'], number>();
+      const costumes = new Map<ClubDefinition['id'], { triangles: number; minY: number; height: number }>();
+      const rigBounds = new THREE.Box3();
       for (const club of CLUBS) {
         let triangles = 0;
+        const bounds = new THREE.Box3();
         for (const name of costumeParts(club)) {
           const named = sourceMeshes.get(name);
           if (named?.length !== 1 || !(named[0] instanceof THREE.SkinnedMesh))
             throw new Error(`SKYRIVER_HOLOGRAM_COSTUME_MISSING:${name}`);
           const mesh = named[0];
+          bounds.union(new THREE.Box3().setFromObject(mesh));
           triangles += (mesh.geometry.index?.count ?? mesh.geometry.getAttribute('position').count) / 3;
         }
-        trianglesByClub.set(club.id, triangles);
+        const height = bounds.max.y - bounds.min.y;
+        if (!(height > 0 && Number.isFinite(height))) throw new Error(`SKYRIVER_HOLOGRAM_BODY_BOUNDS:${club.id}`);
+        costumes.set(club.id, { triangles, minY: bounds.min.y, height });
+        rigBounds.union(bounds);
         this.modelTriangles = Math.max(this.modelTriangles, triangles);
       }
-      const bounds = new THREE.Box3().setFromObject(body);
-      const height = bounds.max.y - bounds.min.y;
-      if (!(height > 0 && Number.isFinite(height))) throw new Error('SKYRIVER_HOLOGRAM_BODY_BOUNDS');
-      const scale = 42 / height;
       this.medium = createProjectionMedium();
       this.surfaces = [createProjectionSurface(this.medium, .95, .72),
         createProjectionSurface(this.medium, .72, .44, 'cover'),
         createProjectionSurface(this.medium, 1.12, .65, 'accent'),
         createProjectionSurface(this.medium, .36, .56, 'hair')];
-      for (const surface of this.surfaces) { surface.setModelBounds(bounds.min.y, height); surface.setDensity(.9); }
+      for (const surface of this.surfaces) {
+        surface.setModelBounds(rigBounds.min.y, rigBounds.max.y - rigBounds.min.y);
+        surface.setDensity(.9);
+      }
       for (let index = 0; index < sites.length; index++) {
         const site = sites[index]!, club = clubs[index]!;
+        const costume = costumes.get(club.id)!;
         const group = new THREE.Group();
         group.name = site.id;
         group.visible = false;
@@ -184,10 +185,10 @@ export class SkyriverCityHolograms {
         sign.matrix.copy(signMatrix);
         const instance = asset.createInstance();
         instance.selectClip('Dance_Loop');
-        instance.root.scale.setScalar(scale);
+        instance.root.scale.setScalar(42 / costume.height);
         const actor = new THREE.Group();
         actor.name = `${club.id}.figure`;
-        actor.position.set(0, 10 - bounds.min.y * scale, 6);
+        actor.position.set(0, 10 - costume.minY * instance.root.scale.y, 6);
         actor.add(instance.root);
         const costumeSurfaces = new Map(costumeParts(club).map((name, part) => [name, this.surfaces[part]!]));
         instance.root.traverse(node => {
@@ -204,7 +205,7 @@ export class SkyriverCityHolograms {
         group.add(projection, sign, projectors);
         // The owner tests the full campaign bound, including held poses and beams.
         group.traverse(node => { if (node instanceof THREE.Mesh) node.frustumCulled = false; });
-        const installation: Installation = { site, club, modelTriangles: trianglesByClub.get(club.id)!, group, actor, instance,
+        const installation: Installation = { site, club, modelTriangles: costume.triangles, group, actor, instance,
           stance: createStance(instance.root), origin: actor.position.clone(), marquee,
           figureLenses: projectors.getObjectByName('projectors.figureLenses')!, beams: projectors.getObjectByName('projectors.beams')!,
           projectors: projector,
@@ -319,7 +320,7 @@ export class SkyriverCityHolograms {
       projectionHeightM: this.installations[0]?.site.projectionHeightM ?? null, fixtureCountPerSite: this.projectors[0]?.metrics.sources ?? 0,
       sites: this.installations.map(installation => ({ id: installation.site.id, supportId: installation.site.supportId,
         clubId: installation.club.id, clubName: installation.club.name,
-        outfitNodes: [installation.club.wardrobe.outfit, installation.club.wardrobe.trim], poseOrder: installation.club.poseOrder,
+        outfitNodes: costumeParts(installation.club).slice(1, 3), poseOrder: installation.club.poseOrder,
         modelTriangles: installation.modelTriangles,
         visibleTriangles: installation.detail === 'full' && installation.group.visible ? installation.modelTriangles : 0,
         mount: installation.mountEvidence,

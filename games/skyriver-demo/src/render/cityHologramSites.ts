@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { SkyriverCityLayout } from '../sim/derive';
+import { deriveCitySolids } from '../world/solids';
 import { deriveAvenueBoxRows, deriveCityMasses, deriveHeroBlades, deriveCityTerraceFamily, deriveTowerProfiles } from '../world/cityGeometry';
 import type { SkyriverSolidComponent } from '../world/solidQuery';
 import { CANYON_LOOP_LENGTH_M, warpCanyon } from './canyonWarp';
@@ -238,8 +239,34 @@ function deriveTerraceSite(layout: SkyriverCityLayout, terrace: Extract<TerraceS
     heroHost: deriveHeroBlades(layout).some(hero => hero.owner.materialOwner === terrace.materialOwner), rank: -300000 };
 }
 
+interface SealedHologramSitesEntry {
+  readonly solidsDigest: string;
+  readonly sites: readonly CityHologramSite[];
+}
+
+const sealedHologramSites = new Map<number, SealedHologramSitesEntry>();
+
+/** Installs precomputed hologram sites for a seed, bound to the physical solids digest. */
+export function installCityHologramSites(
+  seed: number,
+  solidsDigest: string,
+  sites: readonly CityHologramSite[],
+): void {
+  if (!Number.isInteger(seed) || typeof solidsDigest !== 'string' || !/^[0-9a-f]{16}$/.test(solidsDigest)) {
+    throw new Error('SKYRIVER_HOLOGRAM_SITES_SEAL_INVALID');
+  }
+  sealedHologramSites.set(seed, Object.freeze({ solidsDigest, sites: Object.freeze([...sites]) }));
+}
+
 /** Select existing roofs and admitted terrace display slots. This function never changes a solid. */
 export function deriveCityHologramSites(layout: SkyriverCityLayout): readonly CityHologramSite[] {
+  const sealed = sealedHologramSites.get(layout.seed);
+  if (sealed !== undefined) {
+    const solids = deriveCitySolids(layout.seed);
+    if (sealed.solidsDigest === solids.digest && layout.boxes === solids.components) {
+      return sealed.sites;
+    }
+  }
   const avenueRows = deriveAvenueBoxRows(layout);
   const masses = deriveCityMasses(layout);
   const heroOwners = new Set(deriveHeroBlades(layout).map(hero => hero.owner.materialOwner));

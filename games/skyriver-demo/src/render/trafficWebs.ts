@@ -1650,6 +1650,246 @@ export function trafficWebModel(seed: number): TrafficWebModel {
   return model;
 }
 
+export const TRAFFIC_WEB_PACKED_FLOAT_COLUMNS = 19;
+
+export interface PackedTrafficWebModel {
+  readonly seed: number;
+  readonly curveCount: number;
+  readonly componentCount: number;
+  readonly ownerDigest: string;
+  readonly thinning: TrafficWebThinning;
+  readonly testedEnvelopes: number;
+  readonly clearEnvelopes: number;
+  readonly slotProbes: number;
+  readonly cell: Uint16Array;
+  readonly pass: Uint8Array;
+  readonly classIndex: Uint8Array;
+  readonly carWeight: Uint16Array;
+  readonly direction: Int8Array;
+  readonly attempt: Uint16Array;
+  readonly urbanRow: Uint8Array;
+  /** Column-major Float64Array of length curveCount * TRAFFIC_WEB_PACKED_FLOAT_COLUMNS. */
+  readonly floats: Float64Array;
+  readonly slotCurves: Uint32Array;
+  readonly slotPhases: Float32Array;
+}
+
+/** Build-time serializer: packs a derived TrafficWebModel into compact column-major typed arrays. */
+export function packTrafficWebModel(model: TrafficWebModel): PackedTrafficWebModel {
+  const n = model.curveCount;
+  const cell = new Uint16Array(n);
+  const pass = new Uint8Array(n);
+  const classIndex = new Uint8Array(n);
+  const carWeight = new Uint16Array(n);
+  const direction = new Int8Array(n);
+  const attempt = new Uint16Array(n);
+  const urbanRow = new Uint8Array(n);
+  const floats = new Float64Array(n * TRAFFIC_WEB_PACKED_FLOAT_COLUMNS);
+  for (let i = 0; i < n; i += 1) {
+    const c = model.curves[i]!;
+    cell[i] = c.cell;
+    pass[i] = c.pass;
+    classIndex[i] = c.classIndex;
+    carWeight[i] = c.carWeight;
+    direction[i] = c.direction;
+    attempt[i] = c.attempt;
+    urbanRow[i] = c.urbanRow ? 1 : 0;
+    floats[i] = c.cx;
+    floats[n + i] = c.cy;
+    floats[2 * n + i] = c.cz;
+    floats[3 * n + i] = c.rx;
+    floats[4 * n + i] = c.ry;
+    floats[5 * n + i] = c.rz;
+    floats[6 * n + i] = c.phaseY;
+    floats[7 * n + i] = c.hx;
+    floats[8 * n + i] = c.hy;
+    floats[9 * n + i] = c.hz;
+    floats[10 * n + i] = c.forkStartU;
+    floats[11 * n + i] = c.forkLenU;
+    floats[12 * n + i] = c.forkDx;
+    floats[13 * n + i] = c.forkDy;
+    floats[14 * n + i] = c.forkDz;
+    floats[15 * n + i] = c.lengthM;
+    floats[16 * n + i] = c.nominalSpeedMps;
+    floats[17 * n + i] = c.boundRadiusM;
+    floats[18 * n + i] = c.provenReachM;
+  }
+  return Object.freeze({
+    seed: model.seed,
+    curveCount: n,
+    componentCount: model.componentCount,
+    ownerDigest: model.ownerDigest,
+    thinning: Object.freeze({ ...model.thinning }),
+    testedEnvelopes: model.testedEnvelopes,
+    clearEnvelopes: model.clearEnvelopes,
+    slotProbes: model.slotProbes,
+    cell,
+    pass,
+    classIndex,
+    carWeight,
+    direction,
+    attempt,
+    urbanRow,
+    floats,
+    slotCurves: new Uint32Array(model.slotCurves),
+    slotPhases: new Float32Array(model.slotPhases),
+  });
+}
+
+/**
+ * Installs a precomputed TrafficWebModel for `seed` after verifying it matches the active
+ * physical corridor obstacles (`ownerDigest` and `componentCount`).
+ */
+export function installTrafficWebModel(seed: number, packed: PackedTrafficWebModel): TrafficWebModel {
+  if (packed.seed !== seed) throw new Error(`SKYRIVER_TRAFFIC_WEB_SEAL_SEED:${seed}:${packed.seed}`);
+  const obstacles = deriveTrafficCorridorObstacles(seed);
+  if (packed.ownerDigest !== obstacles.ownerDigest || packed.componentCount !== obstacles.componentCount) {
+    throw new Error(`SKYRIVER_TRAFFIC_WEB_SEAL_OBSTACLES:${seed}:${packed.ownerDigest}:${obstacles.ownerDigest}`);
+  }
+  const n = packed.curveCount;
+  if (n <= 0 || packed.floats.length !== n * TRAFFIC_WEB_PACKED_FLOAT_COLUMNS) {
+    throw new Error(`SKYRIVER_TRAFFIC_WEB_SEAL_SIZE:${n}`);
+  }
+  const curves = new Array<TrafficWebCurve>(n);
+  const textureHeight = trafficWebTextureHeight(n);
+  const data = new Float32Array(TRAFFIC_WEB_TEXTURE_WIDTH * textureHeight * 4);
+  const centreRadius = new Float32Array(n * 4);
+  const classCurveCounts = new Array<number>(TRAFFIC_WEB_CLASSES.length).fill(0);
+  const populatedCells = new Set<number>();
+  const { cell, pass, classIndex, carWeight, direction, attempt, urbanRow, floats } = packed;
+
+  for (let i = 0; i < n; i += 1) {
+    const ci = classIndex[i]!;
+    const webClass = TRAFFIC_WEB_CLASSES[ci];
+    if (webClass === undefined) throw new Error(`SKYRIVER_TRAFFIC_WEB_SEAL_CLASS:${i}:${ci}`);
+    const cellVal = cell[i]!;
+    const cellX = cellVal % TRAFFIC_WEB_CELLS_X;
+    const cellZ = Math.floor(cellVal / TRAFFIC_WEB_CELLS_X) % TRAFFIC_WEB_CELLS_Z;
+    const cellY = Math.floor(cellVal / (TRAFFIC_WEB_CELLS_X * TRAFFIC_WEB_CELLS_Z));
+    const dir = direction[i] === -1 ? -1 : 1;
+    const cx = floats[i]!;
+    const cy = floats[n + i]!;
+    const cz = floats[2 * n + i]!;
+    const rx = floats[3 * n + i]!;
+    const ry = floats[4 * n + i]!;
+    const rz = floats[5 * n + i]!;
+    const phaseY = floats[6 * n + i]!;
+    const hx = floats[7 * n + i]!;
+    const hy = floats[8 * n + i]!;
+    const hz = floats[9 * n + i]!;
+    const forkStartU = floats[10 * n + i]!;
+    const forkLenU = floats[11 * n + i]!;
+    const forkDx = floats[12 * n + i]!;
+    const forkDy = floats[13 * n + i]!;
+    const forkDz = floats[14 * n + i]!;
+    const lengthM = floats[15 * n + i]!;
+    const nominalSpeedMps = floats[16 * n + i]!;
+    const boundRadiusM = floats[17 * n + i]!;
+    const provenReachM = floats[18 * n + i]!;
+
+    const curve: TrafficWebCurve = Object.freeze({
+      id: i,
+      cell: cellVal,
+      cellX,
+      cellY,
+      cellZ,
+      pass: pass[i]!,
+      classIndex: ci,
+      className: webClass.name,
+      spreadM: webClass.spreadM,
+      maxSourceReachM: webClass.maxSourceReachM,
+      provenReachM,
+      profile: webClass.profile,
+      scale: webClass.scale,
+      carWeight: carWeight[i]!,
+      cx,
+      cy,
+      cz,
+      rx,
+      ry,
+      rz,
+      phaseY,
+      hx,
+      hy,
+      hz,
+      forkStartU,
+      forkLenU,
+      forkDx,
+      forkDy,
+      forkDz,
+      lengthM,
+      nominalSpeedMps,
+      direction: dir,
+      boundRadiusM,
+      attempt: attempt[i]!,
+      urbanRow: urbanRow[i]! !== 0,
+    });
+    curves[i] = curve;
+    populatedCells.add(cellVal);
+    classCurveCounts[ci] = (classCurveCounts[ci] ?? 0) + 1;
+
+    const base = trafficWebRecordOffset(i);
+    data[base] = cx;
+    data[base + 1] = cy;
+    data[base + 2] = cz;
+    data[base + 3] = lengthM;
+    data[base + 4] = rx;
+    data[base + 5] = ry;
+    data[base + 6] = rz;
+    data[base + 7] = phaseY;
+    data[base + 8] = hx;
+    data[base + 9] = hy;
+    data[base + 10] = hz;
+    data[base + 11] = forkStartU;
+    data[base + 12] = forkDx;
+    data[base + 13] = forkDy;
+    data[base + 14] = forkDz;
+    data[base + 15] = forkLenU;
+    data[base + 16] = webClass.spreadM;
+    data[base + 17] = webClass.maxSourceReachM;
+    data[base + 18] = ci;
+    data[base + 19] = boundRadiusM;
+
+    centreRadius[i * 4] = cx;
+    centreRadius[i * 4 + 1] = cy;
+    centreRadius[i * 4 + 2] = cz;
+    centreRadius[i * 4 + 3] = boundRadiusM;
+  }
+
+  const slotCurves = new Uint32Array(packed.slotCurves);
+  const slotPhases = new Float32Array(packed.slotPhases);
+  const reach = buildCurveReachIndex(curves);
+
+  const model: TrafficWebModel = Object.freeze({
+    seed,
+    curves: Object.freeze(curves),
+    curveCount: n,
+    data,
+    textureWidth: TRAFFIC_WEB_TEXTURE_WIDTH,
+    textureHeight,
+    classCurveCounts: Object.freeze(classCurveCounts),
+    thinning: Object.freeze({ ...packed.thinning }),
+    centreRadius,
+    slotCurves,
+    slotPhases,
+    slotCount: slotCurves.length,
+    reachCellM: TRAFFIC_WEB_REACH_CELL_M,
+    reachCells: reach.cells,
+    reachOrigin: reach.origin,
+    reachStart: reach.start,
+    reachItems: reach.items,
+    populatedCells: populatedCells.size,
+    cellCount: TRAFFIC_WEB_CELL_COUNT,
+    componentCount: obstacles.componentCount,
+    ownerDigest: obstacles.ownerDigest,
+    testedEnvelopes: packed.testedEnvelopes,
+    clearEnvelopes: packed.clearEnvelopes,
+    slotProbes: packed.slotProbes,
+  });
+  webModelCache.set(seed, model);
+  return model;
+}
+
 /**
  * The route, branch, direction, speed and arc of city car `index`.
  *

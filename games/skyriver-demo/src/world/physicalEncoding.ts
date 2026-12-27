@@ -11,15 +11,16 @@ export interface PhysicalBoxInput {
   readonly headingRad: number;
 }
 
+const encodePacked = new Float32Array(AFFINE_STRIDE);
+const encodeBox = createAffineBox();
+
 /** Preserve the original packing and bound evaluation order. */
 export function encodePhysicalComponent(part: PhysicalBoxInput): SkyriverSolidComponent {
-  const packed = new Float32Array(AFFINE_STRIDE);
-  const box = createAffineBox();
-  packAffineY(packed, 0, part.x, part.y, part.z, part.sx, part.sy, part.sz, part.headingRad);
-  readAffineBox(packed, 0, box);
+  packAffineY(encodePacked, 0, part.x, part.y, part.z, part.sx, part.sy, part.sz, part.headingRad);
+  readAffineBox(encodePacked, 0, encodeBox);
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
   for (let corner = 0; corner < 8; corner += 1) {
-    const x = box.corners[corner * 3]!, y = box.corners[corner * 3 + 1]!, z = box.corners[corner * 3 + 2]!;
+    const x = encodeBox.corners[corner * 3]!, y = encodeBox.corners[corner * 3 + 1]!, z = encodeBox.corners[corner * 3 + 2]!;
     if (x < minX) minX = x;
     if (x > maxX) maxX = x;
     if (y < minY) minY = y;
@@ -27,8 +28,8 @@ export function encodePhysicalComponent(part: PhysicalBoxInput): SkyriverSolidCo
     if (z < minZ) minZ = z;
     if (z > maxZ) maxZ = z;
   }
-  const matrix: number[] = [];
-  for (let k = 0; k < AFFINE_STRIDE; k += 1) matrix.push(packed[k]!);
+  const matrix: number[] = new Array<number>(AFFINE_STRIDE);
+  for (let k = 0; k < AFFINE_STRIDE; k += 1) matrix[k] = encodePacked[k]!;
   return Object.freeze({ id: part.sourceIndex * 2 + part.sourceKind,
     sourceKind: part.sourceKind, sourceIndex: part.sourceIndex,
     matrix: Object.freeze(matrix), minX, maxX, minY, maxY, minZ, maxZ });

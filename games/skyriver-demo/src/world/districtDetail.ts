@@ -2499,6 +2499,13 @@ function deckRecordsOf(seed: number, masses: readonly SkyriverMass[]): {
   readonly skipped: number;
 } {
   const grid = deriveCityUrbanGrid(seed);
+  const deckMassIndex = new Map<string, number>();
+  for (let i = 0; i < masses.length; i += 1) {
+    const mass = masses[i]!;
+    if (mass.streetGrid === undefined) continue;
+    const key = `${mass.x},${mass.z},${mass.width}`;
+    if (!deckMassIndex.has(key)) deckMassIndex.set(key, i);
+  }
   const byCell = new Map<string, DeckRecord[]>();
   const all: DeckRecord[] = [];
   const squares: DeckSquare[] = [];
@@ -2506,8 +2513,7 @@ function deckRecordsOf(seed: number, masses: readonly SkyriverMass[]): {
   for (let di = 0; di < grid.deckCount; di += 1) {
     const deck = readUrbanGroundDeck(grid, di);
     squares.push({ cx: deck.cx, cz: deck.cz, width: deck.width });
-    const massIndex = masses.findIndex((mass) => mass.streetGrid !== undefined
-      && mass.x === deck.cx && mass.z === deck.cz && mass.width === deck.width);
+    const massIndex = deckMassIndex.get(`${deck.cx},${deck.cz},${deck.width}`) ?? -1;
     if (massIndex < 0) {
       skipped += 1;
       continue;
