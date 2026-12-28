@@ -268,8 +268,10 @@ export interface TerrainSpec {
   readonly base: string
   readonly liquid: 'water' | 'lava'
   readonly accent: readonly GroundSource[]
-  /** Ramp step that the low ground and the plateau use. A bright ground goes down, a dark one goes up. */
-  readonly level: { readonly low: number; readonly high: number }
+  /** Plateau edges: an entity with one frame for each corner mask from 1 to 14. */
+  readonly rim: { readonly pack: string; readonly asset: string }
+  /** Ground color -> color of the same pixel on a plateau. The pack palette has no room for these colors. */
+  readonly top: Readonly<Record<string, string>>
 }
 
 const accent = (material: string): readonly GroundSource[] => [
@@ -277,10 +279,38 @@ const accent = (material: string): readonly GroundSource[] => [
 ]
 
 export const TERRAINS: readonly TerrainSpec[] = [
-  { theme: 'temperate', base: 'forests', liquid: 'water', accent: accent('rift-creep'), level: { low: 0, high: 1 } },
-  { theme: 'tundra', base: 'icywilderness', liquid: 'water', accent: accent('blight-ice'), level: { low: -1, high: 0 } },
-  { theme: 'volcanic', base: 'hellscape', liquid: 'lava', accent: accent('cinder-scar'), level: { low: 0, high: 1 } },
-  { theme: 'desert', base: 'desolatedesert', liquid: 'water', accent: accent('blight-silt'), level: { low: -1, high: 0 } },
+  {
+    theme: 'temperate',
+    base: 'forests',
+    liquid: 'water',
+    accent: accent('rift-creep'),
+    rim: { pack: 'rts-field', asset: 'rim-forests' },
+    top: { '#23583a': '#3b713d', '#2f7643': '#448944', '#45934a': '#559f4a', '#72b854': '#78bc51' },
+  },
+  {
+    theme: 'tundra',
+    base: 'icywilderness',
+    liquid: 'water',
+    accent: accent('blight-ice'),
+    rim: { pack: 'rts-field', asset: 'rim-icywilderness' },
+    top: { '#bcc8ec': '#b4cded', '#dce4f9': '#c9dff5', '#eef2fe': '#d4e8f8', '#fafcff': '#dceff9' },
+  },
+  {
+    theme: 'volcanic',
+    base: 'hellscape',
+    liquid: 'lava',
+    accent: accent('cinder-scar'),
+    rim: { pack: 'rts-field', asset: 'rim-hellscape' },
+    top: { '#1f1524': '#372b3e', '#2d2836': '#413a4c', '#3a3445': '#4c4358', '#4d4659': '#5a5167' },
+  },
+  {
+    theme: 'desert',
+    base: 'desolatedesert',
+    liquid: 'water',
+    accent: accent('blight-silt'),
+    rim: { pack: 'rts-field', asset: 'rim-desolatedesert' },
+    top: { '#bb8c50': '#caa269', '#dcb56c': '#e4c27e', '#edd18c': '#f1d897', '#f9e8b4': '#faeab7' },
+  },
 ]
 
 /** Interface parts for the style sheets: name of the file -> clip of an entity in the field pack. */

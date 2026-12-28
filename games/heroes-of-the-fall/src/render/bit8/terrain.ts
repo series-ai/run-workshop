@@ -6,8 +6,8 @@ import { TERRAIN_ROWS, TERRAIN_SHEET_W, type Bit8TerrainMeta } from './format'
  * height step is a move on a color ramp and not an alpha layer. The function has no DOM: the browser
  * and the export script use the same code.
  *
- * The ground must agree with `sector.walkable`. Water covers only the shape of hazard vertices, and a
- * cliff face fills only the wall tile below a plateau.
+ * The ground must agree with `sector.walkable`. Water covers only the shape of hazard vertices. A cliff
+ * face fills the wall tile below a plateau and the first 4 px of the next tile.
  */
 export interface TerrainPixels {
   readonly w: number
@@ -30,8 +30,6 @@ export interface BakedTerrain {
 }
 
 export const LIQUID_FRAMES = 8
-/** Height of a cliff face: one tile. */
-const FACE = 8
 const abgr = (rgb: number): number => (0xff000000 | ((rgb & 0xff) << 16) | (rgb & 0xff00) | (rgb >>> 16)) >>> 0
 
 /** Pick a full tile: 52 % plain, then three quiet variants. */
@@ -63,6 +61,29 @@ function rampShift(ramps: readonly (readonly number[])[], step: number): Uint8Ar
   return lut
 }
 
+/**
+ * Pixels of a tile that are on the plateau: from each high corner up to the rim. A rim with a gap, or a
+ * rim over a corner, is an error.
+ */
+export function topShape(mask: number, rim: (x: number, y: number) => boolean): Uint8Array {
+  const shape = new Uint8Array(TILE_PX * TILE_PX)
+  if (mask === 15) return shape.fill(1)
+  const last = TILE_PX - 1
+  const corners = [[0, 0], [last, 0], [0, last], [last, last]] as const
+  const queue = corners.filter((_, bit) => (mask >> bit) & 1).map(([x, y]): readonly [number, number] => [x, y])
+  for (const [x, y] of queue) if (rim(x, y)) throw new Error(`The rim of mask ${mask} covers the corner ${x},${y}`)
+  for (let next = queue.pop(); next; next = queue.pop()) {
+    const [x, y] = next
+    if (x < 0 || y < 0 || x > last || y > last || shape[y * TILE_PX + x] || rim(x, y)) continue
+    shape[y * TILE_PX + x] = 1
+    queue.push([x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1])
+  }
+  corners.forEach(([x, y], bit) => {
+    if (((mask >> bit) & 1) === 0 && shape[y * TILE_PX + x]) throw new Error(`The rim of mask ${mask} has a gap`)
+  })
+  return shape
+}
+
 /** Ground under each vertex that has no ground of its own (cliff, or liquid when `solid`). */
 function fillKinds(sector: GeneratedSector, solid: boolean): EnvTileKind[] {
   const { gridW, gridH } = sector
@@ -91,17 +112,16 @@ function fillKinds(sector: GeneratedSector, solid: boolean): EnvTileKind[] {
 
 export function bakeBit8Terrain(sector: GeneratedSector, sheet: Uint8Array, meta: Bit8TerrainMeta): BakedTerrain {
   if (sheet.length !== TERRAIN_SHEET_W * TERRAIN_ROWS.end * TILE_PX) throw new Error(`Terrain sheet of ${sector.theme} has ${sheet.length} pixels`)
-  const { ramps, level } = meta
+  const { ramps } = meta
   const texel = (row: number, col: number, x: number, y: number): number => sheet[(row * TILE_PX + y) * TERRAIN_SHEET_W + col * TILE_PX + x]!
   const all = [ramps.primary, ramps.secondary, ramps.accent]
-  const low = rampShift([ramps.primary], level.low)
-  const high = rampShift([ramps.primary], level.high)
+  const high = Uint8Array.from({ length: 256 }, (_, i) => i)
+  for (const [from, to] of meta.top) high[from] = to
   const shade = rampShift(all, -1)
 
   const size = WORLD_W * WORLD_H
   const idx = new Uint8Array(size)
   const wet = new Uint8Array(size)
-  const raised = new Uint8Array(size)
   const { gridW } = sector
   const ground = fillKinds(sector, true)
   const salt = 313 + (sector.seed & 255)
@@ -117,14 +137,13 @@ export function bakeBit8Terrain(sector: GeneratedSector, sheet: Uint8Array, meta
     edges.add(row).add(TERRAIN_ROWS.owner + row)
   }
 
-  // 1. Ground materials, and the shapes of the liquid and of the plateaus.
+  // 1. Ground materials, and the shape of the liquid.
   for (let ty = 0; ty < MAP_TILES_H; ty++) {
     for (let tx = 0; tx < MAP_TILES_W; tx++) {
       const v = variantAt(tx, ty, salt)
       const second = maskOf(ground, tx, ty, 'secondary')
       const accent = maskOf(ground, tx, ty, 'accent')
       const liquid = maskOf(sector.vertices, tx, ty, 'hazard')
-      const cliff = maskOf(sector.vertices, tx, ty, 'cliff')
       // All layers of a tile use the same edge, or a pixel of the material below can show.
       const alt = hash2iInt(tx, ty, salt + 19) & 3
       const draw = (row: number, mask: number, x: number, y: number): number => {
@@ -136,58 +155,49 @@ export function bakeBit8Terrain(sector: GeneratedSector, sheet: Uint8Array, meta
       for (let y = 0; y < TILE_PX; y++) {
         for (let x = 0; x < TILE_PX; x++) {
           const at = (ty * TILE_PX + y) * WORLD_W + tx * TILE_PX + x
-          idx[at] = draw(TERRAIN_ROWS.accent, accent, x, y) || draw(TERRAIN_ROWS.secondary, second, x, y) || low[texel(TERRAIN_ROWS.primary + 1, v, x, y)]!
+          idx[at] = draw(TERRAIN_ROWS.accent, accent, x, y) || draw(TERRAIN_ROWS.secondary, second, x, y) || texel(TERRAIN_ROWS.primary + 1, v, x, y)
           wet[at] = draw(TERRAIN_ROWS.owner + TERRAIN_ROWS.hazard, liquid, x, y) ? 1 : 0
-          raised[at] = draw(TERRAIN_ROWS.owner + TERRAIN_ROWS.primary, cliff, x, y) ? 1 : 0
         }
       }
     }
   }
 
-  // 2. Plateaus. The top moves up by half a tile, so the face fills the wall tile below it.
-  const up = FACE / 2
-  const isTop = (x: number, y: number): boolean => {
-    if (x < 0 || x >= WORLD_W || y < 0) return true
-    return raised[y * WORLD_W + x] === 1 && (y + up >= WORLD_H || raised[(y + up) * WORLD_W + x] === 1)
-  }
+  // 2. Plateaus. A rim goes up to 4 px into the tile below it, so all rims come after all ground.
   const top = new Uint8Array(size)
-  for (let y = 0; y < WORLD_H; y++) for (let x = 0; x < WORLD_W; x++) top[y * WORLD_W + x] = isTop(x, y) ? 1 : 0
-  const face = new Uint8Array(size)
-  for (let x = 0; x < WORLD_W; x++) {
-    let drop = 0
-    for (let y = 0; y < WORLD_H; y++) {
-      const at = y * WORLD_W + x
-      if (top[at]) drop = FACE
-      else if (drop > 0) face[at] = FACE - --drop
-    }
-  }
-  const ink = ramps.primary[0]!
-  const rim = ramps.primary[ramps.primary.length - 1]!
-  const shaded = new Uint8Array(size)
-  for (let y = 0; y < WORLD_H; y++) {
-    for (let x = 0; x < WORLD_W; x++) {
-      const at = y * WORLD_W + x
-      const tx = x >> 3
-      const ty = y >> 3
-      if (top[at]) {
-        const edge = (x > 0 && !top[at - 1]) || (y > 0 && !top[at - WORLD_W])
-        idx[at] = edge ? rim : high[texel(TERRAIN_ROWS.primary + 1, variantAt(tx, ty, salt + 7), x & 7, y & 7)]!
-      } else if (face[at]) {
-        const end = (x > 0 && !face[at - 1] && !top[at - 1]) || (x < WORLD_W - 1 && !face[at + 1] && !top[at + 1])
-        idx[at] = end ? ink : texel(TERRAIN_ROWS.cliffs, hash2iInt(tx, ty, 617) & 3, x & 7, face[at]! - 1)
-      } else {
-        const beside = (x > 0 && top[at - 1]) || (x < WORLD_W - 1 && top[at + 1]) || (y < WORLD_H - 1 && top[at + WORLD_W])
-        if (beside) idx[at] = ink
-        else {
-          // The light comes from the north-west: the shadow falls to the south and to the east.
-          const south = [1, 2, 3].some((d) => y - d >= 0 && face[at - d * WORLD_W])
-          const east = [2, 3].some((d) => x - d >= 0 && (top[at - d] || face[at - d]))
-          if (south || east) shaded[at] = 1
-        }
+  const shapes = Array.from({ length: 16 }, (_, mask) => topShape(mask, (x, y) => texel(TERRAIN_ROWS.rim, mask, x, y) !== 0))
+  const cliffMasks = Uint8Array.from({ length: MAP_TILES_W * MAP_TILES_H }, (_, i) => maskOf(sector.vertices, i % MAP_TILES_W, (i / MAP_TILES_W) | 0, 'cliff'))
+  const stamp = (row: number, h: number, tx: number, ty: number, put: (at: number, v: number) => void) => {
+    const mask = cliffMasks[ty * MAP_TILES_W + tx]!
+    if (mask === 0 || mask === 15) return
+    for (let y = 0; y < h && ty * TILE_PX + y < WORLD_H; y++) {
+      for (let x = 0; x < TILE_PX; x++) {
+        const v = texel(row, mask, x, y)
+        if (v !== 0) put((ty * TILE_PX + y) * WORLD_W + tx * TILE_PX + x, v)
       }
     }
   }
-  for (let i = 0; i < size; i++) if (shaded[i]) idx[i] = shade[shade[idx[i]!]!]!
+  const eachTile = (visit: (tx: number, ty: number) => void) => {
+    for (let ty = 0; ty < MAP_TILES_H; ty++) for (let tx = 0; tx < MAP_TILES_W; tx++) visit(tx, ty)
+  }
+  eachTile((tx, ty) => {
+    const shape = shapes[cliffMasks[ty * MAP_TILES_W + tx]!]!
+    const v = variantAt(tx, ty, salt + 7)
+    for (let i = 0; i < TILE_PX * TILE_PX; i++) {
+      if (!shape[i]) continue
+      const at = (ty * TILE_PX + (i >> 3)) * WORLD_W + tx * TILE_PX + (i & 7)
+      top[at] = 1
+      idx[at] = high[texel(TERRAIN_ROWS.primary + 1, v, i & 7, i >> 3)]!
+    }
+  })
+  const shaded = new Uint8Array(size)
+  eachTile((tx, ty) => stamp(TERRAIN_ROWS.rimShadow, 16, tx, ty, (at) => (shaded[at] = 1)))
+  for (let i = 0; i < size; i++) if (shaded[i] && !top[i]) idx[i] = shade[shade[idx[i]!]!]!
+  eachTile((tx, ty) =>
+    stamp((hash2iInt(tx, ty, 617) & 1) === 0 ? TERRAIN_ROWS.rim : TERRAIN_ROWS.rimAlt, 12, tx, ty, (at, v) => {
+      idx[at] = v
+      wet[at] = 0
+    }),
+  )
 
   // 3. To color.
   const colors = Uint32Array.from({ length: 256 }, (_, i) => (i > 0 && i < meta.palette.length ? abgr(parseInt(meta.palette[i]!.slice(1), 16)) : 0))

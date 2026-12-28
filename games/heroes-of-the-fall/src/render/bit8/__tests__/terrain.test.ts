@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { MAP_TILES_H, MAP_TILES_W, TILE_PX, WORLD_W, type EnvTileKind, type GeneratedSector } from '../../../sim/sectorGen'
 import { TERRAIN_ROWS, TERRAIN_SHEET_W, type Bit8TerrainMeta } from '../format'
-import { bakeBit8Terrain, edgeColumn, groundPieces } from '../terrain'
+import { bakeBit8Terrain, edgeColumn, groundPieces, topShape } from '../terrain'
 
 const GRID_W = MAP_TILES_W + 1
 const GRID_H = MAP_TILES_H + 1
 
-/** Colors: primary 1..4, secondary 5..8, hazard 9..12, accent 13..16, alternate edges of secondary 20..22, cliff 30. */
+/** Colors: primary 1..4, secondary 5..8, hazard 9..12, accent 13..16, alternate edges of secondary 20..22, plateau top 25, rim 30, other rim 31. */
 const meta: Bit8TerrainMeta = {
   sheet: 'terrain-test',
   palette: Array.from({ length: 32 }, (_, i) => `#0000${i.toString(16).padStart(2, '0')}`),
   liquid: 'water',
-  level: { low: 0, high: 1 },
+  top: [[2, 25]],
   ramps: { primary: [1, 2, 3, 4], secondary: [5, 6, 7, 8], hazard: [9, 10, 11, 12], accent: [13, 14, 15, 16] },
 }
 const inkAt = (data: Uint32Array, x: number, y: number): number => (data[y * WORLD_W + x]! >>> 16) & 0xff
@@ -41,7 +41,15 @@ function makeSheet(alternates: readonly number[]): Uint8Array {
     tile(TERRAIN_ROWS.secondary + 1, col, (x, y) => (inMask(mask, x, y) ? 19 + alt : 0))
     tile(TERRAIN_ROWS.owner + TERRAIN_ROWS.secondary + 1, col, (x, y) => (inMask(mask, x, y) ? 1 : 0))
   }
-  for (let col = 0; col < 4; col++) for (let r = 0; r < 3; r++) tile(TERRAIN_ROWS.cliffs + r, col, () => 30)
+  // The rim of each mask fills its low quarters, so no plateau can flow over it.
+  for (let mask = 1; mask < 15; mask++) tile(TERRAIN_ROWS.rim, mask, (x, y) => (inMask(mask, x, y) ? 0 : 30))
+  // A straight plateau to the north has a rim from row 1 to row 11. Its shadow goes to row 13.
+  for (const [row, ink] of [[TERRAIN_ROWS.rim, 30], [TERRAIN_ROWS.rimAlt, 31]] as const) {
+    tile(row, 3, (_, y) => (y >= 1 ? ink : 0))
+    tile(row + 1, 3, (_, y) => (y <= 3 ? ink : 0))
+    tile(row, 12, (_, y) => (y === 4 ? ink : 0))
+  }
+  tile(TERRAIN_ROWS.rimShadow + 1, 3, (_, y) => (y <= 5 ? 1 : 0))
   return sheet
 }
 
@@ -101,6 +109,37 @@ describe('ground', () => {
 
   it('refuses a sheet of the wrong size', () => {
     expect(() => bakeBit8Terrain(field, new Uint8Array(8), meta)).toThrow(/has 8 pixels/)
+  })
+})
+
+describe('plateaus', () => {
+  // Cliff vertices in rows 10 to 14: tile row 9 has mask 12 and tile row 14 has mask 3.
+  const mesa = sector((_, y) => (y >= 10 && y <= 14 ? 'cliff' : 'primary'))
+  const { ground } = bakeBit8Terrain(mesa, makeSheet([]), meta)
+  const column = (x: number, from: number, count: number) => Array.from({ length: count }, (_, i) => inkAt(ground.data, x, from + i))
+
+  it('draws the face over the first 4 px of the tile below, and then the shadow', () => {
+    const face = inkAt(ground.data, 2, 14 * 8 + 1)
+    expect([30, 31]).toContain(face)
+    expect(column(2, 14 * 8, 15)).toEqual([25, ...Array.from({ length: 11 }, () => face), 1, 1, 2])
+  })
+
+  it('uses the map of the theme for the top only', () => {
+    expect(column(2, 9 * 8, 8).map((v) => (v >= 30 ? 'rim' : v))).toEqual([2, 2, 2, 2, 'rim', 25, 25, 25])
+    expect(inkAt(ground.data, 2, 12 * 8)).toBe(25)
+  })
+
+  it('uses both faces, and the same face for the same tile', () => {
+    const faces = (g: Uint32Array) => Array.from({ length: MAP_TILES_W }, (_, tx) => inkAt(g, tx * 8, 14 * 8 + 1))
+    expect(new Set(faces(ground.data))).toEqual(new Set([30, 31]))
+    expect(faces(bakeBit8Terrain(mesa, makeSheet([]), meta).ground.data)).toEqual(faces(ground.data))
+  })
+
+  it('refuses a rim that has a gap or that covers a high corner', () => {
+    expect(() => topShape(3, (x, y) => y === 4 && x !== 6)).toThrow(/has a gap/)
+    expect(() => topShape(3, (_, y) => y === 0)).toThrow(/covers the corner/)
+    expect(topShape(3, (_, y) => y === 1).reduce((a, b) => a + b, 0)).toBe(8)
+    expect(topShape(0, () => false).some((v) => v === 1)).toBe(false)
   })
 })
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { composeSprite, dirRows, MissingArtError, type FrameGrid } from '../compose.ts'
 import { SPRITES } from '../config.ts'
-import { assertComplete, packSheet, pickArt } from '../export.ts'
+import { assertComplete, packSheet, pickArt, rimPixels } from '../export.ts'
 import { encodeTtf } from '../font.ts'
 import { checkEntity, DIR_ORDER, type Entity } from '../pack.ts'
 import { decodeRedChannel, encodePng } from '../png.ts'
@@ -110,6 +110,22 @@ describe('frames and sockets', () => {
   it('refuses a hull without a turret socket', () => {
     const e = walker()
     expect(() => composeSprite({ id: 'T1', needs: NEEDS }, { pack: 'test', asset: e.id }, finder(e), 'turret')).toThrow(/no turret socket/)
+  })
+})
+
+describe('plateau rims', () => {
+  it('reads frame 0 as mask 1 and measures from the anchor', () => {
+    const p = pack('run-bit8-test', [entity('rim', 'd1', [{ name: 'mask', frames: 14 }])])
+    const pixels = rimPixels(p, 'rim', 'mask', 'base')
+    expect(new Set(pixels.map((q) => q.mask))).toEqual(new Set(Array.from({ length: 14 }, (_, i) => i + 1)))
+    expect(pixels.filter((q) => q.mask === 5 && q.x === 0 && q.y === 0).map((q) => q.color)).toEqual([inkOf(0, 4)])
+  })
+
+  it('refuses a rim without all masks, and an id that does not exist', () => {
+    const p = pack('run-bit8-test', [entity('rim', 'd1', [{ name: 'mask', frames: 13 }])])
+    expect(() => rimPixels(p, 'rim', 'mask', 'base')).toThrow(/expected 14 frames, got 13/)
+    expect(() => rimPixels(p, 'rim', 'alt', 'base')).toThrow(/got no clip/)
+    expect(() => rimPixels(p, 'other', 'mask', 'base')).toThrow(MissingArtError)
   })
 })
 

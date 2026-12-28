@@ -139,12 +139,41 @@ function findGround(sources: readonly GroundSource[], find: FindPack): { source:
   throw new Error(`No ground for ${sources.map((s) => `${s.pack}/${s.material}`).join(' or ')}`)
 }
 
+interface RimPixel {
+  readonly mask: number
+  /** From the top left of the tile. A face goes below the tile. */
+  readonly x: number
+  readonly y: number
+  readonly color: number
+}
+
+/** Pixels of the plateau edge for each corner mask from 1 to 14. Frame 0 is mask 1. */
+export function rimPixels(pack: Pack, asset: string, clipName: 'mask' | 'alt', role: 'base' | 'shadow'): readonly RimPixel[] {
+  const entity = pack.entities.get(asset)
+  if (!entity) throw new MissingArtError(`${pack.slug} has no ${asset}`)
+  const clip = entity.clips.find((c) => c.name === clipName)
+  if (clip?.frames !== 14) throw new Error(`${asset}/${clipName}: expected 14 frames, got ${clip?.frames ?? 'no clip'}`)
+  const path = entity.tracks.find((t) => t.role === role)?.pages[clip.block.page]
+  if (!path) throw new Error(`${asset}/${clipName}: no ${role} page`)
+  const img = pack.image(path)
+  const { cell, anchor } = entity
+  const out: RimPixel[] = []
+  for (let f = 0; f < 14; f++) {
+    for (let y = 0; y < cell.h; y++) {
+      for (let x = 0; x < cell.w; x++) {
+        const color = img.data[(clip.block.row * cell.h + y) * img.w + (clip.block.col + f) * cell.w + x]!
+        if (color !== 0) out.push({ mask: f + 1, x: x - anchor.x, y: y - anchor.y, color })
+      }
+    }
+  }
+  return out
+}
+
 /** Put all ground of one theme in one index sheet. The red channel of the PNG is the palette index. */
 export function exportTerrain(spec: TerrainSpec, find: FindPack): { readonly image: RgbaImage; readonly meta: Omit<Bit8TerrainMeta, 'sheet'>; readonly accent: GroundSource } {
   const base = find(`run-bit8-${spec.base}`)
   if (!base) throw new Error(`run-bit8-${spec.base} does not exist`)
   const biome = biomeOf(base)
-  if (!biome.cliffs) throw new Error(`${base.slug}: no cliffs`)
   const byOrder = [...biome.materials].sort((a, b) => a.order - b.order)
   if (byOrder.length !== 3 || byOrder[2]!.walk) throw new Error(`${base.slug}: expected two grounds and one liquid`)
 
@@ -191,10 +220,36 @@ export function exportTerrain(spec: TerrainSpec, find: FindPack): { readonly ima
     hazard: ground(base, biome, byOrder[2]!.id, TERRAIN_ROWS.hazard),
     accent: ground(accent.pack, accent.biome, accent.source.material, TERRAIN_ROWS.accent),
   }
-  put(base, biome.cliffs.faceSheet, TERRAIN_ROWS.cliffs, false, 24)
+  const rimPack = find(`run-bit8-${spec.rim.pack}`)
+  if (!rimPack) throw new Error(`run-bit8-${spec.rim.pack} does not exist`)
+  const rimOffset = offsetOf(rimPack)
+  for (const [clip, role, row, maxH] of [
+    ['mask', 'base', TERRAIN_ROWS.rim, 12],
+    ['alt', 'base', TERRAIN_ROWS.rimAlt, 12],
+    ['mask', 'shadow', TERRAIN_ROWS.rimShadow, 16],
+  ] as const) {
+    for (const p of rimPixels(rimPack, spec.rim.asset, clip, role)) {
+      if (p.x < 0 || p.x >= 8 || p.y < 0 || p.y >= maxH) throw new Error(`${spec.rim.asset}/${clip}: ${role} of mask ${p.mask} has a pixel at ${p.x},${p.y}`)
+      index[(row * 8 + p.y) * w + p.mask * 8 + p.x] = role === 'shadow' ? 1 : p.color + rimOffset
+    }
+  }
+
+  // The plateau top has its own solid colors. Each color of a full ground tile must have one.
+  const top = Object.entries(spec.top).map(([from, to]): readonly [number, number] => {
+    const at = base.palette.colors.indexOf(from)
+    if (at < 1) throw new Error(`${spec.theme}: ${from} is not a color of ${base.slug}`)
+    if (!palette.includes(to)) palette.push(to)
+    return [at, palette.indexOf(to)]
+  })
+  if (palette.length > 256) throw new Error(`${spec.theme}: more than 256 terrain colors`)
+  const mapped = new Set(top.map(([from]) => from))
+  for (let i = 0; i < 4 * 64; i++) {
+    const v = index[((TERRAIN_ROWS.primary + 1) * 8 + (i >> 5)) * w + (i & 31)]!
+    if (!mapped.has(v)) throw new Error(`${spec.theme}: ground color ${palette[v]} has no plateau color`)
+  }
   return {
     image: { w, h, data: Uint32Array.from(index, (v) => ((v << 24) | 0xff) >>> 0) },
-    meta: { palette, liquid: spec.liquid, level: spec.level, ramps },
+    meta: { palette, liquid: spec.liquid, top, ramps },
     accent: accent.source,
   }
 }

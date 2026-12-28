@@ -278,10 +278,10 @@ export function HudOverlay({
     const count = MAP_TILES_W * MAP_TILES_H
     const rgb = new Uint8Array(count * 6)
     // The map uses the ground colors of the theme. It is darker than the ground, so each mark is clear.
-    const { palette, ramps } = bit8Manifest().terrain[sector.theme]
+    const { palette, ramps, top } = bit8Manifest().terrain[sector.theme]
     const colorOf = (ramp: readonly number[], step: number) => parseInt(palette[ramp[step]!]!.slice(1), 16)
     const ground = { primary: colorOf(ramps.primary, 2), secondary: colorOf(ramps.secondary, 1), accent: colorOf(ramps.accent, 2), hazard: colorOf(ramps.hazard, 1), cliff: colorOf(ramps.secondary, 0) }
-    const plateau = colorOf(ramps.primary, 3)
+    const plateau = parseInt(palette[top[top.length - 2]![1]]!.slice(1), 16)
     for (let ti = 0; ti < count; ti++) {
       const vertex = Math.floor(ti / MAP_TILES_W) * sector.gridW + (ti % MAP_TILES_W)
       const color = sector.walkable[ti] && sector.elevation[ti] ? plateau : ground[sector.vertices[vertex]!]
