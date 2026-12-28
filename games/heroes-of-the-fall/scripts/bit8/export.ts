@@ -41,6 +41,13 @@ export function pickArt(spec: SpriteSpec, find: FindPack): ArtSource | null {
   return spec.art.find((a) => exists(a, find)) ?? null
 }
 
+/** Second layer of a vehicle. `art` is null until the pack holds it. */
+export function turretOf(spec: SpriteSpec, hull: ArtSource, find: FindPack): { readonly id: string; readonly wants: string; readonly art: ArtSource | null } | null {
+  if (!spec.turret) return null
+  const art = { ...hull, asset: spec.turret }
+  return { id: `${spec.id}#turret`, wants: refOf(art), art: exists(art, find) ? art : null }
+}
+
 const MAX_SHEET_W = 1024
 
 interface Placed {
@@ -82,24 +89,38 @@ export function packSheet(grids: readonly FrameGrid[]): { readonly image: RgbaIm
   return { image: { w, h, data }, at: new Map(placed.map((p) => [p.grid, p])) }
 }
 
-function idleExtent(s: ComposedSprite): { rise: number; reach: number } {
+export function idleExtent(s: ComposedSprite): { rise: number; reach: number; hover: number } {
   const { body, clips } = s
   const first = clips[0]!
   if (first.name !== 'idle') throw new Error(`First clip is ${first.name}, expected idle`)
   let rise = 0
   let reach = 0
+  const frames = first.ticks.length
+  /** Lowest pixel of each frame. A unit that floats moves up and down, so the average is its height. */
+  const gaps = new Array<number>(frames * body.rows).fill(Infinity)
   const w = body.cellW * body.cols
   for (let y = 0; y < body.cellH * body.rows; y++) {
-    for (let x = 0; x < body.cellW * first.ticks.length; x++) {
+    for (let x = 0; x < body.cellW * frames; x++) {
       if (body.data[y * w + x] === 0) continue
       rise = Math.max(rise, body.ay - (y % body.cellH))
+      const cell = ((y / body.cellH) | 0) * frames + ((x / body.cellW) | 0)
+      gaps[cell] = Math.min(gaps[cell]!, body.ay - (y % body.cellH))
       reach = Math.max(reach, Math.abs((x % body.cellW) - body.ax))
     }
   }
-  return { rise, reach }
+  const seen = gaps.filter(Number.isFinite)
+  return { rise, reach, hover: Math.max(0, Math.round(seen.reduce((a, b) => a + b, 0) / seen.length)) }
 }
 
-function spriteMeta(sheet: string, s: ComposedSprite, at: ReadonlyMap<FrameGrid, Placed>): Bit8Sprite {
+/** Highest pixel of a hull with its turret, in any idle direction and with any aim. */
+export function hullRise(hull: ComposedSprite, turret: ComposedSprite): number {
+  if (!hull.mount) throw new Error('A hull with a turret needs a socket table')
+  const idle = hull.clips[0]!.ticks.length
+  const lift = Math.max(...hull.mount.flatMap((row) => row.slice(0, idle).map(([, y]) => -y)))
+  return Math.max(idleExtent(hull).rise, lift + idleExtent(turret).rise)
+}
+
+function spriteMeta(sheet: string, s: ComposedSprite, turret: ComposedSprite | null, at: ReadonlyMap<FrameGrid, Placed>): Bit8Sprite {
   const grid = (g: FrameGrid): Bit8Grid => {
     const p = at.get(g)!
     return { x: p.x, y: p.y, w: g.cellW, h: g.cellH, ax: g.ax, ay: g.ay }
@@ -119,6 +140,7 @@ function spriteMeta(sheet: string, s: ComposedSprite, at: ReadonlyMap<FrameGrid,
     shadow: s.shadow ? grid(s.shadow) : null,
     clips,
     ...idleExtent(s),
+    ...(turret ? { rise: hullRise(s, turret) } : {}),
     muzzle: s.muzzle,
     mount: s.mount,
   }
@@ -325,11 +347,10 @@ export function buildExport(find: FindPack): ExportResult {
       continue
     }
     if (art !== spec.art[0]) interim.push({ id: spec.id, wants: wants[0]!, uses: refOf(art) })
-    add(spec.sheet, spec.id, composeSprite(spec, art, find, spec.turret ? 'turret' : undefined))
-    if (spec.turret) {
-      const id = `${spec.id}#turret`
-      add(spec.sheet, id, composeSprite({ id, needs: ['idle', 'attack'], aims: 16 }, { ...art, asset: spec.turret }, find))
-    }
+    const turret = turretOf(spec, art, find)
+    add(spec.sheet, spec.id, composeSprite(spec, art, find, turret?.art ? 'turret' : undefined))
+    if (turret?.art) add(spec.sheet, turret.id, composeSprite({ id: turret.id, needs: ['idle', 'attack', 'death'], aims: 16 }, turret.art, find))
+    else if (turret) missing.push({ id: turret.id, wants: turret.wants })
   }
 
   const files = new Map<string, Uint8Array>()
@@ -340,7 +361,10 @@ export function buildExport(find: FindPack): ExportResult {
     const { image, at } = packSheet(grids)
     sheetFiles[sheet] = `${sheet}.png`
     files.set(`${sheet}.png`, encodePng(image))
-    for (const { id, sprite } of list) sprites[id] = spriteMeta(sheet, sprite, at)
+    for (const { id, sprite } of list) {
+      const turret = list.find((other) => other.id === `${id}#turret`)?.sprite ?? null
+      sprites[id] = spriteMeta(sheet, sprite, turret, at)
+    }
   }
   const terrain: Partial<Record<TerrainSpec['theme'], Bit8TerrainMeta>> = {}
   for (const spec of TERRAINS) {

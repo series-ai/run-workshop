@@ -27,7 +27,7 @@ export interface SpriteSpec {
   readonly id: string
   readonly sheet: string
   readonly art: readonly ArtSource[]
-  /** Second layer that aims alone. It must exist in the same pack as the body. */
+  /** Second layer that aims alone, from the same pack as the body. Until it exists, `<id>#turret` is a missing id and the hull is alone. */
   readonly turret?: string
   /** 16 rows for a sprite that turns in small steps, such as a shot. The default is the 8 game directions. */
   readonly aims?: 16
@@ -100,7 +100,7 @@ export const SPRITES: readonly SpriteSpec[] = [
   ),
   vehicle('V16', 'common', 'rts-vanguard/siege-tank'),
   unit('kind:turret', 'common', [at('spacederelict/turret-bot')]),
-  unit('kind:tesla', 'common', [at('rts-solaris/colossus')]),
+  vehicle('kind:tesla', 'common', 'rts-solaris/prism-colossus'),
 
   // Hollow front (temperate)
   unit('E01', 'enemy-temperate', [at('creatures/zombie')]),
@@ -129,23 +129,23 @@ export const SPRITES: readonly SpriteSpec[] = [
   // Kraxen front (volcanic)
   unit('K04', 'enemy-volcanic', [at('rts-kraxen/swarmling')]),
   unit('K05', 'enemy-volcanic', [at('rts-kraxen/mantis-ripper')]),
-  unit('K07', 'enemy-volcanic', [at('rts-kraxen/stalker')]),
+  unit('K07', 'enemy-volcanic', [at('rts-kraxen/brood-stalker')]),
   unit('K08', 'enemy-volcanic', [at('rts-kraxen/quill-fiend')]),
   unit('K11', 'enemy-volcanic', [at('rts-kraxen/leech-weaver')]),
-  unit('K16', 'enemy-volcanic', [at('rts-kraxen/behemoth')]),
-  unit('K17', 'enemy-volcanic', [at('rts-kraxen/artillery-beetle')]),
+  vehicle('K16', 'enemy-volcanic', 'rts-kraxen/shell-behemoth'),
+  vehicle('K17', 'enemy-volcanic', 'rts-kraxen/artillery-beetle'),
   unit('K19', 'enemy-volcanic', [at('rts-kraxen/bio-wyvern')]),
   unit('K25', 'enemy-volcanic', [at('rts-titans/acid-spire')]),
   unit('K26', 'enemy-volcanic', [at('rts-titans/brood-mother')]),
 
   // Solaris front (desert)
-  unit('S04', 'enemy-desert', [at('rts-solaris/blade')]),
+  unit('S04', 'enemy-desert', [at('rts-solaris/dawn-blade')]),
   unit('S05', 'enemy-desert', [at('rts-solaris/sun-lancer')]),
-  unit('S07', 'enemy-desert', [at('rts-solaris/arcanist')]),
+  unit('S07', 'enemy-desert', [at('rts-solaris/solar-arcanist')]),
   unit('S08', 'enemy-desert', [at('rts-solaris/solar-archer')]),
   unit('S10', 'enemy-desert', [at('rts-solaris/orrery-weaver')]),
-  unit('S16.enemy', 'enemy-desert', [at('rts-solaris/colossus')]),
-  unit('S17', 'enemy-desert', [at('rts-solaris/sun-golem')]),
+  vehicle('S16.enemy', 'enemy-desert', 'rts-solaris/prism-colossus'),
+  vehicle('S17', 'enemy-desert', 'rts-solaris/sun-golem'),
   unit('S19', 'enemy-desert', [at('rts-solaris/crescent-dart')]),
   unit('S25', 'enemy-desert', [at('rts-titans/zenith-tripod')]),
   unit('S26', 'enemy-desert', [at('rts-titans/astrolabe-walker')]),

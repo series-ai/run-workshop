@@ -2,8 +2,13 @@ import type { SimUnit } from '../../sim/step'
 import { clipFrame, clipMs, contactMs, type Bit8Art } from './art'
 import type { Bit8Clip, Bit8Manifest, Bit8Sprite, Offset } from './format'
 
-/** Lift of an air unit above its shadow, in world pixels. */
+/** Height of an air unit above its shadow, in world pixels. */
 export const AIR_LIFT = 9
+
+/** Drawing offset of an air unit. A sprite that floats in its own frame needs less. */
+export function liftOf(isAir: boolean, s: Pick<Bit8Sprite, 'hover'> | undefined): number {
+  return isAir ? Math.max(0, AIR_LIFT - (s?.hover ?? 0)) : 0
+}
 /** A body stays on the ground for this time after its death clip. */
 const CORPSE_MS = 1100
 const CORPSE_BLINK_MS = 350
@@ -46,6 +51,7 @@ export interface Corpse {
   readonly x: number
   readonly y: number
   readonly dir: number
+  readonly aim: number
   readonly air: boolean
   readonly at: number
 }
@@ -78,8 +84,15 @@ const MUZZLE: Readonly<Record<string, string>> = {
   V: 'vanguard', HV: 'vanguard', E: 'hollow', HE: 'hollow', K: 'kraxen', HK: 'kraxen', S: 'solaris', HS: 'solaris', HN: 'frontier', kind: 'vanguard',
 }
 
-/** Muzzle flash of a unit from the letters at the start of its id. */
+function socketAt(id: string, s: Bit8Sprite, dir: number, pose: Pose): Offset {
+  const socket = s.mount?.[dir]?.[pose.clip.col + pose.frame]
+  if (!socket) throw new Error(`${id} has a turret and no socket for direction ${dir}`)
+  return socket
+}
+
+/** Muzzle flash of a unit from the letters at the start of its id. The arc spire is a Solaris machine. */
 export function muzzleOf(artId: string): string {
+  if (artId === 'kind:tesla') return 'fx:muzzle-solaris'
   const faction = MUZZLE[/^[a-zA-Z]+/.exec(artId)?.[0] ?? '']
   if (!faction) throw new Error(`${artId} has no faction`)
   return `fx:muzzle-${faction}`
@@ -134,7 +147,7 @@ export class UnitAnimator {
         if (live.has(id)) continue
         this.motion.delete(id)
         // A husk rises from this body: the husk is the corpse.
-        if (!rises(m.x, m.y)) this.corpses.push({ artId: m.artId, x: m.x, y: m.y, dir: m.dir, air: m.air, at: ms })
+        if (!rises(m.x, m.y)) this.corpses.push({ artId: m.artId, x: m.x, y: m.y, dir: m.dir, aim: m.aim, air: m.air, at: ms })
       }
       if (this.corpses.length > MAX_CORPSES) this.corpses.splice(0, this.corpses.length - MAX_CORPSES)
     }
@@ -167,13 +180,13 @@ export class UnitAnimator {
     const s = art.need(id)
     const turret = art.sprite(`${id}#turret`)
     const pose = this.bodyPose(art, s, u.id, moving, ms, !turret)
-    const top = y - (u.isAir ? AIR_LIFT : 0)
+    const top = y - liftOf(u.isAir, s)
     const flash = this.sinceHit(u.id, ms) < FLASH_MS
     art.drawShadow(ctx, s, pose.clip, pose.frame, u.hullDir, x, y)
     const put = flash ? art.drawFlash.bind(art) : art.drawBody.bind(art)
     put(ctx, s, pose.clip, pose.frame, u.hullDir, x, top)
     if (turret) {
-      const [tx, ty] = this.socketOf(id, s, u, pose)
+      const [tx, ty] = socketAt(id, s, u.hullDir, pose)
       const idle = art.clip(turret, 'idle')
       const t = this.attackPose(art, turret, u.id, ms) ?? { clip: idle, frame: clipFrame(idle, ms) }
       put(ctx, turret, t.clip, t.frame, this.aimOf(u), x + tx, top + ty)
@@ -188,17 +201,11 @@ export class UnitAnimator {
     return this.motion.get(u.id)?.aim ?? u.turretDir * 2
   }
 
-  private socketOf(id: string, s: Bit8Sprite, u: UnitLook, pose: Pose): Offset {
-    const socket = s.mount?.[u.hullDir]?.[pose.clip.col + pose.frame]
-    if (!socket) throw new Error(`${id} has a turret and no socket for direction ${u.hullDir}`)
-    return socket
-  }
-
   /** Muzzle of the weapon that aims at the target, for a unit at a point on the ground. */
   muzzleAt(art: Bit8Art, id: string, u: UnitLook, x: number, y: number, ms: number): Offset | null {
     const s = art.sprite(id)
     if (!s) return null
-    const top = y - (u.isAir ? AIR_LIFT : 0)
+    const top = y - liftOf(u.isAir, s)
     const turret = art.sprite(`${id}#turret`)
     if (!turret) {
       const m = s.muzzle?.[u.hullDir]
@@ -206,7 +213,7 @@ export class UnitAnimator {
     }
     const m = turret.muzzle?.[u.turretDir * 2]
     if (!m) return null
-    const [tx, ty] = this.socketOf(id, s, u, this.bodyPose(art, s, u.id, false, ms, false))
+    const [tx, ty] = socketAt(id, s, u.hullDir, this.bodyPose(art, s, u.id, false, ms, false))
     return [x + tx + m[0], top + ty + m[1]]
   }
 
@@ -224,9 +231,14 @@ export class UnitAnimator {
       const x = Math.round(c.x)
       const y = Math.round(c.y)
       const frame = clipFrame(clip, t)
-      const fall = c.air ? Math.max(0, Math.round(AIR_LIFT * (1 - t / clipMs(clip)))) : 0
+      const fall = c.air ? Math.max(0, Math.round(liftOf(true, s) * (1 - t / clipMs(clip)))) : 0
       art.drawShadow(ctx, s, clip, frame, c.dir, x, y)
       art.drawBody(ctx, s, clip, frame, c.dir, x, y - fall)
+      const turret = art.sprite(`${c.artId}#turret`)
+      if (!turret) continue
+      const [tx, ty] = socketAt(c.artId, s, c.dir, { clip, frame })
+      const fallen = art.clip(turret, 'death')
+      art.drawBody(ctx, turret, fallen, clipFrame(fallen, t), c.aim, x + tx, y - fall + ty)
     }
     this.corpses.length = kept
   }

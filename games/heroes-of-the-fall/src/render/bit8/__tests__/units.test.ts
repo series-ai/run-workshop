@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { Bit8Art, clipFrame, contactMs } from '../art'
 import { BIT8_SCHEMA, type Bit8Clip, type Bit8Manifest, type Bit8Sprite, type Offset } from '../format'
-import { AIR_LIFT, muzzleOf, unitArtId, UnitAnimator } from '../units'
+import { AIR_LIFT, liftOf, muzzleOf, unitArtId, UnitAnimator } from '../units'
 
 const clip = (col: number, frames: number, extra: Partial<Bit8Clip> = {}): Bit8Clip => ({
   col, ticks: Array.from({ length: frames }, () => 6), loop: 'loop', contact: 0, ...extra,
 })
 const sprite = (extra: Partial<Bit8Sprite>): Bit8Sprite => ({
   sheet: 'common', dirs: 8, body: { x: 0, y: 0, w: 8, h: 8, ax: 4, ay: 7 }, shadow: null, clips: { idle: clip(0, 1) },
-  rise: 7, reach: 4, muzzle: null, mount: null, ...extra,
+  rise: 7, reach: 4, hover: 0, muzzle: null, mount: null, ...extra,
 })
 const TANK_SOCKET: Offset = [1, -5]
 const manifest = {
@@ -56,7 +56,7 @@ describe('clips', () => {
     expect(contactMs(c)).toBe(200)
   })
   it('knows the faction of each muzzle flash', () => {
-    expect([muzzleOf('V1'), muzzleOf('HK3'), muzzleOf('kind:tesla')]).toEqual(['fx:muzzle-vanguard', 'fx:muzzle-kraxen', 'fx:muzzle-vanguard'])
+    expect([muzzleOf('V1'), muzzleOf('HK3'), muzzleOf('kind:turret'), muzzleOf('kind:tesla')]).toEqual(['fx:muzzle-vanguard', 'fx:muzzle-kraxen', 'fx:muzzle-vanguard', 'fx:muzzle-solaris'])
     expect(() => muzzleOf('Q1')).toThrow(/no faction/)
   })
 })
@@ -81,6 +81,13 @@ function drawnAim(anim: UnitAnimator, u: Look, ms: number): number {
   anim.draw(ctx, loaded, 'V6', u, 50, 60, false, ms)
   return rows.at(-1)!
 }
+
+describe('air lift', () => {
+  it('adds only the height that the sprite does not have', () => {
+    expect([0, 5, 12].map((hover) => liftOf(true, { hover }))).toEqual([AIR_LIFT, AIR_LIFT - 5, 0])
+    expect(liftOf(false, { hover: 5 })).toBe(0)
+  })
+})
 
 describe('turret aim', () => {
   it('turns one step at a time on the short side', () => {
@@ -108,7 +115,7 @@ describe('corpses', () => {
     const a = scene('V1')
     a.see([look({ hullDir: 5 })], 0)
     a.see([], 16)
-    expect(a.anim.corpses).toEqual([{ artId: 'V1', x: 50, y: 60, dir: 5, air: false, at: 16 }])
+    expect(a.anim.corpses).toEqual([{ artId: 'V1', x: 50, y: 60, dir: 5, aim: 4, air: false, at: 16 }])
     const b = scene('V1')
     b.see([look({})], 0)
     b.see([], 16, true)

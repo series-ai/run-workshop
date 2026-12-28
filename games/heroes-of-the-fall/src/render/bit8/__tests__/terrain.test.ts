@@ -97,7 +97,8 @@ describe('ground', () => {
     const a = bakeBit8Terrain(field, sheet, meta)
     expect(a.ground.data.every((v) => v >>> 24 === 0xff)).toBe(true)
     expect(a.liquid).toBeNull()
-    expect(bakeBit8Terrain(field, sheet, meta).ground.data).toEqual(a.ground.data)
+    const again = bakeBit8Terrain(field, sheet, meta).ground.data
+    expect(Buffer.compare(Buffer.from(again.buffer), Buffer.from(a.ground.data.buffer))).toBe(0)
   })
 
   it('puts liquid on the shape of the hazard vertices only', () => {

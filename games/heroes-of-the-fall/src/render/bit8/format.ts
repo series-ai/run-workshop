@@ -31,8 +31,10 @@ export interface Bit8Sprite {
   readonly body: Bit8Grid
   readonly shadow: Bit8Grid | null
   readonly clips: Readonly<Record<string, Bit8Clip>>
-  /** Highest pixel of the idle clip above the anchor. Bars and tags go above it. */
+  /** Highest pixel of the idle clip above the anchor, with the turret. Bars and tags go above it. */
   readonly rise: number
+  /** Average height of the idle clip above the ground. A sprite that floats has more than 0. */
+  readonly hover: number
   /** Widest idle pixel from the anchor. */
   readonly reach: number
   readonly muzzle: readonly Offset[] | null

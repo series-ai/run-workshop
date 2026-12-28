@@ -29,7 +29,7 @@ import { drawJuicyStratagemBeacon, drawPixelLightning, StratagemVfxSystem } from
 import { battleSheetRefs, clipMs, drawMissing, MISSING_SIZE, useBit8Art, type BakedGround } from './bit8/art'
 import type { Bit8Sprite } from './bit8/format'
 import { LIQUID_FRAMES } from './bit8/terrain'
-import { AIR_LIFT, unitArtId, UnitAnimator } from './bit8/units'
+import { liftOf, unitArtId, UnitAnimator } from './bit8/units'
 import { drawBeam, drawBlast, drawEdgeDither, drawSkyBeam, fadeRing } from './bit8/effects'
 import { drawText, measureText } from './bit8/text'
 
@@ -902,7 +902,7 @@ export const BattleCanvas = memo(function BattleCanvas({
         const artId = artIdOf(u)
         const sprite: Bit8Sprite | undefined = art.sprite(artId)
         const size = sprite ?? MISSING_SIZE
-        const lift = u.isAir ? AIR_LIFT : 0
+        const lift = liftOf(u.isAir, sprite)
         /** Highest row of the body. Bars, pips and tags go above it. */
         const topY = Math.round(uy - lift - size.rise)
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { composeSprite, dirRows, MissingArtError, type FrameGrid } from '../compose.ts'
 import { SPRITES } from '../config.ts'
-import { assertComplete, packSheet, pickArt, rimPixels } from '../export.ts'
+import { assertComplete, hullRise, idleExtent, packSheet, pickArt, rimPixels, turretOf } from '../export.ts'
 import { encodeTtf } from '../font.ts'
 import { checkEntity, DIR_ORDER, type Entity } from '../pack.ts'
 import { decodeRedChannel, encodePng } from '../png.ts'
@@ -107,6 +107,19 @@ describe('frames and sockets', () => {
     expect(() => compose(noEvent, ['idle', 'attack'])).toThrow(/no contact event/)
   })
 
+  it('measures the float of a sprite, and the height of a hull with its turret', () => {
+    const e = walker()
+    expect(idleExtent(compose(e))).toEqual({ rise: 1, reach: 1, hover: 0 })
+    const flyer = { ...e, anchor: { x: ANCHOR.x, y: ANCHOR.y + 1 } }
+    const art = { pack: 'test', asset: e.id }
+    const p = pack('run-bit8-test', [e])
+    const flying = composeSprite({ id: 'T1', needs: ['idle'] }, art, () => ({ ...p, entities: new Map([[e.id, flyer]]) }))
+    expect(idleExtent(flying).hover).toBe(1)
+    const hull = entity('hull', 'd8', [{ name: 'idle', frames: 1, sockets: { turret: () => [0, -5] } }])
+    const both = composeSprite({ id: 'T2', needs: ['idle'] }, { pack: 'test', asset: 'hull' }, finder(hull), 'turret')
+    expect(hullRise(both, compose(e))).toBe(6)
+  })
+
   it('refuses a hull without a turret socket', () => {
     const e = walker()
     expect(() => composeSprite({ id: 'T1', needs: NEEDS }, { pack: 'test', asset: e.id }, finder(e), 'turret')).toThrow(/no turret socket/)
@@ -135,6 +148,14 @@ describe('missing art', () => {
   it('uses the first source that exists', () => {
     expect(pickArt(spec, finder(walker()))?.asset).toBe('walker')
     expect(pickArt({ ...spec, art: spec.art.slice(0, 1) }, finder(walker()))).toBeNull()
+  })
+
+  it('lists a turret that is not in the pack, and uses it when it arrives', () => {
+    const tank = { id: 'T9', sheet: 'common', needs: ['idle'], art: [{ pack: 'test', asset: 'walker' }], turret: 'gun' }
+    const gun = entity('gun', 'd16', [{ name: 'idle', frames: 1 }])
+    expect(turretOf(tank, tank.art[0]!, finder(walker()))).toEqual({ id: 'T9#turret', wants: 'run-bit8-test/gun', art: null })
+    expect(turretOf(tank, tank.art[0]!, finder(walker(), gun))?.art).toEqual({ pack: 'test', asset: 'gun' })
+    expect(turretOf(spec, spec.art[1]!, finder(walker()))).toBeNull()
   })
 
   it('fails with each id in strict mode', () => {
