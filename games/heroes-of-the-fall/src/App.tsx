@@ -42,7 +42,13 @@ import {
   type CommsTriggerId,
 } from './sim/campaign'
 import { resolveMissionQuests } from './sim/quests'
-import { createHotfSyncplaySession, createNetworkedHotfSession, hydrateGameState, type HotfSyncplaySession } from './sim/runtime'
+import {
+  createHotfSyncplaySession,
+  createNetworkedHotfSession,
+  hydrateGameState,
+  type HotfSessionConfig,
+  type HotfSyncplaySession,
+} from './sim/runtime'
 import { generateSectorMap, WORLD_H, WORLD_W, type GeneratedSector } from './sim/sectorGen'
 import type { StageFightOptions } from './dev/stageFight'
 import {
@@ -81,6 +87,9 @@ import {
 import { HudOverlay, type CommsBanner } from './ui/HudOverlay'
 import { clearTerminalProgressCache, type ActiveTerminalSession } from './ui/TerminalOverlay'
 import { TUTORIAL_STEP_COUNT } from './ui/TutorialOverlay'
+
+/** A cold room server can need several seconds. */
+const ROOM_START_TIMEOUT_MS = 12_000
 
 export function App() {
   const [catalog, setCatalog] = useState<HotfCatalog | null>(null)
@@ -126,6 +135,7 @@ export function App() {
   const [draftDrop, setDraftDrop] = useState<DropPlan | null>(null)
   const [friendlyFirePref, setFriendlyFirePref] = useState<boolean>(DEFAULT_PREFS.friendlyFire)
   const [inviteBanner, setInviteBanner] = useState<string | null>(null)
+  const [roomOpening, setRoomOpening] = useState(false)
   const [activeTerminal, setActiveTerminal] = useState<ActiveTerminalSession | null>(null)
   const [dialBuffer, setDialBuffer] = useState<readonly StratagemArrow[]>([])
   const dialTimerRef = useRef<number | null>(null)
@@ -166,6 +176,7 @@ export function App() {
   const autosaveTimerRef = useRef<number | null>(null)
   const tutorialCastMinRef = useRef<number>(1)
   const activeDragCleanupRef = useRef<(() => void) | null>(null)
+  const awaitingRoomRef = useRef(false)
   const pausedRef = useRef(false)
   pausedRef.current = paused || Boolean(resumePrompt) || bridgeOpen || !preloadState.ready
 
@@ -607,40 +618,76 @@ export function App() {
     heldCastRef.current = null
     directMoveTicksRef.current = 0
 
-    if (netLaunch?.usedLiveRoom && netLaunch.missionTransport) {
-      void createNetworkedHotfSession(
-        netLaunch.missionTransport,
-        sector,
-        netLaunch.sessionConfig,
-        netLaunch.missionTransport.playerId,
-      )
-        .then((netSess) => {
-          if (!live) {
-            netSess.dispose()
-            return
-          }
-          sessionRef.current?.dispose()
-          sessionRef.current = netSess
-          // The local preview can be paused when the live match replaces it. A live match has no pause.
-          setPaused(false)
-          localSeatRef.current = netSess.localSeatIndex
-          setLocalSeatIndex(netSess.localSeatIndex)
-          const st = netSess.getState()
-          stateRef.current = st
-          setHudState(st)
-          const myHero = st.units.find((u) => u.id === st.seats[netSess.localSeatIndex]?.heroUnitId)
-          if (myHero) {
-            cameraRef.current.x = myHero.xFx >> 8
-            cameraRef.current.y = myHero.yFx >> 8
-          }
-          setInviteBanner(
-            `SyncPlay Co-Op live · Seat P${netSess.localSeatIndex + 1} · Room ${netLaunch.missionCode ?? ''}`.trim(),
-          )
-        })
-        .catch(() => {
-          // Graceful fallback: stay on local deterministic preview session
-        })
+    let gaveUp = false
+    const openRoomSession = async (): Promise<{ session: HotfSyncplaySession; banner: string } | null> => {
+      if (netLaunch?.usedLiveRoom && netLaunch.missionTransport) {
+        const { missionTransport, sessionConfig, missionCode } = netLaunch
+        const session = await createNetworkedHotfSession(missionTransport, sector, sessionConfig, missionTransport.playerId)
+        return { session, banner: `SyncPlay Co-Op live · Seat P${session.localSeatIndex + 1} · Room ${missionCode ?? ''}`.trim() }
+      }
+      if (activeCampaignId === 0 || hydrated) return null
+      // The server settles only what a mission room confirms, so a solo campaign mission also needs a room.
+      const sessionConfig: HotfSessionConfig = {
+        seed: sector.seed,
+        theme: sector.theme,
+        friendlyFireEnabled: friendlyFirePrefRef.current,
+        campaignMission: activeCampaignId,
+        seats: [{ isHuman: true, chassis, passive, deck: effectiveDeck, cruiserModules: careerRef.current.cruiserModules }],
+      }
+      setRoomOpening(true)
+      const transport = await squadCoordRef.current!.openCampaignRoom(sessionConfig, () => live && !gaveUp)
+      if (!transport) return null
+      const session = await createNetworkedHotfSession(transport, sector, sessionConfig, transport.playerId)
+      return { session, banner: `${getCampaignMission(activeCampaignId)!.code} live` }
     }
+
+    // The local preview stands still until the room starts. Otherwise the player loses the first seconds of play.
+    awaitingRoomRef.current = true
+    setRoomOpening(false)
+    let roomTimer = 0
+    const timeout = new Promise<never>((_, reject) => {
+      roomTimer = window.setTimeout(() => reject(new Error(`No room after ${ROOM_START_TIMEOUT_MS} ms`)), ROOM_START_TIMEOUT_MS)
+    })
+    const opening = openRoomSession().then((opened) => {
+      if (opened && (!live || gaveUp)) {
+        opened.session.dispose()
+        return null
+      }
+      return opened
+    })
+    void Promise.race([opening, timeout])
+      .then((opened) => {
+        if (!live || !opened) return
+        const { session: netSess, banner } = opened
+        sessionRef.current?.dispose()
+        sessionRef.current = netSess
+        // The local preview can be paused when the live match replaces it. A live match has no pause.
+        setPaused(false)
+        localSeatRef.current = netSess.localSeatIndex
+        setLocalSeatIndex(netSess.localSeatIndex)
+        const st = netSess.getState()
+        stateRef.current = st
+        setHudState(st)
+        const myHero = st.units.find((u) => u.id === st.seats[netSess.localSeatIndex]?.heroUnitId)
+        if (myHero) {
+          cameraRef.current.x = myHero.xFx >> 8
+          cameraRef.current.y = myHero.yFx >> 8
+        }
+        setInviteBanner(banner)
+      })
+      .catch((err: unknown) => {
+        gaveUp = true
+        if (!live) return
+        console.error('[HOTF] The mission room did not start. The mission runs on this device only.', err)
+        void squadCoordRef.current?.returnToBridgeWithSquad()
+        setInviteBanner('Mission room failed. This run is local, and its payout is not saved.')
+      })
+      .finally(() => {
+        window.clearTimeout(roomTimer)
+        if (!live) return
+        awaitingRoomRef.current = false
+        setRoomOpening(false)
+      })
 
     if (!init.tutorialMode) {
       resetFunnelTracking(MISSION_FUNNEL_NAME)
@@ -758,7 +805,7 @@ export function App() {
       }
 
       // Networked co-op sessions never pause locally when opening the Bridge mid-drop so peers stay synced!
-      if (!sess.isNetworked && pausedRef.current) {
+      if (!sess.isNetworked && (pausedRef.current || awaitingRoomRef.current)) {
         accum = 0
         raf = requestAnimationFrame(loop)
         return
@@ -929,7 +976,8 @@ export function App() {
             // Keep refreshing career in the background across the full quorum window so the wallet never stays stale!
             if (settlementPending) {
               const token = ++settlementRefreshTokenRef.current
-              const baseline = updated
+              // The first-clear grant is already in this career. Only the mission payout must still arrive.
+              const baseline = finalCareer
               void (async () => {
                 for (let i = 0; i < 7; i++) {
                   await new Promise((r) => setTimeout(r, 2500))
@@ -1350,7 +1398,7 @@ export function App() {
       // 6. Pause (P) & Cancel (Escape)
       if (lower === 'p' && !e.repeat) {
         if (sessionRef.current?.isNetworked) {
-          setInviteBanner('Live co-op cannot be paused')
+          setInviteBanner('A live mission cannot be paused')
         } else {
           setPaused((p) => !p)
         }
@@ -1893,7 +1941,7 @@ export function App() {
 
   const handleRetrySameSector = useCallback(() => {
     const curCamp = stateRef.current?.campaignMission ?? campaignMissionRef.current
-    if (curCamp >= 1 && curCamp <= 5 && !sessionRef.current?.isNetworked) {
+    if (curCamp >= 1 && curCamp <= 5) {
       handleLaunchCampaignMission(curCamp as CampaignActiveMissionId)
       return
     }
@@ -1904,11 +1952,11 @@ export function App() {
 
   const handleNextSector = useCallback(() => {
     const curCamp = stateRef.current?.campaignMission ?? campaignMissionRef.current
-    if (curCamp >= 1 && curCamp <= 4 && !sessionRef.current?.isNetworked) {
+    if (curCamp >= 1 && curCamp <= 4) {
       handleLaunchCampaignMission((curCamp + 1) as CampaignActiveMissionId)
       return
     }
-    if (curCamp === 5 && !sessionRef.current?.isNetworked) {
+    if (curCamp === 5) {
       handleSkipCampaignToFreeDrop()
       return
     }
@@ -2349,7 +2397,7 @@ export function App() {
         squad={squadSnapshot}
         onToggleSquadReady={() => squadCoordRef.current?.toggleReady()}
         friendlyFire={friendlyFirePref}
-        inviteBanner={inviteBanner}
+        inviteBanner={roomOpening ? 'Opening the mission room...' : inviteBanner}
         onClearInviteBanner={handleClearInviteBanner}
         bridgeOpen={bridgeOpen}
         bridgeTab={bridgeTab}
@@ -2375,7 +2423,7 @@ export function App() {
         onResetAccount={handleResetAccount}
         onTogglePause={() => {
           if (sessionRef.current?.isNetworked) {
-            setInviteBanner('Live co-op cannot be paused')
+            setInviteBanner('A live mission cannot be paused')
             return
           }
           setPaused((p) => !p)

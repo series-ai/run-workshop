@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   createDeterministicAuthorityRoom,
   parseSyncplayRuntimeRoomMetadata,
@@ -11,6 +11,7 @@ import type { NetworkedClientTransport } from '@series-inc/rundot-syncplay'
 import { detectDeployedCdnLocation } from './assetSource'
 import {
   ACTIVE_DECK_CONTAINER_ID,
+  computeMissionPayout,
   CRUISER_ENTITY_BY_ID,
   CRUISER_UPGRADE_RECIPE_BY_ID,
   DEFAULT_CAREER,
@@ -34,6 +35,7 @@ import {
   serializeGameState,
   type HotfSessionConfig,
 } from './sim/runtime'
+import { getCampaignMission, type CampaignActiveMissionId } from './sim/campaign'
 import { generateSectorMap, isSectorWalkable } from './sim/sectorGen'
 import { createInitialGameState, EMPTY_INPUT, stepHeroesFall, type HeroesFallInput, type SeatSpawnConfig } from './sim/step'
 import { CHASSIS_BY_ID, CRUISER_MODULES, LOADOUT_SKYCALL_IDS, STARTER_SKYCALL_IDS } from './sim/stratagems'
@@ -79,7 +81,8 @@ describe('Unified Syncplay rooms.config.json', () => {
     const mission = raw.rooms.find((r) => r.type === 'sector_mission')!
     expect(mission.deterministic?.simulationHooks?.settleRecipeId).toBe('settle_mission_contract')
     expect(mission.deterministic?.simulationHooks?.settlementTarget).toBe('players')
-    expect(mission.deterministic?.verification?.soloPolicy?.minDurationSeconds).toBeGreaterThanOrEqual(30)
+    // A fast OP-01 run ends after about 16 s and must still pay. The hourly limit stops farming.
+    expect(mission.deterministic?.verification?.soloPolicy?.minDurationSeconds).toBeLessThanOrEqual(15)
     expect(mission.deterministic?.admissionSnapshot?.entityTags).toEqual(['skycall_unlock', 'cruiser_upgrade'])
     expect(mission.deterministic?.admissionSnapshot?.slotContainers).toEqual([ACTIVE_DECK_CONTAINER_ID])
   })
@@ -625,6 +628,129 @@ describe('HotfSquadCoordinator (local fallback & roster assembly)', () => {
         authority.onTick()
       }
       expect(session.networkedClient?.appliedThrough ?? -1).toBeGreaterThanOrEqual(3)
+    } finally {
+      session.dispose()
+    }
+  })
+
+  /** One player in a real authority room that runs a campaign mission. */
+  async function openCampaignSession(mission: CampaignActiveMissionId) {
+    const rules = getCampaignMission(mission)!.sim
+    const sector = generateSectorMap(rules.theme, rules.seed, [])
+    const cfg: HotfSessionConfig = {
+      seed: rules.seed,
+      theme: rules.theme,
+      friendlyFireEnabled: rules.friendlyFire,
+      campaignMission: mission,
+      seats: [{ isHuman: true, chassis: 'marshal', passive: 'command-aura', deck: [...STARTER_SKYCALL_IDS], cruiserModules: {} }],
+    }
+    const metadata = buildSyncplayRuntimeMetadata(HOTF_RUNTIME_IDENTITY, encodeHotfSessionConfig(cfg).bytes)
+    const resolved = parseSyncplayRuntimeRoomMetadata(metadata.syncplayRuntime, { missingSchema: 'json-only' })
+    let messageHandler: ((text: string) => void) | undefined
+    const pending: string[] = []
+    const deliver = (payload: string) => {
+      if (messageHandler) messageHandler(payload)
+      else pending.push(payload)
+    }
+    const authority = createDeterministicAuthorityRoom(
+      { broadcast: (_type, payload) => deliver(payload), sendTo: (_player, _type, payload) => deliver(payload) },
+      {
+        playerCount: 4,
+        seed: rules.seed,
+        hardToleranceTicks: 2,
+        tickRateHz: 30,
+        redundancyWindowTicks: 8,
+        inputOwnership: resolved.inputOwnership ?? 'copy',
+        runtimeIdentity: resolved.runtimeIdentity,
+        sessionConfigBytes: resolved.sessionConfigBytes,
+        sessionConfigDigest: resolved.sessionConfigDigest,
+        neutralInput: null,
+      },
+    )
+    const opening = createNetworkedHotfSession(
+      {
+        playerId: 'p1',
+        send: (text) => void authority.onPlayerMessage('p1', text),
+        onMessage: (handler) => {
+          messageHandler = handler
+          while (pending.length > 0) handler(pending.shift()!)
+        },
+      },
+      sector,
+      cfg,
+      'p1',
+    )
+    expect(authority.onPlayerJoin('p1', { capabilities: ['syncplay-input-adopt-v1'] }).accepted).toBe(true)
+    return { rules, sector, authority, session: await opening }
+  }
+
+  it('runs a solo campaign mission in a room exactly like the local mission', async () => {
+    const { rules, sector, authority, session } = await openCampaignSession(3)
+    try {
+      let local = createInitialGameState(sector, 'marshal', 3, 'command-aura', true, false, STARTER_SKYCALL_IDS, {}, undefined, 3)
+      expect(session.getState()).toEqual(local)
+      expect(local.seats).toHaveLength(1 + rules.botAllies)
+      let shown = session.getState()
+      for (let i = 0; i < 6; i++) {
+        shown = session.stepWithLocalInput(EMPTY_INPUT, i * 34)
+        authority.onTick()
+      }
+      expect(shown.frame).toBeGreaterThan(0)
+      while (local.frame < shown.frame) local = stepHeroesFall(local, [EMPTY_INPUT], sector)
+      expect(shown.runningChecksum).toBe(local.runningChecksum)
+    } finally {
+      session.dispose()
+    }
+  })
+
+  it('wins OP-01 in a room and reports a confirmed settlement', async () => {
+    const { sector, authority, session } = await openCampaignSession(1)
+    // Distance in tiles to the extraction pad. The hero walks to the nearest lower number.
+    const width = 96
+    const pad = sector.extractionPad.ty * width + sector.extractionPad.tx
+    const distance = new Map([[pad, 0]])
+    for (const tile of distance.keys()) {
+      for (const next of [tile + 1, tile - 1, tile + width, tile - width]) {
+        const walkable = isSectorWalkable(sector, (next % width) * 8 + 4, Math.floor(next / width) * 8 + 4)
+        if (walkable && !distance.has(next)) distance.set(next, distance.get(tile)! + 1)
+      }
+    }
+    const walk = (x: number, y: number): Partial<HeroesFallInput> => {
+      let best = Infinity
+      let dx = 0
+      let dy = 0
+      for (const oy of [-1, 0, 1]) {
+        for (const ox of [-1, 0, 1]) {
+          const d = distance.get(((y >> 3) + oy) * width + (x >> 3) + ox) ?? Infinity
+          if (d >= best) continue
+          best = d
+          dx = ((x >> 3) + ox) * 8 + 4 - x
+          dy = ((y >> 3) + oy) * 8 + 4 - y
+        }
+      }
+      const longest = Math.max(1, Math.abs(dx), Math.abs(dy))
+      return best === 0 ? {} : { moveDirX: Math.trunc((dx * 127) / longest), moveDirY: Math.trunc((dy * 127) / longest) }
+    }
+    try {
+      let shown = session.getState()
+      let anchor = null
+      for (let i = 0; i < 1800 && !anchor; i++) {
+        const hero = shown.units.find((u) => u.id === shown.seats[0]!.heroUnitId)
+        shown = session.stepWithLocalInput({ ...EMPTY_INPUT, ...(hero ? walk(hero.xFx >> 8, hero.yFx >> 8) : {}) }, i * (1000 / 30))
+        authority.onTick()
+        if (shown.phase === 'victory') anchor = session.getConfirmedSettlementAnchor(shown.outcomeFrame ?? shown.frame)
+      }
+      expect(shown.phase).toBe('victory')
+      expect(shown.campaignMission).toBe(1)
+      expect(anchor!.confirmedTick).toBeGreaterThanOrEqual((shown.outcomeFrame ?? shown.frame) - 1)
+
+      const reportSettlement = vi.fn()
+      const coord = new HotfSquadCoordinator()
+      Object.assign(coord, { missionRoom: { playerId: 'p1', players: [{ id: 'p1' }], leave: () => {} }, missionTransport: { reportSettlement, close: () => {} } })
+      const payout = computeMissionPayout({ victory: true, primaryComplete: true, secondariesCompleted: 0, bossesSlain: 0, elapsedSec: 16 })
+      expect(coord.reportMissionSettlement({ runId: 'r', ...anchor!, payout, victory: true, kills: 8 })).toBe(true)
+      expect(reportSettlement.mock.calls[0]![0].playerInputs.p1).toMatchObject({ marks: payout.marksEarned, shards: payout.shardsEarned })
+      coord.dispose()
     } finally {
       session.dispose()
     }

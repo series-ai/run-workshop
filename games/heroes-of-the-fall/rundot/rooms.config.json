@@ -36,7 +36,7 @@
           "bind": "checksum",
           "onNoQuorum": "void",
           "soloPolicy": {
-            "minDurationSeconds": 45,
+            "minDurationSeconds": 10,
             "maxSettlementsPerWindow": 6,
             "windowSeconds": 3600
           }

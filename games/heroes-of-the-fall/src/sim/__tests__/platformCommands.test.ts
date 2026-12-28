@@ -3,7 +3,8 @@ import type { EnvObjectEntry } from '../../catalog'
 import { decodeHotfPlatformCommand } from '../platformCommands'
 import { createHotfSyncplaySession } from '../runtime'
 import { generateSectorMap } from '../sectorGen'
-import { EMPTY_INPUT } from '../step'
+import { getCampaignMission } from '../campaign'
+import { createInitialGameState, EMPTY_INPUT, stepHeroesFall } from '../step'
 
 const MOCK_OBJECTS: EnvObjectEntry[] = [
   { id: 'tree-pine', name: 'Pine', category: 'flora', biome: 'temperate', stateMode: 'static', blocksMovement: true, blocksVision: false, cellW: 13, cellH: 16, frames: 1, sheet: 'environment/objects/obj-tree-pine.png' },
@@ -69,5 +70,13 @@ describe('server platform commands', () => {
     ])
     // Identical authoritative profile-snapshot commands must produce identical deterministic checksums on all peers.
     expect(a.runningChecksum).toBe(b.runningChecksum)
+  })
+
+  it('keeps the fixed deck of a campaign mission when the server sends the deck of the player', () => {
+    const rules = getCampaignMission(1)!.sim
+    const sector = generateSectorMap(rules.theme, rules.seed, MOCK_OBJECTS)
+    const start = createInitialGameState(sector, 'marshal', 0, 'command-aura', false, false, undefined, undefined, undefined, 1)
+    const next = stepHeroesFall(start, [EMPTY_INPUT], sector, { commands: [decodeHotfPlatformCommand(PROD_PROFILE_SNAPSHOT_COMMAND)] })
+    expect(next.seats[0]?.loadout).toEqual(rules.deck)
   })
 })

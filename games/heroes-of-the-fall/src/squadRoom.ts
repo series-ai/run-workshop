@@ -1276,6 +1276,31 @@ export class HotfSquadCoordinator {
     }
   }
 
+  /**
+   * Open a private mission room for one player, so that the server settles the campaign payout.
+   * The squad does not get the code. Returns null when no room server exists, or when the caller no longer needs the room.
+   */
+  async openCampaignRoom(
+    sessionConfig: HotfSessionConfig,
+    isStillWanted: () => boolean,
+  ): Promise<HotfRoomTransport | null> {
+    const mp = await getMultiplayerApi()
+    if (!mp || !isStillWanted()) return null
+    const missionRoom = await mp.createRoom<Protocol>(MISSION_ROOM_TYPE, {
+      criteria: { seed: sessionConfig.seed, theme: sessionConfig.theme },
+      createOptions: {
+        isPrivate: true,
+        maxPlayers: 4,
+        metadata: buildSyncplayRuntimeMetadata(HOTF_RUNTIME_IDENTITY, encodeHotfSessionConfig(sessionConfig).bytes),
+      },
+    })
+    if (!isStillWanted()) {
+      safeLeaveRoom(missionRoom)
+      return null
+    }
+    return this.attachMissionRoom(missionRoom)
+  }
+
   private attachMissionRoom(missionRoom: ServerRoom<Protocol>): HotfRoomTransport {
     if (this.missionTransport) {
       this.missionTransport.close()

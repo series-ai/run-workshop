@@ -29,7 +29,7 @@ import {
   type KinetixRuntimeIdentity,
 } from '@series-inc/rundot-syncplay/core/runtime'
 import type { PlanetThemeId } from '../catalog'
-import type { CampaignMissionId } from './campaign'
+import type { CampaignActiveMissionId, CampaignMissionId } from './campaign'
 import { decodeHotfPlatformCommand, type HotfPlatformCommand } from './platformCommands'
 import { MAP_TILES_H, MAP_TILES_W, type GeneratedSector } from './sectorGen'
 import {
@@ -242,6 +242,8 @@ export interface HotfSessionConfig {
   readonly theme: PlanetThemeId
   readonly friendlyFireEnabled: boolean
   readonly seats: readonly SeatSpawnConfig[]
+  /** A solo campaign mission. `seats` then holds only the player, and the mission rules pick the bots. */
+  readonly campaignMission?: CampaignActiveMissionId
 }
 
 export interface ConfirmedSettlementAnchor {
@@ -593,7 +595,7 @@ export async function createNetworkedHotfSession(
         undefined,
         p0?.deck,
         p0?.cruiserModules,
-        resolvedCfg.seats,
+        resolvedCfg.campaignMission ? undefined : resolvedCfg.seats,
         sessionConfigBytes && sessionConfigBytes.byteLength > 0 ? sessionConfigBytes : fallbackConfigBytes,
         (stepped) => {
           if (stepped.events.length === 0) return
@@ -618,6 +620,7 @@ export async function createNetworkedHotfSession(
             }
           }
         },
+        resolvedCfg.campaignMission ?? 0,
       )
     },
     localInputForTick: () => {

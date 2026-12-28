@@ -2091,7 +2091,9 @@ export function stepHeroesFall(
         rawSlots?.active_deck && typeof rawSlots.active_deck === 'object' && !Array.isArray(rawSlots.active_deck)
           ? (rawSlots.active_deck as Record<string, unknown>)
           : null
-      if (activeDeck && targetSeat.stratagemsDropped === 0) {
+      // A campaign mission with a fixed deck teaches that deck. The player's own deck must not replace it.
+      const hasFixedDeck = cmd.slot === 0 && Boolean(getCampaignMission(prev.campaignMission)?.sim.deck)
+      if (activeDeck && !hasFixedDeck && targetSeat.stratagemsDropped === 0) {
         const slotKeys = ['slot_q', 'slot_e', 'slot_r', 'slot_f'] as const
         const nextDeck: StratagemId[] = []
         for (const sk of slotKeys) {
