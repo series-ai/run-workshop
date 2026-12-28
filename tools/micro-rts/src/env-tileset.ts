@@ -310,10 +310,10 @@ const GROUND_STAMPS: Readonly<Record<PlanetThemeId, Readonly<Record<'primary' | 
       ['........','....mm..','........','........','........','........','........','........'],
     ],
     secondary: [
-      ['.......-','.......-','.......-','-------.','...-....','...-....','...-....','...-....'],
-      ['.......-','..m....-','.......-','-------.','...-....','...-....','...-....','...-....'],
-      ['.......-','.......-','.......-','-------.','...-....','...-..m.','...-....','...-....'],
-      ['.......-','....m..-','.......-','-------.','...-m...','...-....','...-....','...-....'],
+      ['.......-','.......-','.......-','--------','...-....','...-....','...-....','...-....'],
+      ['.......-','..m....-','.......-','--------','...-....','...-....','...-....','...-....'],
+      ['.......-','.......-','.......-','--------','...-....','...-..m.','...-....','...-....'],
+      ['.......-','....m..-','.......-','--------','...-m...','...-....','...-....','...-....'],
     ],
     accent: [
       ['........','........','........','........','........','........','........','........'],
@@ -381,6 +381,11 @@ function paintThemePixel(
   if (stamp === '+') return p.accRim;
   if (stamp === 'm') return p.accVein;
   return stamp === '-' ? p.accDark : p.accBase;
+}
+
+/** The secondary ground in a Wang transition. Desert flagstones need all 8 columns and rows, or the grout breaks at the tile edge. */
+function paintSecondaryEdge(theme: PlanetThemeId, x: number, y: number): RGBA32 {
+  return theme === 'desert' ? paintThemePixel(theme, 'secondary', x, y, 0) : paintThemePixel(theme, 'secondary', x % 7, y % 7, 0);
 }
 
 function writeTile(atlas: PixelSurface, col: number, row: number, fn: (x: number, y: number) => RGBA32): void {
@@ -510,7 +515,7 @@ export function buildPlanetAtlas(theme: PlanetThemeId): BiomeAtlasBundle {
       const c = wangCoverage(x, y, mask, 0.08);
       if (c >= 0.56) return c < 0.72 ? p.priLip : paintThemePixel(theme, 'primary', x % 7, y % 7, 0);
       if (c >= 0.42) return p.secShadow;
-      return paintThemePixel(theme, 'secondary', x % 7, y % 7, 0);
+      return paintSecondaryEdge(theme, x, y);
     });
   }
 
@@ -520,7 +525,7 @@ export function buildPlanetAtlas(theme: PlanetThemeId): BiomeAtlasBundle {
       const c = wangCoverage(x, y, mask, 0.08);
       if (c >= 0.56) return c < 0.70 ? p.accRim : paintThemePixel(theme, 'accent', x % 7, y % 7, 0);
       if (c >= 0.42) return p.accInk;
-      return paintThemePixel(theme, 'secondary', x % 7, y % 7, 0);
+      return paintSecondaryEdge(theme, x, y);
     });
     writeTile(atlas, mask, 4, (x, y) => {
       const c = wangCoverage(x, y, mask, 0.08);
@@ -548,7 +553,7 @@ export function buildPlanetAtlas(theme: PlanetThemeId): BiomeAtlasBundle {
         if (c >= 0.55) return (u + 2 * v) % 5 === 1 ? p.hazFoam : p.hazShallow;
         if (c >= 0.42) return p.hazWet;
         if (c >= 0.34) return row === 5 ? p.priDark : p.secDark;
-        return paintThemePixel(theme, row === 5 ? 'primary' : 'secondary', u, v, 0);
+        return row === 5 ? paintThemePixel(theme, 'primary', u, v, 0) : paintSecondaryEdge(theme, x, y);
       });
     }
   }
