@@ -63,15 +63,6 @@ describe('direction order', () => {
     for (let row = 0; row < 8; row++) expect(anchorPixel(body, row, 0)).toBe(colorOf(inkOf(row, 2)))
   })
 
-  it('changes the colors that the art source names, and refuses a color that the palette does not have', () => {
-    const e = walker()
-    const draw = (recolor: Record<string, string>) => composeSprite({ id: 'T1', needs: ['idle'] }, { pack: 'test', asset: e.id, recolor }, finder(e)).body
-    // The idle frame of row 0 has ink 3 and the one of row 1 has ink 11.
-    const body = draw({ '#030303': '#c4424e' })
-    expect([anchorPixel(body, 0, 0), anchorPixel(body, 1, 0)]).toEqual([0xc4424eff, colorOf(11)])
-    expect(() => draw({ '#123456': '#000000' })).toThrow(/no color #123456/)
-  })
-
   it('takes one row for an art source with one direction', () => {
     const e = walker()
     const { body } = composeSprite({ id: 'T1', needs: ['idle'] }, { pack: 'test', asset: e.id, dir: 'S' }, finder(e))

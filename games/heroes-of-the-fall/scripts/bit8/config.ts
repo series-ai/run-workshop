@@ -15,8 +15,6 @@ export interface ArtSource {
   readonly weapon?: { readonly pack: string; readonly asset: string }
   /** Palette remap group and variant. */
   readonly remap?: { readonly group: string; readonly variant: string }
-  /** Color of the pack -> color in the game, for a pack that has no remap group. */
-  readonly recolor?: Readonly<Record<string, string>>
   /** Clips to use: name in the game -> clip of the asset, or a list of clips to join in a loop. All clips when absent. */
   readonly clips?: Readonly<Record<string, string | readonly string[]>>
   /** Use one frame of each clip only. */
@@ -78,8 +76,6 @@ const FACTIONS = ['vanguard', 'solaris', 'kraxen', 'hollow', 'frontier'] as cons
 
 const gun = (asset: string) => ({ weapon: { pack: 'scifi', asset } })
 const rogue = { remap: { group: 'team', variant: 'crimson' } } as const
-/** The titans pack has no team colors. These are the cobalt colors of its palette and the crimson ones of the Vanguard pack. */
-const rogueTitan = { recolor: { '#2f448f': '#7a2440', '#5590d6': '#c4424e', '#8fb6f2': '#f2907c', '#35d8ec': '#e8791a' } } as const
 
 const HEROES: ReadonlyArray<readonly [id: string, asset: string]> = [
   ['HV2', 'jump-captain'], ['HV3', 'ghost-marksman'], ['HV5', 'flame-medic'],
@@ -130,11 +126,11 @@ export const SPRITES: readonly SpriteSpec[] = [
   unit('V07.rogue', 'enemy-tundra', [at('scifi/heavy', { ...gun('minigun'), ...rogue })]),
   unit('V08.rogue', 'enemy-tundra', [at('scifi/sniper', { ...gun('railgun'), ...rogue })]),
   unit('V11.rogue', 'enemy-tundra', [at('spacederelict/drone', rogue)]),
-  unit('V19.rogue', 'enemy-tundra', [at('rts-titans/dart-fighter', rogueTitan)]),
+  unit('V19.rogue', 'enemy-tundra', [at('rts-titans/dart-fighter', rogue)]),
   vehicle('V16.rogue', 'enemy-tundra', 'rts-vanguard/siege-tank', rogue),
   vehicle('V17.rogue', 'enemy-tundra', 'rts-vanguard/goliath-walker', rogue),
-  vehicle('V25.rogue', 'enemy-tundra', 'rts-titans/siege-strider', rogueTitan),
-  vehicle('V26.rogue', 'enemy-tundra', 'rts-titans/colossus-mech', rogueTitan),
+  vehicle('V25.rogue', 'enemy-tundra', 'rts-titans/siege-strider', rogue),
+  vehicle('V26.rogue', 'enemy-tundra', 'rts-titans/colossus-mech', rogue),
 
   // Kraxen front (volcanic)
   unit('K04', 'enemy-volcanic', [at('rts-kraxen/swarmling')]),
