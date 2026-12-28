@@ -101,6 +101,19 @@ export type QuestStateSlice = Pick<
   readonly units?: HeroesFallState['units']
 }
 
+/**
+ * The harvest step is done at the crystal quota. A sector with no live monolith also completes it.
+ * A campaign mission teaches the harvester escort, so there the monolith route opens only when no harvester lives:
+ * salvage is finite, and a player who cannot pay for a new harvester must still be able to finish.
+ */
+function isHarvestQuotaMet(state: QuestStateSlice, totalMonoliths: number): boolean {
+  if (state.totalHarvested >= state.resourceQuota) return true
+  if (totalMonoliths === 0 || state.monolithsRemaining > 0) return false
+  if (!getCampaignMission(state.campaignMission ?? 0)) return true
+  if (!state.units) throw new Error('A campaign harvest check needs the units of the state.')
+  return !state.units.some((u) => u.kind === 'harvester' && u.hp > 0)
+}
+
 /** Pure deterministic check: have all pre-extraction Primary Objective steps been completed? */
 export function isPrimaryReadyForExtraction(state: QuestStateSlice, sector: GeneratedSector): boolean {
   const cm = getCampaignMission(state.campaignMission ?? 0)
@@ -114,7 +127,7 @@ export function isPrimaryReadyForExtraction(state: QuestStateSlice, sector: Gene
     return (state.totalEldritchSlain ?? 0) >= needed
   }
   if (op === 'harvest-convoy') {
-    const quotaMet = state.totalHarvested >= state.resourceQuota || (totalMonoliths > 0 && state.monolithsRemaining === 0)
+    const quotaMet = isHarvestQuotaMet(state, totalMonoliths)
     return state.refineryOverclocked && quotaMet
   }
   if (op === 'monolith-purge') {
@@ -175,7 +188,7 @@ export function resolveMissionQuests(state: QuestStateSlice, sector: GeneratedSe
       targetX: sector.refineryPad.x,
       targetY: sector.refineryPad.y,
     })
-    const quotaMet = state.totalHarvested >= state.resourceQuota || (totalMonoliths > 0 && state.monolithsRemaining === 0)
+    const quotaMet = isHarvestQuotaMet(state, totalMonoliths)
     rawSteps.push({
       id: 'refine-quota',
       label: `Refine ${state.resourceQuota} Crystals`,

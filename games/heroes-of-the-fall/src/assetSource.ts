@@ -18,7 +18,7 @@ interface DeployedCdnManifest {
 }
 
 const urlCache = new Map<string, Promise<string>>()
-let deployedManifestPromise: Promise<DeployedCdnManifest | null> | null = null
+let deployedManifestPromise: Promise<DeployedCdnManifest> | null = null
 
 const PER_APP_HOST_RE = /^[a-z0-9-]+\.h5-apps\.(?:[a-z0-9-]+\.)?getreel\.com$/i
 const LEGACY_HOST_RE = /^h5-apps\.(?:[a-z0-9-]+\.)?getreel\.com$/i
@@ -86,24 +86,29 @@ function resolveFromDeployedManifest(
   return `${loc.cdnAssetsBaseUrl}/${hashedFilename}`
 }
 
-async function getDeployedManifest(loc: DeployedCdnLocation): Promise<DeployedCdnManifest | null> {
-  if (!deployedManifestPromise) {
-    const manifestUrl = `${loc.cdnAssetsBaseUrl}/manifest_${loc.version}.json`
-    deployedManifestPromise = fetch(manifestUrl, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      mode: 'cors',
-      cache: 'default',
-    })
-      .then(async (res) => {
-        if (!res.ok) return null
-        const data = (await res.json()) as Partial<DeployedCdnManifest>
-        if (!data || !data.files || typeof data.files !== 'object') return null
-        return data as DeployedCdnManifest
+/** A failed request is not kept: the next call tries again. */
+function getDeployedManifest(loc: DeployedCdnLocation): Promise<DeployedCdnManifest> {
+  if (deployedManifestPromise) return deployedManifestPromise
+  const manifestUrl = `${loc.cdnAssetsBaseUrl}/manifest_${loc.version}.json`
+  const request = (async (): Promise<DeployedCdnManifest> => {
+    try {
+      const res = await fetch(manifestUrl, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        mode: 'cors',
+        cache: 'default',
       })
-      .catch(() => null)
-  }
-  return deployedManifestPromise
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const data = (await res.json()) as Partial<DeployedCdnManifest> | null
+      if (!data?.files || typeof data.files !== 'object') throw new Error('the file list is missing')
+      return { files: data.files }
+    } catch (err: unknown) {
+      deployedManifestPromise = null
+      throw new Error(`The CDN manifest ${manifestUrl} did not load.`, { cause: err })
+    }
+  })()
+  deployedManifestPromise = request
+  return request
 }
 
 function isFullUrl(url: string): boolean {
@@ -119,34 +124,34 @@ function isFullUrl(url: string): boolean {
  */
 export function resolveAssetUrl(ref: AssetRef): Promise<string> {
   const subPath = toCdnSubPath(ref)
-  let pending = urlCache.get(subPath)
-  if (!pending) {
-    pending = (async () => {
-      const deployedLoc = detectDeployedCdnLocation()
-      try {
-        const sdkUrl = await RundotGameAPI.cdn.resolveAssetUrl(subPath)
-        if (sdkUrl && (isFullUrl(sdkUrl) || !deployedLoc)) {
-          return sdkUrl
-        }
-        if (deployedLoc) {
-          const manifest = await getDeployedManifest(deployedLoc)
-          const hashed = manifest ? resolveFromDeployedManifest(deployedLoc, manifest, subPath) : null
-          if (hashed) return hashed
-        }
-        return sdkUrl
-      } catch (err: unknown) {
-        if (deployedLoc) {
-          const manifest = await getDeployedManifest(deployedLoc)
-          const hashed = manifest ? resolveFromDeployedManifest(deployedLoc, manifest, subPath) : null
-          if (hashed) return hashed
-        }
-        urlCache.delete(subPath)
-        throw err
-      }
-    })()
-    urlCache.set(subPath, pending)
-  }
+  const cached = urlCache.get(subPath)
+  if (cached) return cached
+  const pending: Promise<string> = requestAssetUrl(subPath).catch((err: unknown) => {
+    // The batch preload can put a good URL in this slot while this request is open. Keep that URL and use it.
+    const current = urlCache.get(subPath)
+    if (current && current !== pending) return current
+    urlCache.delete(subPath)
+    throw err
+  })
+  urlCache.set(subPath, pending)
   return pending
+}
+
+async function requestAssetUrl(subPath: string): Promise<string> {
+  const deployedLoc = detectDeployedCdnLocation()
+  if (!deployedLoc) return RundotGameAPI.cdn.resolveAssetUrl(subPath)
+  let sdkUrl: string | null = null
+  let sdkError: unknown = null
+  try {
+    sdkUrl = await RundotGameAPI.cdn.resolveAssetUrl(subPath)
+  } catch (err: unknown) {
+    sdkError = err
+  }
+  if (sdkUrl && isFullUrl(sdkUrl)) return sdkUrl
+  const hashed = resolveFromDeployedManifest(deployedLoc, await getDeployedManifest(deployedLoc), subPath)
+  if (hashed) return hashed
+  if (sdkUrl) return sdkUrl
+  throw sdkError ?? new Error(`No CDN URL for ${subPath}.`)
 }
 
 /** Batch-resolve asset URLs in a single Rundot CDN RPC (or manifest lookup) before image preloading. */
@@ -162,34 +167,25 @@ export async function preloadAssetUrls(refs: readonly AssetRef[]): Promise<void>
   }
   if (missing.length === 0) return
   const deployedLoc = detectDeployedCdnLocation()
+  const unresolved = new Set(missing)
   try {
-    const results = await RundotGameAPI.cdn.resolveAssetUrls(missing)
-    const unresolvedOnDeployed: string[] = []
-    for (const r of results) {
+    for (const r of await RundotGameAPI.cdn.resolveAssetUrls(missing)) {
       if (r.status === 'ok' && r.url && (isFullUrl(r.url) || !deployedLoc)) {
         urlCache.set(r.path, Promise.resolve(r.url))
-      } else if (deployedLoc) {
-        unresolvedOnDeployed.push(r.path)
+        unresolved.delete(r.path)
       }
     }
-    if (deployedLoc && unresolvedOnDeployed.length > 0) {
-      const manifest = await getDeployedManifest(deployedLoc)
-      if (manifest) {
-        for (const p of unresolvedOnDeployed) {
-          const hashed = resolveFromDeployedManifest(deployedLoc, manifest, p)
-          if (hashed) urlCache.set(p, Promise.resolve(hashed))
-        }
-      }
+  } catch (err: unknown) {
+    console.error('[HOTF] The batch URL request failed. Each asset now asks for its own URL.', err)
+  }
+  if (!deployedLoc || unresolved.size === 0) return
+  try {
+    const manifest = await getDeployedManifest(deployedLoc)
+    for (const p of unresolved) {
+      const hashed = resolveFromDeployedManifest(deployedLoc, manifest, p)
+      if (hashed) urlCache.set(p, Promise.resolve(hashed))
     }
-  } catch {
-    if (deployedLoc) {
-      const manifest = await getDeployedManifest(deployedLoc)
-      if (manifest) {
-        for (const p of missing) {
-          const hashed = resolveFromDeployedManifest(deployedLoc, manifest, p)
-          if (hashed) urlCache.set(p, Promise.resolve(hashed))
-        }
-      }
-    }
+  } catch (err: unknown) {
+    console.error('[HOTF] The CDN manifest failed. Each asset tries it again.', err)
   }
 }

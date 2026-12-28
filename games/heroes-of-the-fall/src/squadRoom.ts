@@ -155,6 +155,8 @@ type BridgeWireMessage =
       readonly roomCode: string
       readonly plan: DropPlan
       readonly friendlyFire: boolean
+      /** Set after a good staged launch. Only a member that could not use this lobby joins by the code. */
+      readonly fallbackForLobbyId?: string
     }
 
 interface PeerKitState {
@@ -404,6 +406,9 @@ export class HotfSquadCoordinator {
   private bridgePumpTimer: number | null = null
   private bridgeOutboundQueue: BridgeWireMessage[] = []
   private seenLaunchIds = new Set<string>()
+  /** The last staged lobby that this member could not use, and the last fallback code. They can arrive in any order. */
+  private missedLobbyId: string | null = null
+  private lobbyFallback: { readonly lobbyId: string; readonly join: () => void } | null = null
 
   private missionRoom: ServerRoom<Protocol> | null = null
   private missionTransport: HotfRoomTransport | null = null
@@ -990,9 +995,30 @@ export class HotfSquadCoordinator {
       if (this.seenLaunchIds.has(msg.launchId)) return
       this.seenLaunchIds.add(msg.launchId)
       if (this.isLocalHost()) return
-      const cfg = this.buildSessionConfig(msg.plan, Boolean(msg.friendlyFire))
-      void this.joinMissionRoomByCode(msg.roomCode, msg.plan, Boolean(msg.friendlyFire), cfg)
+      const { roomCode, plan, fallbackForLobbyId } = msg
+      const friendlyFire = Boolean(msg.friendlyFire)
+      const cfg = this.buildSessionConfig(plan, friendlyFire)
+      const join = () => void this.joinMissionRoomByCode(roomCode, plan, friendlyFire, cfg)
+      if (!fallbackForLobbyId) {
+        join()
+        return
+      }
+      this.lobbyFallback = { lobbyId: fallbackForLobbyId, join }
+      this.joinByFallbackCode()
     }
+  }
+
+  private missLobby(lobbyId: string): void {
+    this.missedLobbyId = lobbyId
+    this.joinByFallbackCode()
+  }
+
+  private joinByFallbackCode(): void {
+    const fallback = this.lobbyFallback
+    if (!fallback || fallback.lobbyId !== this.missedLobbyId) return
+    this.lobbyFallback = null
+    this.missedLobbyId = null
+    fallback.join()
   }
 
   /** Ingest frozen server-stamped `profileSnapshot` payloads from `deterministic.admissionSnapshot`. */
@@ -1168,6 +1194,17 @@ export class HotfSquadCoordinator {
           'joinRoomWithAirlockTicket',
         )
         const transport = this.attachMissionRoom(missionRoom)
+        // A teammate can lose the sign-in after its last kit message. Give that teammate a way into this room.
+        const fallbackLaunchId = makeIdempotencyKey('launch_fallback')
+        this.seenLaunchIds.add(fallbackLaunchId)
+        this.enqueueBridgeWire({
+          type: 'hotf:launch_room_code',
+          launchId: fallbackLaunchId,
+          roomCode: missionRoom.roomCode,
+          plan,
+          friendlyFire,
+          fallbackForLobbyId: lobbyId,
+        })
         return {
           usedLiveRoom: true,
           missionRoomId: missionRoom.roomId,
@@ -1269,6 +1306,10 @@ export class HotfSquadCoordinator {
     const sdk = await getSdk()
     if (STAGED_LOBBY_CALLS.some((call) => sdk.accessGate.requiresSignIn(call))) {
       console.warn('[HOTF] Skipping staged airlock commit because local access gate requires sign-in; awaiting direct room code.')
+      // Tell the host, so that the next launch uses the direct room.
+      this.localStagedNeedsSignIn = true
+      this.broadcastLocalKit()
+      this.missLobby(lobbyId)
       return
     }
     const gen = ++this.launchGeneration
@@ -1329,6 +1370,7 @@ export class HotfSquadCoordinator {
       this.phase = 'bridge'
       this.statusText = `Squad join failed: ${err instanceof Error ? err.message : String(err)}`
       this.emit()
+      this.missLobby(lobbyId)
     }
   }
 

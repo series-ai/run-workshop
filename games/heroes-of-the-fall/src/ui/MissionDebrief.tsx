@@ -287,33 +287,30 @@ export function MissionDebrief({
 
         <div className="xd-footer">
           <div className="xd-actions xd-actions-calm">
-            {victory ? (
-              <button
-                type="button"
-                className="xd-primary"
-                disabled={guestBlockedRedeploy}
-                onClick={onNextSector}
-              >
+            {guestBlockedRedeploy ? (
+              <button type="button" className="xd-primary" onClick={onOpenBridge}>
+                <HudIcon name="bridge" size={14} />
+                Return to Bridge
+              </button>
+            ) : victory ? (
+              <button type="button" className="xd-primary" onClick={onNextSector}>
                 <HudIcon name="drop" size={14} />
                 {primaryNextLabel}
               </button>
             ) : (
-              <button
-                type="button"
-                className="xd-primary"
-                disabled={guestBlockedRedeploy}
-                onClick={onRetrySector}
-              >
+              <button type="button" className="xd-primary" onClick={onRetrySector}>
                 <HudIcon name="redeploy" size={14} />
                 {activeCampaign ? `Retry ${activeCampaign.code}` : `Retry Sector #${state.seed}`}
               </button>
             )}
 
             <div className="xd-secondary-row">
-              <button type="button" className="xd-bridge" onClick={onOpenBridge}>
-                <HudIcon name="bridge" size={13} />
-                Orbital Bridge
-              </button>
+              {!guestBlockedRedeploy && (
+                <button type="button" className="xd-bridge" onClick={onOpenBridge}>
+                  <HudIcon name="bridge" size={13} />
+                  Orbital Bridge
+                </button>
+              )}
               <div className="xd-more-wrap">
                 <button
                   type="button"

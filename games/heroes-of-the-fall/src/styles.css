@@ -526,7 +526,6 @@ svg {
   border: 1px solid #7f8fa8;
   cursor: pointer;
   z-index: 14;
-  white-space: nowrap;
 }
 
 .breach-banner {

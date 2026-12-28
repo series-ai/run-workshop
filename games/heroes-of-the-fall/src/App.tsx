@@ -163,6 +163,7 @@ export function App() {
   const pendingInputRef = useRef<HeroesFallInput>(EMPTY_INPUT)
   const pendingCastQueueRef = useRef<Array<Pick<HeroesFallInput, 'playCardSlot' | 'playSpecialId' | 'targetX' | 'targetY'>>>([])
   const pendingRedeemQueueRef = useRef<RedeemActionId[]>([])
+  const autosaveTimerRef = useRef<number | null>(null)
   const tutorialCastMinRef = useRef<number>(1)
   const activeDragCleanupRef = useRef<(() => void) | null>(null)
   const pausedRef = useRef(false)
@@ -201,6 +202,17 @@ export function App() {
   )
   const bridgeOpenRef = useRef(bridgeOpen)
   bridgeOpenRef.current = bridgeOpen
+
+  /** A queued autosave must not write an old snapshot over a newer save, a cleared save, or the save of a new run. */
+  const cancelPendingAutosave = useCallback(() => {
+    if (autosaveTimerRef.current === null) return
+    window.clearTimeout(autosaveTimerRef.current)
+    autosaveTimerRef.current = null
+  }, [])
+  const discardRunCheckpoint = useCallback(() => {
+    cancelPendingAutosave()
+    clearRunCheckpoint()
+  }, [cancelPendingAutosave])
   const bridgeTabRef = useRef<BridgeTab>(bridgeTab)
   bridgeTabRef.current = bridgeTab
 
@@ -345,7 +357,7 @@ export function App() {
     coord.onRemoteMissionLaunch((outcome, remoteFf) => {
       const p = outcome.stampedPlan
       pendingNetworkLaunchRef.current = outcome.usedLiveRoom ? outcome : null
-      clearRunCheckpoint()
+      discardRunCheckpoint()
       setResumePrompt(null)
       friendlyFirePrefRef.current = remoteFf
       setFriendlyFirePref(remoteFf)
@@ -427,7 +439,7 @@ export function App() {
     setActiveTerminal(null)
     setBridgeOpen(false)
     setDraftDrop(null)
-    clearRunCheckpoint()
+    discardRunCheckpoint()
     setInviteBanner('Boot Camp complete — deployed to live sector!')
     setSessionNonce((n) => n + 1)
   }, [])
@@ -535,6 +547,8 @@ export function App() {
     activeDragCleanupRef.current = null
     pendingInputRef.current = EMPTY_INPUT
     pendingCastQueueRef.current = []
+    pendingRedeemQueueRef.current = []
+    cancelPendingAutosave()
     recordedOutcomeFrameRef.current = -1
     settledRunRef.current = false
     setLastPayout(null)
@@ -607,6 +621,8 @@ export function App() {
           }
           sessionRef.current?.dispose()
           sessionRef.current = netSess
+          // The local preview can be paused when the live match replaces it. A live match has no pause.
+          setPaused(false)
           localSeatRef.current = netSess.localSeatIndex
           setLocalSeatIndex(netSess.localSeatIndex)
           const st = netSess.getState()
@@ -705,9 +721,11 @@ export function App() {
   // Auto-pause & write checkpoint when the browser tab backgrounds (solo sessions only — never save networked co-op!).
   useEffect(() => {
     const onVis = () => {
-      if (document.hidden) {
+      // A live co-op match continues in the background, and nobody can clear a pause there. Do not set one.
+      if (document.hidden && !sessionRef.current?.isNetworked) {
         setPaused(true)
-        if (stateRef.current && !sessionRef.current?.isNetworked) {
+        if (stateRef.current) {
+          cancelPendingAutosave()
           saveRunCheckpoint(stateRef.current, chassis, passive, squadCode)
         }
       }
@@ -811,7 +829,9 @@ export function App() {
           const chassisSnap = chassis
           const passiveSnap = passive
           const squadCodeSnap = squadCode
-          window.setTimeout(() => {
+          cancelPendingAutosave()
+          autosaveTimerRef.current = window.setTimeout(() => {
+            autosaveTimerRef.current = null
             const cur = stateRef.current
             if (cur && cur.seed === snapToSave.seed && (cur.phase === 'active' || cur.phase === 'extracting')) {
               saveRunCheckpoint(snapToSave, chassisSnap, passiveSnap, squadCodeSnap)
@@ -827,7 +847,7 @@ export function App() {
           settledRunRef.current = true
           recordedOutcomeFrameRef.current = outcomeTick
           setPreMissionWallet({ marks: careerRef.current.marks, shards: careerRef.current.shards })
-          clearRunCheckpoint()
+          discardRunCheckpoint()
           const nextSeedForDraft = next.phase === 'victory' ? Math.min(999999, next.seed + 1) : next.seed
           setDraftDrop((d) => (d ? { ...d, seed: nextSeedForDraft } : d))
           const elapsedSec = Math.floor(outcomeTick / SIM_TICK_RATE)
@@ -1395,7 +1415,8 @@ export function App() {
   }, [])
 
   const handleToggleFriendlyFire = useCallback(() => {
-    if (pausedRef.current) return
+    // The open Bridge also pauses the game, and its Mission tab has this toggle.
+    if (pausedRef.current && !bridgeOpenRef.current) return
     const sq = squadCoordRef.current?.getSnapshot()
     if (sq?.mode === 'live-room' && !sq.isHost) {
       setInviteBanner('Only the squad host can toggle Friendly Fire')
@@ -1671,7 +1692,7 @@ export function App() {
   }, [resumePrompt])
 
   const handleDiscardSavedRun = useCallback(() => {
-    clearRunCheckpoint()
+    discardRunCheckpoint()
     setResumePrompt(null)
     setPaused(false)
     setSeed((s) => s + 1)
@@ -1708,7 +1729,7 @@ export function App() {
         theme: plan.theme,
         chassis: plan.chassis,
       })
-      clearRunCheckpoint()
+      discardRunCheckpoint()
       setResumePrompt(null)
       campaignMissionRef.current = 0
       setCampaignMission(0)
@@ -1769,6 +1790,7 @@ export function App() {
       })
       // Never write a solo resumable checkpoint for networked multi-human matches!
       if (stateRef.current && !sessionRef.current?.isNetworked) {
+        cancelPendingAutosave()
         saveRunCheckpoint(stateRef.current, chassis, passive, squadCode)
       }
       heldCastRef.current = null
@@ -1831,7 +1853,7 @@ export function App() {
     (missionId: CampaignActiveMissionId) => {
       const def = getCampaignMission(missionId)
       if (!def) return
-      clearRunCheckpoint()
+      discardRunCheckpoint()
       setResumePrompt(null)
       if (commsTimerRef.current !== null) {
         window.clearTimeout(commsTimerRef.current)
@@ -1898,7 +1920,7 @@ export function App() {
 
   const handleReplayTutorial = useCallback(() => {
     resetFunnelTracking(FTUE_FUNNEL_NAME)
-    clearRunCheckpoint()
+    discardRunCheckpoint()
     setResumePrompt(null)
     startInTutorialRef.current = true
     tutorialCastMinRef.current = 1
@@ -1960,7 +1982,7 @@ export function App() {
       }
       const parsed = parseSquadCode(rawCode)
       if (!parsed) return null
-      clearRunCheckpoint()
+      discardRunCheckpoint()
       setResumePrompt(null)
       startInTutorialRef.current = false
       setTutorialStep(null)

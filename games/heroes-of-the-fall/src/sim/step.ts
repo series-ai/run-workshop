@@ -3199,6 +3199,7 @@ export function stepHeroesFall(
         medpadCalibrated,
         breachesCountered,
         structures,
+        units,
       },
       sector,
     )
