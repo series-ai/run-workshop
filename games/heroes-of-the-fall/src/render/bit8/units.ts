@@ -134,6 +134,8 @@ export class UnitAnimator {
     at: (u: UnitLook) => { readonly x: number; readonly y: number },
     ms: number,
     rises: (x: number, y: number) => boolean,
+    /** Drawing offset of a unit. The body of a dead unit stays where the unit was drawn. */
+    shift: (id: number) => Offset = () => [0, 0],
   ): void {
     const live = new Set<number>()
     for (const u of units) {
@@ -167,7 +169,9 @@ export class UnitAnimator {
         if (live.has(id)) continue
         this.motion.delete(id)
         // A husk rises from this body: the husk is the corpse.
-        if (!rises(m.x, m.y)) this.corpses.push({ artId: m.artId, x: m.x, y: m.y, dir: m.dir, aim: m.aim, air: m.air, at: ms })
+        if (rises(m.x, m.y)) continue
+        const [dx, dy] = shift(id)
+        this.corpses.push({ artId: m.artId, x: m.x + dx, y: m.y + dy, dir: m.dir, aim: m.aim, air: m.air, at: ms })
       }
       if (this.corpses.length > MAX_CORPSES) this.corpses.splice(0, this.corpses.length - MAX_CORPSES)
     }

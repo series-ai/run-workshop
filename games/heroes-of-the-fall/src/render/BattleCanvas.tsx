@@ -29,6 +29,7 @@ import { drawJuicyStratagemBeacon, drawPixelLightning, StratagemVfxSystem } from
 import { battleSheetRefs, clipMs, drawMissing, MISSING_SIZE, useBit8Art, type BakedGround } from './bit8/art'
 import type { Bit8Sprite } from './bit8/format'
 import { isLiquidAt, LIQUID_FRAMES } from './bit8/terrain'
+import { CrowdSpread } from './bit8/crowd'
 import { AIR_LIFT, liftOf, unitArtId, UnitAnimator } from './bit8/units'
 import { drawBeam, drawBlast, drawEdgeDither, drawSkyBeam, fadeRing } from './bit8/effects'
 import { drawText, measureText } from './bit8/text'
@@ -191,6 +192,7 @@ export const BattleCanvas = memo(function BattleCanvas({
   } | null>(null)
   const bakedTerrainRef = useRef<BakedGround | null>(null)
   const animatorRef = useRef(new UnitAnimator())
+  const crowdRef = useRef(new CrowdSpread())
   /** Distance from the start of each shot in the state to the muzzle, and its first `ticksLeft`. */
   const shotStartsRef = useRef(new Map<number, { readonly dx: number; readonly dy: number; readonly ticks: number }>())
   /** Render clock of the fight in ms. It stops when the game is paused. */
@@ -385,6 +387,7 @@ export const BattleCanvas = memo(function BattleCanvas({
         pingsRef.current = []
         unitPoseRef.current.clear()
         animatorRef.current.clear()
+        crowdRef.current.clear()
         lastEventFrameRef.current = -1
         lastProcessedEventsRef.current = null
         hitStopUntilRef.current = 0
@@ -451,13 +454,17 @@ export const BattleCanvas = memo(function BattleCanvas({
       }
       const artIdOf = (u: Pick<SimUnit, 'kind' | 'team' | 'spriteId'>) => unitArtId(u, art.manifest)
       const animator = animatorRef.current
+      const crowd = crowdRef.current
       animator.observe(
         st.units,
         artIdOf,
         (u) => poses.get(u.id)!,
         ms,
         (x, y) => st.husks.some((h) => Math.abs(h.x - x) < 8 && Math.abs(h.y - y) < 8),
+        (id) => crowd.of(id),
       )
+      // After `observe`, because the body of a dead unit uses its last offset.
+      crowd.update(st.units, (id) => poses.get(id)!, st.seats[localSeatRef.current]?.heroUnitId ?? null, fxDt)
 
       const applyDirectionalKick = (ex: number, ey: number, strength: number) => {
         if (reducedMotion) return
@@ -894,10 +901,14 @@ export const BattleCanvas = memo(function BattleCanvas({
       // Units (Heroes, Drop Squads, Turrets, Tanks, Eldritch Horde)
       const drawUnit = (u: SimUnit) => {
         const pose = poses.get(u.id)
-        const ux = snapPx(pose ? pose.x : u.xFx / 256)
-        const uy = snapPx(pose ? pose.y : u.yFx / 256)
+        // The true position is for the fog and the danger rings. The unit draws at its crowd offset.
+        const trueX = snapPx(pose ? pose.x : u.xFx / 256)
+        const trueY = snapPx(pose ? pose.y : u.yFx / 256)
+        const [shiftX, shiftY] = crowd.of(u.id)
+        const ux = snapPx((pose ? pose.x : u.xFx / 256) + shiftX)
+        const uy = snapPx((pose ? pose.y : u.yFx / 256) + shiftY)
         const isMoving = pose ? pose.stillMs < 120 : false
-        if (u.team === 'eldritch' && !isVisiblePx(ux | 0, uy | 0)) return
+        if (u.team === 'eldritch' && !isVisiblePx(trueX | 0, trueY | 0)) return
         const artId = artIdOf(u)
         const sprite: Bit8Sprite | undefined = art.sprite(artId)
         const size = sprite ?? MISSING_SIZE
@@ -971,11 +982,11 @@ export const BattleCanvas = memo(function BattleCanvas({
           const castTicks = u.breachCastTicks ?? 0
           const flareBlink = (Math.floor(now / 90) & 1) === 0
           ctx.fillStyle = flareBlink ? '#ff4d88' : '#c85cff'
-          ctx.fillRect(Math.round(ux - 1), Math.round(uy - 210), 2, 210)
+          ctx.fillRect(Math.round(trueX - 1), Math.round(trueY - 210), 2, 210)
           ctx.fillStyle = '#ffffff'
-          ctx.fillRect(Math.round(ux), Math.round(uy - 210), 1, 210)
+          ctx.fillRect(Math.round(trueX), Math.round(trueY - 210), 1, 210)
           const shrinkR = Math.max(5, Math.round((castTicks / 90) * 18))
-          drawPixelCircle(ctx, ux, uy, shrinkR, '#ff4d88', { dashOn: 2, dashOff: 2, shadowColor: '#0a0c1a' })
+          drawPixelCircle(ctx, trueX, trueY, shrinkR, '#ff4d88', { dashOn: 2, dashOff: 2, shadowColor: '#0a0c1a' })
           drawPixelTag(ctx, ux, topY - 7, `BREACH ${(castTicks / 30).toFixed(1)}s!`, '#ff9ab8', '#ff4d88')
         }
 
@@ -995,7 +1006,8 @@ export const BattleCanvas = memo(function BattleCanvas({
               const ax = allyE.xFx / 256
               const ay = allyE.yFx / 256
               if ((ax - ux) * (ax - ux) + (ay - uy) * (ay - uy) <= 68 * 68) {
-                drawPixelLine(ctx, ux, midY, ax, ay - 4, '#e0b040', 1)
+                const [allyDx, allyDy] = crowd.of(allyE.id)
+                drawPixelLine(ctx, ux, midY, ax + allyDx, ay + allyDy - 4, '#e0b040', 1)
               }
             }
           }
@@ -1093,7 +1105,7 @@ export const BattleCanvas = memo(function BattleCanvas({
           queue.push({ y: uy - 500, kind: 4, unit: u, ux, uy })
           queue.push({ y: uy + 260, kind: 3, unit: u })
         } else {
-          queue.push({ y: uy + (u.isAir ? 400 : 0), kind: 3, unit: u })
+          queue.push({ y: uy + crowd.of(u.id)[1] + (u.isAir ? 400 : 0), kind: 3, unit: u })
         }
       }
       animator.drawCorpses(ctx, art, ms, (x, y) => isVisiblePx(x | 0, y | 0))
@@ -1124,7 +1136,8 @@ export const BattleCanvas = memo(function BattleCanvas({
         if (!start) {
           const src = st.units.find((u) => u.id === p.sourceUnitId)
           const at = src && animator.muzzleAt(art, artIdOf(src), src, src.xFx / 256, src.yFx / 256, ms)
-          start = at ? { dx: at[0] - p.xFx / 256, dy: at[1] - p.yFx / 256, ticks: p.ticksLeft } : { dx: 0, dy: 0, ticks: 1 }
+          const [shiftX, shiftY] = src ? crowd.of(src.id) : [0, 0]
+          start = at ? { dx: at[0] + shiftX - p.xFx / 256, dy: at[1] + shiftY - p.yFx / 256, ticks: p.ticksLeft } : { dx: 0, dy: 0, ticks: 1 }
           shotStarts.set(p.id, start)
         }
         const early = p.vxFx === 0 && p.vyFx === 0 ? 1 : Math.min(1, p.ticksLeft / Math.max(1, start.ticks))
