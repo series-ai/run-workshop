@@ -110,6 +110,12 @@ function fillKinds(sector: GeneratedSector, solid: boolean): EnvTileKind[] {
   return out
 }
 
+/** True when a corner of the tile at this point is liquid. A scorch mark or a stain cannot stay there. */
+export function isLiquidAt({ vertices, gridW }: Pick<GeneratedSector, 'vertices' | 'gridW'>, x: number, y: number): boolean {
+  const i = Math.floor(y / TILE_PX) * gridW + Math.floor(x / TILE_PX)
+  return [i, i + 1, i + gridW, i + gridW + 1].some((n) => vertices[n] === 'hazard')
+}
+
 export function bakeBit8Terrain(sector: GeneratedSector, sheet: Uint8Array, meta: Bit8TerrainMeta): BakedTerrain {
   if (sheet.length !== TERRAIN_SHEET_W * TERRAIN_ROWS.end * TILE_PX) throw new Error(`Terrain sheet of ${sector.theme} has ${sheet.length} pixels`)
   const { ramps, order } = meta

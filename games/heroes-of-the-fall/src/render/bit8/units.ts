@@ -15,6 +15,8 @@ const CORPSE_BLINK_MS = 350
 const MAX_CORPSES = 40
 /** The white frame at the start of a hit. */
 const FLASH_MS = 70
+/** Shortest time between two flashes. Without it, a unit under constant fire stays white. */
+const FLASH_GAP_MS = 320
 
 type UnitLook = Pick<SimUnit, 'id' | 'kind' | 'team' | 'spriteId' | 'hullDir' | 'turretDir' | 'atkAnim' | 'hitFlash' | 'isAir' | 'carryResources'>
 
@@ -43,6 +45,7 @@ interface Motion {
   hitFlash: number
   attackAt: number
   hitAt: number
+  flashAt: number
   /** Turret direction on the screen, 0..15. It turns to `turretDir` one step at a time. */
   aim: number
   aimAt: number
@@ -141,13 +144,16 @@ export class UnitAnimator {
         this.motion.set(u.id, {
           artId: artId(u), x: p.x, y: p.y, travel: 0, dir: u.hullDir, air: u.isAir,
           atkAnim: u.atkAnim, hitFlash: u.hitFlash,
-          attackAt: u.atkAnim > 0 ? ms : NEVER, hitAt: NEVER,
+          attackAt: u.atkAnim > 0 ? ms : NEVER, hitAt: NEVER, flashAt: NEVER,
           aim: u.turretDir * 2, aimAt: ms,
         })
         continue
       }
       if (u.atkAnim > m.atkAnim) m.attackAt = ms
-      if (u.hitFlash > m.hitFlash) m.hitAt = ms
+      if (u.hitFlash > m.hitFlash) {
+        m.hitAt = ms
+        if (ms - m.flashAt >= FLASH_GAP_MS) m.flashAt = ms
+      }
       m.travel += Math.hypot(p.x - m.x, p.y - m.y)
       m.x = p.x
       m.y = p.y
@@ -170,6 +176,11 @@ export class UnitAnimator {
   /** Time since the last hit started. */
   sinceHit(id: number, ms: number): number {
     return ms - (this.motion.get(id)?.hitAt ?? NEVER)
+  }
+
+  /** True for the white frame of a hit. */
+  flashes(id: number, ms: number): boolean {
+    return ms - (this.motion.get(id)?.flashAt ?? NEVER) < FLASH_MS
   }
 
   private attackPose(art: Bit8Art, s: Bit8Sprite, id: number, ms: number): Pose | null {
@@ -199,7 +210,7 @@ export class UnitAnimator {
     const turret = art.sprite(`${id}#turret`)
     const pose = this.bodyPose(art, s, u.id, moving, ms, !turret || !moving)
     const top = y - liftOf(u.isAir, s)
-    const flash = this.sinceHit(u.id, ms) < FLASH_MS
+    const flash = this.flashes(u.id, ms)
     art.drawShadow(ctx, s, pose.clip, pose.frame, u.hullDir, x, y)
     const put = flash ? art.drawFlash.bind(art) : art.drawBody.bind(art)
     put(ctx, s, pose.clip, pose.frame, u.hullDir, x, top)

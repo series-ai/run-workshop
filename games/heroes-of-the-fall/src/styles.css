@@ -543,19 +543,6 @@ svg {
   pointer-events: none;
 }
 
-.breach-banner.calling {
-  color: #ffbe38;
-  background: #221d30;
-  border: 1px solid #6e1a2c;
-  animation: breach-pulse 0.6s ease-in-out infinite alternate;
-}
-
-.breach-banner.active {
-  color: #dce4f9;
-  background: #221d30;
-  border: 1px solid #b478e8;
-}
-
 /* ---------------------------------------------------------------------
    Compact tutorial toast (surface ignores pointer input)
    --------------------------------------------------------------------- */

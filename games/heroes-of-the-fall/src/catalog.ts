@@ -1,4 +1,4 @@
-import { LEAF_2D, LEAF_UI, resolveAssetUrl } from './assetSource'
+import { LEAF_2D, resolveAssetUrl } from './assetSource'
 
 export type Dir8 = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW'
 export const DIRS_8: readonly Dir8[] = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
@@ -150,4 +150,3 @@ export async function loadHotfCatalog(): Promise<HotfCatalog> {
   }
 }
 
-export { LEAF_2D, LEAF_UI }

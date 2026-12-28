@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MAP_TILES_H, MAP_TILES_W, TILE_PX, WORLD_W, type EnvTileKind, type GeneratedSector } from '../../../sim/sectorGen'
 import { TERRAIN_ROWS, TERRAIN_SHEET_W, type Bit8TerrainMeta } from '../format'
-import { bakeBit8Terrain, edgeColumn, groundPieces, topShape } from '../terrain'
+import { bakeBit8Terrain, edgeColumn, groundPieces, isLiquidAt, topShape } from '../terrain'
 
 const GRID_W = MAP_TILES_W + 1
 const GRID_H = MAP_TILES_H + 1
@@ -163,6 +163,11 @@ describe('ground', () => {
     }
     expect(inks((_, y) => (y >= 10 ? 'secondary' : 'primary')).size).toBe(4)
     expect(inks((x, y) => (y >= 10 ? (x % 2 ? 'accent' : 'secondary') : 'primary'))).toEqual(new Set([6, 14]))
+  })
+
+  it('knows the tiles that have liquid', () => {
+    const lake = sector((x, y) => (x >= 20 && x <= 24 && y >= 20 && y <= 24 ? 'hazard' : 'primary'))
+    expect([[18, 20], [19, 19], [22, 22], [24, 24], [25, 24]].map(([tx, ty]) => isLiquidAt(lake, tx! * 8 + 3, ty! * 8 + 3))).toEqual([false, true, true, true, false])
   })
 
   it('refuses a sheet of the wrong size', () => {

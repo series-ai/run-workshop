@@ -160,6 +160,20 @@ describe('walk', () => {
   })
 })
 
+describe('hit flash', () => {
+  it('does not keep a unit white under constant fire', () => {
+    const { anim, see } = scene('V1')
+    see([look({})], 0)
+    let white = 0
+    for (let ms = 33; ms <= 3300; ms += 33) {
+      see([look({ hitFlash: ms % 2 === 1 ? 6 : 5 })], ms)
+      if (anim.flashes(1, ms)) white++
+    }
+    expect(white).toBeGreaterThan(8)
+    expect(white).toBeLessThan(34)
+  })
+})
+
 describe('corpses', () => {
   it('leaves one body for a unit that is gone, and none when a husk rises from it', () => {
     const a = scene('V1')

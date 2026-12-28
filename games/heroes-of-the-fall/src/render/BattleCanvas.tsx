@@ -28,7 +28,7 @@ import {
 import { drawJuicyStratagemBeacon, drawPixelLightning, StratagemVfxSystem } from './stratagemVfx'
 import { battleSheetRefs, clipMs, drawMissing, MISSING_SIZE, useBit8Art, type BakedGround } from './bit8/art'
 import type { Bit8Sprite } from './bit8/format'
-import { LIQUID_FRAMES } from './bit8/terrain'
+import { isLiquidAt, LIQUID_FRAMES } from './bit8/terrain'
 import { AIR_LIFT, liftOf, unitArtId, UnitAnimator } from './bit8/units'
 import { drawBeam, drawBlast, drawEdgeDither, drawSkyBeam, fadeRing } from './bit8/effects'
 import { drawText, measureText } from './bit8/text'
@@ -724,7 +724,7 @@ export const BattleCanvas = memo(function BattleCanvas({
       }
       for (const d of st.decals) {
         if (d.x + 20 < ox || d.x - 20 > ox + viewW || d.y + 20 < oy || d.y - 20 > oy + viewH) continue
-        drawMark(`mark:${d.kind}`, d.x, d.y)
+        if (!isLiquidAt(sector, d.x, d.y)) drawMark(`mark:${d.kind}`, d.x, d.y)
       }
 
       // Extraction Beacon active pulse ring (crisp pixel-art dashed circle)
@@ -984,7 +984,7 @@ export const BattleCanvas = memo(function BattleCanvas({
           // S25 Zenith Tripod: Gleaming Cyan Aegis Prism Shield dome!
           if ((u.bossShieldHp ?? 0) > 0) {
             // Forms 3 and 4 of the dome are closed and have sparks. Form 2 is the white one, for a hit.
-            const form = animator.sinceHit(u.id, ms) < 90 ? 2 : 3 + (Math.floor(now / 140) & 1)
+            const form = animator.flashes(u.id, ms) ? 2 : 3 + (Math.floor(now / 140) & 1)
             art.drawForm(ctx, 'fx:emp', form, ux, midY)
           }
           // S26 Astrolabe Monolith-Walker: Golden Sanctuary Tether beams to nearby Solaris troops!

@@ -2020,8 +2020,8 @@ export function App() {
 
   // Dev-only read-only state inspector for multi-client SyncPlay verification
   useEffect(() => {
-    const isDev = Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV)
-    if (!isDev || typeof window === 'undefined') return
+    // Vite replaces this constant, so the build drops the full inspector and the staged scenes.
+    if (!import.meta.env.DEV) return
     ;(window as unknown as Record<string, unknown>).__HOTF_DEBUG__ = {
       getSnapshot: () => {
         const st = stateRef.current

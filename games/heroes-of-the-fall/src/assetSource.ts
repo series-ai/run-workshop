@@ -1,7 +1,7 @@
 import RundotGameAPI from '@series-inc/rundot-game-sdk/api'
 
+/** Data files only: names, and the props that block movement. The simulation needs them. No image comes from this leaf. */
 export const LEAF_2D = 'run-micro-rts/2D/space-scifi' as const
-export const LEAF_UI = 'run-micro-rts/ui' as const
 
 export interface AssetRef {
   readonly leafId: string
