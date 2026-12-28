@@ -16,6 +16,7 @@ interface ClipSpec {
   readonly name: string
   readonly frames: number
   readonly contact?: number
+  readonly stride?: number
   readonly sockets?: Readonly<Record<string, (row: number, frame: number) => Offset>>
 }
 
@@ -29,6 +30,7 @@ export function entity(id: string, dirs: DirSet, specs: readonly ClipSpec[], ext
       loop: s.name === 'death' ? 'hold' : 'loop',
       ticks: Array.from({ length: s.frames }, () => 6),
       block: { page: 0, col, row: 0 },
+      ...(s.stride === undefined ? {} : { stridePx256: s.stride }),
       ...(s.contact === undefined ? {} : { events: [{ frame: s.contact, name: 'contact' }] }),
       sockets: Object.fromEntries(
         Object.entries(s.sockets ?? {}).map(([name, at]) => [

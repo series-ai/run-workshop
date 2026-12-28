@@ -16,6 +16,8 @@ export interface ComposedClip {
   readonly loop: Clip['loop']
   /** Frame that has the contact event of an attack. */
   readonly contact: number
+  /** Ground distance of one full walk clip, in pixels. Other clips have none. */
+  readonly stride?: number
 }
 
 /** A grid of frames: one row for each direction, clips from left to right, all cells the same size. */
@@ -43,6 +45,14 @@ export interface ComposedSprite {
 
 export class MissingArtError extends Error {}
 
+/** Without a stride the feet slide on the ground, so a walk clip must have one. */
+function strideOf(parts: readonly Clip[], label: string): number {
+  return parts.reduce((sum, { name, stridePx256: s }) => {
+    if (s === undefined || !Number.isInteger(s) || s <= 0) throw new Error(`${label}/${name}: the walk clip has no stride`)
+    return sum + s / 256
+  }, 0)
+}
+
 /** Row of each game direction in a sheet. The order comes from the direction set of the entity. */
 export function dirRows(entity: Pick<Entity, 'id' | 'dirs'>): readonly number[] {
   if (entity.dirs === 'd1') return [0]
@@ -54,8 +64,9 @@ export function dirRows(entity: Pick<Entity, 'id' | 'dirs'>): readonly number[] 
   })
 }
 
-function colorTable(palette: Palette, remap: ArtSource['remap'], label: string): Uint32Array {
-  const rgba = Uint32Array.from(palette.colors, (hex, i) => (i === 0 ? 0 : ((parseInt(hex.slice(1), 16) << 8) | 0xff) >>> 0))
+function colorTable(palette: Palette, { remap, recolor }: Pick<ArtSource, 'remap' | 'recolor'>, label: string): Uint32Array {
+  for (const from of Object.keys(recolor ?? {})) if (!palette.colors.includes(from)) throw new Error(`${label}: the palette has no color ${from}`)
+  const rgba = Uint32Array.from(palette.colors, (hex, i) => (i === 0 ? 0 : ((parseInt((recolor?.[hex] ?? hex).slice(1), 16) << 8) | 0xff) >>> 0))
   if (!remap) return rgba
   const group = palette.remapGroups[remap.group]
   const target = group?.variants[remap.variant]
@@ -76,10 +87,10 @@ interface Layer {
   readonly colors: Uint32Array
 }
 
-function layerOf(pack: Pack, asset: string, remap: ArtSource['remap']): Layer {
+function layerOf(pack: Pack, asset: string, look: Pick<ArtSource, 'remap' | 'recolor'>): Layer {
   const entity = pack.entities.get(asset)
   if (!entity) throw new MissingArtError(`${pack.slug} has no ${asset}`)
-  return { pack, entity, colors: colorTable(pack.palette, remap, `${pack.slug}/${asset}`) }
+  return { pack, entity, colors: colorTable(pack.palette, look, `${pack.slug}/${asset}`) }
 }
 
 function clipOf(entity: Entity, name: string, label: string): Clip {
@@ -150,7 +161,7 @@ export function trimGrid(frames: readonly (readonly Uint32Array[])[]): FrameGrid
 
 function decalSprite(pack: Pack, asset: string): ComposedSprite {
   const img = pack.image(`decals/${asset}.png`)
-  const colors = colorTable(pack.palette, undefined, asset)
+  const colors = colorTable(pack.palette, {}, asset)
   const data = Uint32Array.from(img.data, (v) => colors[v]!)
   return {
     clips: [{ name: 'idle', ticks: [60], loop: 'loop', contact: 0 }],
@@ -175,9 +186,9 @@ export function composeSprite(
   }
   const pack = packOf(art.pack)
   if (art.decal) return decalSprite(pack, art.asset)
-  const body = layerOf(pack, art.asset, art.remap)
+  const body = layerOf(pack, art.asset, art)
   const { entity } = body
-  const weapon = art.weapon ? layerOf(packOf(art.weapon.pack), art.weapon.asset, art.remap) : null
+  const weapon = art.weapon ? layerOf(packOf(art.weapon.pack), art.weapon.asset, art) : null
   const mount = weapon ? entity.mounts?.weapon : null
   if (weapon) {
     if (!mount) throw new Error(`${spec.id}: ${entity.id} has no weapon mount`)
@@ -206,7 +217,7 @@ export function composeSprite(
     const event = as === 'attack' ? parts[0]!.events?.[0]?.frame : 0
     if (event === undefined && spec.needs.includes('attack')) throw new Error(`${spec.id}: attack of ${entity.id} has no contact event`)
     const contact = event ?? 0
-    composed.push({ name: as, ticks: steps.map(({ clip, f }) => clip.ticks[f]!), loop: parts.length > 1 ? 'loop' : parts[0]!.loop, contact })
+    composed.push({ name: as, ticks: steps.map(({ clip, f }) => clip.ticks[f]!), loop: parts.length > 1 ? 'loop' : parts[0]!.loop, contact, ...(as === 'walk' ? { stride: strideOf(parts, `${spec.id}: ${entity.id}`) } : {}) })
     rows.forEach((row, d) => {
       for (const { clip, f } of steps) {
         const out = new Uint32Array(SIDE * SIDE)

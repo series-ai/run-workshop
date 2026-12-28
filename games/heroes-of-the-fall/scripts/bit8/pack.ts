@@ -22,6 +22,8 @@ export interface Clip {
   readonly frames: number
   readonly loop: 'loop' | 'once' | 'hold'
   readonly ticks: readonly number[]
+  /** Ground distance of one full walk clip, in 1/256 px. */
+  readonly stridePx256?: number
   readonly block: { readonly page: number; readonly col: number; readonly row: number }
   readonly events?: readonly { readonly frame: number; readonly name: string }[]
   readonly sockets?: Readonly<Record<string, readonly (readonly Offset[])[]>>
@@ -60,6 +62,14 @@ export interface Palette {
   >
 }
 
+/** One ground layer of a stack. Its `order` is correct for the full stack; the `order` of a material is not. */
+export interface StackLayer {
+  readonly pack: string
+  readonly terrainSet: string
+  readonly material: string
+  readonly order: number
+}
+
 export interface TerrainBiome {
   readonly id: string
   readonly materials: readonly {
@@ -70,6 +80,7 @@ export interface TerrainBiome {
     readonly walk: boolean
   }[]
   readonly layers: readonly { readonly material: string; readonly sheet: string; readonly ownership: string; readonly variants: number }[]
+  readonly stacks?: readonly { readonly id: string; readonly layers: readonly StackLayer[] }[]
   readonly cliffs?: { readonly faceSheet: string; readonly rampSheet: string; readonly shadowSheet: string }
 }
 

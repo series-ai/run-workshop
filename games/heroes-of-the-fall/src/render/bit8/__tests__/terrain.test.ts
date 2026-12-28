@@ -12,6 +12,7 @@ const meta: Bit8TerrainMeta = {
   palette: Array.from({ length: 32 }, (_, i) => `#0000${i.toString(16).padStart(2, '0')}`),
   liquid: 'water',
   top: [[2, 25]],
+  order: { primary: 0, secondary: 1, accent: 2, hazard: 3 },
   ramps: { primary: [1, 2, 3, 4], secondary: [5, 6, 7, 8], hazard: [9, 10, 11, 12], accent: [13, 14, 15, 16] },
 }
 const inkAt = (data: Uint32Array, x: number, y: number): number => (data[y * WORLD_W + x]! >>> 16) & 0xff
@@ -120,6 +121,48 @@ describe('ground', () => {
     // Tile 19 has road and accent corners. Tile 29 has accent and liquid corners.
     expect([5, 15, 19, 25].map((tx) => inkAt(ground.data, tx * TILE_PX, 4))).toEqual([2, 6, 14, 14])
     expect(liquid?.x).toBe(29 * TILE_PX)
+  })
+
+  it('reads the sequence from the metadata', () => {
+    const roadOnTop = { ...meta, order: { ...meta.order, secondary: 2, accent: 1 } }
+    const sheet = makeSheet([])
+    // The road and the accent fill the full tile, so the higher one covers the other.
+    for (const row of [TERRAIN_ROWS.secondary, TERRAIN_ROWS.accent]) {
+      const ink = sheet[(row + 1) * TILE_PX * TERRAIN_SHEET_W]!
+      sheet.fill(ink, row * TILE_PX * TERRAIN_SHEET_W, (row + 1) * TILE_PX * TERRAIN_SHEET_W)
+    }
+    const bands = sector((x) => (x >= 20 ? 'accent' : 'secondary'))
+    const seam = (m: Bit8TerrainMeta) => inkAt(bakeBit8Terrain(bands, sheet, m).ground.data, 19 * TILE_PX, 4)
+    expect([seam(meta), seam(roadOnTop)]).toEqual([14, 6])
+  })
+
+  it('shows no base ground between the road and the accent', () => {
+    const bands = sector((x) => (x >= 20 ? 'accent' : 'secondary'))
+    const sheet = makeSheet([])
+    // An accent tile that is smaller than its corners: the road must be below it.
+    for (let y = 0; y < TILE_PX; y++) sheet[(TERRAIN_ROWS.accent * TILE_PX + y) * TERRAIN_SHEET_W + 10 * TILE_PX + 4] = 0
+    const { ground } = bakeBit8Terrain(bands, sheet, meta)
+    expect(Array.from({ length: 8 }, (_, x) => inkAt(ground.data, 19 * TILE_PX + x, 2))).toEqual([6, 6, 6, 6, 6, 14, 14, 14])
+  })
+
+  it('shows no accent and no road in a shore tile that has none of them', () => {
+    const lake = sector((x) => (x >= 20 ? 'hazard' : 'primary'))
+    const sheet = makeSheet([])
+    // The two materials have a larger shape than the liquid.
+    for (const [row, ink] of [[TERRAIN_ROWS.secondary, 6], [TERRAIN_ROWS.accent, 14]] as const) sheet.fill(ink, row * TILE_PX * TERRAIN_SHEET_W, (row + 1) * TILE_PX * TERRAIN_SHEET_W)
+    const { ground, liquid } = bakeBit8Terrain(lake, sheet, meta)
+    expect(Array.from({ length: 4 }, (_, x) => inkAt(ground.data, 19 * TILE_PX + x, 2))).toEqual([2, 2, 2, 2])
+    expect(liquid?.x).toBe(19 * TILE_PX + 4)
+  })
+
+  it('uses the first edge when one layer of the tile has no alternates', () => {
+    // Only the road has alternates (20 to 22). In the second field, each edge tile has a road and an accent corner.
+    const inks = (kind: (vx: number, vy: number) => EnvTileKind) => {
+      const { ground } = bakeBit8Terrain(sector(kind), makeSheet(ALL_EDGES), meta)
+      return new Set(Array.from({ length: 28 }, (_, tx) => inkAt(ground.data, tx * TILE_PX + 2, 9 * TILE_PX + 6)))
+    }
+    expect(inks((_, y) => (y >= 10 ? 'secondary' : 'primary')).size).toBe(4)
+    expect(inks((x, y) => (y >= 10 ? (x % 2 ? 'accent' : 'secondary') : 'primary'))).toEqual(new Set([6, 14]))
   })
 
   it('refuses a sheet of the wrong size', () => {

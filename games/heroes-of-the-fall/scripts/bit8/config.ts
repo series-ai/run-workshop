@@ -15,6 +15,8 @@ export interface ArtSource {
   readonly weapon?: { readonly pack: string; readonly asset: string }
   /** Palette remap group and variant. */
   readonly remap?: { readonly group: string; readonly variant: string }
+  /** Color of the pack -> color in the game, for a pack that has no remap group. */
+  readonly recolor?: Readonly<Record<string, string>>
   /** Clips to use: name in the game -> clip of the asset, or a list of clips to join in a loop. All clips when absent. */
   readonly clips?: Readonly<Record<string, string | readonly string[]>>
   /** Use one frame of each clip only. */
@@ -76,13 +78,19 @@ const FACTIONS = ['vanguard', 'solaris', 'kraxen', 'hollow', 'frontier'] as cons
 
 const gun = (asset: string) => ({ weapon: { pack: 'scifi', asset } })
 const rogue = { remap: { group: 'team', variant: 'crimson' } } as const
+/** The titans pack has no team colors. These are the cobalt colors of its palette and the crimson ones of the Vanguard pack. */
+const rogueTitan = { recolor: { '#2f448f': '#7a2440', '#5590d6': '#c4424e', '#8fb6f2': '#f2907c', '#35d8ec': '#e8791a' } } as const
 
 const HEROES: ReadonlyArray<readonly [id: string, asset: string]> = [
-  ['HV1', 'marshal'], ['HV2', 'valkyrie-captain'], ['HV3', 'ghost-sniper'], ['HV4', 'aegis-dread'], ['HV5', 'pyro-medic'],
-  ['HS1', 'templar'], ['HS2', 'sun-dragoon'], ['HS3', 'eclipse-blade'], ['HS4', 'astral-oracle'], ['HS5', 'dawn-bastion'],
-  ['HK1', 'brood-alpha'], ['HK2', 'venom-matriarch'], ['HK3', 'ravager-beetle'], ['HK4', 'spine-stalker'], ['HK5', 'spore-shaman'],
-  ['HN1', 'siege-tech'], ['HN2', 'dust-outlaw'], ['HN3', 'forge-smith'], ['HN4', 'chrono-tinker'], ['HN5', 'canyon-falconer'],
-  ['HE1', 'rift-exorcist'], ['HE2', 'ossuary-sovereign'], ['HE3', 'abyssal-seraph'], ['HE4', 'plague-cantor'], ['HE5', 'grave-knight'],
+  ['HV2', 'jump-captain'], ['HV3', 'ghost-marksman'], ['HV5', 'flame-medic'],
+  ['HS1', 'sun-archon'], ['HS3', 'eclipse-blade'], ['HS4', 'star-oracle'], ['HS5', 'sun-bulwark'],
+  ['HK1', 'brood-alpha'], ['HK2', 'venom-matriarch'], ['HK4', 'sting-stalker'], ['HK5', 'spore-shaman'],
+  ['HN2', 'dust-runner'], ['HN3', 'forge-smith'], ['HN4', 'scrap-tinker'], ['HN5', 'canyon-falconer'],
+  ['HE1', 'rift-exorcist'], ['HE3', 'abyss-seraph'], ['HE4', 'bell-cantor'], ['HE5', 'grave-knight'],
+]
+/** Heroes with a turret on a hull. */
+const HULL_HEROES: ReadonlyArray<readonly [id: string, asset: string]> = [
+  ['HV4', 'shield-walker'], ['HS2', 'dish-strider'], ['HK3', 'cyst-juggernaut'], ['HN1', 'iron-warden'], ['HE2', 'bone-sovereign'],
 ]
 
 const prop = (theme: Themed | 'common', id: string, ...art: readonly ArtSource[]) =>
@@ -90,7 +98,9 @@ const prop = (theme: Themed | 'common', id: string, ...art: readonly ArtSource[]
 
 export const SPRITES: readonly SpriteSpec[] = [
   // Heroes
-  ...HEROES.map(([id, asset]) => unit(id, 'heroes', [at(`${asset === 'marshal' ? 'rts-vanguard' : 'rts-heroes'}/${asset}`)])),
+  unit('HV1', 'heroes', [at('rts-vanguard/marshal')]),
+  ...HEROES.map(([id, asset]) => unit(id, 'heroes', [at(`rts-heroes/${asset}`)])),
+  ...HULL_HEROES.map(([id, asset]) => vehicle(id, 'heroes', `rts-heroes/${asset}`)),
 
   // Allies. `turret` and `tesla` are unit kinds that borrow the sprite id of a tank in the state.
   unit('V04', 'common', [at('scifi/trooper', gun('carbine'))]),
@@ -112,7 +122,7 @@ export const SPRITES: readonly SpriteSpec[] = [
   unit('E07', 'enemy-temperate', [at('rts-hollow/gaze-abomination')]),
   unit('E08', 'enemy-temperate', [at('rts-hollow/dread-behemoth')]),
   { ...vehicle('E09', 'enemy-temperate', 'rts-hollow/ossuary-stilter'), turret: 'ossuary-stilter-tower' },
-  unit('E10', 'enemy-temperate', [at('rts-titans/dredge-mother')]),
+  vehicle('E10', 'enemy-temperate', 'rts-titans/dredge-mother'),
 
   // Rogue Vanguard front (tundra): the same art as the allies with the crimson team ramps
   unit('V04.rogue', 'enemy-tundra', [at('scifi/trooper', { ...gun('carbine'), ...rogue })]),
@@ -120,11 +130,11 @@ export const SPRITES: readonly SpriteSpec[] = [
   unit('V07.rogue', 'enemy-tundra', [at('scifi/heavy', { ...gun('minigun'), ...rogue })]),
   unit('V08.rogue', 'enemy-tundra', [at('scifi/sniper', { ...gun('railgun'), ...rogue })]),
   unit('V11.rogue', 'enemy-tundra', [at('spacederelict/drone', rogue)]),
-  unit('V19.rogue', 'enemy-tundra', [at('rts-titans/dart-fighter', rogue)]),
+  unit('V19.rogue', 'enemy-tundra', [at('rts-titans/dart-fighter', rogueTitan)]),
   vehicle('V16.rogue', 'enemy-tundra', 'rts-vanguard/siege-tank', rogue),
   vehicle('V17.rogue', 'enemy-tundra', 'rts-vanguard/goliath-walker', rogue),
-  vehicle('V25.rogue', 'enemy-tundra', 'rts-titans/aegis-strider', rogue),
-  vehicle('V26.rogue', 'enemy-tundra', 'rts-titans/siege-colossus', rogue),
+  vehicle('V25.rogue', 'enemy-tundra', 'rts-titans/siege-strider', rogueTitan),
+  vehicle('V26.rogue', 'enemy-tundra', 'rts-titans/colossus-mech', rogueTitan),
 
   // Kraxen front (volcanic)
   unit('K04', 'enemy-volcanic', [at('rts-kraxen/swarmling')]),
@@ -135,8 +145,8 @@ export const SPRITES: readonly SpriteSpec[] = [
   vehicle('K16', 'enemy-volcanic', 'rts-kraxen/shell-behemoth'),
   vehicle('K17', 'enemy-volcanic', 'rts-kraxen/artillery-beetle'),
   unit('K19', 'enemy-volcanic', [at('rts-kraxen/bio-wyvern')]),
-  unit('K25', 'enemy-volcanic', [at('rts-titans/acid-spire')]),
-  unit('K26', 'enemy-volcanic', [at('rts-titans/brood-mother')]),
+  vehicle('K25', 'enemy-volcanic', 'rts-titans/acid-strider'),
+  vehicle('K26', 'enemy-volcanic', 'rts-titans/impaler-matriarch'),
 
   // Solaris front (desert)
   unit('S04', 'enemy-desert', [at('rts-solaris/dawn-blade')]),
@@ -147,8 +157,8 @@ export const SPRITES: readonly SpriteSpec[] = [
   vehicle('S16.enemy', 'enemy-desert', 'rts-solaris/prism-colossus'),
   vehicle('S17', 'enemy-desert', 'rts-solaris/sun-golem'),
   unit('S19', 'enemy-desert', [at('rts-solaris/crescent-dart')]),
-  unit('S25', 'enemy-desert', [at('rts-titans/zenith-tripod')]),
-  unit('S26', 'enemy-desert', [at('rts-titans/astrolabe-walker')]),
+  vehicle('S25', 'enemy-desert', 'rts-titans/zenith-tripod'),
+  vehicle('S26', 'enemy-desert', 'rts-titans/astrolabe-titan'),
 
   // Structures and field objects
   building('eldritch-monolith', 'rts-hollow/rift-monolith'),
@@ -257,33 +267,22 @@ export const SPRITES: readonly SpriteSpec[] = [
   still('fx:burn', 'common', at('spells/status-fx', { clips: { idle: 'burn' } })),
 ]
 
-/** A ground material in the terrain of a pack. */
-export interface GroundSource {
-  readonly pack: string
-  readonly material: string
-}
-
 export interface TerrainSpec {
   readonly theme: Themed
+  /** Pack of the ground, and id of its layer stack in the field pack. */
   readonly base: string
   readonly liquid: 'water' | 'lava'
-  readonly accent: readonly GroundSource[]
   /** Plateau edges: an entity with one frame for each corner mask from 1 to 14. */
   readonly rim: { readonly pack: string; readonly asset: string }
   /** Ground color -> color of the same pixel on a plateau. The pack palette has no room for these colors. */
   readonly top: Readonly<Record<string, string>>
 }
 
-const accent = (material: string): readonly GroundSource[] => [
-  { pack: 'rts-field', material },
-]
-
 export const TERRAINS: readonly TerrainSpec[] = [
   {
     theme: 'temperate',
     base: 'forests',
     liquid: 'water',
-    accent: accent('rift-creep'),
     rim: { pack: 'rts-field', asset: 'rim-forests' },
     top: { '#23583a': '#3b713d', '#2f7643': '#448944', '#45934a': '#559f4a', '#72b854': '#78bc51' },
   },
@@ -291,7 +290,6 @@ export const TERRAINS: readonly TerrainSpec[] = [
     theme: 'tundra',
     base: 'icywilderness',
     liquid: 'water',
-    accent: accent('blight-ice'),
     rim: { pack: 'rts-field', asset: 'rim-icywilderness' },
     top: { '#bcc8ec': '#b4cded', '#dce4f9': '#c9dff5', '#eef2fe': '#d4e8f8', '#fafcff': '#dceff9' },
   },
@@ -299,7 +297,6 @@ export const TERRAINS: readonly TerrainSpec[] = [
     theme: 'volcanic',
     base: 'hellscape',
     liquid: 'lava',
-    accent: accent('cinder-scar'),
     rim: { pack: 'rts-field', asset: 'rim-hellscape' },
     top: { '#1f1524': '#372b3e', '#2d2836': '#413a4c', '#3a3445': '#4c4358', '#4d4659': '#5a5167' },
   },
@@ -307,7 +304,6 @@ export const TERRAINS: readonly TerrainSpec[] = [
     theme: 'desert',
     base: 'desolatedesert',
     liquid: 'water',
-    accent: accent('blight-silt'),
     rim: { pack: 'rts-field', asset: 'rim-desolatedesert' },
     top: { '#bb8c50': '#caa269', '#dcb56c': '#e4c27e', '#edd18c': '#f1d897', '#f9e8b4': '#faeab7' },
   },

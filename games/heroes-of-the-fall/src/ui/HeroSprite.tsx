@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { drawMissing, MISSING_SIZE, type Bit8Art } from '../render/bit8/art'
+import { drawStill } from '../render/bit8/units'
 
 const SOUTH_EAST = 3
 
@@ -20,7 +21,7 @@ export function HeroSpriteThumb({ id, art, size = 32 }: { readonly id: string; r
     const scale = Math.max(1, Math.floor(size / (sprite.rise + 2)))
     const x = Math.floor(size / 2)
     const y = Math.floor((size + sprite.rise * scale) / 2)
-    art.drawBody(ctx, sprite, art.clip(sprite, 'idle'), 0, SOUTH_EAST, x, y, scale)
+    drawStill(ctx, art, id, SOUTH_EAST, x, y, scale)
   }, [id, art, size])
   return <canvas ref={ref} width={size} height={size} className="md-hero-sprite" aria-hidden="true" />
 }

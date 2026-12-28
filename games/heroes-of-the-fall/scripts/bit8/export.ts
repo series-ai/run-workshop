@@ -9,7 +9,7 @@ import {
   type Bit8Sprite,
   type Bit8TerrainMeta,
 } from '../../src/render/bit8/format.ts'
-import { ICON_SHEETS, SPRITES, TERRAINS, UI_PARTS, type ArtSource, type GroundSource, type SpriteSpec, type TerrainSpec } from './config.ts'
+import { ICON_SHEETS, SPRITES, TERRAINS, UI_PARTS, type ArtSource, type SpriteSpec, type TerrainSpec } from './config.ts'
 import { composeSprite, MissingArtError, type ComposedSprite, type FrameGrid } from './compose.ts'
 import { buildFont, encodeTtf } from './font.ts'
 import { type Pack, type TerrainBiome } from './pack.ts'
@@ -128,7 +128,7 @@ function spriteMeta(sheet: string, s: ComposedSprite, turret: ComposedSprite | n
   let col = 0
   const clips: Record<string, Bit8Sprite['clips'][string]> = {}
   for (const c of s.clips) {
-    clips[c.name] = { col, ticks: c.ticks, loop: c.loop, contact: c.contact }
+    clips[c.name] = { col, ticks: c.ticks, loop: c.loop, contact: c.contact, ...(c.stride === undefined ? {} : { stride: c.stride }) }
     col += c.ticks.length
   }
   const rows = s.body.rows
@@ -146,19 +146,39 @@ function spriteMeta(sheet: string, s: ComposedSprite, turret: ComposedSprite | n
   }
 }
 
-function biomeOf(pack: Pack): TerrainBiome {
-  const b = pack.terrain[0]
-  if (!b) throw new Error(`${pack.slug}: no terrain`)
-  return b
+type GroundRole = keyof Bit8TerrainMeta['order']
+
+export interface GroundLayer {
+  readonly pack: Pack
+  readonly biome: TerrainBiome
+  readonly material: string
+  readonly order: number
 }
 
-function findGround(sources: readonly GroundSource[], find: FindPack): { source: GroundSource; pack: Pack; biome: TerrainBiome } {
-  for (const source of sources) {
-    const pack = find(`run-bit8-${source.pack}`)
-    const biome = pack?.terrain.find((b) => b.materials.some((m) => m.id === source.material))
-    if (pack && biome) return { source, pack, biome }
-  }
-  throw new Error(`No ground for ${sources.map((s) => `${s.pack}/${s.material}`).join(' or ')}`)
+/**
+ * Ground layers of one theme, from the stack that the field pack publishes. The accent comes from the
+ * field pack, the liquid is the material that no unit can walk on, and the base ground is the lowest layer.
+ */
+export function groundLayers(field: Pack, id: string, find: FindPack): Readonly<Record<GroundRole, GroundLayer>> {
+  const stack = field.terrain.flatMap((t) => t.stacks ?? []).find((s) => s.id === id)
+  if (!stack) throw new Error(`${field.slug}: no ground stack ${id}`)
+  const roles: Partial<Record<GroundRole, GroundLayer>> = {}
+  const layers = [...stack.layers].sort((a, b) => a.order - b.order)
+  if (new Set(layers.map((l) => l.order)).size !== 4 || layers.length !== 4) throw new Error(`Ground stack ${id}: expected 4 layers with 4 different orders`)
+  layers.forEach(({ pack: slug, terrainSet, material, order }, i) => {
+    const pack = find(slug)
+    const biome = pack?.terrain.find((t) => t.id === terrainSet)
+    const found = biome?.materials.find((m) => m.id === material)
+    if (!pack || !biome || !found) throw new Error(`Ground stack ${id}: ${slug}/${terrainSet} has no ${material}`)
+    const role: GroundRole = slug === field.slug ? 'accent' : !found.walk ? 'hazard' : i === 0 ? 'primary' : 'secondary'
+    if (roles[role]) throw new Error(`Ground stack ${id}: ${roles[role].material} and ${material} are both ${role}`)
+    roles[role] = { pack, biome, material, order }
+  })
+  const { primary, secondary, accent, hazard } = roles
+  if (!primary || !secondary || !accent || !hazard) throw new Error(`Ground stack ${id}: expected a base ground, a road, an accent and a liquid`)
+  // Units cannot walk on the full shape of the liquid, so no other ground can cover it.
+  if (layers.at(-1)!.material !== hazard.material) throw new Error(`Ground stack ${id}: ${hazard.material} is not the highest layer`)
+  return { primary, secondary, accent, hazard }
 }
 
 interface RimPixel {
@@ -192,12 +212,13 @@ export function rimPixels(pack: Pack, asset: string, clipName: 'mask' | 'alt', r
 }
 
 /** Put all ground of one theme in one index sheet. The red channel of the PNG is the palette index. */
-export function exportTerrain(spec: TerrainSpec, find: FindPack): { readonly image: RgbaImage; readonly meta: Omit<Bit8TerrainMeta, 'sheet'>; readonly accent: GroundSource } {
+export function exportTerrain(spec: TerrainSpec, find: FindPack): { readonly image: RgbaImage; readonly meta: Omit<Bit8TerrainMeta, 'sheet'> } {
   const base = find(`run-bit8-${spec.base}`)
   if (!base) throw new Error(`run-bit8-${spec.base} does not exist`)
-  const biome = biomeOf(base)
-  const byOrder = [...biome.materials].sort((a, b) => a.order - b.order)
-  if (byOrder.length !== 3 || byOrder[2]!.walk) throw new Error(`${base.slug}: expected two grounds and one liquid`)
+  const field = find('run-bit8-rts-field')
+  if (!field) throw new Error('run-bit8-rts-field does not exist')
+  const layers = groundLayers(field, spec.base, find)
+  if (layers.primary.pack !== base) throw new Error(`${spec.theme}: the base ground is not from ${base.slug}`)
 
   const palette: string[] = [...base.palette.colors]
   const offsets = new Map<Pack, number>([[base, 0]])
@@ -225,7 +246,7 @@ export function exportTerrain(spec: TerrainSpec, find: FindPack): { readonly ima
       }
     }
   }
-  const ground = (p: Pack, b: TerrainBiome, material: string, row: number): readonly number[] => {
+  const ground = ({ pack: p, biome: b, material }: GroundLayer, row: number): readonly number[] => {
     const layer = b.layers.find((l) => l.material === material)
     const mat = b.materials.find((m) => m.id === material)
     const ramp = mat && p.palette.ramps[mat.ramp]
@@ -235,13 +256,13 @@ export function exportTerrain(spec: TerrainSpec, find: FindPack): { readonly ima
     put(p, layer.ownership, TERRAIN_ROWS.owner + row, true, 16)
     return ramp.indices.map((i) => i + offsetOf(p))
   }
-  const accent = findGround(spec.accent, find)
   const ramps = {
-    primary: ground(base, biome, byOrder[0]!.id, TERRAIN_ROWS.primary),
-    secondary: ground(base, biome, byOrder[1]!.id, TERRAIN_ROWS.secondary),
-    hazard: ground(base, biome, byOrder[2]!.id, TERRAIN_ROWS.hazard),
-    accent: ground(accent.pack, accent.biome, accent.source.material, TERRAIN_ROWS.accent),
+    primary: ground(layers.primary, TERRAIN_ROWS.primary),
+    secondary: ground(layers.secondary, TERRAIN_ROWS.secondary),
+    hazard: ground(layers.hazard, TERRAIN_ROWS.hazard),
+    accent: ground(layers.accent, TERRAIN_ROWS.accent),
   }
+  const order = { primary: layers.primary.order, secondary: layers.secondary.order, accent: layers.accent.order, hazard: layers.hazard.order }
   const rimPack = find(`run-bit8-${spec.rim.pack}`)
   if (!rimPack) throw new Error(`run-bit8-${spec.rim.pack} does not exist`)
   const rimOffset = offsetOf(rimPack)
@@ -271,8 +292,7 @@ export function exportTerrain(spec: TerrainSpec, find: FindPack): { readonly ima
   }
   return {
     image: { w, h, data: Uint32Array.from(index, (v) => ((v << 24) | 0xff) >>> 0) },
-    meta: { palette, liquid: spec.liquid, top, ramps },
-    accent: accent.source,
+    meta: { palette, liquid: spec.liquid, top, order, ramps },
   }
 }
 
@@ -373,11 +393,6 @@ export function buildExport(find: FindPack): ExportResult {
     sheetFiles[sheet] = `${sheet}.png`
     files.set(`${sheet}.png`, encodePng(t.image))
     terrain[spec.theme] = { sheet, ...t.meta }
-    const [first] = spec.accent
-    if (t.accent !== first) {
-      const name = (g: GroundSource) => `run-bit8-${g.pack}/${g.material}`
-      interim.push({ id: `terrain:${spec.theme}:accent`, wants: name(first!), uses: name(t.accent) })
-    }
   }
   const uiPack = find('run-bit8-ui')
   if (!uiPack) throw new Error('run-bit8-ui does not exist')

@@ -2054,6 +2054,7 @@ export function App() {
             }
           }),
           beaconsCount: st?.beacons.length ?? 0,
+          enemies: (st?.units ?? []).filter((u) => u.team === 'eldritch' && u.hp > 0).map((u) => ({ kind: u.kind, spriteId: u.spriteId, x: u.xFx / 256, y: u.yFx / 256 })),
         }
       },
       // Dev-only verification helper: fast-forwards current run into Victory or Defeat to verify live Debrief + rdm-settle!

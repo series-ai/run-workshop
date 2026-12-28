@@ -1,5 +1,5 @@
 import type { SimUnit } from '../../sim/step'
-import { clipFrame, clipMs, contactMs, type Bit8Art } from './art'
+import { clipFrame, clipMs, contactMs, walkMs, type Bit8Art } from './art'
 import type { Bit8Clip, Bit8Manifest, Bit8Sprite, Offset } from './format'
 
 /** Height of an air unit above its shadow, in world pixels. */
@@ -35,6 +35,8 @@ interface Motion {
   artId: string
   x: number
   y: number
+  /** Distance on the ground since the unit appeared, in world pixels. */
+  travel: number
   dir: number
   air: boolean
   atkAnim: number
@@ -90,6 +92,17 @@ function socketAt(id: string, s: Bit8Sprite, dir: number, pose: Pose): Offset {
   return socket
 }
 
+/** Draw a unit that stands, with its turret, for the menus. `dir` is one of the 8 game directions. */
+export function drawStill(ctx: CanvasRenderingContext2D, art: Bit8Art, id: string, dir: number, x: number, y: number, scale: number): void {
+  const s = art.need(id)
+  const pose = { clip: art.clip(s, 'idle'), frame: 0 }
+  art.drawBody(ctx, s, pose.clip, pose.frame, dir, x, y, scale)
+  const turret = art.sprite(`${id}#turret`)
+  if (!turret) return
+  const [tx, ty] = socketAt(id, s, dir, pose)
+  art.drawBody(ctx, turret, art.clip(turret, 'idle'), 0, dir * 2, x + tx * scale, y + ty * scale, scale)
+}
+
 /** Muzzle flash of a unit from the letters at the start of its id. The arc spire is a Solaris machine. */
 export function muzzleOf(artId: string): string {
   if (artId === 'kind:tesla') return 'fx:muzzle-solaris'
@@ -126,7 +139,7 @@ export class UnitAnimator {
       const m = this.motion.get(u.id)
       if (!m) {
         this.motion.set(u.id, {
-          artId: artId(u), x: p.x, y: p.y, dir: u.hullDir, air: u.isAir,
+          artId: artId(u), x: p.x, y: p.y, travel: 0, dir: u.hullDir, air: u.isAir,
           atkAnim: u.atkAnim, hitFlash: u.hitFlash,
           attackAt: u.atkAnim > 0 ? ms : NEVER, hitAt: NEVER,
           aim: u.turretDir * 2, aimAt: ms,
@@ -135,6 +148,7 @@ export class UnitAnimator {
       }
       if (u.atkAnim > m.atkAnim) m.attackAt = ms
       if (u.hitFlash > m.hitFlash) m.hitAt = ms
+      m.travel += Math.hypot(p.x - m.x, p.y - m.y)
       m.x = p.x
       m.y = p.y
       m.dir = u.hullDir
@@ -166,20 +180,24 @@ export class UnitAnimator {
     return t < clipMs(clip) ? { clip, frame: clipFrame(clip, t) } : null
   }
 
+  /** `attacks` is false for a hull that moves: its turret fires, and its legs continue to walk. */
   private bodyPose(art: Bit8Art, s: Bit8Sprite, id: number, moving: boolean, ms: number, attacks: boolean): Pose {
     const attack = attacks ? this.attackPose(art, s, id, ms) : null
     if (attack) return attack
     const hit = s.clips.hit
     const t = this.sinceHit(id, ms)
     if (hit && !moving && t < clipMs(hit)) return { clip: hit, frame: clipFrame(hit, t) }
-    const clip = art.clip(s, moving && s.clips.walk ? 'walk' : 'idle')
-    return { clip, frame: clipFrame(clip, ms + (id % 13) * 97) }
+    const offset = (id % 13) * 97
+    const walk = moving ? s.clips.walk : undefined
+    if (walk) return { clip: walk, frame: clipFrame(walk, walkMs(walk, this.motion.get(id)?.travel ?? 0) + offset) }
+    const clip = art.clip(s, 'idle')
+    return { clip, frame: clipFrame(clip, ms + offset) }
   }
 
   draw(ctx: CanvasRenderingContext2D, art: Bit8Art, id: string, u: UnitLook, x: number, y: number, moving: boolean, ms: number): void {
     const s = art.need(id)
     const turret = art.sprite(`${id}#turret`)
-    const pose = this.bodyPose(art, s, u.id, moving, ms, !turret)
+    const pose = this.bodyPose(art, s, u.id, moving, ms, !turret || !moving)
     const top = y - liftOf(u.isAir, s)
     const flash = this.sinceHit(u.id, ms) < FLASH_MS
     art.drawShadow(ctx, s, pose.clip, pose.frame, u.hullDir, x, y)
@@ -213,7 +231,7 @@ export class UnitAnimator {
     }
     const m = turret.muzzle?.[u.turretDir * 2]
     if (!m) return null
-    const [tx, ty] = socketAt(id, s, u.hullDir, this.bodyPose(art, s, u.id, false, ms, false))
+    const [tx, ty] = socketAt(id, s, u.hullDir, this.bodyPose(art, s, u.id, false, ms, true))
     return [x + tx + m[0], top + ty + m[1]]
   }
 

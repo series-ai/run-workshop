@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Bit8Art, clipFrame, contactMs } from '../art'
 import { BIT8_SCHEMA, type Bit8Clip, type Bit8Manifest, type Bit8Sprite, type Offset } from '../format'
-import { AIR_LIFT, liftOf, muzzleOf, unitArtId, UnitAnimator } from '../units'
+import { AIR_LIFT, drawStill, liftOf, muzzleOf, unitArtId, UnitAnimator } from '../units'
 
 const clip = (col: number, frames: number, extra: Partial<Bit8Clip> = {}): Bit8Clip => ({
   col, ticks: Array.from({ length: frames }, () => 6), loop: 'loop', contact: 0, ...extra,
@@ -107,6 +107,56 @@ describe('turret aim', () => {
     // The last call of `draw` is the turret here only because the flash sprite is not in this manifest.
     expect(() => drawnAim(anim, u, 1000)).not.toThrow()
     expect(drawnAim(anim, u, 1000)).toBe(8)
+  })
+})
+
+describe('menu picture', () => {
+  it('puts the turret on the socket at the scale of the hull', () => {
+    const put: number[][] = []
+    const loaded = new Bit8Art(manifest, new Map([['common', {} as HTMLImageElement]]))
+    drawStill({ drawImage: (_: unknown, _sx: number, sy: number, _w: number, _h: number, x: number, y: number) => put.push([sy / 8, x, y]) } as unknown as CanvasRenderingContext2D, loaded, 'V6', 3, 40, 50, 2)
+    const [hull, turret] = put
+    expect([hull![0], turret![0]]).toEqual([3, 6])
+    expect([turret![1]! - hull![1]!, turret![2]! - hull![2]!]).toEqual([TANK_SOCKET[0] * 2, TANK_SOCKET[1] * 2])
+  })
+})
+
+describe('hull with a turret', () => {
+  /** Column of the hull that `draw` uses, after a shot. */
+  const hullColumn = (moving: boolean): number => {
+    const recoil = { ...manifest.sprites.V6, clips: { idle: clip(0, 1), walk: clip(1, 1, { stride: 8 }), attack: clip(2, 2, { loop: 'once', contact: 1 }) }, mount: Array.from({ length: 8 }, () => Array.from({ length: 4 }, () => TANK_SOCKET)) }
+    const loaded = new Bit8Art({ ...manifest, sprites: { ...manifest.sprites, V6: recoil, 'fx:muzzle-vanguard': sprite({ dirs: 16 }) } }, new Map([['common', {} as HTMLImageElement]]))
+    const { anim, see } = scene('V6')
+    see([look({})], 0)
+    const u = look({ atkAnim: 3 })
+    see([u], 16)
+    const columns: number[] = []
+    anim.draw({ drawImage: (_: unknown, sx: number) => columns.push(sx / 8) } as unknown as CanvasRenderingContext2D, loaded, 'V6', u, 50, 60, moving, 20)
+    return columns[0]!
+  }
+  it('recoils when it stands, and walks on when it moves', () => {
+    expect(hullColumn(false)).toBe(3)
+    expect(hullColumn(true)).toBe(1)
+  })
+})
+
+describe('walk', () => {
+  /** Column of the body after a move of `px` in `ms`. The unit id gives no offset. */
+  const columnAfter = (px: number, ms: number): number => {
+    const loaded = new Bit8Art({ ...manifest, sprites: { ...manifest.sprites, E1: sprite({ clips: { idle: clip(0, 1), walk: clip(1, 4, { stride: 8 }) } }) } }, new Map([['common', {} as HTMLImageElement]]))
+    const anim = new UnitAnimator()
+    const u = look({ id: 13, team: 'eldritch', spriteId: 'E1' })
+    anim.observe([u], () => 'E1', () => ({ x: 50, y: 60 }), 0, () => false)
+    anim.observe([u], () => 'E1', () => ({ x: 50 + px * 0.6, y: 60 + px * 0.8 }), ms, () => false)
+    const columns: number[] = []
+    anim.draw({ drawImage: (_: unknown, sx: number) => columns.push(sx / 8) } as unknown as CanvasRenderingContext2D, loaded, 'E1', u, 50, 60, true, ms)
+    return columns[0]!
+  }
+  it('follows the distance on the ground', () => {
+    expect([1, 3, 5, 7, 9].map((px) => columnAfter(px, 100))).toEqual([1, 2, 3, 4, 1])
+  })
+  it('does not follow the time', () => {
+    expect([16, 500, 3333].map((ms) => columnAfter(3, ms))).toEqual([2, 2, 2])
   })
 })
 

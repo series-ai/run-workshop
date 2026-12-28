@@ -83,7 +83,7 @@ export function stageFight(
   if (boss) {
     front.bosses.forEach((b, i) =>
       add(
-        { team: 'eldritch', seatIndex: -1, kind: b, spriteId: b, twoLayer: true, isColossal: true, isAir: false, hullDir: 6, turretDir: 5 },
+        { team: 'eldritch', seatIndex: -1, kind: b, spriteId: b, twoLayer: true, isColossal: true, isAir: false, hullDir: 6, turretDir: 5, ...(b === 'S25' ? { bossShieldHp: 210, bossMaxShieldHp: 300 } : {}) },
         at.x + 118,
         at.y - 34 + i * 62,
         i === 0 ? 'attack' : 'walk',

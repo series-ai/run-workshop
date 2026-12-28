@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { composeSprite, dirRows, MissingArtError, type FrameGrid } from '../compose.ts'
 import { SPRITES } from '../config.ts'
-import { assertComplete, hullRise, idleExtent, packSheet, pickArt, rimPixels, turretOf } from '../export.ts'
+import { assertComplete, groundLayers, hullRise, idleExtent, packSheet, pickArt, rimPixels, turretOf } from '../export.ts'
 import { encodeTtf } from '../font.ts'
 import { checkEntity, DIR_ORDER, type Entity } from '../pack.ts'
 import { decodeRedChannel, encodePng } from '../png.ts'
@@ -10,7 +10,7 @@ import { ANCHOR, CELL, colorOf, entity, inkOf, pack } from './synthetic.ts'
 const NEEDS = ['idle', 'walk', 'attack', 'hit', 'death'] as const
 const walker = () =>
   entity('walker', 'd8', [
-    { name: 'walk', frames: 2 },
+    { name: 'walk', frames: 2, stride: 2048 },
     { name: 'idle', frames: 1 },
     { name: 'attack', frames: 3, contact: 1, sockets: { muzzle: (r, f) => [r, -f] } },
     { name: 'hit', frames: 1 },
@@ -26,6 +26,31 @@ const compose = (e: Entity, needs: readonly string[] = NEEDS) => composeSprite({
 const anchorPixel = (g: FrameGrid, row: number, col: number): number =>
   g.data[(row * g.cellH + g.ay) * g.cellW * g.cols + col * g.cellW + g.ax]!
 
+describe('ground stack', () => {
+  const material = (id: string, walk: boolean) => ({ id, materialCode: 1, order: 2, ramp: id, walk })
+  const layer = (slug: string, name: string, order: number) => ({ pack: slug, terrainSet: `${slug}-set`, material: name, order })
+  const land = { ...pack('land', []), terrain: [{ id: 'land-set', layers: [], materials: [material('water', false), material('road', true), material('grass', true)] }] }
+  const LAYERS = [layer('land', 'water', 3), layer('field', 'creep', 2), layer('land', 'road', 1), layer('land', 'grass', 0)]
+  const read = (layers: readonly ReturnType<typeof layer>[], id = 'land') => {
+    const field = { ...pack('field', []), terrain: [{ id: 'field-set', layers: [], materials: [material('creep', true)], stacks: [{ id: 'land', layers }] }] }
+    return groundLayers(field, id, (slug) => (slug === 'field' ? field : slug === 'land' ? land : null))
+  }
+
+  it('uses the order of the stack and not the order of the material', () => {
+    expect(Object.entries(read(LAYERS)).map(([role, l]) => [role, l.material, l.order])).toEqual([
+      ['primary', 'grass', 0], ['secondary', 'road', 1], ['accent', 'creep', 2], ['hazard', 'water', 3],
+    ])
+  })
+
+  it('refuses a stack that is not there, not complete, or with a wrong order', () => {
+    expect(() => read(LAYERS, 'moon')).toThrow(/no ground stack moon/)
+    expect(() => read(LAYERS.slice(1))).toThrow(/expected 4 layers/)
+    expect(() => read([layer('land', 'water', 2), ...LAYERS.slice(1)])).toThrow(/4 different orders/)
+    expect(() => read([layer('land', 'lava', 3), ...LAYERS.slice(1)])).toThrow(/has no lava/)
+    expect(() => read([layer('land', 'water', 2), layer('field', 'creep', 3), ...LAYERS.slice(2)])).toThrow(/water is not the highest layer/)
+  })
+})
+
 describe('direction order', () => {
   it('uses the N-first clockwise order of the pack', () => {
     expect(dirRows({ id: 'a', dirs: 'd8' })).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
@@ -36,6 +61,15 @@ describe('direction order', () => {
   it('keeps each direction of the sheet in its own row', () => {
     const { body } = compose(walker())
     for (let row = 0; row < 8; row++) expect(anchorPixel(body, row, 0)).toBe(colorOf(inkOf(row, 2)))
+  })
+
+  it('changes the colors that the art source names, and refuses a color that the palette does not have', () => {
+    const e = walker()
+    const draw = (recolor: Record<string, string>) => composeSprite({ id: 'T1', needs: ['idle'] }, { pack: 'test', asset: e.id, recolor }, finder(e)).body
+    // The idle frame of row 0 has ink 3 and the one of row 1 has ink 11.
+    const body = draw({ '#030303': '#c4424e' })
+    expect([anchorPixel(body, 0, 0), anchorPixel(body, 1, 0)]).toEqual([0xc4424eff, colorOf(11)])
+    expect(() => draw({ '#123456': '#000000' })).toThrow(/no color #123456/)
   })
 
   it('takes one row for an art source with one direction', () => {
@@ -72,6 +106,11 @@ describe('anchors', () => {
 })
 
 describe('frames and sockets', () => {
+  it('gives the stride of the walk clip in pixels, and refuses a walk clip with none', () => {
+    expect(compose(walker()).clips.map((c) => c.stride)).toEqual([undefined, 8, undefined, undefined, undefined])
+    const e = entity('slider', 'd8', [{ name: 'idle', frames: 1 }, { name: 'walk', frames: 2 }])
+    expect(() => compose(e, ['idle', 'walk'])).toThrow(/slider\/walk: the walk clip has no stride/)
+  })
   it('accepts a correct entity', () => expect(checkEntity(walker(), 'test').id).toBe('walker'))
 
   it('puts idle first and keeps the count and the contact frame of each clip', () => {

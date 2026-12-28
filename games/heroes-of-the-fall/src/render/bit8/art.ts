@@ -68,6 +68,12 @@ export function clipMs(clip: Bit8Clip): number {
   return (clip.ticks.reduce((a, b) => a + b, 0) * 1000) / 60
 }
 
+/** Time in a walk clip after a distance on the ground, so a foot on the ground does not slide. */
+export function walkMs(clip: Bit8Clip, distance: number): number {
+  if (!clip.stride) throw new Error('A walk clip has no stride')
+  return (distance / clip.stride) * clipMs(clip)
+}
+
 /** Time in the clip at which its contact frame starts. */
 export function contactMs(clip: Bit8Clip): number {
   return (clip.ticks.slice(0, clip.contact).reduce((a, b) => a + b, 0) * 1000) / 60

@@ -29,7 +29,7 @@ import { drawJuicyStratagemBeacon, drawPixelLightning, StratagemVfxSystem } from
 import { battleSheetRefs, clipMs, drawMissing, MISSING_SIZE, useBit8Art, type BakedGround } from './bit8/art'
 import type { Bit8Sprite } from './bit8/format'
 import { LIQUID_FRAMES } from './bit8/terrain'
-import { liftOf, unitArtId, UnitAnimator } from './bit8/units'
+import { AIR_LIFT, liftOf, unitArtId, UnitAnimator } from './bit8/units'
 import { drawBeam, drawBlast, drawEdgeDither, drawSkyBeam, fadeRing } from './bit8/effects'
 import { drawText, measureText } from './bit8/text'
 
@@ -897,8 +897,6 @@ export const BattleCanvas = memo(function BattleCanvas({
         const uy = snapPx(pose ? pose.y : u.yFx / 256)
         const isMoving = pose ? pose.stillMs < 120 : false
         if (u.team === 'eldritch' && !isVisiblePx(ux | 0, uy | 0)) return
-        if (ux + 24 < ox || ux - 24 > ox + viewW || uy + 24 < oy || uy - 24 > oy + viewH) return
-
         const artId = artIdOf(u)
         const sprite: Bit8Sprite | undefined = art.sprite(artId)
         const size = sprite ?? MISSING_SIZE
@@ -982,15 +980,12 @@ export const BattleCanvas = memo(function BattleCanvas({
 
         // Colossal Boss Walker special visual states: Shields, Tethers, Anchored/Overheat/Bay windows & Windups!
         if (u.isColossal) {
+          const midY = Math.round(uy - size.rise / 2)
           // S25 Zenith Tripod: Gleaming Cyan Aegis Prism Shield dome!
           if ((u.bossShieldHp ?? 0) > 0) {
-            drawPixelDitherDisc(ctx, ux, uy - 8, 22, '#2f8aa8', 2, 2)
-            drawPixelCircle(ctx, ux, uy - 8, 22, '#4df8ff', {
-              pixelSize: 2,
-              dashOn: 6,
-              dashOff: 2,
-              phase: Math.floor(now / 80),
-            })
+            // Forms 3 and 4 of the dome are closed and have sparks. Form 2 is the white one, for a hit.
+            const form = animator.sinceHit(u.id, ms) < 90 ? 2 : 3 + (Math.floor(now / 140) & 1)
+            art.drawForm(ctx, 'fx:emp', form, ux, midY)
           }
           // S26 Astrolabe Monolith-Walker: Golden Sanctuary Tether beams to nearby Solaris troops!
           if (u.kind === 'S26' && !u.bossArmorBroken && u.empStunTicks <= 0) {
@@ -999,7 +994,7 @@ export const BattleCanvas = memo(function BattleCanvas({
               const ax = allyE.xFx / 256
               const ay = allyE.yFx / 256
               if ((ax - ux) * (ax - ux) + (ay - uy) * (ay - uy) <= 68 * 68) {
-                drawPixelLine(ctx, ux, uy - 8, ax, ay - 4, '#e0b040', 1)
+                drawPixelLine(ctx, ux, midY, ax, ay - 4, '#e0b040', 1)
               }
             }
           }
@@ -1038,7 +1033,7 @@ export const BattleCanvas = memo(function BattleCanvas({
           // Exposed vulnerability windows: K26 anchored throat, V26 overheat vents, V25 open belly bay, or cracked carapace!
           if ((u.bossAnchoredTicks ?? 0) > 0 || (u.bossOverheatTicks ?? 0) > 0 || (u.bossBayOpenTicks ?? 0) > 0) {
             const flashCol = (u.bossOverheatTicks ?? 0) > 0 ? '#ff9642' : (u.bossBayOpenTicks ?? 0) > 0 ? '#4db8ff' : '#ff66c4'
-            drawPixelCircle(ctx, ux, uy - 4, 18, flashCol, { dashOn: 3, dashOff: 2, phase: Math.floor(now / 60) })
+            drawPixelCircle(ctx, ux, midY, 18, flashCol, { dashOn: 3, dashOff: 2, phase: Math.floor(now / 60) })
           }
           if (u.bossArmorBroken) {
             const sp = Math.floor(now / 90 + u.id) % 4
@@ -1088,8 +1083,10 @@ export const BattleCanvas = memo(function BattleCanvas({
         const pose = poses.get(u.id)
         const ux = snapPx(pose ? pose.x : u.xFx / 256)
         const uy = snapPx(pose ? pose.y : u.yFx / 256)
-        const pad = u.isColossal ? 34 : 26
-        if (ux + pad < ox || ux - pad > ox + viewW || uy + pad < oy || uy - pad > oy + viewH) continue
+        const size = art.sprite(artIdOf(u)) ?? MISSING_SIZE
+        // Room for the ring, the dome and the tag above the bars.
+        const pad = Math.max(26, size.reach + 20)
+        if (ux + pad < ox || ux - pad > ox + viewW || uy + pad < oy || uy - size.rise - AIR_LIFT - 16 > oy + viewH) continue
         if (u.team === 'eldritch' && !isVisiblePx(ux | 0, uy | 0)) continue
         if (u.isColossal) {
           queue.push({ y: uy - 500, kind: 4, unit: u, ux, uy })
@@ -1107,15 +1104,11 @@ export const BattleCanvas = memo(function BattleCanvas({
         else if (item.kind === 2) drawStructure(item.structure)
         else if (item.kind === 3) drawUnit(item.unit)
         else {
-          drawPixelDitherDisc(ctx, item.ux, item.uy + 2, 20, '#0a0c1a', 2, 1)
-          drawPixelCircle(
-            ctx,
-            item.ux,
-            item.uy + 1,
-            24,
-            item.unit.bossArmorBroken ? '#b08a34' : '#8a2a4c',
-            { dashOn: 4, dashOff: 4, phase: Math.floor(now / 120) },
-          )
+          // Ring on the ground around the feet. The sprite has its own shadow.
+          const rx = (art.sprite(artIdOf(item.unit)) ?? MISSING_SIZE).reach + 5
+          const ry = Math.round(rx * 0.55)
+          drawPixelEllipse(ctx, item.ux, item.uy - 1, rx, ry, '#0a0c1a')
+          drawPixelEllipse(ctx, item.ux, item.uy - 2, rx, ry, item.unit.bossArmorBroken ? '#e0b040' : '#d8324e')
         }
       }
 

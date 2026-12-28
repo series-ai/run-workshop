@@ -1,5 +1,5 @@
 import { hash2iInt, MAP_TILES_H, MAP_TILES_W, TILE_PX, WORLD_H, WORLD_W, type EnvTileKind, type GeneratedSector } from '../../sim/sectorGen'
-import { GROUND_ORDER, TERRAIN_ROWS, TERRAIN_SHEET_W, type Bit8TerrainMeta } from './format'
+import { TERRAIN_ROWS, TERRAIN_SHEET_W, type Bit8TerrainMeta } from './format'
 
 /**
  * Draw the ground of one sector in Bit8 art. All work is on palette indices, so each shadow and each
@@ -112,7 +112,7 @@ function fillKinds(sector: GeneratedSector, solid: boolean): EnvTileKind[] {
 
 export function bakeBit8Terrain(sector: GeneratedSector, sheet: Uint8Array, meta: Bit8TerrainMeta): BakedTerrain {
   if (sheet.length !== TERRAIN_SHEET_W * TERRAIN_ROWS.end * TILE_PX) throw new Error(`Terrain sheet of ${sector.theme} has ${sheet.length} pixels`)
-  const { ramps } = meta
+  const { ramps, order } = meta
   const texel = (row: number, col: number, x: number, y: number): number => sheet[(row * TILE_PX + y) * TERRAIN_SHEET_W + col * TILE_PX + x]!
   const all = [ramps.primary, ramps.secondary, ramps.accent]
   const high = Uint8Array.from({ length: 256 }, (_, i) => i)
@@ -138,30 +138,42 @@ export function bakeBit8Terrain(sector: GeneratedSector, sheet: Uint8Array, meta
   }
 
   // 1. Ground materials, and the shape of the liquid. The highest material with a pixel wins.
-  const [, ...upper] = GROUND_ORDER
-  const highestFirst = upper.reverse()
+  // A corner belongs to its own material and to each lower one, so no base ground shows between two of them.
+  const highestFirst = [...(['secondary', 'accent', 'hazard'] as const)].sort((a, b) => order[b] - order[a])
+  const levels = ground.map((kind, i) => {
+    const own = sector.vertices[i] === 'hazard' ? 'hazard' : kind
+    if (own === 'cliff') throw new Error(`Vertex ${i} of ${sector.theme} has no ground`)
+    return order[own]
+  })
   for (let ty = 0; ty < MAP_TILES_H; ty++) {
     for (let tx = 0; tx < MAP_TILES_W; tx++) {
       const v = variantAt(tx, ty, salt)
-      // The liquid keeps its exact shape. The other materials also go under it and under the cliffs.
+      const first = ty * gridW + tx
+      const corners = [first, first + 1, first + gridW, first + gridW + 1].map((i) => levels[i]!)
+      // A material shows only in a tile where a corner has it. The shapes of two materials are not fully the
+      // same, so without this rule the accent shows along each shore.
       const layers = highestFirst
-        .map((kind) => ({ kind, mask: maskOf(kind === 'hazard' ? sector.vertices : ground, tx, ty, kind) }))
-        .filter(({ mask }) => mask !== 0)
-      // All layers of a tile use the same edge, or a pixel of the material below can show.
-      const alt = hash2iInt(tx, ty, salt + 19) & 3
+        .filter((kind) => corners.includes(order[kind]))
+        .map((kind) => ({
+          row: kind === 'hazard' ? TERRAIN_ROWS.owner + TERRAIN_ROWS.hazard : TERRAIN_ROWS[kind],
+          liquid: kind === 'hazard',
+          mask: corners.reduce((bits, level, bit) => (level >= order[kind] ? bits | (1 << bit) : bits), 0),
+        }))
+      // All layers of a tile use the same edge. If one of them has only the first edge, all use that one.
+      const alt = layers.every(({ row }) => edges.has(row)) ? hash2iInt(tx, ty, salt + 19) & 3 : 0
       const draw = (row: number, mask: number, x: number, y: number): number => {
         if (mask === 15) return texel(row + 1, v, x, y)
-        const col = edges.has(row) ? edgeColumn(mask, alt) : null
+        const col = edgeColumn(mask, alt)
         return col === null ? texel(row, mask, x, y) : texel(row + 1, col, x, y)
       }
       for (let y = 0; y < TILE_PX; y++) {
         for (let x = 0; x < TILE_PX; x++) {
           const at = (ty * TILE_PX + y) * WORLD_W + tx * TILE_PX + x
           idx[at] = texel(TERRAIN_ROWS.primary + 1, v, x, y)
-          for (const { kind, mask } of layers) {
-            const ink = draw(kind === 'hazard' ? TERRAIN_ROWS.owner + TERRAIN_ROWS.hazard : TERRAIN_ROWS[kind], mask, x, y)
+          for (const { row, liquid, mask } of layers) {
+            const ink = draw(row, mask, x, y)
             if (ink === 0) continue
-            if (kind === 'hazard') wet[at] = 1
+            if (liquid) wet[at] = 1
             else idx[at] = ink
             break
           }

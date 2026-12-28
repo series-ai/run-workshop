@@ -23,6 +23,8 @@ export interface Bit8Clip {
   readonly ticks: readonly number[]
   readonly loop: 'loop' | 'once' | 'hold'
   readonly contact: number
+  /** Ground distance of one full walk clip, in world pixels. Only a walk clip has it. */
+  readonly stride?: number
 }
 
 export interface Bit8Sprite {
@@ -48,6 +50,13 @@ export interface Bit8TerrainMeta {
   readonly liquid: 'water' | 'lava'
   /** Color index of the low ground -> color index of the plateau top. */
   readonly top: readonly (readonly [from: number, to: number])[]
+  /** Level of each ground material. A higher material covers a lower one. */
+  readonly order: {
+    readonly primary: number
+    readonly secondary: number
+    readonly accent: number
+    readonly hazard: number
+  }
   readonly ramps: {
     readonly primary: readonly number[]
     readonly secondary: readonly number[]
@@ -75,10 +84,3 @@ export interface Bit8Manifest {
 /** Rows of a terrain index sheet, in tiles. Ground rows come in pairs: 16 Wang masks, then 4 full tiles and 3 more tiles for each straight edge. Rim rows come in pairs too: one column for each mask, 12 px high, and the shadow is up to 16 px high. */
 export const TERRAIN_ROWS = { primary: 0, secondary: 2, hazard: 4, accent: 6, owner: 8, rim: 16, rimAlt: 18, rimShadow: 20, end: 22 } as const
 export const TERRAIN_SHEET_W = 128
-
-/**
- * Ground materials from the lowest to the highest: base ground, road, accent, liquid. This is the only
- * place for the sequence. The `order` that the field pack gives to its accent grounds is wrong, so do not
- * read it. Replace this list when the pack publishes the correct one.
- */
-export const GROUND_ORDER = ['primary', 'secondary', 'accent', 'hazard'] as const
