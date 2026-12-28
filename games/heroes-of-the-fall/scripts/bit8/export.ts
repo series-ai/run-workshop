@@ -1,0 +1,332 @@
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import {
+  BIT8_SCHEMA,
+  TERRAIN_ROWS,
+  TERRAIN_SHEET_W,
+  type Bit8Grid,
+  type Bit8Manifest,
+  type Bit8Sprite,
+  type Bit8TerrainMeta,
+} from '../../src/render/bit8/format.ts'
+import { ICON_SHEETS, SPRITES, TERRAINS, UI_PARTS, type ArtSource, type GroundSource, type SpriteSpec, type TerrainSpec } from './config.ts'
+import { composeSprite, MissingArtError, type ComposedSprite, type FrameGrid } from './compose.ts'
+import { buildFont, encodeTtf } from './font.ts'
+import { type Pack, type TerrainBiome } from './pack.ts'
+import { encodePng, type RgbaImage } from './png.ts'
+
+type FindPack = (slug: string) => Pack | null
+
+export interface ExportResult {
+  readonly manifest: Bit8Manifest
+  /** Files of the CDN leaf. */
+  readonly files: ReadonlyMap<string, Uint8Array>
+  /** Files that the style sheets import. */
+  readonly uiFiles: ReadonlyMap<string, Uint8Array>
+  readonly missing: readonly { readonly id: string; readonly wants: string }[]
+  /** Ids that use Bit8 art, but not their first choice. */
+  readonly interim: readonly { readonly id: string; readonly wants: string; readonly uses: string }[]
+}
+
+const refOf = (a: ArtSource) => `run-bit8-${a.pack}/${a.asset}`
+
+/** True when the pack holds the asset and its weapon. A pack that exists but is not valid is an error. */
+function exists(art: ArtSource, find: FindPack): boolean {
+  const pack = find(`run-bit8-${art.pack}`)
+  if (!pack) return false
+  return art.decal === true || pack.entities.has(art.asset)
+}
+
+export function pickArt(spec: SpriteSpec, find: FindPack): ArtSource | null {
+  return spec.art.find((a) => exists(a, find)) ?? null
+}
+
+const MAX_SHEET_W = 1024
+
+interface Placed {
+  readonly grid: FrameGrid
+  x: number
+  y: number
+}
+
+/** Shelf packing with one empty pixel between the grids. */
+export function packSheet(grids: readonly FrameGrid[]): { readonly image: RgbaImage; readonly at: ReadonlyMap<FrameGrid, Placed> } {
+  const placed = grids.map((grid): Placed => ({ grid, x: 0, y: 0 }))
+  const widest = Math.max(MAX_SHEET_W, ...grids.map((g) => g.cellW * g.cols + 1))
+  const byHeight = [...placed].sort((a, b) => b.grid.cellH * b.grid.rows - a.grid.cellH * a.grid.rows)
+  let x = 0
+  let y = 0
+  let shelf = 0
+  let w = 0
+  for (const p of byHeight) {
+    const gw = p.grid.cellW * p.grid.cols
+    const gh = p.grid.cellH * p.grid.rows
+    if (x + gw > widest) {
+      x = 0
+      y += shelf + 1
+      shelf = 0
+    }
+    p.x = x
+    p.y = y
+    x += gw + 1
+    w = Math.max(w, x)
+    shelf = Math.max(shelf, gh)
+  }
+  const h = y + shelf
+  const data = new Uint32Array(w * h)
+  for (const p of placed) {
+    const gw = p.grid.cellW * p.grid.cols
+    const gh = p.grid.cellH * p.grid.rows
+    for (let row = 0; row < gh; row++) data.set(p.grid.data.subarray(row * gw, (row + 1) * gw), (p.y + row) * w + p.x)
+  }
+  return { image: { w, h, data }, at: new Map(placed.map((p) => [p.grid, p])) }
+}
+
+function idleExtent(s: ComposedSprite): { rise: number; reach: number } {
+  const { body, clips } = s
+  const first = clips[0]!
+  if (first.name !== 'idle') throw new Error(`First clip is ${first.name}, expected idle`)
+  let rise = 0
+  let reach = 0
+  const w = body.cellW * body.cols
+  for (let y = 0; y < body.cellH * body.rows; y++) {
+    for (let x = 0; x < body.cellW * first.ticks.length; x++) {
+      if (body.data[y * w + x] === 0) continue
+      rise = Math.max(rise, body.ay - (y % body.cellH))
+      reach = Math.max(reach, Math.abs((x % body.cellW) - body.ax))
+    }
+  }
+  return { rise, reach }
+}
+
+function spriteMeta(sheet: string, s: ComposedSprite, at: ReadonlyMap<FrameGrid, Placed>): Bit8Sprite {
+  const grid = (g: FrameGrid): Bit8Grid => {
+    const p = at.get(g)!
+    return { x: p.x, y: p.y, w: g.cellW, h: g.cellH, ax: g.ax, ay: g.ay }
+  }
+  let col = 0
+  const clips: Record<string, Bit8Sprite['clips'][string]> = {}
+  for (const c of s.clips) {
+    clips[c.name] = { col, ticks: c.ticks, loop: c.loop, contact: c.contact }
+    col += c.ticks.length
+  }
+  const rows = s.body.rows
+  if (rows !== 1 && rows !== 8 && rows !== 16) throw new Error(`${sheet}: a sprite has ${rows} directions`)
+  return {
+    sheet,
+    dirs: rows,
+    body: grid(s.body),
+    shadow: s.shadow ? grid(s.shadow) : null,
+    clips,
+    ...idleExtent(s),
+    muzzle: s.muzzle,
+    mount: s.mount,
+  }
+}
+
+function biomeOf(pack: Pack): TerrainBiome {
+  const b = pack.terrain[0]
+  if (!b) throw new Error(`${pack.slug}: no terrain`)
+  return b
+}
+
+function findGround(sources: readonly GroundSource[], find: FindPack): { source: GroundSource; pack: Pack; biome: TerrainBiome } {
+  for (const source of sources) {
+    const pack = find(`run-bit8-${source.pack}`)
+    const biome = pack?.terrain.find((b) => b.materials.some((m) => m.id === source.material))
+    if (pack && biome) return { source, pack, biome }
+  }
+  throw new Error(`No ground for ${sources.map((s) => `${s.pack}/${s.material}`).join(' or ')}`)
+}
+
+/** Put all ground of one theme in one index sheet. The red channel of the PNG is the palette index. */
+export function exportTerrain(spec: TerrainSpec, find: FindPack): { readonly image: RgbaImage; readonly meta: Omit<Bit8TerrainMeta, 'sheet'>; readonly accent: GroundSource } {
+  const base = find(`run-bit8-${spec.base}`)
+  if (!base) throw new Error(`run-bit8-${spec.base} does not exist`)
+  const biome = biomeOf(base)
+  if (!biome.cliffs) throw new Error(`${base.slug}: no cliffs`)
+  const byOrder = [...biome.materials].sort((a, b) => a.order - b.order)
+  if (byOrder.length !== 3 || byOrder[2]!.walk) throw new Error(`${base.slug}: expected two grounds and one liquid`)
+
+  const palette: string[] = [...base.palette.colors]
+  const offsets = new Map<Pack, number>([[base, 0]])
+  const offsetOf = (p: Pack): number => {
+    let o = offsets.get(p)
+    if (o === undefined) {
+      o = palette.length - 1
+      offsets.set(p, o)
+      palette.push(...p.palette.colors.slice(1))
+      if (palette.length > 256) throw new Error(`${spec.theme}: more than 256 terrain colors`)
+    }
+    return o
+  }
+  const w = TERRAIN_SHEET_W
+  const h = TERRAIN_ROWS.end * 8
+  const index = new Uint8Array(w * h)
+  const put = (p: Pack, path: string, ty: number, owner: boolean, maxH: number) => {
+    const img = p.image(path)
+    const o = offsetOf(p)
+    if (img.w > w || img.h !== maxH) throw new Error(`${p.slug}/${path}: sheet is ${img.w}x${img.h}, expected a height of ${maxH}`)
+    for (let y = 0; y < img.h; y++) {
+      for (let x = 0; x < img.w; x++) {
+        const v = img.data[y * img.w + x]!
+        index[(ty * 8 + y) * w + x] = v === 0 ? 0 : owner ? 1 : v + o
+      }
+    }
+  }
+  const ground = (p: Pack, b: TerrainBiome, material: string, row: number): readonly number[] => {
+    const layer = b.layers.find((l) => l.material === material)
+    const mat = b.materials.find((m) => m.id === material)
+    const ramp = mat && p.palette.ramps[mat.ramp]
+    if (!layer || !ramp) throw new Error(`${p.slug}: material ${material} is not complete`)
+    if (layer.variants !== 4) throw new Error(`${p.slug}/${material}: ${layer.variants} variants, expected 4`)
+    put(p, layer.sheet, row, false, 16)
+    put(p, layer.ownership, TERRAIN_ROWS.owner + row, true, 16)
+    return ramp.indices.map((i) => i + offsetOf(p))
+  }
+  const accent = findGround(spec.accent, find)
+  const ramps = {
+    primary: ground(base, biome, byOrder[0]!.id, TERRAIN_ROWS.primary),
+    secondary: ground(base, biome, byOrder[1]!.id, TERRAIN_ROWS.secondary),
+    hazard: ground(base, biome, byOrder[2]!.id, TERRAIN_ROWS.hazard),
+    accent: ground(accent.pack, accent.biome, accent.source.material, TERRAIN_ROWS.accent),
+  }
+  put(base, biome.cliffs.faceSheet, TERRAIN_ROWS.cliffs, false, 24)
+  return {
+    image: { w, h, data: Uint32Array.from(index, (v) => ((v << 24) | 0xff) >>> 0) },
+    meta: { palette, liquid: spec.liquid, level: spec.level, ramps },
+    accent: accent.source,
+  }
+}
+
+/** Copy an image at an integer scale. A CSS cursor has no scale of its own. */
+function upscale(img: RgbaImage, k: number): RgbaImage {
+  const data = new Uint32Array(img.w * k * img.h * k)
+  for (let y = 0; y < img.h * k; y++) for (let x = 0; x < img.w * k; x++) data[y * img.w * k + x] = img.data[((y / k) | 0) * img.w + ((x / k) | 0)]!
+  return { w: img.w * k, h: img.h * k, data }
+}
+
+/** Interface parts and one icon strip that the style sheets import. The bundler puts such small files in the CSS. */
+function exportUi(find: FindPack): Map<string, Uint8Array> {
+  const field = find('run-bit8-rts-field')
+  if (!field) throw new Error('run-bit8-rts-field does not exist')
+  const files = new Map<string, Uint8Array>()
+  for (const [name, asset, clip] of UI_PARTS) {
+    const { body } = composeSprite({ id: `ui:${name}`, needs: ['idle'] }, { pack: 'rts-field', asset, clips: { idle: clip } }, () => field)
+    const img = { w: body.cellW, h: body.cellH, data: body.data }
+    files.set(`${name}.png`, encodePng(name.startsWith('cursor-') ? upscale(img, 2) : img))
+  }
+  // Icons: one row, one square cell for each icon, with the anchor of the icon in the center.
+  const names: string[] = []
+  const cells = ICON_SHEETS.flatMap((asset) => {
+    const { clips, body } = composeSprite({ id: `ui:${asset}`, needs: [] }, { pack: 'rts-field', asset }, () => field)
+    return clips.map(({ name }, col) => {
+      names.push(`${asset.slice('icon-'.length)}/${name}`)
+      return { body, col }
+    })
+  })
+  const width = cells.length * ICON_CELL
+  const strip = new Uint32Array(width * ICON_CELL)
+  cells.forEach(({ body, col }, i) => {
+    for (let y = 0; y < body.cellH; y++) {
+      for (let x = 0; x < body.cellW; x++) {
+        const v = body.data[y * body.cellW * body.cols + col * body.cellW + x]!
+        const px = ICON_CELL / 2 - body.ax + x
+        const py = ICON_CELL / 2 - body.ay + y
+        if (v === 0) continue
+        if (px < 0 || py < 0 || px >= ICON_CELL || py >= ICON_CELL) throw new Error(`Icon ${names[i]} is larger than ${ICON_CELL} px`)
+        strip[py * width + i * ICON_CELL + px] = v
+      }
+    }
+  })
+  files.set('icons.png', encodePng({ w: width, h: ICON_CELL, data: strip }))
+  const brand = names.indexOf('faction/brand')
+  if (brand < 0) throw new Error('No icon faction/brand for the browser tab')
+  const tab = Uint32Array.from({ length: ICON_CELL * ICON_CELL }, (_, i) => strip[((i / ICON_CELL) | 0) * width + brand * ICON_CELL + (i % ICON_CELL)]!)
+  files.set('favicon.png', encodePng(upscale({ w: ICON_CELL, h: ICON_CELL, data: tab }, 2)))
+  files.set('icons.json', Buffer.from(`${JSON.stringify(names)}\n`))
+  return files
+}
+
+const ICON_CELL = 16
+
+export function buildExport(find: FindPack): ExportResult {
+  const missing: { id: string; wants: string }[] = []
+  const interim: { id: string; wants: string; uses: string }[] = []
+  const sheets = new Map<string, { id: string; sprite: ComposedSprite }[]>()
+  const add = (sheet: string, id: string, sprite: ComposedSprite) => {
+    const list = sheets.get(sheet) ?? []
+    list.push({ id, sprite })
+    sheets.set(sheet, list)
+  }
+  const seen = new Set<string>()
+  for (const spec of SPRITES) {
+    if (seen.has(spec.id)) throw new Error(`${spec.id} is in the table two times`)
+    seen.add(spec.id)
+    const wants = spec.art.map(refOf)
+    const art = pickArt(spec, find)
+    if (!art) {
+      missing.push({ id: spec.id, wants: wants[0]! })
+      continue
+    }
+    if (art !== spec.art[0]) interim.push({ id: spec.id, wants: wants[0]!, uses: refOf(art) })
+    add(spec.sheet, spec.id, composeSprite(spec, art, find, spec.turret ? 'turret' : undefined))
+    if (spec.turret) {
+      const id = `${spec.id}#turret`
+      add(spec.sheet, id, composeSprite({ id, needs: ['idle', 'attack'], aims: 16 }, { ...art, asset: spec.turret }, find))
+    }
+  }
+
+  const files = new Map<string, Uint8Array>()
+  const sprites: Record<string, Bit8Sprite> = {}
+  const sheetFiles: Record<string, string> = {}
+  for (const [sheet, list] of sheets) {
+    const grids = list.flatMap(({ sprite }) => (sprite.shadow ? [sprite.body, sprite.shadow] : [sprite.body]))
+    const { image, at } = packSheet(grids)
+    sheetFiles[sheet] = `${sheet}.png`
+    files.set(`${sheet}.png`, encodePng(image))
+    for (const { id, sprite } of list) sprites[id] = spriteMeta(sheet, sprite, at)
+  }
+  const terrain: Partial<Record<TerrainSpec['theme'], Bit8TerrainMeta>> = {}
+  for (const spec of TERRAINS) {
+    const t = exportTerrain(spec, find)
+    const sheet = `terrain-${spec.theme}`
+    sheetFiles[sheet] = `${sheet}.png`
+    files.set(`${sheet}.png`, encodePng(t.image))
+    terrain[spec.theme] = { sheet, ...t.meta }
+    const [first] = spec.accent
+    if (t.accent !== first) {
+      const name = (g: GroundSource) => `run-bit8-${g.pack}/${g.material}`
+      interim.push({ id: `terrain:${spec.theme}:accent`, wants: name(first!), uses: name(t.accent) })
+    }
+  }
+  const uiPack = find('run-bit8-ui')
+  if (!uiPack) throw new Error('run-bit8-ui does not exist')
+  const font = buildFont(uiPack)
+  const uiFiles = exportUi(find)
+  uiFiles.set('run-bit8.ttf', encodeTtf(font))
+  const manifest: Bit8Manifest = {
+    schema: BIT8_SCHEMA,
+    sheets: sheetFiles,
+    sprites,
+    terrain: terrain as Bit8Manifest['terrain'],
+    font,
+    missing: missing.map((m) => m.id),
+  }
+  files.set('manifest.json', Buffer.from(JSON.stringify(manifest)))
+  return { manifest, files, uiFiles, missing, interim }
+}
+
+/** Strict mode: the final build must not have an id without Bit8 art. */
+export function assertComplete(result: Pick<ExportResult, 'missing'>): void {
+  if (result.missing.length === 0) return
+  const lines = result.missing.map((m) => `  ${m.id} needs ${m.wants}`)
+  throw new MissingArtError(`${result.missing.length} ids have no Bit8 art:\n${lines.join('\n')}`)
+}
+
+/** Write one folder. A file from an earlier export that is not in this one is removed. */
+export function writeFiles(files: ReadonlyMap<string, Uint8Array>, dir: string): void {
+  mkdirSync(dir, { recursive: true })
+  for (const name of readdirSync(dir)) if (/\.(png|json|ttf)$/.test(name) && !files.has(name)) rmSync(join(dir, name))
+  for (const [name, bytes] of files) writeFileSync(join(dir, name), bytes)
+}

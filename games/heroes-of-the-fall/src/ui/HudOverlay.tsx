@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { isAudioMuted, playCardReadySfx, subscribeAudioMuted, toggleAudioMuted } from '../audio'
-import type { HotfCatalog, PlanetThemeId } from '../catalog'
+import type { PlanetThemeId } from '../catalog'
+import { bit8Manifest } from '../render/bit8/art'
 import { listAffordableUnlocks, type BridgeMode, type BridgeTab, type DropPlan } from '../meta'
 import type { CareerStats, MissionPayoutBreakdown, SavedCheckpoint, SquadInviteParams } from '../persist'
 import type { SquadRoomSnapshot } from '../squadRoom'
@@ -43,7 +44,6 @@ export interface CommsBanner {
 }
 
 interface HudOverlayProps {
-  readonly catalog: HotfCatalog
   readonly state: HeroesFallState
   readonly localSeatIndex?: number
   readonly sector: GeneratedSector
@@ -196,7 +196,6 @@ function actionLabelForTerminal(sp: Extract<SpecialStratagemSlot, { readonly kin
 }
 
 export function HudOverlay({
-  catalog,
   state,
   localSeatIndex = 0,
   sector,
@@ -278,19 +277,19 @@ export function HudOverlay({
   const minimapBaseRgb = useMemo(() => {
     const count = MAP_TILES_W * MAP_TILES_H
     const rgb = new Uint8Array(count * 6)
+    // The map uses the ground colors of the theme. It is darker than the ground, so each mark is clear.
+    const { palette, ramps } = bit8Manifest().terrain[sector.theme]
+    const colorOf = (ramp: readonly number[], step: number) => parseInt(palette[ramp[step]!]!.slice(1), 16)
+    const ground = { primary: colorOf(ramps.primary, 2), secondary: colorOf(ramps.secondary, 1), accent: colorOf(ramps.accent, 2), hazard: colorOf(ramps.hazard, 1), cliff: colorOf(ramps.secondary, 0) }
+    const plateau = colorOf(ramps.primary, 3)
     for (let ti = 0; ti < count; ti++) {
-      const walkable = sector.walkable[ti]
-      const elev = sector.elevation[ti]
-      const r = walkable ? (elev ? 128 : 56) : 34
-      const g = walkable ? (elev ? 108 : 96) : 78
-      const b = walkable ? (elev ? 82 : 62) : 124
-      const off = ti * 6
-      rgb[off] = r
-      rgb[off + 1] = g
-      rgb[off + 2] = b
-      rgb[off + 3] = (r * 118) >> 8
-      rgb[off + 4] = (g * 118) >> 8
-      rgb[off + 5] = (b * 118) >> 8
+      const vertex = Math.floor(ti / MAP_TILES_W) * sector.gridW + (ti % MAP_TILES_W)
+      const color = sector.walkable[ti] && sector.elevation[ti] ? plateau : ground[sector.vertices[vertex]!]
+      for (let c = 0; c < 3; c++) {
+        const v = (color >> (16 - c * 8)) & 0xff
+        rgb[ti * 6 + c] = (v * 160) >> 8
+        rgb[ti * 6 + 3 + c] = (v * 88) >> 8
+      }
     }
     minimapFogRef.current = null
     return rgb
@@ -615,15 +614,13 @@ export function HudOverlay({
     }
     ctx.drawImage(bgCanvas, 0, 0)
 
-    // Monolith threat blooms
+    // Threat zone of each monolith: a checkerboard disc
     for (const st of state.structures) {
       if (st.destroyed || st.kind !== 'monolith') continue
       const mx = st.x >> 3
       const my = st.y >> 3
-      ctx.fillStyle = 'rgba(255, 64, 128, 0.16)'
-      ctx.fillRect(mx - 6, my - 6, 13, 13)
-      ctx.fillStyle = 'rgba(218, 86, 255, 0.24)'
-      ctx.fillRect(mx - 3, my - 3, 7, 7)
+      ctx.fillStyle = '#4a2a78'
+      for (let y = -6; y <= 6; y++) for (let x = (y & 1) - 6; x <= 6; x += 2) if (x * x + y * y <= 40) ctx.fillRect(mx + x, my + y, 1, 1)
     }
 
     for (const st of state.structures) {
@@ -662,7 +659,7 @@ export function HudOverlay({
     if (quests.activePrimaryTarget) {
       const qx = quests.activePrimaryTarget.x >> 3
       const qy = quests.activePrimaryTarget.y >> 3
-      ctx.strokeStyle = pulseOn ? '#ffd24c' : 'rgba(255, 210, 76, 0.45)'
+      ctx.strokeStyle = pulseOn ? '#ffbe38' : '#be6d46'
       ctx.lineWidth = 1
       ctx.strokeRect(qx - 3.5, qy - 3.5, 7, 7)
     }
@@ -689,11 +686,11 @@ export function HudOverlay({
     const cam = cameraRef.current
     const mainC = canvasRef.current
     if (mainC) {
-      const vw = Math.min(MAP_TILES_W - 1, mainC.width / cam.zoom / 8)
-      const vh = Math.min(MAP_TILES_H - 1, mainC.height / cam.zoom / 8)
-      const rx = Math.max(0.5, Math.min(MAP_TILES_W - 0.5 - vw, cam.x / 8 - vw / 2 + 0.5))
-      const ry = Math.max(0.5, Math.min(MAP_TILES_H - 0.5 - vh, cam.y / 8 - vh / 2 + 0.5))
-      ctx.strokeStyle = 'rgba(255,255,255,0.85)'
+      const vw = Math.min(MAP_TILES_W - 1, Math.round(mainC.width / cam.zoom / 8))
+      const vh = Math.min(MAP_TILES_H - 1, Math.round(mainC.height / cam.zoom / 8))
+      const rx = Math.max(0, Math.min(MAP_TILES_W - 1 - vw, Math.round(cam.x / 8 - vw / 2))) + 0.5
+      const ry = Math.max(0, Math.min(MAP_TILES_H - 1 - vh, Math.round(cam.y / 8 - vh / 2))) + 0.5
+      ctx.strokeStyle = '#dce4f9'
       ctx.lineWidth = 1
       ctx.strokeRect(rx, ry, vw, vh)
     }
@@ -1542,7 +1539,6 @@ export function HudOverlay({
       {/* ---------------- Orbital Bridge: 4-Tab Quiet Command Hub ---------------- */}
       {bridgeOpen && (
         <OrbitalBridge
-          catalog={catalog}
           mode={bridgeMode}
           inTutorial={state.tutorialMode}
           tab={bridgeTab}

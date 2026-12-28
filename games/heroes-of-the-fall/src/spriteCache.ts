@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { preloadAssetUrls, resolveAssetUrl, type AssetRef } from './assetSource'
 
 const imageCache = new Map<string, Promise<HTMLImageElement>>()
@@ -57,81 +56,6 @@ export async function preloadSpriteBatch(
         }),
     ),
   )
-}
-
-export function useSpriteBatch(refs: readonly AssetRef[]): ReadonlyMap<string, HTMLImageElement> {
-  const [map, setMap] = useState<ReadonlyMap<string, HTMLImageElement>>(() => {
-    const init = new Map<string, HTMLImageElement>()
-    for (const r of refs) {
-      const hit = resolvedImages.get(`${r.leafId}::${r.path}`)
-      if (hit) init.set(r.path, hit)
-    }
-    return init
-  })
-
-  useEffect(() => {
-    let alive = true
-    const next = new Map<string, HTMLImageElement>()
-    let missingCount = 0
-    for (const r of refs) {
-      const hit = resolvedImages.get(`${r.leafId}::${r.path}`)
-      if (hit) next.set(r.path, hit)
-      else missingCount++
-    }
-    setMap(new Map(next))
-    if (missingCount === 0) {
-      return () => {
-        alive = false
-      }
-    }
-
-    Promise.allSettled(
-      refs.map((r) =>
-        loadSpriteImage(r).then((img) => {
-          next.set(r.path, img)
-        }),
-      ),
-    ).then(() => {
-      if (alive) setMap(new Map(next))
-    })
-    return () => {
-      alive = false
-    }
-  }, [refs])
-
-  return map
-}
-
-const cursorCssCache = new Map<string, string>()
-
-/**
- * Render frame 0 of a pixel-art RTS cursor sprite at crisp 2x integer scale into a
- * cached CSS `cursor: url(...) x y, fallback` value for zero-latency desktop cursors.
- */
-export function buildPixelCursorCss(
-  key: string,
-  img: HTMLImageElement | undefined,
-  cellW: number,
-  cellH: number,
-  hotX: number,
-  hotY: number,
-  fallback: string,
-  scale = 2,
-): string {
-  if (!img || typeof document === 'undefined') return fallback
-  const cacheKey = `${key}@${scale}`
-  const cached = cursorCssCache.get(cacheKey)
-  if (cached) return cached
-  const c = document.createElement('canvas')
-  c.width = cellW * scale
-  c.height = cellH * scale
-  const ctx = c.getContext('2d')
-  if (!ctx) return fallback
-  ctx.imageSmoothingEnabled = false
-  ctx.drawImage(img, 0, 0, cellW, cellH, 0, 0, c.width, c.height)
-  const css = `url("${c.toDataURL('image/png')}") ${Math.round(hotX * scale)} ${Math.round(hotY * scale)}, ${fallback}`
-  cursorCssCache.set(cacheKey, css)
-  return css
 }
 
 export function drawPixelLine(

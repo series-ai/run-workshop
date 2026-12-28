@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest'
+import { composeSprite, dirRows, MissingArtError, type FrameGrid } from '../compose.ts'
+import { SPRITES } from '../config.ts'
+import { assertComplete, packSheet, pickArt } from '../export.ts'
+import { encodeTtf } from '../font.ts'
+import { checkEntity, DIR_ORDER, type Entity } from '../pack.ts'
+import { decodeRedChannel, encodePng } from '../png.ts'
+import { ANCHOR, CELL, colorOf, entity, inkOf, pack } from './synthetic.ts'
+
+const NEEDS = ['idle', 'walk', 'attack', 'hit', 'death'] as const
+const walker = () =>
+  entity('walker', 'd8', [
+    { name: 'walk', frames: 2 },
+    { name: 'idle', frames: 1 },
+    { name: 'attack', frames: 3, contact: 1, sockets: { muzzle: (r, f) => [r, -f] } },
+    { name: 'hit', frames: 1 },
+    { name: 'death', frames: 1 },
+  ])
+const finder = (...entities: readonly Entity[]) => {
+  const p = pack('run-bit8-test', entities)
+  return (slug: string) => (slug === p.slug ? p : null)
+}
+const compose = (e: Entity, needs: readonly string[] = NEEDS) => composeSprite({ id: 'T1', needs }, { pack: 'test', asset: e.id }, finder(e))
+
+/** Color of the pixel on the anchor of one frame. */
+const anchorPixel = (g: FrameGrid, row: number, col: number): number =>
+  g.data[(row * g.cellH + g.ay) * g.cellW * g.cols + col * g.cellW + g.ax]!
+
+describe('direction order', () => {
+  it('uses the N-first clockwise order of the pack', () => {
+    expect(dirRows({ id: 'a', dirs: 'd8' })).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
+    expect(dirRows({ id: 'a', dirs: 'd16' })).toEqual([0, 2, 4, 6, 8, 10, 12, 14])
+    expect(dirRows({ id: 'a', dirs: 'd1' })).toEqual([0])
+  })
+
+  it('keeps each direction of the sheet in its own row', () => {
+    const { body } = compose(walker())
+    for (let row = 0; row < 8; row++) expect(anchorPixel(body, row, 0)).toBe(colorOf(inkOf(row, 2)))
+  })
+
+  it('takes one row for an art source with one direction', () => {
+    const e = walker()
+    const { body } = composeSprite({ id: 'T1', needs: ['idle'] }, { pack: 'test', asset: e.id, dir: 'S' }, finder(e))
+    expect(body.rows).toBe(1)
+    expect(anchorPixel(body, 0, 0)).toBe(colorOf(inkOf(4, 2)))
+  })
+
+  it('exports all 16 aims of a turret', () => {
+    const turret = entity('gun', 'd16', [{ name: 'idle', frames: 1 }])
+    const { body } = composeSprite({ id: 'T#turret', needs: ['idle'], aims: 16 }, { pack: 'test', asset: 'gun' }, finder(turret))
+    expect(body.rows).toBe(DIR_ORDER.d16.length)
+    expect(anchorPixel(body, 5, 0)).toBe(colorOf(inkOf(5, 0)))
+  })
+
+  it('refuses a turret with 8 directions and a walk clip with one direction', () => {
+    const e = walker()
+    expect(() => composeSprite({ id: 'T1', needs: ['idle'], aims: 16 }, { pack: 'test', asset: e.id }, finder(e))).toThrow(/no 16 directions/)
+    expect(() => compose(entity('post', 'd1', [{ name: 'idle', frames: 1 }, { name: 'walk', frames: 1 }]), ['idle', 'walk'])).toThrow(/no directions/)
+  })
+})
+
+describe('anchors', () => {
+  it('trims the cell and keeps the anchor on the same pixel', () => {
+    const { body } = compose(walker())
+    expect([body.cellW, body.cellH, body.ax, body.ay]).toEqual([2, 2, 0, 1])
+  })
+
+  it('refuses an anchor out of the cell or between pixels', () => {
+    expect(() => checkEntity({ ...walker(), anchor: { x: CELL, y: ANCHOR.y } }, 'test')).toThrow(/anchor 8,6 is out of the 8x8 cell/)
+    expect(() => checkEntity({ ...walker(), anchor: { x: 2.5, y: 1 } }, 'test')).toThrow(/not an integer/)
+  })
+})
+
+describe('frames and sockets', () => {
+  it('accepts a correct entity', () => expect(checkEntity(walker(), 'test').id).toBe('walker'))
+
+  it('puts idle first and keeps the count and the contact frame of each clip', () => {
+    const { clips, body } = compose(walker())
+    expect(clips.map((c) => [c.name, c.ticks.length])).toEqual([['idle', 1], ['walk', 2], ['attack', 3], ['hit', 1], ['death', 1]])
+    expect(clips.find((c) => c.name === 'attack')?.contact).toBe(1)
+    expect(body.cols).toBe(8)
+  })
+
+  it('reads the muzzle at the contact frame', () => {
+    expect(compose(walker()).muzzle).toEqual(DIR_ORDER.d8.map((_, r) => [r, -1]))
+  })
+
+  it('refuses a tick list, an event or a socket table of the wrong size', () => {
+    const e = walker()
+    const change = (patch: object) => ({ ...e, clips: e.clips.map((c) => (c.name === 'attack' ? { ...c, ...patch } : c)) })
+    expect(() => checkEntity(change({ ticks: [6, 6] }), 'test')).toThrow(/3 frames but 2 tick values/)
+    expect(() => checkEntity(change({ events: [{ frame: 3, name: 'contact' }] }), 'test')).toThrow(/at frame 3 of 3/)
+    expect(() => checkEntity(change({ sockets: { muzzle: [[[0, 0]]] } }), 'test')).toThrow(/not a 8x3 table/)
+  })
+
+  it('refuses a clip that is out of its sheet', () => {
+    const e = walker()
+    const wide = { ...e, clips: e.clips.map((c) => (c.name === 'death' ? { ...c, block: { ...c.block, col: 8 } } : c)) }
+    const p = pack('run-bit8-test', [e])
+    const find = () => ({ ...p, entities: new Map([[wide.id, wide]]) })
+    expect(() => composeSprite({ id: 'T1', needs: NEEDS }, { pack: 'test', asset: e.id }, find)).toThrow(/out of the 64x64 sheet/)
+  })
+
+  it('refuses art without a clip or a contact event that the game needs', () => {
+    expect(() => compose(entity('mute', 'd8', [{ name: 'idle', frames: 1 }]))).toThrow(/has no clip walk/)
+    const noEvent = entity('mute', 'd8', [{ name: 'idle', frames: 1 }, { name: 'attack', frames: 2 }])
+    expect(() => compose(noEvent, ['idle', 'attack'])).toThrow(/no contact event/)
+  })
+
+  it('refuses a hull without a turret socket', () => {
+    const e = walker()
+    expect(() => composeSprite({ id: 'T1', needs: NEEDS }, { pack: 'test', asset: e.id }, finder(e), 'turret')).toThrow(/no turret socket/)
+  })
+})
+
+describe('missing art', () => {
+  const spec = { id: 'T1', sheet: 'common', needs: ['idle'], art: [{ pack: 'later', asset: 'a' }, { pack: 'test', asset: 'walker' }] }
+
+  it('uses the first source that exists', () => {
+    expect(pickArt(spec, finder(walker()))?.asset).toBe('walker')
+    expect(pickArt({ ...spec, art: spec.art.slice(0, 1) }, finder(walker()))).toBeNull()
+  })
+
+  it('fails with each id in strict mode', () => {
+    expect(() => assertComplete({ missing: [] })).not.toThrow()
+    const missing = [{ id: 'V3', wants: 'run-bit8-later/a' }, { id: 'K9', wants: 'run-bit8-later/b' }]
+    expect(() => assertComplete({ missing })).toThrow(MissingArtError)
+    expect(() => assertComplete({ missing })).toThrow(/2 ids[\s\S]*V3 needs run-bit8-later\/a[\s\S]*K9 needs/)
+  })
+
+  it('has each id one time in the table', () => {
+    const ids = SPRITES.map((s) => s.id)
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([])
+  })
+})
+
+describe('files', () => {
+  it('packs grids with no shared pixel', () => {
+    const grids = [compose(walker()).body, compose(walker()).body]
+    const { image, at } = packSheet(grids)
+    for (const g of grids) {
+      const p = at.get(g)!
+      for (let y = 0; y < g.cellH * g.rows; y++) {
+        for (let x = 0; x < g.cellW * g.cols; x++) expect(image.data[(p.y + y) * image.w + p.x + x]).toBe(g.data[y * g.cellW * g.cols + x])
+      }
+    }
+  })
+
+  it('writes a PNG that decodes to the same pixels', () => {
+    const data = Uint32Array.from({ length: 12 }, (_, i) => ((i * 20) << 24 | 0xff) >>> 0)
+    expect([...decodeRedChannel(encodePng({ w: 4, h: 3, data }), 'test')]).toEqual(Array.from({ length: 12 }, (_, i) => i * 20))
+  })
+
+  it('writes a font with a complete maxp table', () => {
+    const ttf = Buffer.from(encodeTtf({ rows: 8, glyphs: { ' ': [3, 0, 0, 0, 0, 0, 0, 0, 0], A: [3, 2, 5, 7, 5, 5, 0, 0, 0] } }))
+    const tables = new Map(Array.from({ length: ttf.readUInt16BE(4) }, (_, i) => [ttf.toString('latin1', 12 + i * 16, 16 + i * 16), ttf.readUInt32BE(24 + i * 16)]))
+    expect(tables.get('maxp')).toBe(32)
+    for (const name of ['cmap', 'glyf', 'head', 'hhea', 'hmtx', 'loca', 'name', 'post', 'OS/2']) expect(tables.has(name), name).toBe(true)
+  })
+})

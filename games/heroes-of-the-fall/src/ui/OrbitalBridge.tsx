@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { playUiClickSfx } from '../audio'
-import { LEAF_2D, type HotfCatalog, type PlanetThemeId } from '../catalog'
+import type { PlanetThemeId } from '../catalog'
 import {
   cheapestLockedSkycall,
   computeHeroStatBars,
@@ -37,8 +37,8 @@ import {
   type HeroFactionId,
   type StratagemId,
 } from '../sim/stratagems'
-import { useSpriteBatch } from '../spriteCache'
 import { HeroSpriteThumb } from './HeroSprite'
+import { heroSheetRefs, useBit8Art } from '../render/bit8/art'
 import { BiomeIcon, BrandMark, FactionIcon, HudIcon, PassiveIcon, StratagemIcon, type HudIconName } from './Icons'
 import './bridge.css'
 
@@ -49,7 +49,6 @@ export interface ShareResult {
 }
 
 export interface OrbitalBridgeProps {
-  readonly catalog: HotfCatalog
   readonly mode: BridgeMode
   readonly inTutorial: boolean
   readonly tab: BridgeTab
@@ -114,7 +113,6 @@ function clampSeed(n: number): number {
 }
 
 export function OrbitalBridge({
-  catalog,
   mode,
   tab,
   onTabChange,
@@ -200,36 +198,8 @@ export function OrbitalBridge({
   }
 
   // Preload sprite sheets for Hero selector & 4 squad avatars
-  const spriteIds = useMemo(() => {
-    const ids = new Set<string>()
-    for (const h of HEROES_BY_FACTION[heroFaction]) ids.add(h.spriteId)
-    ids.add(CHASSIS_BY_ID[staged.chassis].spriteId)
-    for (const s of state.seats) {
-      const ch = CHASSIS_BY_ID[s.chassis]
-      if (ch) ids.add(ch.spriteId)
-    }
-    if (squad) {
-      for (const m of squad.members) {
-        const ch = CHASSIS_BY_ID[m.chassis]
-        if (ch) ids.add(ch.spriteId)
-      }
-    }
-    return Array.from(ids)
-  }, [heroFaction, staged.chassis, state.seats, squad])
-
-  const spriteRefs = useMemo(() => {
-    const refs: Array<{ leafId: string; path: string }> = []
-    for (const id of spriteIds) {
-      const entry = catalog.unitsById.get(id)
-      if (entry) refs.push({ leafId: LEAF_2D, path: entry.sheet })
-    }
-    return refs
-  }, [spriteIds, catalog])
-  const sprites = useSpriteBatch(spriteRefs)
-  const spriteFor = (unitId: string) => {
-    const entry = catalog.unitsById.get(unitId)
-    return { entry, img: entry ? sprites.get(entry.sheet) : undefined }
-  }
+  const heroRefs = useMemo(heroSheetRefs, [])
+  const heroArt = useBit8Art(heroRefs)
 
   const stagedCode =
     squad?.mode === 'live-room' && squad.bridgeCode
@@ -420,10 +390,9 @@ export function OrbitalBridge({
           <div className="br-squad-avatars">
             {squadSeats.map((s) => {
               const ch = CHASSIS_BY_ID[s.chassis]
-              const sp = spriteFor(ch.spriteId)
               return (
                 <span key={s.key} className={`br-mini-pip ${s.human ? 'human' : 'bot'}`} title={s.label}>
-                  <HeroSpriteThumb img={sp.img} entry={sp.entry} size={24} />
+                  <HeroSpriteThumb id={ch.spriteId} art={heroArt} size={24} />
                   <span className={`br-mini-dot ${s.ready ? 'ready' : ''}`} />
                 </span>
               )
@@ -666,7 +635,6 @@ export function OrbitalBridge({
 
                 <div className="br-hero-grid-calm">
                   {HEROES_BY_FACTION[heroFaction].map((h) => {
-                    const sp = spriteFor(h.spriteId)
                     const active = staged.chassis === h.id
                     return (
                       <button
@@ -678,7 +646,7 @@ export function OrbitalBridge({
                           setStaged({ chassis: h.id })
                         }}
                       >
-                        <HeroSpriteThumb img={sp.img} entry={sp.entry} size={36} />
+                        <HeroSpriteThumb id={h.spriteId} art={heroArt} size={36} />
                         <span className="br-hero-tile-name">{h.shortName}</span>
                       </button>
                     )

@@ -172,7 +172,6 @@ export function MissionDebrief({
         <div className="xd-hero">
           {victory && grade.grade ? (
             <div className={`xd-medal grade-${grade.grade}`} aria-label={`Rank ${grade.grade}`}>
-              <span className="xd-medal-ring" />
               <span className="xd-medal-letter">{grade.grade}</span>
               <span className="xd-medal-rank">RANK</span>
             </div>
@@ -275,7 +274,6 @@ export function MissionDebrief({
 
           {affordable.length > 0 && (
             <button type="button" className="xd-unlock-callout" onClick={onOpenUpgrades}>
-              <span className="xd-unlock-pulse" />
               <HudIcon name="star" size={13} />
               <span className="xd-unlock-copy">
                 <span className="xd-unlock-title">Upgrade ready: {affordable[0]!.name}</span>

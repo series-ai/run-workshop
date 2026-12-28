@@ -43,5 +43,5 @@ export default defineConfig({
   server: { host: true, port: 5199, strictPort: true },
   preview: { port: 4199, strictPort: true },
   build: { target: 'es2022', outDir: 'dist', emptyOutDir: true },
-  test: { include: ['src/**/*.test.{ts,tsx}'], environment: 'node' },
+  test: { include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'], environment: 'node' },
 })

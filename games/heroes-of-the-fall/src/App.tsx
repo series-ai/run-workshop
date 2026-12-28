@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { setAudioPaused } from './audio'
+import { battleSheetRefs, loadBit8Manifest } from './render/bit8/art'
 import { loadHotfCatalog, type HotfCatalog, type PlanetThemeId } from './catalog'
 import {
   claimBootcampGraduationBonus,
@@ -32,7 +33,7 @@ import {
 } from './persist'
 import { HotfSquadCoordinator, type MissionLaunchOutcome, type SquadRoomSnapshot } from './squadRoom'
 import { diffDropPlan, resolveBridgeMode, type BridgeTab, type DropPlan } from './meta'
-import { BattleCanvas, collectBattleAssetRefs, type DragTargetPreview } from './render/BattleCanvas'
+import { BattleCanvas, type DragTargetPreview } from './render/BattleCanvas'
 import { preloadSpriteBatch } from './spriteCache'
 import {
   getCampaignMission,
@@ -42,7 +43,8 @@ import {
 } from './sim/campaign'
 import { resolveMissionQuests } from './sim/quests'
 import { createHotfSyncplaySession, createNetworkedHotfSession, type HotfSyncplaySession } from './sim/runtime'
-import { generateSectorMap, WORLD_H, WORLD_W } from './sim/sectorGen'
+import { generateSectorMap, WORLD_H, WORLD_W, type GeneratedSector } from './sim/sectorGen'
+import type { StageFightOptions } from './dev/stageFight'
 import {
   EMPTY_INPUT,
   ENEMY_FRONT_BY_THEME,
@@ -220,8 +222,8 @@ export function App() {
   useEffect(() => {
     let live = true
     setError(null)
-    loadHotfCatalog()
-      .then((c) => {
+    Promise.all([loadHotfCatalog(), loadBit8Manifest()])
+      .then(([c]) => {
         if (live) setCatalog(c)
       })
       .catch((err) => {
@@ -500,11 +502,6 @@ export function App() {
     return () => window.clearTimeout(stallTimer)
   }, [tutorialStep, bootReady, preloadState.ready, advanceTutorial])
 
-  const biome = useMemo(
-    () => catalog?.biomes.find((b) => b.theme === theme) ?? catalog?.biomes[0] ?? null,
-    [catalog, theme],
-  )
-
   const sector = useMemo(
     () => (catalog && bootReady ? generateSectorMap(theme, seed, catalog.objects) : null),
     [catalog, bootReady, theme, seed],
@@ -512,10 +509,9 @@ export function App() {
 
   // Preload every biome tile, building, unit, VFX, and UI sprite BEFORE revealing the battlefield or starting sim ticks!
   useEffect(() => {
-    if (!catalog || !biome || !sector) return
+    if (!catalog || !sector) return
     let live = true
-    const { refs2d, refsUi } = collectBattleAssetRefs(catalog, biome, sector)
-    const allRefs = [...refs2d, ...refsUi]
+    const allRefs = battleSheetRefs(theme)
     setPreloadState({ loaded: 0, total: allRefs.length, ready: false })
     void preloadSpriteBatch(allRefs, (loaded, total) => {
       if (live) setPreloadState({ loaded, total, ready: loaded >= total && total > 0 })
@@ -525,7 +521,7 @@ export function App() {
     return () => {
       live = false
     }
-  }, [catalog, biome, sector])
+  }, [catalog, theme, sector])
 
   const careerRef = useRef<CareerStats>(career)
   careerRef.current = career
@@ -2018,6 +2014,10 @@ export function App() {
     openBridge('upgrades', 'recon-flare')
   }, [openBridge])
 
+  const sectorRef = useRef<GeneratedSector | null>(null)
+  sectorRef.current = sector
+  const stageTimerRef = useRef<number | null>(null)
+
   // Dev-only read-only state inspector for multi-client SyncPlay verification
   useEffect(() => {
     const isDev = Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV)
@@ -2115,6 +2115,48 @@ export function App() {
         handleLaunchCampaignMission(missionId)
         return true
       },
+      // Dev-only visual scene: replaces the live session with a synthetic crowded fight (render test only).
+      stageFight: async (opts: StageFightOptions) => {
+        const st = stateRef.current
+        const sec = sectorRef.current
+        if (!st || !sec) return false
+        const { stageFight, stageBeacon, stageImpact } = await import('./dev/stageFight')
+        sessionRef.current?.dispose()
+        sessionRef.current = null
+        if (stageTimerRef.current !== null) window.clearInterval(stageTimerRef.current)
+        const { x, y } = opts.refinery ? { x: sec.refineryPad.x + 24, y: sec.refineryPad.y + 16 } : sec.extractionPad
+        const scene = stageFight(st, sec, { x, y }, opts.boss ?? false)
+        let tick = 0
+        const push = () => {
+          let next = scene.at(tick)
+          if (opts.extracting) next = { ...next, phase: 'extracting', extractionArmed: false }
+          if (opts.beacon) {
+            const phase = tick % 100
+            if (phase < 60) next = stageBeacon(next, opts.beacon, x + 50, y + 8, 60 - phase)
+            else if (phase === 60) next = stageImpact(next, opts.beacon, x + 50, y + 8)
+          }
+          stateRef.current = next
+          if (tick % 15 === 0) setHudState(next)
+          tick++
+        }
+        cameraRef.current.x = x
+        cameraRef.current.y = y
+        push()
+        stageTimerRef.current = window.setInterval(push, 1000 / SIM_TICK_RATE)
+        setBridgeOpen(false)
+        return true
+      },
+      // Dev-only visual scene: opens the terminal at the hero with the panel of a chosen mini-game.
+      showTerminal: (kind: ActiveTerminalSession['kind']) => {
+        const st = stateRef.current
+        const sec = sectorRef.current
+        if (!st || !sec) return false
+        const slot = getSpecialStratagems(st, sec, localSeatRef.current).find((sp) => sp.kind === 'instant' && sp.terminalGame)
+        if (slot?.kind !== 'instant') throw new Error('showTerminal: the hero is not at a terminal')
+        openTerminalForSpecial({ ...slot, terminalGame: kind })
+        return true
+      },
+      getTheme: () => sectorRef.current?.theme ?? null,
       openBridge: (tab: BridgeTab = 'mission') => {
         openBridge(tab)
         return true
@@ -2123,7 +2165,7 @@ export function App() {
     return () => {
       delete (window as unknown as Record<string, unknown>).__HOTF_DEBUG__
     }
-  }, [handleLaunchCampaignMission, openBridge])
+  }, [handleLaunchCampaignMission, openBridge, openTerminalForSpecial])
 
   // Diegetic Operation Firstfall comms & gentle 4s stuck-player pulse (UI-only, zero sim impact)
   useEffect(() => {
@@ -2188,7 +2230,7 @@ export function App() {
     )
   }
 
-  if (!catalog || !biome || !sector || !hudState || !stateRef.current || !bootReady || !preloadState.ready) {
+  if (!catalog || !sector || !hudState || !stateRef.current || !bootReady || !preloadState.ready) {
     const pct =
       preloadState.total > 0 ? Math.min(100, Math.round((preloadState.loaded / preloadState.total) * 100)) : 0
     const statusLabel = !catalog
@@ -2223,8 +2265,6 @@ export function App() {
   return (
     <main className="game-shell">
       <BattleCanvas
-        catalog={catalog}
-        biome={biome}
         sector={sector}
         stateRef={stateRef as React.MutableRefObject<HeroesFallState>}
         localSeatIndex={localSeatIndex}
@@ -2242,7 +2282,6 @@ export function App() {
         screenToWorldRef={screenToWorldRef}
       />
       <HudOverlay
-        catalog={catalog}
         state={hudState}
         localSeatIndex={localSeatIndex}
         sector={sector}
@@ -2297,7 +2336,7 @@ export function App() {
           setPaused((p) => !p)
         }}
         onToggleFriendlyFire={handleToggleFriendlyFire}
-        onCycleZoom={() => setZoom((z) => (z === 1.5 ? 2 : z === 2 ? 3 : 1.5))}
+        onCycleZoom={() => setZoom((z) => (z === 1 ? 2 : z === 2 ? 3 : 1))}
         onRetrySector={handleRetrySameSector}
         onNextSector={handleNextSector}
         onArmSlot={(slot) => {

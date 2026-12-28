@@ -1,39 +1,26 @@
 import { useEffect, useRef } from 'react'
-import type { RosterUnitEntry } from '../catalog'
+import { drawMissing, MISSING_SIZE, type Bit8Art } from '../render/bit8/art'
 
-/**
- * Crisp nearest-neighbor pixel-art preview of a Hero Commander's SE idle frame.
- * The canvas scales the cell by an integer factor so pixels stay sharp.
- */
-export function HeroSpriteThumb({
-  entry,
-  img,
-  size = 32,
-  maxScale = 2,
-  className = 'md-hero-sprite',
-}: {
-  readonly entry: RosterUnitEntry | undefined
-  readonly img: HTMLImageElement | undefined
-  readonly size?: number
-  readonly maxScale?: number
-  readonly className?: string
-}) {
+const SOUTH_EAST = 3
+
+/** Preview of a hero that looks to the south-east. The scale is an integer, so each art pixel stays square. */
+export function HeroSpriteThumb({ id, art, size = 32 }: { readonly id: string; readonly art: Bit8Art | null; readonly size?: number }) {
   const ref = useRef<HTMLCanvasElement | null>(null)
   useEffect(() => {
-    const c = ref.current
-    if (!c) return
-    const ctx = c.getContext('2d')
+    const ctx = ref.current?.getContext('2d')
     if (!ctx) return
-    ctx.clearRect(0, 0, c.width, c.height)
-    if (!entry || !img) return
+    ctx.clearRect(0, 0, size, size)
     ctx.imageSmoothingEnabled = false
-    const sx = 0
-    const sy = 3 * entry.cellH // Row 3 = SE iconic 3/4 hero angle
-    const fit = Math.floor(Math.min(c.width / entry.cellW, c.height / entry.cellH))
-    const scale = Math.max(1, Math.min(maxScale, fit))
-    const dw = entry.cellW * scale
-    const dh = entry.cellH * scale
-    ctx.drawImage(img, sx, sy, entry.cellW, entry.cellH, Math.floor((c.width - dw) / 2), Math.floor((c.height - dh) / 2), dw, dh)
-  }, [entry, img, maxScale])
-  return <canvas ref={ref} width={size} height={size} className={className} aria-hidden="true" />
+    if (!art) return
+    const sprite = art.sprite(id)
+    if (!sprite) {
+      drawMissing(ctx, art.manifest, id, size >> 1, (size + MISSING_SIZE.rise) >> 1)
+      return
+    }
+    const scale = Math.max(1, Math.floor(size / (sprite.rise + 2)))
+    const x = Math.floor(size / 2)
+    const y = Math.floor((size + sprite.rise * scale) / 2)
+    art.drawBody(ctx, sprite, art.clip(sprite, 'idle'), 0, SOUTH_EAST, x, y, scale)
+  }, [id, art, size])
+  return <canvas ref={ref} width={size} height={size} className="md-hero-sprite" aria-hidden="true" />
 }

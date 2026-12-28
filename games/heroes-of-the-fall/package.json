@@ -10,7 +10,10 @@
   ],
   "scripts": {
     "dev": "vite",
-    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "art": "node scripts/export-bit8.ts",
+    "art:check": "node scripts/export-bit8.ts --check",
+    "build": "npm run art:check && npm run build:preview",
+    "build:preview": "tsc -p tsconfig.json --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",

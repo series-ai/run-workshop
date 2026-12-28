@@ -4,6 +4,7 @@ import type { HeroesFallState, RedeemActionId, TerminalMiniGameKind } from '../s
 import { SIM_TICK_RATE, type StratagemArrow } from '../sim/stratagems'
 import { recordGameEvent } from '../telemetry'
 import { ArrowGlyph } from './Icons'
+import { PixelPlot, type Plot } from './PixelPlot'
 import './terminal.css'
 
 export interface ActiveTerminalSession {
@@ -75,85 +76,46 @@ function formatLedClock(frames: number): string {
   return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`
 }
 
-/** Physical brass terminal plug shapes (colorblind-safe, unlabeled). */
-function SocketShapeGlyph({ shape }: { readonly shape: (typeof CABLE_SPECS)[number]['shape'] }) {
+/** One glyph on an 8 x 8 grid. One glyph pixel is `unit` CSS pixels. */
+function PixelGlyph({ rows, unit = 2 }: { readonly rows: readonly string[]; readonly unit?: number }) {
+  const d = rows.flatMap((row, y) => [...row].flatMap((c, x) => (c === '#' ? [`M${x} ${y}h1v1h-1z`] : []))).join('')
   return (
-    <svg width={15} height={15} viewBox="0 0 16 16" aria-hidden="true">
-      {shape === 'tri' && <path d="M8 2 14 13H2z" fill="currentColor" />}
-      {shape === 'dia' && <path d="M8 1.5 14.5 8 8 14.5 1.5 8z" fill="currentColor" />}
-      {shape === 'cir' && (
-        <>
-          <circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" strokeWidth="2.5" />
-          <circle cx="8" cy="8" r="2" fill="currentColor" />
-        </>
-      )}
-      {shape === 'sqr' && <rect x="3" y="3" width="10" height="10" fill="currentColor" />}
-      {shape === 'hex' && <path d="M5 2h6l3 6-3 6H5L2 8z" fill="currentColor" />}
-      {shape === 'crs' && <path d="M6.2 2h3.6v4.2H14v3.6H9.8V14H6.2V9.8H2V6.2h4.2z" fill="currentColor" />}
+    <svg width={8 * unit} height={8 * unit} viewBox="0 0 8 8" shapeRendering="crispEdges" aria-hidden="true">
+      <path d={d} fill="currentColor" />
     </svg>
   )
 }
 
-/** 8 subtle 16x16 pixel-art oscilloscope/ROM glyphs for the 5x5 Corruption Matrix. */
+/** Brass plug shapes. The shape alone identifies the plug, so color vision is not necessary. */
+const SOCKET_ROWS: Record<(typeof CABLE_SPECS)[number]['shape'], readonly string[]> = {
+  tri: ['...##...', '...##...', '..####..', '..####..', '.######.', '.######.', '########', '########'],
+  dia: ['...##...', '..####..', '.######.', '########', '########', '.######.', '..####..', '...##...'],
+  cir: ['..####..', '.######.', '##....##', '##.##.##', '##.##.##', '##....##', '.######.', '..####..'],
+  sqr: ['........', '.######.', '.######.', '.######.', '.######.', '.######.', '.######.', '........'],
+  hex: ['..####..', '.######.', '.######.', '########', '########', '.######.', '.######.', '..####..'],
+  crs: ['..####..', '..####..', '########', '########', '########', '########', '..####..', '..####..'],
+}
+
+function SocketShapeGlyph({ shape }: { readonly shape: (typeof CABLE_SPECS)[number]['shape'] }) {
+  return <PixelGlyph rows={SOCKET_ROWS[shape]} />
+}
+
+/** The eight glyphs of the 5x5 ROM matrix. They come in four pairs that look almost the same. */
+const ROM_ROWS: readonly (readonly string[])[] = [
+  ['###..#..', '###.....', '###.....', '........', '........', '.....###', '.....###', '.....###'],
+  ['#....###', '.....###', '.....###', '........', '........', '###.....', '###.....', '###.....'],
+  ['##.#....', '##.#....', '...#....', '########', '...#....', '...#....', '...#....', '........'],
+  ['...#....', '...#....', '...#....', '########', '...#....', '...#.##.', '...#.##.', '........'],
+  ['########', '........', '........', '#####...', '........', '........', '########', '........'],
+  ['########', '........', '........', '...#####', '........', '........', '########', '........'],
+  ['...#....', '..#.#...', '.#.#.#..', '#..#..#.', '.#...#..', '..#.#...', '...#....', '........'],
+  ['...#....', '..#.#...', '.#...#..', '#.##..#.', '.#...#..', '..#.#...', '...#....', '........'],
+]
+
 function RomGlyph({ code }: { readonly code: number }) {
-  return (
-    <svg width={22} height={22} viewBox="0 0 16 16" aria-hidden="true">
-      {code === 0 && (
-        <>
-          <rect x="2" y="2" width="5" height="5" fill="currentColor" />
-          <rect x="9" y="9" width="5" height="5" fill="currentColor" />
-          <rect x="9" y="2" width="2" height="2" fill="currentColor" />
-        </>
-      )}
-      {code === 1 && (
-        <>
-          <rect x="2" y="9" width="5" height="5" fill="currentColor" />
-          <rect x="9" y="2" width="5" height="5" fill="currentColor" />
-          <rect x="2" y="2" width="2" height="2" fill="currentColor" />
-        </>
-      )}
-      {code === 2 && (
-        <>
-          <rect x="2" y="7" width="12" height="2" fill="currentColor" />
-          <rect x="7" y="2" width="2" height="12" fill="currentColor" />
-          <rect x="2" y="2" width="3" height="3" fill="currentColor" />
-        </>
-      )}
-      {code === 3 && (
-        <>
-          <rect x="2" y="7" width="12" height="2" fill="currentColor" />
-          <rect x="7" y="2" width="2" height="12" fill="currentColor" />
-          <rect x="11" y="11" width="3" height="3" fill="currentColor" />
-        </>
-      )}
-      {code === 4 && (
-        <>
-          <rect x="2" y="2" width="12" height="2" fill="currentColor" />
-          <rect x="2" y="7" width="8" height="2" fill="currentColor" />
-          <rect x="2" y="12" width="12" height="2" fill="currentColor" />
-        </>
-      )}
-      {code === 5 && (
-        <>
-          <rect x="2" y="2" width="12" height="2" fill="currentColor" />
-          <rect x="6" y="7" width="8" height="2" fill="currentColor" />
-          <rect x="2" y="12" width="12" height="2" fill="currentColor" />
-        </>
-      )}
-      {code === 6 && (
-        <>
-          <path d="M8 2 14 8 8 14 2 8z" fill="none" stroke="currentColor" strokeWidth="2" />
-          <rect x="7" y="5" width="2" height="4" fill="currentColor" />
-        </>
-      )}
-      {code === 7 && (
-        <>
-          <path d="M8 2 14 8 8 14 2 8z" fill="none" stroke="currentColor" strokeWidth="2" />
-          <rect x="5" y="7" width="4" height="2" fill="currentColor" />
-        </>
-      )}
-    </svg>
-  )
+  const rows = ROM_ROWS[code]
+  if (!rows) throw new Error(`The ROM matrix has no glyph ${code}`)
+  return <PixelGlyph rows={rows} unit={3} />
 }
 
 /** Session-scoped partial progress cache so ducking out to fight keeps progress! */
@@ -355,8 +317,6 @@ export function TerminalOverlay({ session, state, localSeatIndex = 0, onComplete
         {/* Recessed Phosphor CRT Monitor Frame */}
         <div className="hw-crt-well">
           <div className={`hw-crt-glass ${faultFlash ? 'static-burst' : ''}`}>
-            <div className="hw-crt-scanlines" aria-hidden="true" />
-            <div className="hw-crt-vignette" aria-hidden="true" />
 
             <div className="hw-crt-head">
               <span className="hw-crt-serial tnum">
@@ -650,7 +610,36 @@ function JunctionBoxHardware({
     }
   }
 
-  const rowY = (idx: number) => 20 + idx * 42
+  const drawCables = useCallback(
+    (plot: Plot) => {
+      const { w, h } = plot
+      const rowY = (idx: number) => ((idx + 0.5) * h) / CABLE_SPECS.length
+      for (const [from, to, bend] of [[0.12, 0.2, 0.35], [0.48, 0.56, 0.5], [0.83, 0.74, 0.3]] as const) {
+        const x = w * bend
+        plot.line(4, h * from, x, h * from, 1, '#23502f')
+        plot.line(x, h * from, x, h * to, 1, '#23502f')
+        plot.line(x, h * to, w - 4, h * to, 1, '#23502f')
+        plot.dot(x, h * to, 3, '#23502f')
+      }
+      for (const wireId of matched) {
+        const y0 = rowY(leftOrder.indexOf(wireId))
+        const y1 = rowY(rightOrder.indexOf(wireId))
+        const sag = 4 + (wireId % 3) * 4
+        const at = (x: number): number => {
+          const t = x / w
+          return y0 + (y1 - y0) * t * t * (3 - 2 * t) + Math.sin(t * Math.PI) * sag
+        }
+        for (let x = 0; x < w; x++) plot.dot(x, at(x), 5, '#12101c')
+        for (let x = 0; x < w; x++) plot.dot(x, at(x), 3, (x >> 2) % 2 === 0 ? '#be6d46' : '#4a382a')
+      }
+      if (selected) {
+        const y = rowY((selected.side === 'left' ? leftOrder : rightOrder).indexOf(selected.id))
+        const x = selected.side === 'left' ? 0 : w - 1
+        plot.line(x, y, w / 2, y, 2, '#ffbe38', 3)
+      }
+    },
+    [matched, leftOrder, rightOrder, selected],
+  )
   const shiftPct = Math.max(0, Math.min(100, (shiftMsLeft / BUS_SHIFT_MS) * 100))
   const shiftSoon = shiftMsLeft <= 1250
 
@@ -694,46 +683,7 @@ function JunctionBoxHardware({
 
         {/* Exposed PCB Cavity with Uniform Braided Copper Conduits */}
         <div className="hw-jbox-cavity">
-          <svg className="hw-cable-svg" viewBox="0 0 240 252" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M 10 30 H 70 L 90 50 H 230" stroke="rgba(99, 240, 138, 0.08)" strokeWidth="2" fill="none" />
-            <path d="M 10 120 H 110 L 130 140 H 230" stroke="rgba(99, 240, 138, 0.08)" strokeWidth="2" fill="none" />
-            <path d="M 10 210 H 60 L 84 186 H 230" stroke="rgba(99, 240, 138, 0.08)" strokeWidth="2" fill="none" />
-            <circle cx="90" cy="50" r="3" fill="rgba(99, 240, 138, 0.14)" />
-            <circle cx="130" cy="140" r="3" fill="rgba(99, 240, 138, 0.14)" />
-            <circle cx="84" cy="186" r="3" fill="rgba(99, 240, 138, 0.14)" />
-
-            {matched.map((wireId) => {
-              const leftIdx = leftOrder.indexOf(wireId)
-              const rightIdx = rightOrder.indexOf(wireId)
-              const y1 = rowY(leftIdx)
-              const y2 = rowY(rightIdx)
-              const sag = 10 + (wireId % 3) * 8
-              const d = `M 2 ${y1} C 82 ${y1 + sag}, 158 ${y2 + sag}, 238 ${y2}`
-              return (
-                <g key={wireId}>
-                  <path d={d} fill="none" stroke="rgba(0,0,0,0.72)" strokeWidth="10" strokeLinecap="round" transform="translate(0, 3)" />
-                  <path d={d} fill="none" stroke="#a68952" strokeWidth="7" strokeLinecap="round" />
-                  <path d={d} fill="none" stroke="#302614" strokeWidth="3" strokeDasharray="5 5" strokeLinecap="round" />
-                </g>
-              )
-            })}
-
-            {selected !== null && (
-              <line
-                x1={selected.side === 'left' ? 4 : 236}
-                y1={rowY(
-                  selected.side === 'left' ? leftOrder.indexOf(selected.id) : rightOrder.indexOf(selected.id),
-                )}
-                x2="120"
-                y2={rowY(
-                  selected.side === 'left' ? leftOrder.indexOf(selected.id) : rightOrder.indexOf(selected.id),
-                )}
-                stroke="#e8cf94"
-                strokeWidth="3.5"
-                strokeDasharray="4 4"
-              />
-            )}
-          </svg>
+          <PixelPlot className="hw-cable-svg" draw={drawCables} />
         </div>
 
         <div className="hw-jbox-rail right">
@@ -850,51 +800,56 @@ function DualAxisScopeHardware({
     return () => window.removeEventListener('keydown', onKey, true)
   }, [adjustAz, adjustEl, tryLock])
 
-  const rad = ((stateVal.az - 90) * Math.PI) / 180
-  const beamX = 72 + Math.cos(rad) * 56
-  const beamY = 72 + Math.sin(rad) * 56
-  const targetRad = ((target.az - 90) * Math.PI) / 180
-  const echoX = 72 + Math.cos(targetRad) * 44
-  const echoY = 72 + Math.sin(targetRad) * 44
-  // Faint phosphor signal blip appears on the scope when sweeping near the target bearing (stronger as you close in!)
-  const echoOpacity = azDiff <= 50 ? Math.max(0.22, 1 - azDiff / 58) : 0.12
+  const drawScope = useCallback(
+    (plot: Plot) => {
+      const c = 36
+      const polar = (az: number, r: number): readonly [number, number] => {
+        const a = ((az - 90) * Math.PI) / 180
+        return [c + Math.cos(a) * r, c + Math.sin(a) * r]
+      }
+      plot.disc(c, c, 32, '#12101c')
+      plot.ring(c, c, 10, '#23502f')
+      plot.ring(c, c, 21, '#23502f', 16)
+      plot.line(c, 4, c, 68, 1, '#23502f')
+      plot.line(4, c, 68, c, 1, '#23502f')
+      plot.ring(c, c, 32, '#45934a')
+      // The echo becomes brighter when the beam comes near the bearing of the target.
+      const [ex, ey] = polar(target.az, 22)
+      const echo = azOk ? '#8ecb48' : azDiff <= 50 ? '#45934a' : '#23502f'
+      plot.ring(ex, ey, azOk ? 4 : 3, echo)
+      plot.dot(ex, ey, 1, echo)
+      const [bx, by] = polar(stateVal.az, 28)
+      const beam = azOk ? '#8ecb48' : '#ffbe38'
+      plot.line(c, c, bx, by, 2, beam)
+      plot.disc(bx, by, 2, beam)
+    },
+    [stateVal.az, target.az, azOk, azDiff],
+  )
 
-  // Live phosphor waveform points: jitter shrinks to zero as signal approaches 100%
-  const wavePath = useMemo(() => {
-    const noiseAmp = Math.max(0, (100 - signalPct) * 0.22)
-    let d = 'M 0 24'
-    for (let x = 0; x <= 180; x += 6) {
-      const base = Math.sin((x / 180) * Math.PI * 4 + stateVal.az * 0.08) * (6 + (signalPct / 100) * 12)
-      const jitter = Math.sin(x * 1.7 + stateVal.el) * noiseAmp
-      d += ` L ${x} ${(24 + base + jitter).toFixed(1)}`
-    }
-    return d
-  }, [signalPct, stateVal.az, stateVal.el])
+  // The noise on the wave goes to zero when the signal comes to 100%.
+  const drawWave = useCallback(
+    (plot: Plot) => {
+      const mid = plot.h / 2
+      const noise = Math.max(0, (100 - signalPct) * 0.11)
+      const at = (i: number): number =>
+        mid + Math.sin((i / 30) * Math.PI * 4 + stateVal.az * 0.08) * (3 + (signalPct / 100) * 6) + Math.sin(i * 10.2 + stateVal.el) * noise
+      plot.line(0, mid, plot.w, mid, 1, '#23502f')
+      for (let i = 0; i < 30; i++) plot.line((i * plot.w) / 30, at(i), ((i + 1) * plot.w) / 30, at(i + 1), 1, locked ? '#8ecb48' : '#62c4ff')
+    },
+    [signalPct, stateVal.az, stateVal.el, locked],
+  )
 
   return (
     <div className="hw-radar-rig">
       <div className="hw-radar-top">
         <div className="hw-ppi-wrap">
-          <svg width={144} height={144} viewBox="0 0 144 144" aria-label={`Radar Azimuth ${stateVal.az} degrees`}>
-            <circle cx="72" cy="72" r="64" fill="#04110b" stroke="#226845" strokeWidth="2" />
-            <circle cx="72" cy="72" r="42" fill="none" stroke="#184730" strokeWidth="1" strokeDasharray="2 3" />
-            <circle cx="72" cy="72" r="20" fill="none" stroke="#184730" strokeWidth="1" />
-            <line x1="72" y1="8" x2="72" y2="136" stroke="#184730" strokeWidth="1" />
-            <line x1="8" y1="72" x2="136" y2="72" stroke="#184730" strokeWidth="1" />
-            <circle cx={echoX} cy={echoY} r={azOk ? 7 : 5} fill="none" stroke="#63f08a" strokeWidth="1.5" opacity={echoOpacity} />
-            <circle cx={echoX} cy={echoY} r="2.2" fill="#63f08a" opacity={echoOpacity} />
-            <line x1="72" y1="72" x2={beamX} y2={beamY} stroke={azOk ? '#63f08a' : '#ffb838'} strokeWidth="3" />
-            <circle cx={beamX} cy={beamY} r="4.5" fill={azOk ? '#63f08a' : '#ffb838'} />
-          </svg>
+          <PixelPlot className="hw-ppi" label={`Radar Azimuth ${stateVal.az} degrees`} draw={drawScope} />
           <span className="hw-scope-tag tnum">AZ {stateVal.az}°</span>
         </div>
 
         <div className="hw-osc-col">
           <div className="hw-osc-screen">
-            <svg width="100%" height="48" viewBox="0 0 180 48" preserveAspectRatio="none" aria-hidden="true">
-              <line x1="0" y1="24" x2="180" y2="24" stroke="#173e2b" strokeWidth="1" />
-              <path d={wavePath} fill="none" stroke={locked ? '#63f08a' : '#4de8ff'} strokeWidth="2" />
-            </svg>
+            <PixelPlot className="hw-wave" draw={drawWave} />
             <div className="hw-osc-readout tnum">
               <span className={azOk ? 'ok' : ''}>AZ {Math.round(azScore)}%</span>
               <span>GAIN {signalPct}%</span>

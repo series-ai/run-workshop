@@ -7,6 +7,8 @@ import {
   drawPixelParabola,
   drawPixelReticle,
 } from '../spriteCache'
+import type { Bit8Art } from './bit8/art'
+import { drawBeam, drawBlast, drawEdgeDither, drawSkyBeam, fadeRing } from './bit8/effects'
 
 export type DrawTagFn = (
   ctx: CanvasRenderingContext2D,
@@ -90,139 +92,48 @@ function fastRand(seed: number): () => number {
   }
 }
 
-/** Draw a chunky 16-bit Frontier Eagle Strike Fighter silhouette + molten amber afterburners. */
-function drawPixelEagleJet(ctx: CanvasRenderingContext2D, x: number, y: number, angleRad: number, now: number): void {
-  ctx.save()
-  ctx.translate(Math.round(x), Math.round(y))
-  ctx.rotate(angleRad)
+const EAST = 0
 
-  // Twin molten-amber Frontier afterburner plumes
-  const flameLen = 8 + (Math.floor(now / 45) % 5)
-  ctx.fillStyle = '#ff7b24'
-  ctx.fillRect(-10 - flameLen, -3, flameLen, 2)
-  ctx.fillRect(-10 - flameLen, 1, flameLen, 2)
-  ctx.fillStyle = '#ffe066'
-  ctx.fillRect(-10 - Math.floor(flameLen * 0.65), -3, Math.floor(flameLen * 0.65), 2)
-  ctx.fillRect(-10 - Math.floor(flameLen * 0.65), 1, Math.floor(flameLen * 0.65), 2)
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(-10 - Math.floor(flameLen * 0.35), -3, Math.floor(flameLen * 0.35), 2)
-  ctx.fillRect(-10 - Math.floor(flameLen * 0.35), 1, Math.floor(flameLen * 0.35), 2)
-
-  // Dark gunmetal swept-wing Frontier fuselage
-  ctx.fillStyle = '#1c181d'
-  ctx.fillRect(-10, -4, 18, 8)
-  ctx.fillRect(-4, -12, 8, 24)
-  ctx.fillRect(8, -2, 6, 4)
-
-  // Burnt-orange Frontier squadron trim & amber canopy
-  ctx.fillStyle = '#8b96a6'
-  ctx.fillRect(-8, -3, 14, 2)
-  ctx.fillRect(-2, -10, 4, 20)
-  ctx.fillStyle = '#ff9642'
-  ctx.fillRect(-3, -11, 4, 3)
-  ctx.fillRect(-3, 8, 4, 3)
-  ctx.fillRect(-6, -2, 4, 4)
-  ctx.fillStyle = '#ffd24c'
-  ctx.fillRect(5, -1, 4, 2)
-
-  ctx.restore()
+function drawJet(ctx: CanvasRenderingContext2D, art: Bit8Art, x: number, y: number, now: number): void {
+  art.drawAimed(ctx, 'fx:strike-jet', x, y, EAST, Math.floor(now / 60))
 }
 
-/** Draw a chunky Vanguard Cobalt-Steel Airlift Dropship with 4 glowing cobalt VTOL plumes. */
-function drawPixelDropship(ctx: CanvasRenderingContext2D, x: number, y: number, now: number): void {
+function drawDropship(ctx: CanvasRenderingContext2D, art: Bit8Art, x: number, y: number, now: number): void {
+  art.drawAimed(ctx, 'fx:dropship', x, y, EAST, Math.floor(now / 60))
+}
+
+/** Pod that falls with a tail of fire. `y` is the ground point of the pod. */
+function drawPod(ctx: CanvasRenderingContext2D, art: Bit8Art, x: number, y: number, trail: string, now: number): void {
   const ix = Math.round(x)
   const iy = Math.round(y)
-  const jet = 6 + (Math.floor(now / 50) % 4)
+  const tail = 20 + (Math.floor(now / 40) % 8)
+  ctx.fillStyle = trail
+  ctx.fillRect(ix - 4, iy - 18 - (tail >> 1), 8, tail >> 1)
+  ctx.fillRect(ix - 2, iy - 18 - tail, 4, tail)
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(ix - 1, iy - 18 - (tail >> 1), 2, tail >> 1)
+  const s = art.need('fx:pod')
+  art.drawBody(ctx, s, art.clip(s, 'idle'), 0, 0, ix, iy)
+}
 
-  // 4 Vanguard cobalt-blue VTOL thruster plumes
-  ctx.fillStyle = '#4db8ff'
-  for (const [ox, oy] of [[-12, 6], [10, 6], [-8, 8], [6, 8]] as const) {
-    ctx.fillRect(ix + ox, iy + oy, 3, jet)
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(ix + ox + 1, iy + oy, 1, Math.max(2, jet - 3))
-    ctx.fillStyle = '#4db8ff'
+/** Arc spire that falls from orbit. It uses the art of the spire when the pack has it. */
+function drawFallingSpire(ctx: CanvasRenderingContext2D, art: Bit8Art, x: number, y: number, now: number): void {
+  const ix = Math.round(x)
+  const iy = Math.round(y)
+  drawSkyBeam(ctx, ix, iy - 14, 4, 28 + (Math.floor(now / 35) % 10), '#4df8ff', '#ffffff')
+  const sprite = art.sprite('kind:tesla')
+  if (sprite) {
+    art.drawObject(ctx, sprite, ix, iy, now)
+    return
   }
-
-  // Heavy Vanguard steel dropship hull
-  ctx.fillStyle = '#182233'
-  ctx.fillRect(ix - 15, iy - 5, 30, 11)
-  ctx.fillRect(ix - 10, iy - 8, 20, 4)
-  ctx.fillStyle = '#7b94b0'
-  ctx.fillRect(ix - 13, iy - 4, 26, 3)
-  ctx.fillRect(ix - 8, iy - 7, 16, 2)
-  // Vanguard cobalt stripes & glowing visor
-  ctx.fillStyle = '#4db8ff'
-  ctx.fillRect(ix - 12, iy + 2, 5, 2)
-  ctx.fillRect(ix + 7, iy + 2, 5, 2)
-  ctx.fillStyle = '#a8e4ff'
-  ctx.fillRect(ix - 4, iy - 3, 8, 3)
-}
-
-/** Draw a blazing falling Vanguard orbital Hellpod streaking down with cobalt-white reentry plasma. */
-function drawFallingHellpod(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  accent: string,
-  now: number,
-  isMedPod = false,
-): void {
-  const ix = Math.round(x)
-  const iy = Math.round(y)
-  const tail = 19 + (Math.floor(now / 40) % 8)
-
-  // Vanguard cobalt-plasma reentry cone
-  ctx.fillStyle = isMedPod ? 'rgba(77, 245, 180, 0.72)' : 'rgba(77, 184, 255, 0.78)'
-  ctx.fillRect(ix - 3, iy - tail - 6, 6, tail)
-  ctx.fillStyle = '#b4e8ff'
-  ctx.fillRect(ix - 2, iy - Math.floor(tail * 0.7) - 4, 4, Math.floor(tail * 0.7))
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(ix - 1, iy - Math.floor(tail * 0.4) - 2, 2, Math.floor(tail * 0.4))
-
-  // Armored Vanguard pod shell
-  ctx.fillStyle = '#151e2c'
-  ctx.fillRect(ix - 3, iy - 6, 6, 7)
-  ctx.fillStyle = '#b6c9de'
-  ctx.fillRect(ix - 2, iy - 5, 4, 5)
-  ctx.fillStyle = accent
-  ctx.fillRect(ix - 2, iy - 3, 4, 2)
-  if (isMedPod) {
-    ctx.fillStyle = '#4df5b4'
-    ctx.fillRect(ix - 1, iy - 5, 2, 4)
-  }
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(ix - 1, iy + 1, 2, 2)
-}
-
-/** Draw a sculpted Solaris Sun-Gold & Electric-Cyan Arc Obelisk plummeting like a thunderbolt! */
-function drawSolarisArcObelisk(ctx: CanvasRenderingContext2D, x: number, y: number, now: number): void {
-  const ix = Math.round(x)
-  const iy = Math.round(y)
-  const tail = 28 + (Math.floor(now / 35) % 10)
-
-  // Trailing golden-cyan ionized plasma wake
-  ctx.fillStyle = 'rgba(77, 248, 255, 0.55)'
-  ctx.fillRect(ix - 4, iy - tail - 10, 8, tail)
-  ctx.fillStyle = 'rgba(255, 210, 76, 0.85)'
-  ctx.fillRect(ix - 2, iy - Math.floor(tail * 0.75) - 8, 4, Math.floor(tail * 0.75))
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(ix - 1, iy - Math.floor(tail * 0.45) - 6, 2, Math.floor(tail * 0.45))
-
-  // Sun-gold sculpted obelisk chassis + twin prongs + glowing cyan plasma core
   ctx.fillStyle = '#1c1528'
-  ctx.fillRect(ix - 5, iy - 12, 10, 14)
-  ctx.fillStyle = '#b57b1c'
-  ctx.fillRect(ix - 4, iy - 11, 8, 12)
-  ctx.fillStyle = '#ffd24c'
-  ctx.fillRect(ix - 3, iy - 10, 6, 10)
-  // Twin golden emitter horns
-  ctx.fillRect(ix - 5, iy - 14, 2, 4)
-  ctx.fillRect(ix + 3, iy - 14, 2, 4)
-  // Central electric cyan prism core
+  ctx.fillRect(ix - 6, iy - 15, 12, 16)
+  ctx.fillStyle = '#e0a030'
+  ctx.fillRect(ix - 5, iy - 14, 10, 14)
+  ctx.fillStyle = '#ffe08a'
+  ctx.fillRect(ix - 5, iy - 14, 3, 14)
   ctx.fillStyle = '#4df8ff'
-  ctx.fillRect(ix - 2, iy - 8, 4, 6)
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(ix - 1, iy - 7, 2, 4)
+  ctx.fillRect(ix - 2, iy - 10, 4, 7)
 }
 
 /** Draw a jagged branching 16-bit pixel lightning bolt between two points (with optional sub-fork!). */
@@ -273,7 +184,8 @@ export function drawJuicyStratagemBeacon(
   now: number,
   marchPhase: number,
   drawTag: DrawTagFn,
-  tagOffsetY = 0,
+  tagOffsetY: number,
+  art: Bit8Art,
 ): void {
   const def = STRATAGEM_BY_ID[b.stratagemId]
   const doc = STRATAGEM_DOCTRINE_BY_ID[def.faction]
@@ -281,21 +193,16 @@ export function drawJuicyStratagemBeacon(
   const isDanger = def.friendlyFire === 'lethal'
   // Use faction-consistent ring & laser colors (lethal still gets cardinal ticks + crimson inner hazard pulse!)
   const ringCol = def.faction === 'solaris' ? '#ffd24c' : def.faction === 'neutral' ? '#ff7c2e' : '#4db8ff'
-  const beamGlow =
-    def.faction === 'solaris'
-      ? 'rgba(77, 248, 255, 0.30)'
-      : def.faction === 'neutral'
-        ? 'rgba(255, 118, 42, 0.34)'
-        : 'rgba(77, 184, 255, 0.30)'
   const showBlastRadius = isDanger || b.stratagemId === 'emp-dome' || b.stratagemId === 'nano-repair'
   const displayRadius = showBlastRadius ? b.radiusPx : Math.min(b.radiusPx, 14)
 
   // 1. Ground target perimeter + pulsing inner warning ring
+  // A solid dark ring under the dashes keeps the exact radius clear on each ground.
+  drawPixelCircle(ctx, b.x, b.y, displayRadius, '#12101c')
   drawPixelCircle(ctx, b.x, b.y, displayRadius, isDanger ? '#ff5c42' : ringCol, {
-    dashOn: isDanger ? 4 : 3,
+    dashOn: isDanger ? 6 : 4,
     dashOff: 3,
     phase: marchPhase,
-    shadowColor: 'rgba(6, 8, 14, 0.78)',
     cardinalTicks: isDanger,
   })
   // Contracting inner lock-on ring in faction secondary hue
@@ -308,20 +215,11 @@ export function drawJuicyStratagemBeacon(
 
   // Ground orb emitter + dither shadow
   const dropShadowR = Math.max(2, Math.round((1 - pct) * 14))
-  drawPixelDitherDisc(ctx, b.x, b.y, dropShadowR, beamGlow, 2)
-  ctx.fillStyle = '#182230'
-  ctx.fillRect(b.x - 2, b.y - 2, 4, 4)
-  ctx.fillStyle = ringCol
-  ctx.fillRect(b.x - 1, b.y - 1, 2, 2)
+  drawPixelDitherDisc(ctx, b.x, b.y, dropShadowR, '#0a0c1a', 2)
+  if (b.stratagemId !== 'hellbomb-nuke') art.drawFxLoop(ctx, `fx:beacon-${def.faction}`, b.x, b.y, now)
 
   // 2. Vertical orbital sky laser beam (widens & intensifies near touchdown!)
-  const beamW = pct > 0.8 ? 4 : 2
-  ctx.fillStyle = beamGlow
-  ctx.fillRect(b.x - beamW, b.y - 250, beamW * 2, 250)
-  ctx.fillStyle = ringCol
-  ctx.fillRect(b.x - 1, b.y - 250, 2, 250)
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(b.x, b.y - 250, 1, 250)
+  drawSkyBeam(ctx, b.x, b.y, pct > 0.8 ? 4 : 2, 250, ringCol, '#ffffff')
 
   // Rising energy ticks climbing the laser column
   const tickY = Math.floor(now / 28) % 24
@@ -336,24 +234,16 @@ export function drawJuicyStratagemBeacon(
     const startPct = b.stratagemId === 'cluster-airburst' ? 0.56 : 0.64
     if (pct >= startPct) {
       const flyT = (pct - startPct) / (1 - startPct)
-      const angle = b.stratagemId === 'cluster-airburst' ? -0.22 : -0.35
       const jetX = b.x - 190 + flyT * 360
-      const jetY = b.y - 65 + Math.sin(angle) * (jetX - b.x)
-      ctx.fillStyle = 'rgba(6, 8, 16, 0.45)'
-      ctx.fillRect(Math.round(jetX - 8), Math.round(jetY + 56), 16, 5)
-      drawPixelEagleJet(ctx, jetX, jetY, angle, now)
+      const jetY = b.y - 65
+      drawPixelDitherDisc(ctx, jetX, jetY + 62, 9, '#0a0c1a', 2, 1)
+      drawJet(ctx, art, jetX, jetY, now)
 
       if (flyT > 0.45) {
         const dropT = Math.min(1, (flyT - 0.45) / 0.55)
         if (b.stratagemId === 'micro-nova') {
           const bx = b.x - 12 * (1 - dropT)
-          const by = b.y - 72 * (1 - dropT * dropT)
-          ctx.fillStyle = '#e8eef5'
-          ctx.fillRect(Math.round(bx - 2), Math.round(by - 5), 4, 7)
-          ctx.fillStyle = '#ff6b2b'
-          ctx.fillRect(Math.round(bx - 1), Math.round(by + 1), 2, 3)
-          ctx.fillStyle = '#ffd24c'
-          ctx.fillRect(Math.round(bx - 3), Math.round(by - 6), 6, 2)
+          art.drawFxLoop(ctx, 'fx:shell', bx, b.y - 72 * (1 - dropT * dropT), now)
         } else {
           for (let i = -2; i <= 2; i++) {
             const ct = Math.max(0, Math.min(1, dropT * 1.15 - (i + 2) * 0.05))
@@ -429,7 +319,7 @@ export function drawJuicyStratagemBeacon(
     if (pct >= 0.48) {
       const pt = (pct - 0.48) / 0.52
       const py = b.y - (1 - pt * pt) * 235
-      drawSolarisArcObelisk(ctx, b.x, py, now)
+      drawFallingSpire(ctx, art, b.x, py, now)
     }
   } else if (b.stratagemId === 'marine-pod') {
     // VANGUARD: 3 cobalt-steel orbital Hellpods streaking down
@@ -443,7 +333,7 @@ export function drawJuicyStratagemBeacon(
         const pt = Math.max(0, Math.min(1, (pct - 0.5 - delay) / (0.5 - delay)))
         if (pt <= 0) continue
         const py = b.y + oy - (1 - pt * pt) * 210
-        drawFallingHellpod(ctx, b.x + ox, py, '#4db8ff', now)
+        drawPod(ctx, art, b.x + ox, py, '#4db8ff', now)
       }
     }
   } else if (b.stratagemId === 'autocannon-pod' || b.stratagemId === 'nano-repair') {
@@ -451,7 +341,7 @@ export function drawJuicyStratagemBeacon(
     if (pct >= 0.52) {
       const pt = (pct - 0.52) / 0.48
       const py = b.y - (1 - pt * pt) * 220
-      drawFallingHellpod(ctx, b.x, py, '#4db8ff', now, b.stratagemId === 'nano-repair')
+      drawPod(ctx, art, b.x, py, b.stratagemId === 'nano-repair' ? '#4df5b4' : '#4db8ff', now)
     }
   } else if (b.stratagemId === 'tank-airlift') {
     // VANGUARD: Heavy Cobalt-Steel VTOL Dropship
@@ -459,52 +349,37 @@ export function drawJuicyStratagemBeacon(
       const dt = (pct - 0.35) / 0.65
       const shipX = b.x - 110 * Math.pow(1 - dt, 1.4)
       const shipY = b.y - 38 - 95 * Math.pow(1 - dt, 1.8)
-      drawPixelDitherDisc(ctx, shipX, b.y + 4, 16, 'rgba(6, 8, 16, 0.45)', 2, 1)
+      drawPixelDitherDisc(ctx, shipX, b.y + 4, 16, '#0a0c1a', 2, 1)
       if (dt > 0.65) {
-        drawPixelCircle(ctx, b.x, b.y, Math.round(12 + (dt - 0.65) * 45), 'rgba(130, 206, 255, 0.72)', {
+        drawPixelCircle(ctx, b.x, b.y, Math.round(12 + (dt - 0.65) * 45), '#82ceff', {
           dashOn: 3,
           dashOff: 2,
           phase: marchPhase,
         })
       }
-      drawPixelDropship(ctx, shipX, shipY, now)
+      drawDropship(ctx, art, shipX, shipY, now)
     }
   } else if (b.stratagemId === 'recon-flare') {
     // SOLARIS: Descending Sun-Gold Astral Prism Lantern!
     const fy = b.y - (1 - pct) * 115
-    drawPixelCircle(ctx, b.x, fy, 7, 'rgba(255, 210, 76, 0.8)', { dashOn: 2, dashOff: 2, phase: marchPhase })
-    ctx.fillStyle = '#ffd24c'
-    ctx.fillRect(Math.round(b.x - 3), Math.round(fy - 4), 6, 8)
-    ctx.fillStyle = '#4df8ff'
-    ctx.fillRect(Math.round(b.x - 2), Math.round(fy - 2), 4, 4)
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(Math.round(b.x - 1), Math.round(fy - 1), 2, 2)
+    drawPixelCircle(ctx, b.x, fy, 7, '#ffd24c', { dashOn: 2, dashOff: 2, phase: marchPhase })
+    art.drawFxLoop(ctx, 'fx:flare', b.x, fy, now)
   } else if (b.stratagemId === 'seaf-barrage') {
     // FRONTIER: Blazing incendiary 155mm artillery shell
     if (pct >= 0.45) {
       const st = (pct - 0.45) / 0.55
       const sx = b.x - 95 * (1 - st)
       const sy = b.y - 190 * (1 - st)
-      drawPixelLine(ctx, sx - 16, sy - 32, sx, sy, 'rgba(255, 138, 42, 0.9)', 3)
-      drawPixelLine(ctx, sx - 8, sy - 16, sx, sy, '#ffffff', 1)
-      ctx.fillStyle = '#ffd24c'
-      ctx.fillRect(Math.round(sx - 2), Math.round(sy - 2), 4, 4)
+      art.drawFxLoop(ctx, 'fx:shell', sx, sy, now)
     }
   } else if (b.stratagemId === 'hellbomb-nuke') {
     // FRONTIER: Armed chunky pixel Hellbomb warhead with hazard-orange stripes + accelerating strobe!
     const blinkHz = pct > 0.7 ? 75 : pct > 0.4 ? 140 : 240
     const strobe = (Math.floor(now / blinkHz) & 1) === 0
-    ctx.fillStyle = '#1b181f'
-    ctx.fillRect(b.x - 6, b.y - 11, 12, 11)
-    ctx.fillStyle = '#738294'
-    ctx.fillRect(b.x - 5, b.y - 10, 10, 3)
-    ctx.fillStyle = '#ff9642'
-    ctx.fillRect(b.x - 5, b.y - 4, 10, 2)
+    art.drawFx(ctx, 'fx:bomb', b.x, b.y - 4, 0)
     ctx.fillStyle = strobe ? '#ff3b30' : '#4a0b14'
-    ctx.fillRect(b.x - 2, b.y - 13, 4, 3)
-    if (strobe) {
-      drawPixelCircle(ctx, b.x, b.y - 11, 7, 'rgba(255, 120, 48, 0.85)')
-    }
+    ctx.fillRect(b.x - 2, b.y - 17, 4, 3)
+    if (strobe) drawPixelCircle(ctx, b.x, b.y - 15, 7, '#ff7830')
   }
 
   // 4. Compact pixel countdown pill colored by Faction!
@@ -517,7 +392,6 @@ export function drawJuicyStratagemBeacon(
     label,
     isDanger ? '#ffd0a8' : doc.secondary,
     isDanger ? '#ff6438' : doc.accent,
-    isDanger ? 'rgba(42, 12, 8, 0.94)' : 'rgba(6, 12, 20, 0.9)',
   )
 }
 
@@ -527,7 +401,6 @@ export class StratagemVfxSystem {
   private delayed: DelayedBurst[] = []
   private impacts: ActiveImpactFx[] = []
   private flashes: ScreenFlash[] = []
-  private flashMaskCache = new Map<string, HTMLCanvasElement>()
   private seq = 1
 
   clear(): void {
@@ -886,7 +759,7 @@ export class StratagemVfxSystem {
     this.particles.length = w
   }
 
-  drawWorld(ctx: CanvasRenderingContext2D, m2: ReadonlyMap<string, HTMLImageElement>, now: number): void {
+  drawWorld(ctx: CanvasRenderingContext2D, art: Bit8Art, now: number): void {
     const marchPhase = Math.floor(now / 90)
 
     // 1. Thrown Stratagem Beacon Orbs arcing from Hero hand -> drop spot!
@@ -894,7 +767,7 @@ export class StratagemVfxSystem {
       const t = Math.min(1, o.age / o.duration)
       const midX = (o.fromX + o.toX) / 2
       const midY = (o.fromY + o.toY) / 2 - Math.min(38, 14 + Math.hypot(o.toX - o.fromX, o.toY - o.fromY) * 0.18)
-      drawPixelParabola(ctx, o.fromX, o.fromY - 4, midX, midY, o.toX, o.toY, o.color, 'rgba(6,8,14,0.65)', t)
+      drawPixelParabola(ctx, o.fromX, o.fromY - 4, midX, midY, o.toX, o.toY, o.color, '#0a0c1a', t)
       const mt = 1 - t
       const ox = Math.round(mt * mt * o.fromX + 2 * mt * t * midX + t * t * o.toX)
       const oy = Math.round(mt * mt * (o.fromY - 4) + 2 * mt * t * midY + t * t * o.toY)
@@ -907,221 +780,79 @@ export class StratagemVfxSystem {
     // 2. Signature Stratagem Impact VFX!
     for (const imp of this.impacts) {
       const t = Math.min(1, imp.age / imp.duration)
-      const fade = 1 - t
 
       if (imp.kind === 'hellbomb-nuke' || imp.kind === 'micro-nova' || imp.kind === 'seaf-shell') {
         const isNuke = imp.kind === 'hellbomb-nuke'
-        const r = imp.radius * (0.2 + 0.92 * Math.min(1, t * 2.4))
-        // Expanding fiery core + outer blast disc
-        drawPixelDitherDisc(
-          ctx,
-          imp.x,
-          imp.y,
-          r,
-          `rgba(255, 84, 30, ${(fade * 0.78).toFixed(2)})`,
-          2,
-          2,
-        )
-        drawPixelDitherDisc(
-          ctx,
-          imp.x,
-          imp.y - t * (isNuke ? 22 : 12),
-          r * 0.62,
-          `rgba(255, 224, 96, ${(fade * 0.9).toFixed(2)})`,
-          2,
-          1,
-        )
-        if (t < 0.35) {
-          drawPixelDitherDisc(
-            ctx,
-            imp.x,
-            imp.y,
-            r * 0.45,
-            `rgba(255, 255, 245, ${((1 - t / 0.35) * 0.96).toFixed(2)})`,
-            2,
-            1,
-          )
-        }
-        // Double / Triple concentric shockwave rings!
-        drawPixelCircle(ctx, imp.x, imp.y, Math.round(imp.radius * (0.25 + t * 1.35)), `rgba(255, 232, 160, ${(fade * 0.9).toFixed(2)})`, {
-          pixelSize: 2,
-        })
-        drawPixelCircle(ctx, imp.x, imp.y, Math.round(imp.radius * (0.1 + t * 1.05)), `rgba(255, 110, 56, ${(fade * 0.8).toFixed(2)})`, {
-          dashOn: 4,
-          dashOff: 2,
-        })
+        if (imp.kind === 'seaf-shell') art.drawFx(ctx, 'fx:barrage', imp.x, imp.y, t)
+        else drawBlast(ctx, art, 'fx:explosion', imp.x, imp.y, imp.radius, t)
         if (isNuke) {
-          // Towering pixel mushroom stem & cap!
-          const capY = Math.round(imp.y - 10 - t * 44)
-          const capR = Math.round(14 + Math.min(1, t * 1.8) * 24)
-          ctx.fillStyle = `rgba(255, 130, 56, ${(fade * 0.72).toFixed(2)})`
-          ctx.fillRect(Math.round(imp.x - 5), capY, 10, Math.round(imp.y - capY))
-          drawPixelDitherDisc(ctx, imp.x, capY, capR, `rgba(255, 185, 82, ${(fade * 0.82).toFixed(2)})`, 2, 2)
-          drawPixelCircle(ctx, imp.x, imp.y, Math.round(imp.radius * (0.4 + t * 1.6)), `rgba(255, 255, 255, ${(fade * 0.7).toFixed(2)})`, {
-            pixelSize: 2,
-          })
+          // Mushroom: a stem of bursts that rises, and a cap on it.
+          for (let i = 1; i <= 4; i++) art.drawFx(ctx, 'fx:fire', imp.x, imp.y - i * 11 * Math.min(1, t * 3), t * 0.9 + i * 0.03)
+          drawBlast(ctx, art, 'fx:fire', imp.x, imp.y - 10 - Math.min(1, t * 2.4) * 42, 24, t)
+          fadeRing(ctx, imp.x, imp.y, imp.radius * (0.4 + t * 1.6), '#ffffff', t, 2)
         }
+        fadeRing(ctx, imp.x, imp.y, imp.radius * (0.25 + t * 1.35), '#ffe8a0', t, 2)
+        fadeRing(ctx, imp.x, imp.y, imp.radius * (0.1 + t * 1.05), '#ff6e38', t)
       } else if (imp.kind === 'cluster-sub') {
-        const img = m2.get('vfx/fx-explosion-lg.png')
-        if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
-          const frames = 5
-          const fw = Math.max(1, Math.floor(img.naturalWidth / frames))
-          const fh = img.naturalHeight
-          const col = Math.min(frames - 1, Math.floor(t * frames))
-          const dw = fw * 2
-          const dh = fh * 2
-          ctx.drawImage(img, col * fw, 0, fw, fh, Math.round(imp.x - dw / 2), Math.round(imp.y - dh / 2), dw, dh)
-        }
-        drawPixelCircle(ctx, imp.x, imp.y, Math.round(6 + t * imp.radius), `rgba(255, 174, 72, ${(fade * 0.85).toFixed(2)})`)
+        drawBlast(ctx, art, 'fx:explosion', imp.x, imp.y, 13, t)
+        fadeRing(ctx, imp.x, imp.y, 6 + t * imp.radius, '#ffae48', t)
       } else if (imp.kind === 'railcannon') {
-        // Massive golden-white segmented orbital hyper-beam + outer plasma sheath + molten slag ring!
-        const w = Math.max(2, Math.round(14 * (1 - t * 0.75)))
-        ctx.fillStyle = `rgba(255, 168, 42, ${(fade * 0.42).toFixed(2)})`
-        ctx.fillRect(Math.round(imp.x - w), Math.round(imp.y - 280), w * 2, 280)
-        ctx.fillStyle = `rgba(255, 212, 86, ${(fade * 0.92).toFixed(2)})`
-        ctx.fillRect(Math.round(imp.x - Math.ceil(w * 0.55)), Math.round(imp.y - 280), Math.max(2, Math.round(w * 1.1)), 280)
-        ctx.fillStyle = `rgba(255, 255, 255, ${fade.toFixed(2)})`
-        ctx.fillRect(Math.round(imp.x - Math.max(1, Math.floor(w * 0.25))), Math.round(imp.y - 280), Math.max(2, Math.floor(w * 0.5)), 280)
-        // Ground impact flare & shockwave rings
-        drawPixelDitherDisc(ctx, imp.x, imp.y, Math.round(imp.radius * (0.4 + t * 0.7)), `rgba(255, 224, 108, ${(fade * 0.82).toFixed(2)})`, 2, 1)
-        drawPixelCircle(ctx, imp.x, imp.y, Math.round(6 + t * (imp.radius + 16)), `rgba(255, 245, 200, ${fade.toFixed(2)})`, { pixelSize: 2 })
+        drawBlast(ctx, art, 'fx:fire', imp.x, imp.y, imp.radius, t)
+        drawBeam(ctx, art, imp.x, imp.y, 280, t)
+        fadeRing(ctx, imp.x, imp.y, 6 + t * (imp.radius + 16), '#fff5c8', t, 2)
       } else if (imp.kind === 'emp-dome') {
-        // SOLARIS: Gold-rimmed electric cyan prism static dome + 8 forked bolts!
         const domeR = Math.round(imp.radius * Math.min(1, 0.25 + t * 2.4))
-        drawPixelDitherDisc(ctx, imp.x, imp.y, domeR, `rgba(77, 248, 255, ${(fade * 0.28).toFixed(2)})`, 2, 2)
-        drawPixelCircle(ctx, imp.x, imp.y, domeR, `rgba(255, 210, 76, ${(fade * 0.96).toFixed(2)})`, {
-          pixelSize: 2,
-          dashOn: t > 0.35 ? 4 : 0,
-          dashOff: t > 0.35 ? 2 : 0,
-          phase: marchPhase,
-        })
-        drawPixelCircle(ctx, imp.x, imp.y, Math.max(4, domeR - 4), `rgba(77, 248, 255, ${(fade * 0.85).toFixed(2)})`, {
-          dashOn: 3,
-          dashOff: 2,
-          phase: -marchPhase,
-        })
+        art.drawFx(ctx, 'fx:emp', imp.x, imp.y, t)
+        fadeRing(ctx, imp.x, imp.y, domeR, '#ffd24c', t, 2)
+        fadeRing(ctx, imp.x, imp.y, Math.max(4, domeR - 4), '#4df8ff', t)
         const boltCount = t < 0.45 ? 8 : 4
         const frameSeed = imp.seed * 31 + Math.floor(now / 65)
-        for (let i = 0; i < boltCount; i++) {
+        for (let i = 0; i < boltCount && t < 0.8; i++) {
           const a = (i * Math.PI * 2) / boltCount + (frameSeed % 7) * 0.2
           const tx = imp.x + Math.cos(a) * domeR * 0.92
           const ty = imp.y + Math.sin(a) * domeR * 0.92
-          drawPixelLightning(ctx, imp.x, imp.y, tx, ty, i % 2 === 0 ? '#4df8ff' : '#ffd24c', frameSeed + i * 17, {
-            width: 2,
-            fork: true,
-          })
+          drawPixelLightning(ctx, imp.x, imp.y, tx, ty, i % 2 === 0 ? '#4df8ff' : '#ffd24c', frameSeed + i * 17, { width: 1, fork: true })
         }
       } else if (imp.kind === 'tesla-ignition') {
-        // REDONE SOLARIS TESLA ARC SPIRE: Sky-to-Ground Superbolt + Triple Shockwaves + 12 Forked Storm Arcs!
         const frameSeed = imp.seed * 19 + Math.floor(now / 45)
-        // 1. Massive jagged Orbital Sky-Bolt slamming straight into the Spire crown (first 0.48 of duration)!
         if (t < 0.5) {
-          const boltFade = 1 - t / 0.5
-          const colW = Math.max(2, Math.round(10 * boltFade))
-          ctx.fillStyle = `rgba(77, 248, 255, ${(boltFade * 0.36).toFixed(2)})`
-          ctx.fillRect(Math.round(imp.x - colW), Math.round(imp.y - 260), colW * 2, 260)
-          drawPixelLightning(ctx, imp.x, imp.y - 260, imp.x, imp.y - 6, '#4df8ff', frameSeed + 1, {
-            width: 4,
-            jitter: 18,
-            segments: 8,
-            fork: true,
-          })
-          drawPixelLightning(ctx, imp.x + 5, imp.y - 245, imp.x, imp.y - 6, '#ffd24c', frameSeed + 99, {
-            width: 2,
-            jitter: 14,
-            segments: 7,
-            fork: true,
-          })
-          // White-hot plasma crown explosion at spire tip!
-          drawPixelDitherDisc(ctx, imp.x, imp.y - 6, Math.round(16 * boltFade + 5), `rgba(255, 255, 255, ${(boltFade * 0.95).toFixed(2)})`, 2, 1)
+          drawSkyBeam(ctx, imp.x, imp.y - 6, Math.max(2, Math.round(10 * (1 - t / 0.5))), 260, '#4df8ff', '#ffffff')
+          drawPixelLightning(ctx, imp.x, imp.y - 260, imp.x, imp.y - 6, '#4df8ff', frameSeed + 1, { width: 3, jitter: 18, segments: 8, fork: true })
         }
-        // 2. Ionized ground storm field + triple concentric Sun-Gold / Electric-Cyan shockwave rings!
-        const stormR = Math.round(imp.radius * Math.min(1.08, 0.28 + t * 2.1))
-        drawPixelDitherDisc(ctx, imp.x, imp.y, stormR, `rgba(77, 248, 255, ${(fade * 0.34).toFixed(2)})`, 2, 2)
-        drawPixelCircle(ctx, imp.x, imp.y, Math.round(imp.radius * (0.25 + t * 1.25)), `rgba(255, 210, 76, ${(fade * 0.95).toFixed(2)})`, {
-          pixelSize: 2,
-        })
-        drawPixelCircle(ctx, imp.x, imp.y, stormR, `rgba(77, 248, 255, ${(fade * 0.95).toFixed(2)})`, {
-          pixelSize: 2,
-          dashOn: 5,
-          dashOff: 2,
-          phase: marchPhase,
-        })
-        drawPixelCircle(ctx, imp.x, imp.y, Math.max(4, Math.round(stormR * 0.55)), `rgba(255, 255, 255, ${(fade * 0.85).toFixed(2)})`, {
-          dashOn: 3,
-          dashOff: 3,
-          phase: -marchPhase,
-        })
-        // 3. 12 violent branching lightning arcs lashing outward + perimeter ring jumps!
-        const arcCount = t < 0.55 ? 12 : 7
-        for (let i = 0; i < arcCount; i++) {
+        drawBlast(ctx, art, 'fx:electric', imp.x, imp.y, imp.radius, t)
+        fadeRing(ctx, imp.x, imp.y, imp.radius * (0.25 + t * 1.25), '#ffd24c', t, 2)
+        fadeRing(ctx, imp.x, imp.y, imp.radius * Math.min(1.08, 0.28 + t * 2.1), '#4df8ff', t, 2)
+        const arcCount = t < 0.55 ? 8 : 4
+        for (let i = 0; i < arcCount && t < 0.8; i++) {
           const a = (i * Math.PI * 2) / arcCount + t * 2.4
           const reach = imp.radius * (0.62 + ((i * 37 + frameSeed) % 10) * 0.048)
-          const tx = imp.x + Math.cos(a) * reach
-          const ty = imp.y + Math.sin(a) * reach
-          drawPixelLightning(ctx, imp.x, imp.y - 6, tx, ty, i % 3 === 0 ? '#ffd24c' : '#4df8ff', frameSeed + i * 13, {
-            width: i % 2 === 0 ? 3 : 2,
+          drawPixelLightning(ctx, imp.x, imp.y - 6, imp.x + Math.cos(a) * reach, imp.y + Math.sin(a) * reach, i % 3 === 0 ? '#ffd24c' : '#4df8ff', frameSeed + i * 13, {
+            width: 2,
             jitter: 12,
             segments: 5,
             fork: true,
           })
-          // Sparks at each arc landing point
-          ctx.fillStyle = '#ffffff'
-          ctx.fillRect(Math.round(tx - 1), Math.round(ty - 1), 3, 3)
         }
       } else if (imp.kind === 'pod-slam') {
-        // VANGUARD: Cobalt-steel shockwave + dust burst
-        drawPixelDitherDisc(ctx, imp.x, imp.y, Math.round(imp.radius * (0.3 + t * 0.7)), `rgba(77, 184, 255, ${(fade * 0.42).toFixed(2)})`, 2, 1)
-        drawPixelCircle(ctx, imp.x, imp.y, Math.round(5 + t * (imp.radius + 10)), `rgba(180, 228, 255, ${fade.toFixed(2)})`, {
-          pixelSize: 2,
-        })
+        art.drawFx(ctx, 'fx:dust', imp.x, imp.y, t)
+        fadeRing(ctx, imp.x, imp.y, 5 + t * (imp.radius + 10), '#b4e4ff', t, 2)
       } else if (imp.kind === 'tank-airlift') {
-        // VANGUARD: Heavy cobalt-rimmed dust shockwave + upward departing Dropship!
-        drawPixelCircle(ctx, imp.x, imp.y, Math.round(10 + t * (imp.radius + 22)), `rgba(160, 212, 245, ${(fade * 0.9).toFixed(2)})`, {
-          pixelSize: 2,
-          dashOn: 5,
-          dashOff: 2,
-          phase: -marchPhase,
-        })
-        drawPixelCircle(ctx, imp.x, imp.y, Math.round(6 + t * imp.radius), `rgba(77, 184, 255, ${(fade * 0.9).toFixed(2)})`)
-        if (t < 0.7) {
-          const departY = imp.y - 42 - (t / 0.7) * 160
-          drawPixelDropship(ctx, imp.x + t * 48, departY, now)
-        }
+        fadeRing(ctx, imp.x, imp.y, 10 + t * (imp.radius + 22), '#a0d4f5', t, 2)
+        fadeRing(ctx, imp.x, imp.y, 6 + t * imp.radius, '#4db8ff', t)
+        if (t < 0.7) drawDropship(ctx, art, imp.x + t * 48, imp.y - 42 - (t / 0.7) * 160, now)
       } else if (imp.kind === 'recon-flare') {
-        // SOLARIS: Blinding sun-gold/cyan astral starburst + 3 expanding solar scan rings!
-        if (t < 0.35) {
-          const starR = Math.round(12 + (1 - t / 0.35) * 20)
-          drawPixelLine(ctx, imp.x - starR, imp.y, imp.x + starR, imp.y, '#ffd24c', 2)
-          drawPixelLine(ctx, imp.x, imp.y - starR, imp.x, imp.y + starR, '#ffd24c', 2)
-          drawPixelLine(ctx, imp.x - starR * 0.7, imp.y - starR * 0.7, imp.x + starR * 0.7, imp.y + starR * 0.7, '#4df8ff', 1)
-          drawPixelLine(ctx, imp.x + starR * 0.7, imp.y - starR * 0.7, imp.x - starR * 0.7, imp.y + starR * 0.7, '#4df8ff', 1)
-          drawPixelDitherDisc(ctx, imp.x, imp.y, 11, 'rgba(255, 255, 255, 0.94)', 2, 1)
-        }
+        art.drawFxLoop(ctx, 'fx:flare', imp.x, imp.y, now)
         for (let ring = 0; ring < 3; ring++) {
-          const rt = Math.max(0, Math.min(1, t * 1.35 - ring * 0.22))
-          if (rt <= 0 || rt >= 1) continue
-          drawPixelCircle(
-            ctx,
-            imp.x,
-            imp.y,
-            Math.round(8 + rt * imp.radius),
-            ring % 2 === 0
-              ? `rgba(255, 210, 76, ${((1 - rt) * 0.9).toFixed(2)})`
-              : `rgba(77, 248, 255, ${((1 - rt) * 0.82).toFixed(2)})`,
-            { dashOn: 4, dashOff: 3, phase: marchPhase },
-          )
+          const rt = t * 1.35 - ring * 0.22
+          if (rt > 0 && rt < 1) fadeRing(ctx, imp.x, imp.y, 8 + rt * imp.radius, ring % 2 === 0 ? '#ffd24c' : '#4df8ff', rt)
         }
       } else if (imp.kind === 'nano-repair') {
-        // VANGUARD: Cobalt-rimmed emerald med-nanite dome
         const domeR = Math.round(imp.radius * Math.min(1, 0.2 + t * 1.9))
-        drawPixelDitherDisc(ctx, imp.x, imp.y, domeR, `rgba(77, 245, 180, ${(fade * 0.32).toFixed(2)})`, 2, 2)
-        drawPixelCircle(ctx, imp.x, imp.y, domeR, `rgba(77, 184, 255, ${fade.toFixed(2)})`, { pixelSize: 2 })
-        drawPixelCircle(ctx, imp.x, imp.y, Math.round(domeR * 0.72), `rgba(77, 245, 180, ${(fade * 0.92).toFixed(2)})`, {
-          dashOn: 3,
-          dashOff: 3,
-          phase: -marchPhase,
-        })
+        for (const [ox, oy] of [[0, 0], [-22, -6], [22, -6], [-12, 14], [12, 14]] as const) {
+          if (Math.hypot(ox, oy) <= domeR) art.drawFx(ctx, 'fx:heal', imp.x + ox, imp.y + oy, (t * 2) % 1)
+        }
+        fadeRing(ctx, imp.x, imp.y, domeR, '#4db8ff', t, 2)
+        fadeRing(ctx, imp.x, imp.y, domeR * 0.72, '#4df5b4', t)
       }
     }
 
@@ -1130,7 +861,8 @@ export class StratagemVfxSystem {
       const t = p.age / p.duration
       const ix = Math.round(p.x)
       const iy = Math.round(p.y)
-      ctx.globalAlpha = Math.max(0, Math.min(1, 1 - t * t))
+      // A particle blinks at the end of its life. It has no transparent state.
+      if (t > 0.7 && (Math.floor(p.age * 40) & 1) === 1) continue
       ctx.fillStyle = t > 0.55 && p.fadeColor ? p.fadeColor : p.color
       if (p.kind === 'plus') {
         ctx.fillRect(ix - 2, iy, 5, 1)
@@ -1140,41 +872,13 @@ export class StratagemVfxSystem {
         ctx.fillRect(ix - Math.floor(sz / 2), iy - Math.floor(sz / 2), sz, sz)
       }
     }
-    ctx.globalAlpha = 1
   }
 
   drawScreenFlash(ctx: CanvasRenderingContext2D, width: number, height: number, reducedMotion = false): void {
     if (reducedMotion) return
     for (const f of this.flashes) {
-      const t = Math.min(1, f.age / f.duration)
-      // Restrained peak opacity + cached 64x64 radial edge-weighted punch (zero per-frame gradient allocs!)
-      const peak = Math.min(0.32, f.alpha * 0.45)
-      const a = peak * (1 - t) * (1 - t)
-      if (a <= 0.01) continue
-      let mask = this.flashMaskCache.get(f.color)
-      if (!mask && typeof document !== 'undefined') {
-        mask = document.createElement('canvas')
-        mask.width = 64
-        mask.height = 64
-        const mctx = mask.getContext('2d')!
-        const grad = mctx.createRadialGradient(32, 32, 12, 32, 32, 44)
-        grad.addColorStop(0, 'rgba(255, 255, 255, 0.14)')
-        grad.addColorStop(0.55, f.color)
-        grad.addColorStop(1, f.color)
-        mctx.fillStyle = grad
-        mctx.fillRect(0, 0, 64, 64)
-        this.flashMaskCache.set(f.color, mask)
-      }
-      ctx.save()
-      ctx.imageSmoothingEnabled = true
-      ctx.globalAlpha = a
-      if (mask) {
-        ctx.drawImage(mask, 0, 0, width, height)
-      } else {
-        ctx.fillStyle = f.color
-        ctx.fillRect(0, 0, width, height)
-      }
-      ctx.restore()
+      const left = 1 - Math.min(1, f.age / f.duration)
+      if (left > 0.08) drawEdgeDither(ctx, width, height, f.color, f.alpha * left * 1.6)
     }
   }
 }

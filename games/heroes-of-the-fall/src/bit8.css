@@ -1,0 +1,732 @@
+/* =====================================================================
+   The Bit8 skin. Each frame is a 9-slice image of the Bit8 field interface.
+   One art pixel is two CSS pixels, and one CSS pixel in thin bars.
+   A frame draws behind the content, so it does not change the layout.
+   ===================================================================== */
+
+@font-face {
+  font-family: 'Run Bit8';
+  src: url('./assets/bit8/run-bit8.ttf') format('truetype');
+  font-display: block;
+}
+
+:root {
+  --dither: repeating-conic-gradient(#12101c 0 25%, transparent 0 50%) 0 0 / 4px 4px;
+}
+
+* {
+  border-radius: 0;
+  font-synthesis: none;
+  image-rendering: pixelated;
+}
+
+html,
+body,
+#root {
+  font-family: var(--font);
+  font-size: var(--fs-body);
+  -webkit-font-smoothing: none;
+}
+
+b,
+strong,
+h1,
+h2,
+h3,
+button,
+input {
+  font-family: inherit;
+  font-weight: 400;
+}
+
+.bit8-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+/* ---------------------------------------------------------------- cursors */
+
+.battle-canvas {
+  cursor: url('./assets/bit8/cursor-default.png') 2 2, default;
+}
+.battle-canvas[data-cursor-action='move'] {
+  cursor: url('./assets/bit8/cursor-move.png') 16 16, default;
+}
+.battle-canvas[data-cursor-action='attack'] {
+  cursor: url('./assets/bit8/cursor-attack.png') 16 16, crosshair;
+}
+.battle-canvas[data-cursor-action='ability'] {
+  cursor: url('./assets/bit8/cursor-ability.png') 16 16, crosshair;
+}
+.battle-canvas[data-cursor-action='invalid'] {
+  cursor: url('./assets/bit8/cursor-invalid.png') 16 16, not-allowed;
+}
+.battle-canvas[data-cursor-action='terminal'] {
+  cursor: url('./assets/bit8/cursor-terminal.png') 16 16, pointer;
+}
+
+/* --------------------------------------------------------------- backdrops */
+
+.br-backdrop,
+.debrief-backdrop,
+.xd-backdrop,
+.terminal-backdrop {
+  background: var(--dither);
+}
+
+/* ----------------------------------------------------------------- panels */
+
+.loading-card,
+.debrief,
+.xd,
+.br-shell,
+.orders-sheet,
+.quick-menu,
+.refinery-popover,
+.tutorial-card,
+.xd-more-menu,
+.hw-chassis {
+  background: none;
+  border-image: url('./assets/bit8/panel-dark.png') 9 fill / 18px stretch;
+}
+
+.hw-chassis {
+  border-image-source: url('./assets/bit8/panel-steel.png');
+}
+
+.hw-chassis.fault,
+.hw-chassis.damage-jolt {
+  border-image-source: url('./assets/bit8/panel-alert.png');
+}
+
+.xd:not(.defeat) {
+  border-image-source: url('./assets/bit8/panel-victory.png');
+}
+
+.orders-sheet,
+.quick-menu,
+.refinery-popover,
+.tutorial-card,
+.xd-more-menu {
+  padding: 16px;
+}
+
+.quick-menu,
+.xd-more-menu {
+  padding: 14px 10px;
+}
+
+.br-calm .br-brand {
+  width: auto;
+  height: auto;
+  background: none;
+  border: 0;
+}
+
+/* ------------------------------------------------------------ chips, pills */
+
+.pill,
+.pill.salvage-clean,
+.pill.reinforce.low,
+.obj-chip,
+.comms-strip,
+.dial-strip,
+.dial-match-chip,
+.card-tip,
+.paused-flag,
+.invite-toast,
+.breach-banner,
+.br-coin,
+.br-notice,
+.hw-lamp-housing,
+.hw-led-clock,
+.hw-bio-gauge,
+.tut-live-pill,
+.br-info-pill {
+  background: none;
+  border-image: url('./assets/bit8/chip-steel.png') 5 fill / 10px stretch;
+}
+
+.obj-chip.open,
+.obj-chip:hover {
+  background: none;
+  border-image-source: url('./assets/bit8/chip-blue.png');
+}
+
+.obj-chip.extracting,
+.breach-banner.calling,
+.br-notice.good {
+  color: #12101c;
+  border-image-source: url('./assets/bit8/chip-amber.png');
+}
+
+.breach-banner.active,
+.br-notice.warn,
+.card-tip.danger,
+.hw-lamp-housing.breach-lamp,
+.hw-bio-gauge.crit,
+.pill.reinforce.low {
+  color: #dce4f9;
+  border-image-source: url('./assets/bit8/chip-red.png');
+}
+
+/* ----------------------------------------------------------------- buttons */
+
+.deploy-btn,
+.secondary-btn,
+.xd-primary,
+.xd-bridge,
+.br-launch-btn,
+.br-btn.big,
+.br-seg-btn,
+.hw-engage-btn {
+  color: #dce4f9;
+  background: none;
+  border-image: url('./assets/bit8/button-normal.png') 6 fill / 12px stretch;
+}
+
+.menu-btn,
+.tut-btn,
+.tut-skip-label,
+.br-btn:not(.big),
+.br-close,
+.radar-zoom,
+.action-btn,
+.action-cycle-pip,
+.xd-more-btn,
+.br-faction-pill,
+.br-biome-pill,
+.br-passive-chip,
+.br-pick-chip,
+.br-hero-tile,
+.br-deck-slot,
+.br-camp-node,
+.br-armory-row,
+.br-cruiser-row,
+.rp-item,
+.orders-row,
+.hw-keycap,
+.hw-knurl-btn,
+.hw-abort-switch,
+.hw-arrow-cell {
+  color: #dce4f9;
+  background: none;
+  border-image: url('./assets/bit8/key-normal.png') 5 fill / 10px stretch;
+}
+
+@media (hover: hover) {
+  .deploy-btn:hover,
+  .secondary-btn:hover,
+  .xd-bridge:hover,
+  .br-btn.big:hover,
+  .br-seg-btn:hover:not(:disabled) {
+    background: none;
+    border-image-source: url('./assets/bit8/button-hover.png');
+  }
+
+  .menu-btn:hover,
+  .tut-btn:hover,
+  .tut-skip-label:hover,
+  .br-btn:not(.big):hover,
+  .br-close:hover,
+  .radar-zoom:hover,
+  .xd-more-btn:hover,
+  .br-faction-pill:hover,
+  .br-biome-pill:hover,
+  .br-passive-chip:hover,
+  .br-pick-chip:hover,
+  .br-hero-tile:hover,
+  .br-deck-slot:hover,
+  .br-camp-node:hover:not(:disabled),
+  .rp-item:hover:not(:disabled),
+  .orders-row:hover,
+  .hw-keycap:hover,
+  .hw-knurl-btn:hover {
+    color: #dce4f9;
+    background: none;
+    border-image-source: url('./assets/bit8/key-hover.png');
+  }
+}
+
+/* The main step on a screen is blue. The step that starts the drop is amber. */
+.deploy-btn,
+.xd-primary {
+  border-image-source: url('./assets/bit8/button-primary.png');
+}
+
+.br-launch-btn,
+.xd-primary.regroup,
+.br-seg-btn.active {
+  color: #12101c;
+  background: none;
+  border-image-source: url('./assets/bit8/button-active.png');
+}
+
+.hw-engage-btn.armed {
+  color: #dce4f9;
+  background: none;
+  border-image-source: url('./assets/bit8/button-confirm.png');
+}
+
+.menu-btn.active,
+.tut-btn.primary,
+.br-btn.accent,
+.br-btn.on,
+.br-faction-pill.active,
+.br-biome-pill.active,
+.br-hero-tile.active,
+.br-pick-chip.equipped,
+.orders-row.current,
+.br-passive-chip.active,
+.br-deck-slot.active,
+.br-deck-slot.targeted,
+.br-camp-node.selected,
+.br-armory-row.spotlight {
+  color: #dce4f9;
+  background: none;
+  border-image-source: url('./assets/bit8/key-primary.png') !important;
+}
+
+.tut-btn.armory,
+.br-btn.buy,
+.action-btn.selected,
+.hw-arrow-cell.cur {
+  color: #12101c;
+  background: none;
+  border-image-source: url('./assets/bit8/key-active.png') !important;
+}
+
+.rp-item.owned,
+.hw-arrow-cell.ok {
+  color: #8ecb48;
+  background: none;
+  border-image-source: url('./assets/bit8/key-confirm.png');
+}
+
+.br-btn.danger,
+.br-btn.danger-solid,
+.hw-abort-switch,
+.hw-abort-switch:hover,
+.hw-abort-switch.urgent {
+  color: #dce4f9;
+  background: none;
+  border-image-source: url('./assets/bit8/key-danger.png');
+}
+
+.secondary-btn:active,
+.br-btn.big:active,
+.xd-bridge:active {
+  border-image-source: url('./assets/bit8/button-pressed.png');
+}
+
+.menu-btn:active,
+.br-btn:not(.big):active,
+.br-close:active,
+.hw-keycap:active,
+.hw-knurl-btn:active {
+  border-image-source: url('./assets/bit8/key-pressed.png');
+}
+
+.deploy-btn:disabled,
+.secondary-btn:disabled,
+.br-btn.big:disabled,
+.br-launch-btn:disabled,
+.xd-primary:disabled,
+.br-seg-btn:disabled {
+  color: #7f8fa8;
+  border-image-source: url('./assets/bit8/button-disabled.png') !important;
+}
+
+.br-btn:not(.big):disabled,
+.rp-item:disabled:not(.owned),
+.br-camp-node.locked,
+.action-btn:disabled,
+.br-pick-chip:disabled {
+  color: #7f8fa8;
+  border-image-source: url('./assets/bit8/key-disabled.png') !important;
+}
+
+.br-camp-node.locked .br-camp-title,
+.br-camp-node.locked .br-camp-sub,
+.br-camp-node.locked .br-camp-code,
+.br-camp-node.locked .br-camp-rew,
+.br-camp-node.locked .br-camp-teach,
+.orders-row.done .orders-label,
+.qm-item:disabled {
+  color: #7f8fa8;
+}
+
+/* -------------------------------------------------------------------- tabs */
+
+.br-tabs-4 .br-tab {
+  border-image: url('./assets/bit8/tab-idle.png') 5 fill / 10px stretch;
+  background: none;
+}
+
+.br-tabs-4 .br-tab.active {
+  border-image-source: url('./assets/bit8/tab-active.png');
+  background: none;
+}
+
+.br-tab::after {
+  content: none;
+}
+
+/* -------------------------------------------------------------------- bars */
+
+.loading-bar-track,
+.br-stat-row .br-stat-track,
+.obj-progress,
+.hw-rotor-track,
+.apex-boss-shield-track {
+  height: 10px;
+  border: 3px solid transparent;
+  background: none;
+  border-image: url('./assets/bit8/bar.png') 3 fill / 3px stretch;
+}
+
+.apex-boss-track {
+  height: 20px;
+  border: 6px solid transparent;
+  background: none;
+  border-image: url('./assets/bit8/bar-boss.png') 3 fill / 6px stretch;
+}
+
+.loading-bar-fill,
+.br-stat-row .br-stat-fill,
+.apex-boss-shield-fill {
+  background: url('./assets/bit8/fill-shield.png') 0 0 / 8px 4px repeat-x;
+}
+
+.obj-progress > span,
+.br-stat-row .br-stat-bonus,
+.hw-rotor-track > span {
+  background: url('./assets/bit8/fill-gold.png') 0 0 / 8px 4px repeat-x;
+}
+
+.hw-rotor-bar.warn .hw-rotor-track > span {
+  background: url('./assets/bit8/fill-enemy.png') 0 0 / 8px 4px repeat-x;
+}
+
+.apex-boss-fill,
+.apex-boss-bar.cracked .apex-boss-fill {
+  background: url('./assets/bit8/fill-boss.png') 0 0 / 16px 8px repeat-x;
+}
+
+.apex-boss-bar.cracked .apex-boss-fill {
+  background-image: url('./assets/bit8/fill-gold.png');
+}
+
+.apex-boss-bar {
+  background: none;
+  border-image: url('./assets/bit8/key-disabled.png') 5 fill / 10px stretch;
+}
+
+/* ------------------------------------------------------------------- radar */
+
+.radar {
+  padding: 0;
+  background: none;
+  border: 10px solid transparent;
+  border-image: url('./assets/bit8/minimap.png') 6 6 6 6 / 12px stretch;
+}
+
+/* ----------------------------------------------------------------- cards */
+
+.clash-dock {
+  background: none;
+  border-image: url('./assets/bit8/key-disabled.png') 5 fill / 10px stretch;
+}
+
+.dock-stack .strat-card {
+  width: 72px;
+  height: 88px;
+  min-height: 88px;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  display: block;
+  background: url('./assets/bit8/card-ready.png') 0 0 / 72px 88px no-repeat;
+}
+
+.dock-stack .strat-card.locked {
+  background-image: url('./assets/bit8/card-cooldown.png');
+}
+
+.dock-stack .strat-card.depleted {
+  background-image: url('./assets/bit8/card-locked.png');
+}
+
+.dock-stack .strat-card.selected {
+  background-image: url('./assets/bit8/card-active.png');
+}
+
+.strat-card .card-sheen {
+  display: none;
+}
+
+.strat-card .card-emblem {
+  position: absolute;
+  left: 12px;
+  top: 14px;
+  width: 48px;
+  height: 46px;
+  background: none;
+}
+
+.strat-card .card-title {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 69px;
+  line-height: 10px;
+  text-align: center;
+}
+
+.strat-card .card-hotkey {
+  left: 13px;
+  top: 14px;
+  bottom: auto;
+}
+
+.strat-card .card-count {
+  top: 48px;
+  right: 11px;
+  border: 0;
+  background: #12101c;
+}
+
+.strat-card .card-cd-curtain {
+  left: 12px;
+  right: 12px;
+  bottom: 28px;
+  max-height: 46px;
+  border: 0;
+  background: var(--dither);
+}
+
+.strat-card .card-cd-text {
+  position: static;
+  padding: 2px 4px;
+  background: #12101c;
+}
+
+/* ------------------------------------------------- parts inside a panel */
+
+/* A full-width part inside a panel must not cover the frame of the panel. */
+.br-shell {
+  padding: 8px 8px 12px;
+}
+
+.br-calm .br-footer,
+.br-squad-mini,
+.br-squad-mini:hover,
+.br-tabs-4,
+.xd-footer {
+  background: none;
+}
+
+.xd {
+  padding: 6px 4px 10px;
+}
+
+.xd:not(.defeat) .xd-kicker,
+.xd:not(.defeat) .xd-sub {
+  color: #dce4f9;
+}
+
+.xd-title {
+  color: #ffbe38;
+  background: none;
+  -webkit-text-fill-color: currentColor;
+}
+
+.xd.defeat .xd-title {
+  color: #ff6a5a;
+}
+
+.br-camp-node.selected .br-camp-dur,
+.br-camp-node.selected .br-camp-sub,
+.br-camp-node.selected .br-camp-teach {
+  color: #dce4f9;
+}
+
+.xd-more-btn {
+  height: 44px;
+}
+
+.xd-bridge {
+  height: 44px;
+}
+
+.xd-secondary-row {
+  align-items: center;
+}
+
+.orders-sheet {
+  width: min(400px, calc(100vw - 16px));
+}
+
+.pill {
+  flex-shrink: 0;
+}
+
+.orders-anchor,
+.obj-chip {
+  min-width: 0;
+}
+
+.hud-left .orders-anchor {
+  flex: 0 1 auto;
+}
+
+.br-close,
+.br-btn:not(.big),
+.tut-btn {
+  min-height: 32px;
+}
+
+/* --------------------------------------------------------------- terminals */
+
+.tut-title {
+  margin-bottom: 4px;
+}
+
+.hw-crt-stage,
+.xd-receipt {
+  flex-shrink: 0;
+}
+
+.hw-ppi {
+  display: block;
+  width: 144px;
+  height: 144px;
+}
+
+.hw-wave {
+  display: block;
+  width: 100%;
+  height: 48px;
+}
+
+.hw-hazard-strip {
+  height: 8px;
+  border: 0;
+  background: repeating-linear-gradient(90deg, #ffbe38 0 8px, #12101c 8px 16px);
+}
+
+.hw-cable-sheath {
+  align-self: center;
+}
+
+.obj-chip {
+  max-width: 100%;
+}
+
+.obj-text {
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .apex-boss-stack {
+    top: max(140px, calc(env(safe-area-inset-top) + 136px));
+  }
+
+  .obj-chip {
+    padding-left: 8px;
+  }
+
+  /* The minimap is below the row of chips, so the row can use the space above it. */
+  .hud-left {
+    margin-right: -66px;
+  }
+}
+
+/* ------------------------------------------------------------- tap targets */
+
+/* On a touch screen each control is 44 px or more. Panels that scroll get larger controls. */
+@media (pointer: coarse) {
+  .br-close,
+  .br-seg-btn,
+  .br-btn,
+  .br-btn:not(.big),
+  .br-input,
+  .br-faction-pill,
+  .br-passive-chip,
+  .br-pick-chip,
+  .br-drawer-toggle,
+  .tut-btn,
+  .qm-item,
+  .orders-row,
+  .xd-receipt-toggle,
+  .xd-unlock-callout,
+  .hw-abort-switch {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Small marks on the battlefield keep their size and get a larger touch area. */
+  .obj-chip {
+    position: relative;
+  }
+
+  .obj-chip::after,
+  .radar-zoom::after,
+  .invite-toast::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    min-width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* A phone on its side has no room for 6 sockets of 44 px, and a terminal must show all of them. */
+@media (pointer: coarse) and (min-height: 521px) {
+  .hw-knurl-btn,
+  .hw-plug,
+  .hw-engage-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Both parity grids of a terminal are on the screen at the same time on a phone. */
+@media (max-width: 460px) {
+  .hw-rom-grid {
+    grid-template-columns: repeat(5, 44px);
+    justify-content: center;
+  }
+}
+
+@media (max-height: 520px) {
+  .hw-rom-pair {
+    gap: 8px;
+    max-width: 378px;
+  }
+
+  .hw-rom-wrap {
+    gap: 4px;
+  }
+
+  .hw-abort-switch {
+    position: relative;
+    min-height: 28px;
+  }
+
+  .hw-abort-switch::after {
+    content: '';
+    position: absolute;
+    inset: -8px 0;
+  }
+
+  .orders-sheet {
+    max-height: calc(100dvh - 60px);
+    overflow-y: auto;
+  }
+}

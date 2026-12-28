@@ -150,20 +150,4 @@ export async function loadHotfCatalog(): Promise<HotfCatalog> {
   }
 }
 
-export const UI_ASSET_PATHS = [
-  'selection-rings/sel-sm.png',
-  'selection-rings/sel-md.png',
-  'selection-rings/sel-lg.png',
-  'selection-rings/sel-bldg.png',
-  'markers/order-move-ping.png',
-  'markers/order-attack-ping.png',
-  'markers/rally-flag.png',
-  'cursors/cursor-default.png',
-  'cursors/cursor-move.png',
-  'cursors/cursor-attack.png',
-  'cursors/cursor-ability.png',
-  'cursors/cursor-repair.png',
-  'cursors/cursor-invalid.png',
-] as const
-
 export { LEAF_2D, LEAF_UI }
