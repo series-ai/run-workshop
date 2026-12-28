@@ -730,3 +730,19 @@ input {
     overflow-y: auto;
   }
 }
+
+/* An alert goes below the boss bars, or the bars cover it. `--alert-top` is the end of the first bar. */
+.hud-mid {
+  --alert-top: 102px;
+}
+.apex-boss-stack ~ :is(.breach-banner, .invite-toast) {
+  top: var(--alert-top);
+}
+.apex-boss-stack:has(> :nth-child(2)) ~ :is(.breach-banner, .invite-toast) {
+  top: calc(var(--alert-top) + 54px);
+}
+@media (max-width: 640px) {
+  .hud-mid {
+    --alert-top: 202px;
+  }
+}

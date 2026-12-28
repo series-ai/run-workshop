@@ -215,7 +215,8 @@ export const BattleCanvas = memo(function BattleCanvas({
     bossR: { left: number; right: number; top: number; bottom: number } | null
     questR: { left: number; right: number; top: number; bottom: number } | null
     radarR: { left: number; right: number; top: number; bottom: number } | null
-  }>({ ts: 0, dockR: null, bossR: null, questR: null, radarR: null })
+    alertR: { left: number; right: number; top: number; bottom: number } | null
+  }>({ ts: 0, dockR: null, bossR: null, questR: null, radarR: null, alertR: null })
   const fxRef = useRef<RenderFx[]>([])
   const stratVfxRef = useRef<StratagemVfxSystem>(new StratagemVfxSystem())
   const pingsRef = useRef<Array<{ x: number; y: number; age: number }>>([])
@@ -1866,8 +1867,9 @@ export const BattleCanvas = memo(function BattleCanvas({
             cache.bossR = relRect('.apex-boss-stack')
             cache.questR = relRect('.quest-panel')
             cache.radarR = relRect('.radar')
+            cache.alertR = relRect('.breach-banner, .invite-toast')
           }
-          const { dockR, bossR, questR, radarR } = cache
+          const { dockR, bossR, questR, radarR, alertR } = cache
           if (dockR) safeBottom = Math.min(safeBottom, dockR.top - 8)
           if (bossR) {
             if (bossR.top > canvas.height * 0.5) {
@@ -1883,6 +1885,7 @@ export const BattleCanvas = memo(function BattleCanvas({
           if (overlapsX(radarR) && radarR) {
             safeTop = Math.max(safeTop, radarR.bottom + 8)
           }
+          if (alertR) safeTop = Math.max(safeTop, alertR.bottom + 8)
           if (overlapsX(questR) && questR) {
             if (questR.bottom + 8 + bh <= safeBottom) {
               safeTop = Math.max(safeTop, questR.bottom + 8)
