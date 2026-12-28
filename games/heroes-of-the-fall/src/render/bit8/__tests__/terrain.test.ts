@@ -108,6 +108,20 @@ describe('ground', () => {
     for (const f of liquid!.frames) expect(f.every((v) => v !== 0)).toBe(true)
   })
 
+  it('puts the accent over the road, and the liquid over both', () => {
+    const bands = sector((x) => (x >= 30 ? 'hazard' : x >= 20 ? 'accent' : x >= 10 ? 'secondary' : 'primary'))
+    // Each material has a full tile here, so only the sequence decides which one shows.
+    const sheet = makeSheet([])
+    for (const row of [TERRAIN_ROWS.secondary, TERRAIN_ROWS.accent, TERRAIN_ROWS.owner + TERRAIN_ROWS.hazard]) {
+      const ink = sheet[(row + 1) * TILE_PX * TERRAIN_SHEET_W]!
+      sheet.fill(ink, row * TILE_PX * TERRAIN_SHEET_W, (row + 1) * TILE_PX * TERRAIN_SHEET_W)
+    }
+    const { ground, liquid } = bakeBit8Terrain(bands, sheet, meta)
+    // Tile 19 has road and accent corners. Tile 29 has accent and liquid corners.
+    expect([5, 15, 19, 25].map((tx) => inkAt(ground.data, tx * TILE_PX, 4))).toEqual([2, 6, 14, 14])
+    expect(liquid?.x).toBe(29 * TILE_PX)
+  })
+
   it('refuses a sheet of the wrong size', () => {
     expect(() => bakeBit8Terrain(field, new Uint8Array(8), meta)).toThrow(/has 8 pixels/)
   })

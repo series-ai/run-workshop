@@ -1,5 +1,5 @@
 import { hash2iInt, MAP_TILES_H, MAP_TILES_W, TILE_PX, WORLD_H, WORLD_W, type EnvTileKind, type GeneratedSector } from '../../sim/sectorGen'
-import { TERRAIN_ROWS, TERRAIN_SHEET_W, type Bit8TerrainMeta } from './format'
+import { GROUND_ORDER, TERRAIN_ROWS, TERRAIN_SHEET_W, type Bit8TerrainMeta } from './format'
 
 /**
  * Draw the ground of one sector in Bit8 art. All work is on palette indices, so each shadow and each
@@ -137,17 +137,19 @@ export function bakeBit8Terrain(sector: GeneratedSector, sheet: Uint8Array, meta
     edges.add(row).add(TERRAIN_ROWS.owner + row)
   }
 
-  // 1. Ground materials, and the shape of the liquid.
+  // 1. Ground materials, and the shape of the liquid. The highest material with a pixel wins.
+  const [, ...upper] = GROUND_ORDER
+  const highestFirst = upper.reverse()
   for (let ty = 0; ty < MAP_TILES_H; ty++) {
     for (let tx = 0; tx < MAP_TILES_W; tx++) {
       const v = variantAt(tx, ty, salt)
-      const second = maskOf(ground, tx, ty, 'secondary')
-      const accent = maskOf(ground, tx, ty, 'accent')
-      const liquid = maskOf(sector.vertices, tx, ty, 'hazard')
+      // The liquid keeps its exact shape. The other materials also go under it and under the cliffs.
+      const layers = highestFirst
+        .map((kind) => ({ kind, mask: maskOf(kind === 'hazard' ? sector.vertices : ground, tx, ty, kind) }))
+        .filter(({ mask }) => mask !== 0)
       // All layers of a tile use the same edge, or a pixel of the material below can show.
       const alt = hash2iInt(tx, ty, salt + 19) & 3
       const draw = (row: number, mask: number, x: number, y: number): number => {
-        if (mask === 0) return 0
         if (mask === 15) return texel(row + 1, v, x, y)
         const col = edges.has(row) ? edgeColumn(mask, alt) : null
         return col === null ? texel(row, mask, x, y) : texel(row + 1, col, x, y)
@@ -155,8 +157,14 @@ export function bakeBit8Terrain(sector: GeneratedSector, sheet: Uint8Array, meta
       for (let y = 0; y < TILE_PX; y++) {
         for (let x = 0; x < TILE_PX; x++) {
           const at = (ty * TILE_PX + y) * WORLD_W + tx * TILE_PX + x
-          idx[at] = draw(TERRAIN_ROWS.accent, accent, x, y) || draw(TERRAIN_ROWS.secondary, second, x, y) || texel(TERRAIN_ROWS.primary + 1, v, x, y)
-          wet[at] = draw(TERRAIN_ROWS.owner + TERRAIN_ROWS.hazard, liquid, x, y) ? 1 : 0
+          idx[at] = texel(TERRAIN_ROWS.primary + 1, v, x, y)
+          for (const { kind, mask } of layers) {
+            const ink = draw(kind === 'hazard' ? TERRAIN_ROWS.owner + TERRAIN_ROWS.hazard : TERRAIN_ROWS[kind], mask, x, y)
+            if (ink === 0) continue
+            if (kind === 'hazard') wet[at] = 1
+            else idx[at] = ink
+            break
+          }
         }
       }
     }
