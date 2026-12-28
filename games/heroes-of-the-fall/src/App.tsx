@@ -42,7 +42,7 @@ import {
   type CommsTriggerId,
 } from './sim/campaign'
 import { resolveMissionQuests } from './sim/quests'
-import { createHotfSyncplaySession, createNetworkedHotfSession, type HotfSyncplaySession } from './sim/runtime'
+import { createHotfSyncplaySession, createNetworkedHotfSession, hydrateGameState, type HotfSyncplaySession } from './sim/runtime'
 import { generateSectorMap, WORLD_H, WORLD_W, type GeneratedSector } from './sim/sectorGen'
 import type { StageFightOptions } from './dev/stageFight'
 import {
@@ -2142,6 +2142,28 @@ export function App() {
         }
         cameraRef.current.x = x
         cameraRef.current.y = y
+        push()
+        stageTimerRef.current = window.setInterval(push, 1000 / SIM_TICK_RATE)
+        setBridgeOpen(false)
+        return true
+      },
+      // Dev-only: shows recorded states of the real simulation (base64 of `serializeGameState`) and holds the last one.
+      showStates: (frames: readonly string[]) => {
+        if (stageTimerRef.current !== null) window.clearInterval(stageTimerRef.current)
+        sessionRef.current?.dispose()
+        sessionRef.current = null
+        let i = 0
+        const push = () => {
+          const next = hydrateGameState(Uint8Array.from(atob(frames[Math.min(i, frames.length - 1)]!), (c) => c.charCodeAt(0)))
+          stateRef.current = next
+          if (i === 0 || i === frames.length - 1) setHudState(next)
+          const hero = next.units.find((u) => u.id === next.seats[localSeatRef.current]?.heroUnitId)
+          if (hero) {
+            cameraRef.current.x = hero.xFx >> 8
+            cameraRef.current.y = hero.yFx >> 8
+          }
+          i++
+        }
         push()
         stageTimerRef.current = window.setInterval(push, 1000 / SIM_TICK_RATE)
         setBridgeOpen(false)
