@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#101312">
+    <title>Last Order · After Rain</title>
+    <style>body{margin:0;background:#101312;color:#f2e7d2}</style>
+  </head>
+  <body>
+    <main class="player">
+      <div class="stage">
+        <img id="still" src="./src/film/miniature/poster.webp" alt="An elderly ramen cook offers a porcelain bowl to a kneeling courier robot.">
+        <canvas id="screen" tabindex="0" aria-describedby="description" aria-label="Last Order. Drag or use the arrow keys to orbit. Scroll to zoom. Double-click or press Home to center. Press Space to play or pause."></canvas>
+        <div class="notice"><p id="status" role="status">Loading scene…</p><button type="button" id="reload" hidden>Reload</button></div>
+      </div>
+      <p id="description" class="sr-only">In a dark alley, a cook passes a bowl to a courier. A gust lifts the shop curtain and carries the bowl’s steam past the courier’s eye. A raindrop sends a ripple through a puddle in the paving stones.</p>
+      <footer>
+        <h1>Last Order</h1>
+        <div class="transport" id="transport" inert>
+          <button id="play" aria-label="Play" type="button"><span aria-hidden="true"></span></button>
+          <input id="scrub" aria-label="Film time in seconds" type="range" min="0" max="15" value="0" step=".01">
+          <output aria-live="off" id="clock" for="scrub">0:00</output>
+          <button id="sound" aria-pressed="false" type="button">Sound</button>
+          <span id="zoom" role="group" aria-label="Camera distance"><button id="nearer" type="button" aria-label="Zoom in" title="Zoom in">+</button><button id="farther" type="button" aria-label="Zoom out" title="Zoom out">−</button></span>
+          <button id="framing" type="button">Next view</button>
+        </div>
+      </footer>
+    </main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

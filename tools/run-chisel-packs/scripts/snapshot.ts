@@ -6,6 +6,9 @@
  *   npm run snapshot -- --out out/review/knight.png --views knight
  *   npm run snapshot -- --out out/review/wyvern_walk.png --clip Walk --phases 0,0.25,0.5,0.75 ember_wyvern
  *   npm run snapshot -- --out out/review/props.png prop_anvil prop_lantern held_sword
+ *   npm run snapshot -- --out out/review/grip.png --clip Ranged_2H_Aiming --held-right held_rifle core_athletic
+ *   npm run snapshot -- --out out/review/cab_fit.png --clip Open --rider core_athletic --seat seat_driver \
+ *     --rider-clip Driving_Loop prop_hover_car
  */
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -65,6 +68,11 @@ async function main(): Promise<void> {
   let marginOverride: number | null = null
   let size = 512
   let focus: 'full' | 'head' | 'upper' | 'lower' = 'full'
+  let rider: string | null = null
+  let riderClip = 'Driving_Loop'
+  let seat = 'seat_driver'
+  let riderPhase: number | null = null
+  let heldRight: string | null = null
   const tokens: string[] = []
 
   for (let i = 0; i < argv.length; i++) {
@@ -81,6 +89,11 @@ async function main(): Promise<void> {
     else if (a === '--pitch') pitchOverride = Number(argv[++i] ?? 18)
     else if (a === '--margin') marginOverride = Number(argv[++i] ?? 1.38)
     else if (a === '--size') size = Number(argv[++i] ?? 512)
+    else if (a === '--rider') rider = argv[++i] ?? null
+    else if (a === '--rider-clip') riderClip = argv[++i] ?? riderClip
+    else if (a === '--seat') seat = argv[++i] ?? seat
+    else if (a === '--rider-phase') riderPhase = Number(argv[++i] ?? 0)
+    else if (a === '--held-right') heldRight = argv[++i] ?? null
     else if (a === '--focus') {
       const f = argv[++i] ?? 'full'
       if (f !== 'full' && f !== 'head' && f !== 'upper' && f !== 'lower') {
@@ -92,7 +105,7 @@ async function main(): Promise<void> {
 
   if (!out || tokens.length === 0) {
     throw new Error(
-      'Usage: npm run snapshot -- --out <sheet.png> [--clip ClipName] [--phases 0,0.25,0.5,0.75] [--views|--turnaround|--hero] [--no-held] [--no-glow] [--yaw 36] [--pitch 18] [--margin 1.38] [--focus full|head|upper|lower] [--size 512] <id> [...]',
+      'Usage: npm run snapshot -- --out <sheet.png> [--clip ClipName] [--phases 0,0.25,0.5,0.75] [--views|--turnaround|--hero] [--no-held] [--no-glow] [--yaw 36] [--pitch 18] [--margin 1.38] [--focus full|head|upper|lower] [--size 512] [--held-right <held id>] [--rider <preset> --seat seat_driver --rider-clip Driving_Loop --rider-phase 0] <id> [...]',
     )
   }
 
@@ -155,6 +168,14 @@ async function main(): Promise<void> {
           if (clip) qs.set('clip', clip)
           if (hideHeld) qs.set('hideHeld', '1')
           if (noGlow) qs.set('noGlow', '1')
+          if (heldRight) qs.set('heldRight', heldRight)
+          if (rider) {
+            if (item.kind !== 'prop') throw new Error(`--rider needs a prop, and "${item.id}" is not a prop.`)
+            qs.set('rider', rider)
+            qs.set('riderClip', riderClip)
+            qs.set('seat', seat)
+            qs.set('riderPhase', String(riderPhase ?? phase))
+          }
           await page.goto(`http://localhost:${port}/thumb.html?${qs.toString()}`)
           await page.waitForFunction(
             () => {

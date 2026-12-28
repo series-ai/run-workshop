@@ -1,0 +1,25 @@
+{
+  "rooms": [
+    {
+      "type": "deterministic",
+      "config": {
+        "maxPlayers": 4,
+        "tickRateHz": 30,
+        "binaryMessages": true,
+        "reconnectTimeout": 180,
+        "idleTimeout": 600
+      },
+      "deterministic": true,
+      "fillPolicy": {
+        "queue": "pair",
+        "start": "immediate",
+        "seats": {
+          "vacancies": {
+            "kind": "recycle",
+            "holdSeconds": 180
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+import type { PhysicsContactData3D, PhysicsContactEvents3D, PhysicsMaterialSnapshot3D } from '@series-inc/rundot-syncplay/physics/3d';
+import type { Vec3 } from './math';
+import { hitMaterialOf, type YardMaterial } from './materials';
+import type { Impact, YardBody } from './state';
+
+/**
+ * Closing speed (m/s) from which a contact counts as a hit that you hear and see.
+ * Props that settle at spawn meet at up to about 1.9 m/s, so they make no hit.
+ */
+export const IMPACT_MIN_SPEED = 2;
+/** The strongest hits that one tick keeps. A falling stack makes many contacts at once. */
+export const MAX_IMPACTS_PER_TICK = 12;
+/** Ticks that a hit stays in the state, so a render that skips a tick still sees it. */
+export const IMPACT_SHOW_TICKS = 4;
+
+/**
+ * The hit material of one side of a contact. Every body in the yard world names
+ * its material (physics.ts YardPhysicsBodyInput3D), so an inline side is an error.
+ */
+function sideMaterial(snapshot: PhysicsMaterialSnapshot3D, key: string | undefined): YardMaterial {
+  if (snapshot.source.kind !== 'named') throw new Error(`WRECK_YARD_CONTACT_MATERIAL_NOT_NAMED: ${key}`);
+  return hitMaterialOf(snapshot.source.material);
+}
+
+/**
+ * Deduplicates Box3D per-shape contact events to one event per body pair, so a
+ * compound voxel body does not emit duplicate impacts for a single collision.
+ * Events arrive in body-pair order, so matching pairs are adjacent. Keeps the
+ * highest approach speed (ties keep the first) for deterministic parity across peers.
+ */
+export function onePerBodyPair(events: readonly PhysicsContactData3D[]): PhysicsContactData3D[] {
+  const out: PhysicsContactData3D[] = [];
+  for (const event of events) {
+    const last = out[out.length - 1];
+    if (last && last.bodyA === event.bodyA && last.bodyB === event.bodyB) {
+      if (event.approachSpeed > last.approachSpeed) out[out.length - 1] = event;
+      continue;
+    }
+    out.push(event);
+  }
+  return out;
+}
+
+/**
+ * The hard contacts of one step, one per body pair: the hit events (approach speed above the
+ * world hit threshold, 1 m/s). Every reader (impacts, drum dents, lamp hits, crate breaks) needs
+ * a faster hit than that. Yard bodies enable hit events only (physics.ts makePhysicsBody): begin
+ * events also fire for every resting contact of a settling pile, and reading them cost about
+ * 70 ms per second after a blast. A sensor pair never has contact events.
+ */
+export interface StepContacts {
+  readonly touching: readonly PhysicsContactData3D[];
+}
+
+export function stepContacts(events: PhysicsContactEvents3D): StepContacts {
+  return { touching: onePerBodyPair(events.hit) };
+}
+
+/**
+ * The hard contacts that began this tick, strongest first and at most
+ * MAX_IMPACTS_PER_TICK. Each contact includes a yard body and both surface
+ * materials reported by Syncplay. Sensor pairs produce no contact events.
+ */
+export function collectImpacts(contacts: readonly PhysicsContactData3D[], bodyOf: (key: string | undefined) => YardBody | undefined, frame: number): Impact[] {
+  const found: Impact[] = [];
+  for (const contact of contacts) {
+    if (contact.approachSpeed < IMPACT_MIN_SPEED) continue;
+    const yard = bodyOf(contact.bodyKeyA) ?? bodyOf(contact.bodyKeyB);
+    if (!yard) continue;
+    const material = contact.material;
+    if (!material || material.kind === 'legacyUnknown') throw new Error(`WRECK_YARD_CONTACT_MATERIAL_MISSING: ${yard.id}`);
+    if (material.kind === 'suppressed') continue;
+    const at: Vec3 = [contact.point.x, contact.point.y, contact.point.z];
+    const materials = [sideMaterial(material.materialA, contact.bodyKeyA), sideMaterial(material.materialB, contact.bodyKeyB)] as const;
+    found.push({ bodyId: yard.id, materials, at, speed: contact.approachSpeed, frame });
+  }
+  // Ties keep the engine order, so every client keeps the same hits.
+  return found.map((impact, index) => ({ impact, index }))
+    .sort((p, q) => q.impact.speed - p.impact.speed || p.index - q.index)
+    .slice(0, MAX_IMPACTS_PER_TICK)
+    .map(({ impact }) => impact);
+}
+
+/** Hits from the last IMPACT_SHOW_TICKS ticks, with this tick's hits added. */
+export function keepImpacts(previous: readonly Impact[], added: readonly Impact[], frame: number): Impact[] {
+  return [...previous.filter((impact) => frame - impact.frame < IMPACT_SHOW_TICKS), ...added];
+}

@@ -348,6 +348,112 @@
           "prop_pickup_medieval_watch_bell": {
             "accent": "#d49d3b"
           },
+          "prop_royal_throne": {
+            "skin": "#ded6c4",
+            "primary": "#6e442c",
+            "secondary": "#462b1c",
+            "accent": "#9e242c",
+            "metal": "#e2b23c"
+          },
+          "prop_royal_throne_dais": {
+            "skin": "#ded7c6",
+            "primary": "#b8ae9a",
+            "accent": "#9e242c",
+            "metal": "#e0b03c"
+          },
+          "prop_royal_throne_canopy": {
+            "skin": "#ded7c6",
+            "accent": "#9e242c",
+            "metal": "#e2b23c"
+          },
+          "prop_royal_carpet_runner": {
+            "accent": "#9e242c",
+            "metal": "#e2b23c"
+          },
+          "prop_royal_throne_pillar": {
+            "skin": "#dcd5c4",
+            "primary": "#b5ac9a",
+            "accent": "#9e242c",
+            "metal": "#e0b03c",
+            "eye": "#ffb84c"
+          },
+          "prop_royal_throne_wall": {
+            "skin": "#dcd5c4",
+            "primary": "#b2a896",
+            "metal": "#d6a840",
+            "eye": "#6ea8d8"
+          },
+          "prop_royal_candelabra": {
+            "skin": "#eee6d4",
+            "metal": "#e2b23c",
+            "eye": "#ffc85c"
+          },
+          "prop_royal_carriage": {
+            "skin": "#dfd6c4",
+            "primary": "#284c88",
+            "secondary": "#4c3222",
+            "accent": "#9e242c",
+            "metal": "#e2b23c",
+            "eye": "#ffd470"
+          },
+          "prop_royal_banner_tall": {
+            "skin": "#d8d0be",
+            "accent": "#9e242c",
+            "metal": "#e2b23c"
+          },
+          "prop_royal_wall_tapestry": {
+            "primary": "#284c88",
+            "accent": "#9e242c",
+            "metal": "#e2b23c"
+          },
+          "prop_royal_pennant_pair": {
+            "skin": "#d6cebc",
+            "accent": "#9e242c",
+            "metal": "#e2b23c"
+          },
+          "prop_treasure_vault_arch": {
+            "skin": "#cec6b6",
+            "primary": "#9c9484",
+            "accent": "#9e242c",
+            "metal": "#d8a83c",
+            "eye": "#ffb84c"
+          },
+          "prop_treasure_vault_door": {
+            "skin": "#c8c0b0",
+            "secondary": "#424a54",
+            "accent": "#d8a83c",
+            "metal": "#98a4b0"
+          },
+          "prop_treasure_gold_mound": {
+            "primary": "#b82c38",
+            "accent": "#eab838",
+            "metal": "#f2cc58",
+            "eye": "#46a8e8"
+          },
+          "prop_treasure_pedestal_crown": {
+            "skin": "#e2dac8",
+            "accent": "#9e242c",
+            "metal": "#eab838"
+          },
+          "prop_treasure_chest_royal": {
+            "primary": "#6e3e24",
+            "accent": "#eab838",
+            "metal": "#e2b23c",
+            "eye": "#4aaee8"
+          },
+          "prop_treasure_ingot_rack": {
+            "primary": "#744c2e",
+            "secondary": "#483222",
+            "accent": "#eab838",
+            "metal": "#8a94a0"
+          },
+          "prop_treasure_trophy_stand": {
+            "skin": "#dcd4c2",
+            "primary": "#6e442c",
+            "accent": "#eab838",
+            "metal": "#e0b03c",
+            "eye": "#9e242c"
+          },
           "prop_moat_water_tile": {
             "accent": "#9e332d",
             "eye": "#3d6b78",
@@ -968,6 +1074,171 @@
             "skin": "#c9b48c",
             "primary": "#86613c",
             "hair": "#6b5a3e"
+          },
+          "prop_siege_ballista_rigged": {
+            "skin": "#c9b48c",
+            "primary": "#86613c",
+            "secondary": "#4f3726",
+            "accent": "#9e332d",
+            "metal": "#7c8692"
+          },
+          "prop_siege_trebuchet_rigged": {
+            "skin": "#c9b48c",
+            "primary": "#86613c",
+            "secondary": "#4f3726",
+            "metal": "#7c8692"
+          },
+          "prop_siege_ram_rigged": {
+            "skin": "#c9b48c",
+            "primary": "#86613c",
+            "secondary": "#4f3726",
+            "metal": "#78828e"
+          },
+          "prop_wagon_rigged": {
+            "skin": "#d6ccb4",
+            "primary": "#8c6543",
+            "secondary": "#523a28",
+            "metal": "#7c848c"
+          },
+          "prop_siege_tower_rigged": {
+            "skin": "#b69c78",
+            "primary": "#86613c",
+            "secondary": "#4f3726",
+            "accent": "#9e332d",
+            "metal": "#7c8692",
+            "eye": "#2a3440"
+          },
+          "prop_deploy_ammo_crate": {
+            "primary": "#7d5532",
+            "secondary": "#4a3322",
+            "accent": "#c9963a",
+            "metal": "#828c98"
+          },
+          "prop_deploy_med_crate": {
+            "skin": "#dfd4bc",
+            "primary": "#7c5738",
+            "secondary": "#4d3626",
+            "accent": "#a82e2b",
+            "metal": "#8a94a0",
+            "eye": "#3d8b74"
+          },
+          "prop_proj_bolt": {
+            "primary": "#845b36",
+            "accent": "#9e332d",
+            "metal": "#96a0ac"
+          },
+          "prop_proj_arrow": {
+            "skin": "#dfd4bc",
+            "primary": "#88603a",
+            "accent": "#9e332d",
+            "metal": "#96a0ac"
+          },
+          "prop_proj_mortar_shell": {
+            "skin": "#c9b48c",
+            "primary": "#7b5432",
+            "accent": "#c9963a",
+            "metal": "#565e68",
+            "eye": "#e0842d"
+          },
+          "prop_proj_catapult_boulder": {
+            "skin": "#9c9688",
+            "secondary": "#3e352e",
+            "metal": "#68707a"
+          },
+          "dest_castle_curtain_wall": {
+            "skin": "#cfc4ae",
+            "primary": "#9e9380",
+            "secondary": "#534338",
+            "eye": "#2d3744"
+          },
+          "dest_castle_wall_doorway": {
+            "skin": "#cfc4ae",
+            "primary": "#9e9380",
+            "secondary": "#593e2b",
+            "metal": "#7c8692"
+          },
+          "dest_castle_wall_window": {
+            "skin": "#cfc4ae",
+            "primary": "#9e9380",
+            "secondary": "#593e2b",
+            "metal": "#7c8692"
+          },
+          "dest_stone_staircase": {
+            "skin": "#c6bca6",
+            "primary": "#988e7c",
+            "secondary": "#534338"
+          },
+          "dest_castle_tower_section": {
+            "skin": "#cfc4ae",
+            "primary": "#9e9380",
+            "secondary": "#534338",
+            "eye": "#2d3744"
+          },
+          "dest_village_timber_wall": {
+            "skin": "#dccdab",
+            "primary": "#9e9380",
+            "secondary": "#50392a"
+          },
+          "dest_village_wall_door": {
+            "skin": "#dccdab",
+            "primary": "#865d38",
+            "secondary": "#50392a",
+            "accent": "#8e4837",
+            "metal": "#7c8692"
+          },
+          "dest_village_wall_window": {
+            "skin": "#dccdab",
+            "primary": "#968a76",
+            "secondary": "#50392a",
+            "accent": "#48687a",
+            "eye": "#6b889c"
+          },
+          "dest_village_floor_bay": {
+            "primary": "#8a613c",
+            "secondary": "#533b2a"
+          },
+          "dest_village_roof_bay": {
+            "primary": "#6e4c34",
+            "secondary": "#4c3527",
+            "accent": "#8c4a36"
+          },
+          "dest_palisade_wall": {
+            "skin": "#a59b87",
+            "primary": "#825b38",
+            "secondary": "#523a27",
+            "metal": "#7a848e"
+          },
+          "dest_bridge_parapet": {
+            "skin": "#c2b8a3",
+            "primary": "#948b78"
+          },
+          "dest_tree_oak": {
+            "hair": "#687a4a",
+            "primary": "#6c4f35",
+            "secondary": "#4c3929"
+          },
+          "dest_tree_pine": {
+            "hair": "#5a6f59",
+            "primary": "#627354",
+            "secondary": "#544132"
+          },
+          "prop_war_banner_azure": {
+            "skin": "#a39c8c",
+            "hair": "#5c6b3b",
+            "primary": "#6e4d2e",
+            "secondary": "#453224",
+            "accent": "#24549c",
+            "metal": "#edf3fa",
+            "eye": "#1f2634"
+          },
+          "prop_war_banner_crimson": {
+            "skin": "#a39c8c",
+            "hair": "#5c6b3b",
+            "primary": "#6e4d2e",
+            "secondary": "#453224",
+            "accent": "#9c2429",
+            "metal": "#ebb63b",
+            "eye": "#1f2634"
           },
           "prop_medieval_env_well_house": {
             "skin": "#b5b0a2",
@@ -4726,6 +4997,124 @@
             "primary": "#4f5452",
             "secondary": "#4d463c",
             "metal": "#585e60"
+          },
+          "prop_ww2_env_missile_t1_rocket": {
+            "primary": "#dce0e4",
+            "secondary": "#7e8790",
+            "accent": "#d95b2b",
+            "metal": "#464d55",
+            "eye": "#222831"
+          },
+          "prop_ww2_env_missile_t1_finned": {
+            "primary": "#dde2e6",
+            "secondary": "#6c7682",
+            "accent": "#d95b2b",
+            "metal": "#464d55",
+            "eye": "#222831"
+          },
+          "prop_ww2_env_missile_t2_ballistic": {
+            "primary": "#4e6440",
+            "secondary": "#3b4c32",
+            "accent": "#d9b43a",
+            "metal": "#444a50",
+            "eye": "#222831"
+          },
+          "prop_ww2_env_missile_t3_cruise": {
+            "primary": "#d8dde2",
+            "secondary": "#8d969f",
+            "accent": "#d44d38",
+            "metal": "#454c54",
+            "eye": "#24303e"
+          },
+          "prop_ww2_env_missile_t4_hypersonic": {
+            "primary": "#d4dbe4",
+            "secondary": "#667486",
+            "accent": "#38b6e6",
+            "metal": "#3e4652",
+            "eye": "#1f2a38"
+          },
+          "prop_ww2_env_missile_t5_stealth": {
+            "primary": "#505a66",
+            "secondary": "#647383",
+            "accent": "#e8942e",
+            "metal": "#5c6672",
+            "eye": "#1e242c",
+            "skin": "#7b8794"
+          },
+          "prop_ww2_env_booster_turbo": {
+            "primary": "#6e7680",
+            "secondary": "#3e444c",
+            "accent": "#e29a2b",
+            "metal": "#4e5660",
+            "eye": "#1e242c"
+          },
+          "prop_ww2_env_humvee_launcher": {
+            "primary": "#c7a97c",
+            "secondary": "#8e7550",
+            "accent": "#e2be62",
+            "metal": "#444a4f",
+            "eye": "#262d34"
+          },
+          "prop_ww2_env_mlrs_truck": {
+            "primary": "#c4a578",
+            "secondary": "#886f4c",
+            "accent": "#e0bc5c",
+            "metal": "#43494e",
+            "eye": "#262d34"
+          },
+          "prop_ww2_env_sub_vls_deck": {
+            "primary": "#545e6a",
+            "secondary": "#3e4752",
+            "accent": "#d05434",
+            "metal": "#626d7a",
+            "skin": "#b8c2cc",
+            "eye": "#202e3a"
+          },
+          "prop_ww2_env_jet_fighter": {
+            "primary": "#8c96a2",
+            "secondary": "#5c6672",
+            "accent": "#d9822b",
+            "metal": "#464f58",
+            "eye": "#2c465c"
+          },
+          "prop_ww2_env_destroyer_vls": {
+            "primary": "#7c8792",
+            "secondary": "#58626c",
+            "accent": "#b84936",
+            "metal": "#464e56",
+            "skin": "#cfd6de",
+            "eye": "#233442"
+          },
+          "prop_ww2_env_sam_battery": {
+            "primary": "#586646",
+            "secondary": "#434d36",
+            "accent": "#d6a63e",
+            "metal": "#444a50",
+            "skin": "#c9c4b2",
+            "eye": "#242b32"
+          },
+          "prop_ww2_env_palm_desert": {
+            "primary": "#5b843c",
+            "skin": "#709848",
+            "secondary": "#826242",
+            "hair": "#5a422c"
+          },
+          "prop_ww2_env_pine_snow": {
+            "primary": "#395642",
+            "skin": "#dce6ee",
+            "secondary": "#5e4634"
+          },
+          "prop_ww2_env_iceberg_floe": {
+            "primary": "#d8e6f0",
+            "skin": "#e4eff6",
+            "secondary": "#8ab2cc",
+            "metal": "#5c86a6"
+          },
+          "prop_ww2_env_record_flag": {
+            "accent": "#c93832",
+            "skin": "#e2e6ea",
+            "metal": "#565e66",
+            "secondary": "#3c4248"
           }
         }
       },
@@ -4784,7 +5173,7 @@
         "focus": "Fire-engine red hydrants, yellow cabs, coral awnings, and illuminated transit/bakery signage anchor the eye.",
         "characters": "Use one vivid garment block against a neutral second block. Compare it with the adjacent facade.",
         "avoid": "A different vivid hue on every storefront or street object.",
-        "review": "Follow the crossing from the curb to the café. Keep both people clear of the bus and the shop window."
+        "review": "Follow the crossing from the curb to the caf\u00e9. Keep both people clear of the bus and the shop window."
       },
       "avatar": {
         "skin": "#bc7751",
@@ -7798,12 +8187,13 @@
             "eye": "#59f6d1"
           },
           "prop_cyber_bike": {
-            "skin": "#73778e",
-            "primary": "#6769aa",
-            "secondary": "#48376d",
-            "accent": "#e3a85b",
-            "metal": "#80939d",
-            "eye": "#4dd0c0"
+            "skin": "#f2f2f2",
+            "hair": "#0f1820",
+            "primary": "#a6e22e",
+            "secondary": "#1b1d22",
+            "accent": "#f2f2f2",
+            "metal": "#7a828e",
+            "eye": "#ff3fa4"
           },
           "prop_metal_grate_tile": {
             "skin": "#827554",
@@ -8615,6 +9005,24 @@
             "accent": "#ff4f6a",
             "skin": "#9a958a",
             "metal": "#7d8692"
+          },
+          "prop_cyberpunk_env_canyon_portal_gate_open": {
+            "primary": "#454c57",
+            "secondary": "#2a2e35",
+            "hair": "#161f42",
+            "eye": "#6ff0ff",
+            "accent": "#ff4f6a",
+            "skin": "#9a958a",
+            "metal": "#7d8692"
+          },
+          "prop_cyberpunk_env_harbor_water_strip": {
+            "primary": "#0e2640",
+            "secondary": "#081728",
+            "hair": "#143758",
+            "eye": "#46e8ff",
+            "accent": "#ffaa48",
+            "skin": "#d864c8",
+            "metal": "#1c4a6b"
           },
           "prop_cyberpunk_env_canyon_cable_bundle": {
             "hair": "#294064",
@@ -9665,6 +10073,96 @@
             "accent": "#ff4c44",
             "metal": "#768499",
             "eye": "#ffbe4a"
+          },
+          "prop_hover_car": {
+            "skin": "#f4f1e6",
+            "hair": "#14222e",
+            "primary": "#f2b21c",
+            "secondary": "#1c1e24",
+            "accent": "#e8483a",
+            "metal": "#6d7480",
+            "eye": "#ffc247"
+          },
+          "prop_hover_coupe": {
+            "skin": "#ff4a5f",
+            "hair": "#121a26",
+            "primary": "#e8ecf1",
+            "secondary": "#1b1d23",
+            "accent": "#ff2e88",
+            "metal": "#707783",
+            "eye": "#7ff6ff"
+          },
+          "prop_hover_bike": {
+            "skin": "#e9edf2",
+            "hair": "#101a26",
+            "primary": "#6f42e8",
+            "secondary": "#1a1b22",
+            "accent": "#ffb22e",
+            "metal": "#7a828e",
+            "eye": "#5ff6ff"
+          },
+          "prop_police_cruiser": {
+            "skin": "#eef2f7",
+            "hair": "#121e2e",
+            "primary": "#1b2434",
+            "secondary": "#14171f",
+            "accent": "#ff2e44",
+            "metal": "#7d8794",
+            "eye": "#38b6ff"
+          },
+          "prop_medic_van": {
+            "skin": "#f4f7fb",
+            "hair": "#142230",
+            "primary": "#e8edf3",
+            "secondary": "#202632",
+            "accent": "#f02c3e",
+            "metal": "#828c99",
+            "eye": "#46d8ff"
+          },
+          "prop_service_van": {
+            "skin": "#f2f4f8",
+            "hair": "#16202c",
+            "primary": "#e49d1e",
+            "secondary": "#212630",
+            "accent": "#ff881a",
+            "metal": "#7c8591",
+            "eye": "#56e6ff"
+          },
+          "prop_swat_apc": {
+            "skin": "#dce5f0",
+            "hair": "#101a28",
+            "primary": "#243044",
+            "secondary": "#161a22",
+            "accent": "#ff2e44",
+            "metal": "#6e7988",
+            "eye": "#38b6ff"
+          },
+          "prop_fire_rescue": {
+            "skin": "#f5f7fa",
+            "hair": "#14202e",
+            "primary": "#cc242c",
+            "secondary": "#1c2028",
+            "accent": "#ff6a24",
+            "metal": "#b4c0cc",
+            "eye": "#52e4ff"
+          },
+          "prop_tow_truck": {
+            "skin": "#f4f6fa",
+            "hair": "#15202c",
+            "primary": "#e06a18",
+            "secondary": "#1f242e",
+            "accent": "#ffb020",
+            "metal": "#828c98",
+            "eye": "#4ce4ff"
+          },
+          "prop_police_bike": {
+            "skin": "#eef2f7",
+            "hair": "#121e2e",
+            "primary": "#1b2434",
+            "secondary": "#151922",
+            "accent": "#ff2e44",
+            "metal": "#808a98",
+            "eye": "#38b6ff"
           }
         }
       },
@@ -11781,6 +12279,353 @@
             28
           ],
           "backdropTint": 0.26
+        }
+      }
+    },
+    "space": {
+      "brief": {
+        "relationship": "Pearl-white spacecraft and coral-red retro fins against cool slate lunar crust and bioluminescent cyan-lime alien glow.",
+        "field": "Cool blue-slate moon craters and dark titanium launchpads anchor the ground plane without glare.",
+        "support": "Pearl ceramic, steel blue, and warm amber-gold separate bubble domes, rovers, and orbital station bays.",
+        "focus": "Glowing turquoise tractor beams, coral rocket stripes, and alien lime eyes pull the eye to ships and bosses.",
+        "characters": "Chunky pearl spacesuits and vivid mint/violet alien skins read cleanly against dark lunar regolith.",
+        "avoid": "Neon-saturated floors or flat single-color spaceships.",
+        "review": "Walk from the launchpad past the bubble dome toward the hovering UFO and alien boss arena."
+      },
+      "avatar": {
+        "skin": "#e8c2a0",
+        "hair": "#3b2c44",
+        "primary": "#e2e7f0",
+        "secondary": "#344668",
+        "accent": "#ef5b4a",
+        "metal": "#8fa4be",
+        "eye": "#46e8d4"
+      },
+      "props": {
+        "default": {
+          "skin": "#dfe5ef",
+          "hair": "#5ce07a",
+          "primary": "#4a638c",
+          "secondary": "#313b54",
+          "accent": "#ef6248",
+          "metal": "#95aac4",
+          "eye": "#48f0dc"
+        },
+        "overrides": {
+          "prop_space_lunar_tile": {
+            "skin": "#8a91a8",
+            "primary": "#6e758d",
+            "secondary": "#555b70",
+            "accent": "#9aa3bc",
+            "metal": "#767f99"
+          },
+          "prop_space_pad_tile": {
+            "skin": "#707a8e",
+            "primary": "#4b556b",
+            "secondary": "#353c4d",
+            "accent": "#e8a838",
+            "metal": "#8f9eb4"
+          },
+          "prop_space_ufo_saucer": {
+            "skin": "#cfd8e6",
+            "primary": "#5a6884",
+            "secondary": "#323b52",
+            "accent": "#76f268",
+            "metal": "#a6b8cc",
+            "eye": "#46f5e0"
+          },
+          "prop_space_mothership_ufo": {
+            "skin": "#bfc8dc",
+            "primary": "#4c3e6e",
+            "secondary": "#28223d",
+            "accent": "#ff5488",
+            "metal": "#9aa8c4",
+            "eye": "#4af6e4"
+          },
+          "dest_space_ufo_saucer": {
+            "skin": "#cfd8e6",
+            "primary": "#5a6884",
+            "secondary": "#323b52",
+            "accent": "#76f268",
+            "metal": "#a6b8cc",
+            "eye": "#46f5e0"
+          },
+          "prop_space_ringed_planet": {
+            "skin": "#e8b97c",
+            "primary": "#d97a54",
+            "secondary": "#66486e",
+            "accent": "#f2d68a",
+            "metal": "#a8b4cc",
+            "eye": "#64d8f2"
+          },
+          "prop_space_planet_orrery": {
+            "skin": "#e8b97c",
+            "primary": "#d97a54",
+            "secondary": "#66486e",
+            "accent": "#f2d68a",
+            "metal": "#a8b4cc",
+            "eye": "#64d8f2"
+          },
+          "prop_space_mini_moon": {
+            "skin": "#c8cedb",
+            "primary": "#9fa7ba",
+            "secondary": "#6f778c",
+            "accent": "#e8d27c",
+            "metal": "#b4bdd0"
+          },
+          "prop_space_energy_crystal": {
+            "skin": "#6e758d",
+            "primary": "#4c5368",
+            "secondary": "#363c4f",
+            "accent": "#72f564",
+            "eye": "#4af5e4"
+          }
+        }
+      },
+      "stage": {
+        "look": {
+          "glow": "#3b4c78",
+          "backdrop": "#171d36",
+          "accent": "#64f0e0",
+          "ground": [
+            "#676d84",
+            "#50556b",
+            "#3b4054"
+          ],
+          "key": "#fff0d6",
+          "fill": "#b5d6ff",
+          "rim": "#76f2e8"
+        },
+        "groups": {
+          "floor": {
+            "skin": "#8a91a8",
+            "primary": "#6a7188",
+            "secondary": "#52586c",
+            "accent": "#e0a642",
+            "metal": "#8c9bb0"
+          },
+          "structure": {
+            "skin": "#e2e7f0",
+            "primary": "#4a638c",
+            "secondary": "#323c54",
+            "accent": "#ef6248",
+            "metal": "#9cb0c8",
+            "eye": "#48f0dc"
+          },
+          "life": {
+            "skin": "#dfe5ef",
+            "hair": "#5ee078",
+            "primary": "#5a6884",
+            "secondary": "#343e56",
+            "accent": "#74f266",
+            "eye": "#4af5e4"
+          }
+        },
+        "practicals": [
+          {
+            "position": [
+              -2.5,
+              3.2,
+              -1.5
+            ],
+            "color": "#58f2e2",
+            "intensity": 4.2,
+            "distance": 10
+          },
+          {
+            "position": [
+              2.8,
+              2.4,
+              1.2
+            ],
+            "color": "#ff9e58",
+            "intensity": 3.4,
+            "distance": 8
+          }
+        ],
+        "environment": {
+          "groundPatch": "#62687e",
+          "fog": [
+            14,
+            38
+          ],
+          "backdropTint": 0.34
+        }
+      }
+    },
+    "school": {
+      "brief": {
+        "relationship": "Sunlit cream plaster, honey-oak classroom wood, and crisp navy uniforms accented by chalkboard green and sakura pink.",
+        "field": "Warm parquet classroom floors, pale terrazzo corridors, and sun-washed rooftop concrete keep the space bright and legible.",
+        "support": "Birch desk tops, brushed steel locker banks, and deep navy framing separate furniture and architectural bays.",
+        "focus": "Crimson ribbons, vending-machine glow, orange gym hoops, and cherry-blossom canopies anchor focal zones.",
+        "characters": "Crisp navy, white, and burgundy school uniforms pop sharply against cream walls and warm wood floors.",
+        "avoid": "Dingy gray interiors or clashing neon furniture.",
+        "review": "Move from the classroom desks past the chalkboard and hallway lockers out to the rooftop and gym court."
+      },
+      "avatar": {
+        "skin": "#efc4a4",
+        "hair": "#282b3e",
+        "primary": "#263a5e",
+        "secondary": "#e6e8ef",
+        "accent": "#d94a56",
+        "metal": "#b4c0cc",
+        "eye": "#3a6ea8"
+      },
+      "props": {
+        "default": {
+          "skin": "#e8e1d1",
+          "hair": "#efb2c4",
+          "primary": "#c79660",
+          "secondary": "#4c5a6c",
+          "accent": "#d94a56",
+          "metal": "#98a8b8",
+          "eye": "#7cc0df"
+        },
+        "overrides": {
+          "prop_school_chalkboard": {
+            "skin": "#e8e1d1",
+            "primary": "#a87444",
+            "secondary": "#345b4a",
+            "accent": "#e6d8a2",
+            "metal": "#9aa8b6"
+          },
+          "prop_school_classroom_floor": {
+            "skin": "#d6ae7a",
+            "primary": "#c4945e",
+            "secondary": "#9e7244",
+            "accent": "#e0be8c"
+          },
+          "prop_school_hallway_floor": {
+            "skin": "#dcd7cc",
+            "primary": "#c8c2b6",
+            "secondary": "#8e949c",
+            "accent": "#b0885c"
+          },
+          "prop_school_rooftop_floor": {
+            "skin": "#b6b9be",
+            "primary": "#9ea3aa",
+            "secondary": "#7d828a",
+            "accent": "#d4a848",
+            "metal": "#8a96a4"
+          },
+          "prop_school_gym_floor": {
+            "skin": "#d8a468",
+            "primary": "#c89052",
+            "secondary": "#a8723c",
+            "accent": "#e8ecee"
+          },
+          "prop_school_locker_bank": {
+            "skin": "#cfd6de",
+            "primary": "#6e86a4",
+            "secondary": "#465870",
+            "accent": "#d94a56",
+            "metal": "#a8b6c4"
+          },
+          "prop_school_locker_animated": {
+            "skin": "#cfd6de",
+            "primary": "#6e86a4",
+            "secondary": "#465870",
+            "accent": "#d94a56",
+            "metal": "#a8b6c4"
+          },
+          "prop_school_vending_machine": {
+            "skin": "#e8edf2",
+            "primary": "#d8464c",
+            "secondary": "#34445a",
+            "accent": "#f0c248",
+            "metal": "#9eb0c0",
+            "eye": "#8ef0f8"
+          },
+          "prop_school_sakura_tree": {
+            "skin": "#d9c2a8",
+            "hair": "#f2a8be",
+            "primary": "#74523c",
+            "secondary": "#523828",
+            "accent": "#fbd9e3",
+            "eye": "#dc7c9e"
+          },
+          "prop_school_basketball_hoop": {
+            "skin": "#e8ecf0",
+            "primary": "#384c6c",
+            "secondary": "#2c384a",
+            "accent": "#eb6834",
+            "metal": "#a4b2c0",
+            "eye": "#cde4f2"
+          },
+          "prop_school_vaulting_box": {
+            "skin": "#e4dac8",
+            "primary": "#cb9a62",
+            "secondary": "#9e6e3e",
+            "accent": "#d64e4e"
+          },
+          "prop_school_scoreboard": {
+            "skin": "#e8ecf0",
+            "primary": "#2e3c52",
+            "secondary": "#1e2636",
+            "accent": "#f06444",
+            "metal": "#96a6b8",
+            "eye": "#68e8a8"
+          },
+          "prop_pickup_school_notebook": {
+            "primary": "#2f4a7a",
+            "secondary": "#f2ead6",
+            "accent": "#d94a56",
+            "metal": "#b4c0cc"
+          },
+          "prop_pickup_school_milk_carton": {
+            "primary": "#3f7fc4",
+            "secondary": "#f2f1ea",
+            "accent": "#d94a56"
+          }
+        }
+      },
+      "stage": {
+        "look": {
+          "glow": "#7a9db8",
+          "backdrop": "#3b6288",
+          "accent": "#f4b8c8",
+          "ground": [
+            "#c4b8a4",
+            "#a89e8c",
+            "#867f72"
+          ],
+          "key": "#fff0d2",
+          "fill": "#d4e8ff",
+          "rim": "#ffe6c8"
+        },
+        "groups": {
+          "floor": {
+            "skin": "#d6ae7a",
+            "primary": "#c4945e",
+            "secondary": "#9e7244",
+            "accent": "#e4e6e8"
+          },
+          "structure": {
+            "skin": "#ebe4d6",
+            "primary": "#c2925e",
+            "secondary": "#4c5a6c",
+            "accent": "#d94a56",
+            "metal": "#98a8b8",
+            "eye": "#8ccae6"
+          },
+          "life": {
+            "skin": "#e8e1d1",
+            "hair": "#f2a8be",
+            "primary": "#74523c",
+            "secondary": "#4c5a6c",
+            "accent": "#eb6834",
+            "eye": "#8ef0f8"
+          }
+        },
+        "practicals": [],
+        "environment": {
+          "groundPatch": "#c2b6a0",
+          "fog": [
+            14,
+            38
+          ],
+          "backdropTint": 0.28
         }
       }
     }

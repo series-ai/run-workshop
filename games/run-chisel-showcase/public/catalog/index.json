@@ -27,6 +27,16 @@
       "path": "cyberpunk/catalog.json"
     },
     {
+      "pack": "space",
+      "label": "Cosmic Frontier",
+      "path": "space/catalog.json"
+    },
+    {
+      "pack": "school",
+      "label": "Anime School Day",
+      "path": "school/catalog.json"
+    },
+    {
       "pack": "monsters",
       "label": "Monsters & Beasts",
       "path": "monsters/catalog.json"

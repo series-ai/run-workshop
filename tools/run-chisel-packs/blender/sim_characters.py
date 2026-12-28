@@ -189,9 +189,7 @@ def _gloved_hand(part, body, region='secondary', grow=0.003):
         part.loft(rings, region, refs=refs, cap_start=True, cap_end=True,
                   ring_skins=[pk.SKIN_WRIST_HAND_L, pk.SKIN_HAND_ROOT_L, pk.SKIN_MITTEN_L, pk.SKIN_MITTEN_L],
                   band_ao=[-0.04, 0.02, -0.02])
-        with part.skinned(pk.SKIN_THUMB_L):
-            path = [V(0.706, pk.WRIST.y + 0.002, pk.WRIST.z + 0.034), V(0.804, 1.476, 0.152)]
-            part.tube(path, [0.015 + grow, 0.009 + grow], 4, region, up=Y, cap_end=True, phase=math.pi / 4)
+        pk.build_thumb(part, body, region, grow, segments=2)
 
 
 def torso_sim_police_uniform(part, body):
@@ -487,7 +485,7 @@ def legs_sim_cargo_pants(part, body):
         # Outer-thigh cargo pocket plate (6 tris/side -> well inside 420 budget!).
         center, normal, _ = pk.facet(pk.leg_ring(body, 1.35, 0.014), 0)
         with part.skinned(pk.SKIN_LEG_L), part.anchored(pk.facet(pk.leg_ring(body, 1.35), 0)[0]):
-            part.plate(center, normal, Y, 0.072, 0.115, 0.016, 'secondary', shrink=0.84, ao=0.04)
+            part.plate(center, normal, Y, 0.072, 0.115, 0.011, 'secondary', shrink=0.84, ao=0.04)
         _sneaker_boot(part, body, 'primary', 'metal', grow=0.011, sole=0.020)
 
 
@@ -511,12 +509,13 @@ def legs_sim_casual_skirt(part, body):
     _pelvis_shell(part, body, 'secondary', ao=-0.04)
     # Sleek knee-length hem at y=0.435 (covers [0.32..0.52] shin band cleanly without wide lampshade flare!).
     skirt_rings = pk.skirt_tail_rings(body, [
-        {'y': 1.156, 'clearance': 0.004, 'back_x': 0.003, 'front_x': 0.003},
-        {'y': 0.920, 'clearance': 0.007, 'back_x': 0.004, 'front_x': 0.004, 'front_pad': 0.012, 'back_pad': 0.014},
-        {'y': 0.640, 'clearance': 0.013, 'back_x': 0.005, 'front_x': 0.005, 'front_pad': 0.015, 'back_pad': 0.017},
-        {'y': 0.435, 'clearance': 0.017, 'back_x': 0.005, 'front_x': 0.005, 'front_pad': 0.017, 'back_pad': 0.019},
+        {'y': 1.156, 'clearance': 0.006, 'back_x': 0.003, 'front_x': 0.003},
+        {'y': 0.920, 'clearance': 0.014, 'back_x': 0.004, 'front_x': 0.004, 'front_pad': 0.030, 'back_pad': 0.022},
+        {'y': 0.600, 'clearance': 0.022, 'back_x': 0.005, 'front_x': 0.005, 'front_pad': 0.040, 'back_pad': 0.028},
+        {'y': 0.435, 'clearance': 0.024, 'back_x': 0.005, 'front_x': 0.005, 'front_pad': 0.030, 'back_pad': 0.026},
     ], two_sided_margin=0.005)
-    skirt_cells = pk.skirt_cell_skins([1.0, 0.22, 0.04, 0.0], [1.0, 0.92, 0.96, 0.0], [1.0, 0.18, 0.04, 0.0])
+    skirt_cells = pk.skirt_cell_skins([1.0, 0.06, 0.0, 0.0], [1.0, 0.88, 0.0, 0.0], [1.0, 0.06, 0.0, 0.0],
+                                      calf_shares=[0.0, 0.0, 0.62, 1.0])
     with part.mirrored():
         part.loft(skirt_rings, 'secondary', cell_skins=skirt_cells, closed=False,
                   band_regions=['secondary', 'secondary', 'secondary'], band_ao=[0.02, 0.0, -0.04],
@@ -731,22 +730,31 @@ def held_sim_frying_pan(part):
     with part.placed(Matrix.Translation(V(0.0, 0.255, 0.0)) @ Matrix.Rotation(math.radians(90), 4, 'Z')):
         part.lathe([
             (0.095, -0.020), (0.116, 0.018), (0.106, 0.018), (0.088, -0.008),
-        ], 8, 'metal', cap_start=True, cap_end=True, ao=-0.04)
+        ], 8, 'metal', cap_start=True, cap_end=True, ao=-0.04, band_ao=[-0.02, 0.08, -0.10])
 
 
 def held_sim_flashlight(part):
-    """Heavy patrol police & noir detective cylindrical flashlight aimed forward along +Z (hand_r)."""
-    # Keep minX >= -0.028 inside palm box (|y|<=0.078, z in [-0.08..0.025]) while aiming cleanly ahead in Pistol_Idle_Loop!
-    xform = Matrix.Translation(V(-0.008, 0.016, 0.022)) @ Matrix.Rotation(math.radians(-10), 4, 'Y')
-    with part.placed(xform):
-        part.tube([V(0, 0.0, -0.070), V(0, 0.0, 0.0), V(0, 0.0, 0.130)], [0.017, 0.018, 0.018], 6, 'secondary',
-                  up=Y, cap_start=True, cap_end=True, ao=-0.06)
-        # Flared aluminum bezel + glowing lens at +Z front!
-        with part.placed(Matrix.Rotation(math.radians(90), 4, 'X')):
-            part.lathe([
-                (0.019, 0.125), (0.034, 0.158), (0.036, 0.192), (0.030, 0.196),
-            ], 8, 'metal', cap_end=False, ao=0.06)
-            part.lathe([(0.029, 0.195), (0.002, 0.200)], 8, 'eye', cap_end=True, ao=0.24)
+    """Heavy patrol police & noir detective cylindrical D-cell flashlight gripped cleanly along +Y (hand_r)."""
+    # Align barrel squarely along the natural fist grip axis (+Y), offset 14mm outward (-X) with a flush
+    # tailcap so curled fingers wrap cleanly around the grip and clear thigh_r & cargo pockets in all clips.
+    with part.placed(Matrix.Translation(V(-0.014, 0.0, 0.0))):
+        # Flush rear anodized aluminum tailcap + sturdy cylindrical battery barrel + raised thumb switch.
+        part.lathe([
+            (0.0175, -0.038), (0.0185, -0.028), (0.0165, -0.026),
+        ], 8, 'metal', cap_start=True, cap_end=False, ao=0.06)
+        part.lathe([
+            (0.0165, -0.028), (0.0165, 0.092),
+        ], 8, 'secondary', cap_start=False, cap_end=False, ao=-0.06)
+        # Tactile thumb power switch just ahead of the palm along +Y!
+        part.box(V(0.0, 0.072, 0.0175), (0.011, 0.024, 0.011), 'accent', ao=0.14)
+        # Stepped silver neck collar + chunky flared tactical head + recessed bright glowing lens at +Y front.
+        part.lathe([
+            (0.0175, 0.090), (0.0225, 0.100), (0.036, 0.142), (0.037, 0.168), (0.031, 0.173), (0.028, 0.163),
+        ], 8, 'secondary',
+            band_regions=['metal', 'secondary', 'secondary', 'metal', 'metal'],
+            band_ao=[0.08, -0.04, -0.02, 0.10, 0.04],
+            cap_start=False, cap_end=False)
+        part.lathe([(0.029, 0.163), (0.002, 0.168)], 8, 'metal', cap_start=False, cap_end=True, ao=0.36)
 
 
 def held_sim_clipboard(part):
@@ -758,23 +766,22 @@ def held_sim_clipboard(part):
 
 
 def held_sim_toolbox(part):
-    """Red steel builder / mechanic carry toolbox held outward (+X) in hand_l."""
-    # Exact proven held_briefcase / held_medkit_case outward carry geometry (SEAM CONTAIN = 0mm!).
-    part.tube([V(0.006, -0.060, 0.0), V(0.006, 0.0, 0.0), V(0.006, 0.060, 0.0)],
-              [0.014, 0.014, 0.014], 4, 'metal', up=Z, cap_start=True, cap_end=True)
-    cx = 0.180
+    """Red steel builder / mechanic carry toolbox hanging cleanly below hand_l."""
+    part.tube([V(0.006, -0.058, 0.0), V(0.006, 0.0, 0.0), V(0.006, 0.058, 0.0)],
+              [0.012, 0.012, 0.012], 4, 'metal', up=Z, cap_start=True, cap_end=True)
+    cx = 0.052
     for side in (1, -1):
-        sy = side * 0.060
+        sy = side * 0.058
         part.loft([
-            pk.rect_ring(V(0.008, sy, -0.004), X, Y, 0.009, 0.009),
-            pk.rect_ring(V(0.022, sy, 0.028), X, Y, 0.009, 0.009),
-            pk.rect_ring(V(cx, sy, 0.092), X, Y, 0.010, 0.009),
+            pk.rect_ring(V(0.008, sy, -0.004), X, Y, 0.008, 0.008),
+            pk.rect_ring(V(0.030, sy, 0.040), X, Y, 0.008, 0.008),
+            pk.rect_ring(V(cx, sy, 0.092), X, Y, 0.009, 0.009),
         ], 'metal', cap_start=True, cap_end=True)
     # Red steel toolbox body + gabled lid + metal latches!
-    part.box(V(cx, 0.0, 0.195), (0.340, 0.190, 0.125), 'accent', right=Y, up=Z, ao=0.06)
-    part.box(V(cx, 0.0, 0.112), (0.346, 0.044, 0.132), 'accent', right=Y, up=Z, ao=0.10)
-    for sy in (-0.095, 0.095):
-        part.plate(V(cx + 0.066, sy, 0.132), X, Y, 0.028, 0.036, 0.008, 'metal', shrink=0.86, ao=0.10)
+    part.box(V(cx, 0.0, 0.195), (0.330, 0.185, 0.096), 'accent', right=Y, up=Z, ao=0.06)
+    part.box(V(cx, 0.0, 0.112), (0.336, 0.042, 0.102), 'accent', right=Y, up=Z, ao=0.10)
+    for sy in (-0.090, 0.090):
+        part.plate(V(cx + 0.052, sy, 0.132), X, Y, 0.026, 0.034, 0.006, 'metal', shrink=0.86, ao=0.10)
 
 
 # --------------------------------------------------------------------------
@@ -815,7 +822,7 @@ def sim_extra_presets(preset_fn):
     """Build 12 named Synty POLYGON Town/City-benchmarked Sim citizen presets w/ heroic proportions."""
     return [
         # ---- Civic & Emergency Services ----
-        preset_fn('sim', 'sim_police', 'City Officer', 'Idle_Lantern_Loop',
+        preset_fn('sim', 'sim_police', 'City Officer', 'Idle_Loop',
                   {'skin': '#d8a67e', 'hair': '#3a281d', 'primary': '#2d4b7a', 'secondary': '#232b3a',
                    'accent': '#e5b842', 'metal': '#b8c4d0', 'eye': '#2a4d78'},
                   body='body_athletic', head='head_mustache', hair='hair_short_part',
@@ -874,7 +881,7 @@ def sim_extra_presets(preset_fn):
                   left='held_phone',
                   height=0.96, legRatio=0.93, headScale=1.08, shoulderWidth=1.10, torsoBulk=1.04, limbThickness=1.04, footScale=1.12,
                   faceJaw=-0.15, faceBrow=0.25, faceSmile=0.60),
-        preset_fn('sim', 'sim_detective', 'City Detective', 'Idle_Lantern_Loop',
+        preset_fn('sim', 'sim_detective', 'City Detective', 'Walk_Formal_Loop',
                   {'skin': '#d8a67e', 'hair': '#3c342e', 'primary': '#7c6b54', 'secondary': '#3b3228',
                    'accent': '#a64234', 'metal': '#dce2e8', 'eye': '#385c7c'},
                   body='body_athletic', head='head_angular', hair='hair_short_part',

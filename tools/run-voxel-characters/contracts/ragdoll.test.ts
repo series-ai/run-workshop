@@ -93,11 +93,11 @@ describe('ragdoll physics metadata contracts', () => {
     expect(colossusRagdoll.totalMassKg).toBeGreaterThan(baseRagdoll.totalMassKg * 1.3)
   })
 
-  it.skipIf(!HAS_BUILT_MANIFEST)('enriches all 58 built presets across all 7 packs and all rigged parts with valid ragdoll metadata', () => {
+  it.skipIf(!HAS_BUILT_MANIFEST)('enriches all 63 built presets across all 7 packs and all rigged parts with valid ragdoll metadata', () => {
     const packs = loadBuiltPacks()
     expect(packs).toHaveLength(7)
     const allPresets = packs.flatMap((p) => p.presets)
-    expect(allPresets).toHaveLength(58)
+    expect(allPresets).toHaveLength(63)
 
     for (const pack of packs) {
       for (const part of pack.parts) {

@@ -1061,7 +1061,7 @@ input[type='range'] {
 
 .context-stage-picker {
   display: grid;
-  grid-template-columns: repeat(6, max-content);
+  grid-template-columns: repeat(8, max-content);
   max-width: 100%;
   padding: 4px;
   gap: 3px;
@@ -1133,7 +1133,7 @@ input[type='range'] {
 @media (max-width: 560px) {
   .context-stage-picker {
     width: min(100%, 390px);
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .context-stage-picker button {

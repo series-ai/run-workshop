@@ -199,6 +199,26 @@
         { "kind": "glow", "offset": [-0.87, 1.25, 0.47], "color": "#f4b25a", "radius": 0.25, "intensity": 0.55 },
         { "kind": "floor", "offset": [-0.6, 0.02, 0.1], "color": "#f4b25a", "radius": 1.0, "intensity": 0.3 }
       ]
+    },
+    "prop_royal_candelabra": {
+      "emissive": { "region": "eye", "strength": 1.1 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 2.02, 0], "color": "#ffcf6e", "radius": 0.65, "intensity": 0.65 },
+        { "kind": "floor", "offset": [0, 0.02, 0], "color": "#f2aa44", "radius": 1.4, "intensity": 0.35 }
+      ]
+    },
+    "prop_royal_throne_pillar": {
+      "emissive": { "region": "eye", "strength": 1.0 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 2.86, 0.42], "color": "#f6b454", "radius": 0.52, "intensity": 0.6 }
+      ]
+    },
+    "prop_royal_carriage": {
+      "emissive": { "region": "eye", "strength": 0.9 },
+      "halos": [
+        { "kind": "glow", "offset": [-0.82, 1.92, 0.72], "color": "#ffd278", "radius": 0.45, "intensity": 0.55 },
+        { "kind": "glow", "offset": [0.82, 1.92, 0.72], "color": "#ffd278", "radius": 0.45, "intensity": 0.55 }
+      ]
     }
   }
 }

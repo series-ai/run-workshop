@@ -1,0 +1,35 @@
+{
+  "name": "last-order-after-rain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "SEE LICENSE IN ../../LICENSE.md",
+  "keywords": [
+    "RUN.game",
+    "three.js",
+    "gaussian-splatting"
+  ],
+  "description": "An interactive ramen alley built from Gaussian splats.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "bake": "tsx scripts/bake-miniature.ts",
+    "deploy": "npm run build && rundot deploy"
+  },
+  "dependencies": {
+    "@series-inc/rundot-game-sdk": "5.39.0",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.61.1",
+    "@types/node": "^22.0.0",
+    "@types/three": "0.180.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.2",
+    "vitest": "5.1.2"
+  }
+}

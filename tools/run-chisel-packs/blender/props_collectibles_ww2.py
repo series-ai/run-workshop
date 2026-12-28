@@ -6,23 +6,32 @@ from mathutils import Matrix
 from polykit import V, X, Y, Z, ring
 
 
-def held_ww2_thermos(p):
+def thermos_vessel(p, center, sides=8):
     profile = [
         (.038, -.116), (.044, -.110), (.041, -.095),
         (.041, .044), (.041, .055), (.041, .068), (.029, .082),
         (.037, .083), (.039, .126), (.034, .131),
     ]
-    p.lathe(profile, 8, 'primary', center=(.079, 0, 0), cap_start=True, cap_end=True,
+    p.lathe(profile, sides, 'primary', center=center, cap_start=True, cap_end=True,
             band_regions=['metal', 'secondary', 'primary', 'skin',
                           'primary', 'primary', 'metal', 'secondary', 'skin'])
-    p.box((0, 0, 0), (.043, .100, .023), 'secondary')
-    for y in (-.047, .047):
-        p.box((.023, y, 0), (.057, .012, .017), 'metal')
+
+
+def held_ww2_thermos(p):
+    thermos_vessel(p, (-.085, 0, .108), sides=7)
+    p.tube([V(0, -.055, 0), V(0, 0, 0), V(0, .055, 0)],
+           [.020, .020, .020], 4, 'secondary', up=Z, cap_start=True, cap_end=True)
+    for y in (-.050, .050):
+        p.tube([V(0, y, 0), V(-.010, y, .044), V(-.059, y, .108)],
+               [.008, .008, .008], 4, 'metal', up=Y, cap_end=True)
 
 
 def prop_pickup_ww2_thermos(p):
     with p.placed(Matrix.Translation(Y * .116)):
-        held_ww2_thermos(p)
+        thermos_vessel(p, (.079, 0, 0))
+        p.box((0, 0, 0), (.043, .100, .023), 'secondary')
+        for y in (-.047, .047):
+            p.box((.023, y, 0), (.057, .012, .017), 'metal')
 
 
 def entry_stamp(p, shaft_extension):

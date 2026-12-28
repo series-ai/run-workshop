@@ -2,7 +2,9 @@ import { z } from 'zod'
 import cyberpunk from './data/lights/cyberpunk.json'
 import medieval from './data/lights/medieval.json'
 import monsters from './data/lights/monsters.json'
+import school from './data/lights/school.json'
 import sim from './data/lights/sim.json'
+import space from './data/lights/space.json'
 import ww2 from './data/lights/ww2.json'
 import { CONTEXT_PACK_KEYS, type ContextPackKey } from './packs'
 import { PALETTE_REGIONS } from './palette'
@@ -77,7 +79,7 @@ export const lightMapSchema = z.strictObject({
    * halos tint the light and do not wash out a sunlit scene. A night pack keeps it near 1.
    */
   gain: z.strictObject({ halo: z.number().positive().max(2), emissive: z.number().positive().max(2) }),
-  props: z.record(z.string().regex(/^prop_[a-z0-9_]+$/), lightEntrySchema),
+  props: z.record(z.string().regex(/^(?:prop|dest)_[a-z0-9_]+$/), lightEntrySchema),
 })
 export type LightMap = z.infer<typeof lightMapSchema>
 
@@ -91,4 +93,4 @@ function parseLightMaps(sources: Record<ContextPackKey, unknown>): Record<Contex
   return maps
 }
 
-export const LIGHT_MAPS: Readonly<Record<ContextPackKey, LightMap>> = parseLightMaps({ cyberpunk, medieval, monsters, sim, ww2 })
+export const LIGHT_MAPS: Readonly<Record<ContextPackKey, LightMap>> = parseLightMaps({ cyberpunk, medieval, monsters, school, sim, space, ww2 })

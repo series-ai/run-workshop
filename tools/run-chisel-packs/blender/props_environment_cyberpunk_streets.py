@@ -86,10 +86,11 @@ def road_lanes(p):
             box(p, (cx, ROAD_Y + .04, side * 3.90), (1.96, .08, .20), 'skin', corner=.02)
             box(p, (cx, ROAD_Y + .04, side * 3.798), (1.68, .028, .02), 'eye', ao=.22)
         ground_line(p, -2, side * 3.68, 2, side * 3.68, .055, MARK_Y, 'eye', .20)
-        # Dashed lane lines split each carriageway into two lanes.
-        for x in (-1.2, .8):
-            ground_line(p, x, side * 1.90, x + 1.2, side * 1.90, .10, MARK_Y, 'hair', .2)
-        ground_line(p, -2, side * .10, 2, side * .10, .08, MARK_Y, 'accent', .15)
+        # Wide 3.6 m carriageway lanes (plenty of clearance for 2.1 m hover cars & curb parking):
+        # crisp double center divider + subtle dashed shoulder guide near the gutter.
+        ground_line(p, -2, side * .12, 2, side * .12, .08, MARK_Y, 'accent', .16)
+        for x in (-1.3, .7):
+            ground_line(p, x, side * 3.25, x + 1.1, side * 3.25, .07, MARK_Y, 'hair', .16)
         # Recessed 3D slotted metal drainage grate in the gutter.
         box(p, (1.15, ROAD_Y + .002, side * 3.52), (.72, .005, .28), 'secondary', ao=-.18)
         for k in range(5):
@@ -135,25 +136,25 @@ def junction(p):
 
 @asset('road_overpass', 'Elevated Road Span')
 def overpass(p):
-    # The deck spans 8 m. One portal pier carries the -Z end.
+    # The deck spans 8 m with >= 2.36 m clear driving headroom under every beam (clears animated hover cars in Boost!).
     box(p, (0, (SOFFIT + DECK) / 2, 0), (8, DECK - SOFFIT, 8), 'secondary')
-    box(p, (0, SOFFIT - .06, 0), (6.6, .12, 7.4), 'primary')
+    box(p, (0, SOFFIT + .02, 0), (6.6, .08, 7.4), 'primary')
     for x in (-3.55, 3.55):
-        box(p, (x, (SOFFIT - .40) / 2, -3.55), (.56, SOFFIT - .40, .56), 'primary', corner=.10)
+        box(p, (x, SOFFIT / 2, -3.55), (.56, SOFFIT, .56), 'primary', corner=.10)
         box(p, (x, .10, -3.55), (.80, .20, .80), 'secondary', corner=.12)
         box(p, (x, .34, -3.55), (.64, .18, .64), 'accent', corner=.11)
         for s in (-1, 1):
             quad(p, (x, 1.20, -3.55 + s * .281), (s, 0, 0), Y, .30, 1.10, 'hair', ao=-.1)
             quad(p, (x, 1.62, -3.55 + s * .284), (s, 0, 0), Y, .18, .05, 'eye', ao=.2)
-        box(p, (x, SOFFIT - .60, -3.55), (.70, .16, .70), 'secondary', corner=.12)
-    box(p, (0, SOFFIT - .22, -3.55), (8, .44, .66), 'primary')
-    # Cross girders and a cable tray ribbed under the deck.
+        box(p, (x, SOFFIT - .16, -3.55), (.70, .16, .70), 'secondary', corner=.12)
+    # Recessed portal header beam & cross girders tucked into deck soffit (underside >= 2.36 m across the carriageway)
+    box(p, (0, SOFFIT + .08, -3.55), (8, .24, .66), 'primary')
     for z in (-1.6, .6, 2.8):
-        box(p, (0, SOFFIT - .20, z), (6.4, .16, .20), 'secondary')
-    box(p, (2.9, SOFFIT - .28, .2), (.40, .10, 7.2), 'metal')
+        box(p, (0, SOFFIT + .02, z), (6.4, .08, .20), 'secondary')
+    box(p, (2.95, SOFFIT - .01, .2), (.36, .06, 7.2), 'metal')
     # Soffit lights wash the road below.
     for x in (-1.9, 1.9):
-        quad(p, (x, SOFFIT - .121, .2), X, Z, .24, 6.4, 'eye', ao=.25)
+        quad(p, (x, SOFFIT - .021, .2), X, Z, .24, 6.4, 'eye', ao=.25)
     # Parapets with lit rails line both edges of the deck.
     for side in (-1, 1):
         box(p, (side * 3.85, DECK + .45, 0), (.30, .90, 8), 'primary')

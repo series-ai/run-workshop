@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "pack": "school",
+  "gain": { "halo": 0.65, "emissive": 0.85 },
+  "props": {
+    "prop_school_vending_machine": {
+      "emissive": { "region": "eye", "strength": 0.95 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 1.32, 0.44], "color": "#9ef2ff", "radius": 0.85, "intensity": 0.6 },
+        { "kind": "floor", "offset": [0, 0.02, 0.72], "color": "#9ef2ff", "radius": 1.4, "intensity": 0.35 }
+      ]
+    },
+    "prop_school_scoreboard": {
+      "emissive": { "region": "eye", "strength": 0.9 },
+      "halos": [
+        { "kind": "glow", "offset": [0, 1.38, 0.16], "color": "#68e8a8", "radius": 0.65, "intensity": 0.55 }
+      ]
+    }
+  }
+}

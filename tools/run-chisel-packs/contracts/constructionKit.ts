@@ -5,7 +5,7 @@ const point = z.tuple([z.number(), z.number(), z.number()])
 const id = z.string().regex(/^[a-z0-9_-]+$/)
 const route = z.array(point).min(2)
 const placement = z.strictObject({
-  id: z.string().regex(/^prop_[a-z0-9_]+$/),
+  id: z.string().regex(/^(?:prop|dest)_[a-z0-9_]+$/),
   position: point,
   rotationY: z.number().optional(),
   hideWithRoof: z.literal(true).optional(),

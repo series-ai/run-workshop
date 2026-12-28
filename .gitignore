@@ -178,6 +178,9 @@ playwright-report/
 .plans/
 **/.fakehome/
 
+# Local SDK working copies
+/.worktrees/
+
 # exploration, renders and reference images kept local (not published)
 tools/run-costume-kids/concepts/**/*.png
 tools/run-costume-kids/concepts/**/__pycache__/

@@ -17,6 +17,8 @@ import {
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { AvatarPartEntry, HeldItemEntry, WorldPropEntry } from '@chisel/contracts/catalog'
+import { updateBowStringMorphs } from '@chisel/contracts/bowDraw'
+import { heldCarryClip } from '@chisel/contracts/heldCarry'
 import type { PaletteColors } from '@chisel/contracts/palette'
 import { armThicknessFactorFor, isArmShieldHeldItem } from '@chisel/contracts/proportions'
 import { UAL1_RIG } from '@chisel/contracts/rig'
@@ -72,6 +74,8 @@ export interface PolyAvatarProps extends Placement {
   timeOffset?: number
   /** Hold the clip at this part of its duration (0 to 1). `null` or no value plays the clip. */
   holdPhase?: number | null
+  /** Set when parented to a vehicle seat socket so seat-space clips do not add standalone lift. */
+  mountedOnSeat?: boolean
 }
 
 const IDENTITY = new Matrix4()
@@ -224,6 +228,7 @@ function LoadedAvatar({
   perfSink,
   timeOffset = 0,
   holdPhase = null,
+  mountedOnSeat = false,
   position,
   rotation,
   scale,
@@ -234,7 +239,10 @@ function LoadedAvatar({
 
   // Material: own palette material, or the shared one of a crowd.
   // Cyberpunk avatars automatically emit subtle neon glow on their `accent` region (visors, energy blades, shields, optics) at zero extra draw calls.
-  const hasCyberGlow = !disableGlow && (plan.parts.some((p) => p.pack === 'cyberpunk') || plan.held.some((h) => h.entry.pack === 'cyberpunk'))
+  const hasCyberGlow = !disableGlow && (
+    plan.parts.some((p) => p.pack === 'cyberpunk' || p.pack === 'space') ||
+    plan.held.some((h) => h.entry.pack === 'cyberpunk' || h.entry.pack === 'space')
+  )
   const ownMaterial = useMemo(
     () => (sharedMaterial ? null : createPolyMaterial(selection.palette, hasCyberGlow ? { glow: { region: 'accent', strength: 0.56 } } : undefined)),
     [sharedMaterial, hasCyberGlow], // eslint-disable-line react-hooks/exhaustive-deps
@@ -345,6 +353,8 @@ function LoadedAvatar({
   }, [rig, skin_, plan.rigId, height, legRatio, buildQuant, shoulderWidth, torsoBulk, waistScale, headScale, limbThickness, armLength, bodyLength, neckScale, handScale, footScale])
 
   // Held items: rigid meshes on the hand sockets of the rig contract (rule M3).
+  const heldMeshesRef = useRef<Mesh[]>([])
+  const drawFingerWorldRef = useRef(new Vector3())
   useLayoutEffect(() => {
     const armFactor = armThicknessFactorFor(selection.body, buildQuant)
     const lowerMass = armFactor * (1 + 0.8 * (limbThickness - 1))
@@ -353,7 +363,12 @@ function LoadedAvatar({
       const bone = hand === 'hand_r' ? rig.handR : rig.handL
       if (!bone) continue
       const socket = UAL1_RIG.heldSockets[hand]
-      const mesh = new Mesh(findStaticMesh(gltfFor(loaded, entry), entry.nodeName).geometry, material)
+      const srcMesh = findStaticMesh(gltfFor(loaded, entry), entry.nodeName)
+      const mesh = new Mesh(srcMesh.geometry, material)
+      if (srcMesh.morphTargetDictionary) {
+        mesh.morphTargetDictionary = { ...srcMesh.morphTargetDictionary }
+        mesh.morphTargetInfluences = srcMesh.morphTargetInfluences?.slice() ?? Object.keys(srcMesh.morphTargetDictionary).map(() => 0)
+      }
       mesh.name = entry.id
       computeHeldSocketPosition(socket.palmOffset, armFactor, limbThickness, mesh.position, handScale)
       mesh.rotation.set(socket.rotationEuler[0], socket.rotationEuler[1], socket.rotationEuler[2], 'XYZ')
@@ -364,51 +379,162 @@ function LoadedAvatar({
       bone.add(mesh)
       added.push(mesh)
     }
-    return () => added.forEach((mesh) => mesh.removeFromParent())
+    heldMeshesRef.current = added
+    return () => {
+      added.forEach((mesh) => mesh.removeFromParent())
+      heldMeshesRef.current = []
+    }
   }, [rig, material, castShadow, plan.heldKey, selection.body, buildQuant, limbThickness, handScale]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Animation: shared clips, one mixer for each avatar.
   const mixer = useMemo(() => new AnimationMixer(rig.root), [rig])
   const action = useRef<AnimationAction | null>(null)
+  const activeSourceClip = useRef<string | null>(null)
   useEffect(() => {
-    const clip = core.clips.get(selection.clip) ?? core.clips.values().next().value
-    if (!clip) throw new Error(`The ${plan.rigId} rig has no clip "${selection.clip}".`)
+    const baseClip = core.clips.get(selection.clip) ?? core.clips.values().next().value
+    if (!baseClip) throw new Error(`The ${plan.rigId} rig has no clip "${selection.clip}".`)
+    const clip = plan.rigId === 'ual1'
+      ? heldCarryClip(baseClip, core.template, selection.heldLeft, selection.heldRight)
+      : baseClip
     const next = mixer.clipAction(clip)
     const previous = action.current
-    if (previous === next) return
-    next.reset()
-    if (clip.name === 'Death' || clip.name.startsWith('Death')) {
-      next.setLoop(LoopOnce, 1)
-      next.clampWhenFinished = true
-      if (clip.duration > 0) next.time = Math.min(clip.duration, timeOffset % clip.duration)
-    } else {
-      next.setLoop(LoopRepeat, Infinity)
-      next.clampWhenFinished = false
-      if (clip.duration > 0) next.time = timeOffset % clip.duration
-    }
-    next.play()
-    if (previous) {
-      next.crossFadeFrom(previous, CROSS_FADE_SECONDS, false)
-    } else {
-      // Apply the first posed frame immediately so avatars never flash a bind T-pose on frame 0.
-      if (holdPhase !== null) {
-        next.paused = true
-        next.time = holdPhase * clip.duration
+    const isDeath = clip.name === 'Death' || clip.name.startsWith('Death')
+    const isTransitionOneShot = ONE_SHOT_AVATAR_CLIPS.has(clip.name)
+    const isOneShot = isDeath || isTransitionOneShot
+    const followUpName = FOLLOW_UP_AVATAR_CLIP[clip.name]
+    const inFollowUp =
+      !!followUpName &&
+      activeSourceClip.current === selection.clip &&
+      previous !== null &&
+      previous.getClip().name === followUpName
+
+    if (inFollowUp && holdPhase === null) {
+      const followBase = core.clips.get(followUpName)
+      if (followBase) {
+        const followClip = plan.rigId === 'ual1'
+          ? heldCarryClip(followBase, core.template, selection.heldLeft, selection.heldRight)
+          : followBase
+        const followAction = mixer.clipAction(followClip)
+        if (followAction !== previous) {
+          followAction.reset()
+          followAction.setLoop(LoopRepeat, Infinity)
+          followAction.clampWhenFinished = false
+          if (followClip.duration > 0) followAction.time = previous.time % followClip.duration
+          followAction.play()
+          followAction.crossFadeFrom(previous, CROSS_FADE_SECONDS, false)
+          action.current = followAction
+        } else {
+          previous.paused = false
+        }
+      } else {
+        previous.paused = false
       }
-      unscaleAnimatedPelvis(rig.pelvis, rig.restPelvis, pelvisScaleRef.current)
-      mixer.update(0)
-      scaleAnimatedPelvis(rig.pelvis, rig.restPelvis, proportionsRef.current, plan.rigId, pelvisScaleRef.current)
+      return
     }
-    action.current = next
-  }, [mixer, core, plan.rigId, selection.clip, timeOffset, holdPhase, rig])
+
+    activeSourceClip.current = selection.clip
+
+    if (previous !== next) {
+      next.reset()
+      if (isOneShot) {
+        next.setLoop(LoopOnce, 1)
+        next.clampWhenFinished = true
+        if (clip.duration > 0) {
+          if (holdPhase !== null) {
+            next.time = holdPhase * clip.duration
+          } else if (previous?.getClip().name === clip.name) {
+            next.time = Math.min(clip.duration, previous.time)
+          } else if (isTransitionOneShot) {
+            next.time = 0
+          } else {
+            next.time = Math.min(clip.duration, timeOffset % clip.duration)
+          }
+        }
+      } else {
+        next.setLoop(LoopRepeat, Infinity)
+        next.clampWhenFinished = false
+        if (clip.duration > 0) {
+          next.time = previous?.getClip().name === clip.name ? previous.time : timeOffset % clip.duration
+        }
+      }
+      next.play()
+      if (previous) {
+        if (holdPhase !== null) next.paused = true
+        next.crossFadeFrom(previous, CROSS_FADE_SECONDS, false)
+      } else {
+        // Apply the first posed frame immediately so avatars never flash a bind T-pose on frame 0.
+        if (holdPhase !== null) {
+          next.paused = true
+          next.time = holdPhase * clip.duration
+        }
+        unscaleAnimatedPelvis(rig.pelvis, rig.restPelvis, pelvisScaleRef.current)
+        mixer.update(0)
+        scaleAnimatedPelvis(rig.pelvis, rig.restPelvis, proportionsRef.current, plan.rigId, pelvisScaleRef.current)
+      }
+      action.current = next
+    } else if (holdPhase !== null) {
+      next.paused = true
+      if (clip.duration > 0) next.time = holdPhase * clip.duration
+    } else {
+      next.paused = false
+    }
+
+    if (!followUpName || holdPhase !== null) return
+    const startFollowUp = () => {
+      const followBase = core.clips.get(followUpName)
+      if (!followBase) return
+      const followClip = plan.rigId === 'ual1'
+        ? heldCarryClip(followBase, core.template, selection.heldLeft, selection.heldRight)
+        : followBase
+      const followAction = mixer.clipAction(followClip)
+      followAction.reset()
+      followAction.setLoop(LoopRepeat, Infinity)
+      followAction.clampWhenFinished = false
+      followAction.play()
+      followAction.crossFadeFrom(next, 0.12, false)
+      action.current = followAction
+    }
+    if (clip.duration > 0 && next.time >= clip.duration - 1e-4) {
+      startFollowUp()
+      return
+    }
+    const onFinished = (event: { action: AnimationAction }) => {
+      if (event.action !== next) return
+      startFollowUp()
+    }
+    mixer.addEventListener('finished', onFinished)
+    return () => {
+      mixer.removeEventListener('finished', onFinished)
+    }
+  }, [mixer, core, plan.rigId, selection.clip, selection.heldLeft, selection.heldRight, timeOffset, holdPhase, rig])
   useEffect(
     () => () => {
       mixer.stopAllAction()
       mixer.uncacheRoot(rig.root)
       action.current = null
+      activeSourceClip.current = null
     },
     [mixer, rig],
   )
+
+  const syncHeldBowStrings = (currentAction: AnimationAction | null) => {
+    if (!heldMeshesRef.current.length) return
+    const clip = currentAction?.getClip()
+    const clipName = clip?.name ?? selection.clip
+    const phase = clip && clip.duration > 0 ? (currentAction!.time / clip.duration) : 0
+    const drawBone = rig.root.getObjectByName('middle_02_r') ?? rig.handR
+    let drawPos: Vector3 | null = null
+    if (drawBone && (clipName === 'Bow_Shoot' || clipName === 'Bow_Draw_Hold')) {
+      rig.root.updateMatrixWorld(true)
+      drawBone.getWorldPosition(drawFingerWorldRef.current)
+      drawPos = drawFingerWorldRef.current
+    }
+    for (const mesh of heldMeshesRef.current) {
+      if (mesh.morphTargetDictionary?.['Draw'] !== undefined) {
+        updateBowStringMorphs(mesh, clipName, phase, drawPos)
+      }
+    }
+  }
 
   const pending = useRef(0)
   useFrame((_, delta) => {
@@ -422,6 +548,7 @@ function LoadedAvatar({
       unscaleAnimatedPelvis(rig.pelvis, rig.restPelvis, pelvisScaleRef.current)
       mixer.update(delta)
       scaleAnimatedPelvis(rig.pelvis, rig.restPelvis, proportionsRef.current, plan.rigId, pelvisScaleRef.current)
+      syncHeldBowStrings(current)
       pending.current = 0
       return
     }
@@ -434,10 +561,12 @@ function LoadedAvatar({
       const start = performance.now()
       mixer.update(pending.current)
       scaleAnimatedPelvis(rig.pelvis, rig.restPelvis, proportionsRef.current, plan.rigId, pelvisScaleRef.current)
+      syncHeldBowStrings(current)
       perfSink.mixerMs += performance.now() - start
     } else {
       mixer.update(pending.current)
       scaleAnimatedPelvis(rig.pelvis, rig.restPelvis, proportionsRef.current, plan.rigId, pelvisScaleRef.current)
+      syncHeldBowStrings(current)
     }
     pending.current = 0
   })
@@ -460,9 +589,17 @@ function LoadedAvatar({
           : plan.rigId === 'kaiju' || plan.rigId === 'quadruped' || plan.rigId === 'serpent' || plan.rigId === 'aquatic'
             ? 1.45 * height * (0.45 + 0.3 * torsoBulk + 0.25 * bodyLength)
             : 1.25 * (0.5 + 0.5 * shoulderWidth) * (1 + 0.1 * buildQuant)
+  // Vehicle_Enter_L/R and Vehicle_Exit_L/R are authored in seat space (seat.y = +0.11 m
+  // above road level) so standing feet meet y = 0 when mounted on a vehicle seat. Lift standalone
+  // showcase previews by the same seat height so standing poses rest flush on the preview floor,
+  // unless already parented to a vehicle seat socket (`mountedOnSeat`).
+  const standaloneSeatLift =
+    !mountedOnSeat && plan.rigId === 'ual1' && VEHICLE_SEAT_MOUNTED_CLIPS.has(selection.clip) ? VEHICLE_SEAT_HEIGHT : 0
   return (
     <group position={position} rotation={rotation} scale={scale}>
-      <primitive object={rig.root} />
+      <group position={[0, standaloneSeatLift, 0]}>
+        <primitive object={rig.root} />
+      </group>
       {blob && (
         <mesh
           geometry={blob.geometry}
@@ -481,8 +618,9 @@ type PolyPropLook =
   | { material: MeshStandardMaterial; palette?: undefined }
 
 const ONE_SHOT_PROP_CLIPS = new Set([
-  'Disable', 'Dispense', 'Drop', 'Erupt', 'Hatch', 'Hit', 'Land',
-  'Opening', 'Pop', 'Raise', 'Reset', 'Shatter', 'SlideOpen', 'Snap',
+  'Boom_Lowering', 'Boom_Raising', 'Cargo_Close', 'Cargo_Opening', 'Close', 'Deploy', 'Disable', 'Dispense',
+  'Door_L_Opening', 'Door_R_Opening', 'Drop', 'Erupt', 'Hatch', 'Hit', 'Land', 'Launch', 'Opening', 'Pop',
+  'Raise', 'Ramp_Close', 'Ramp_Opening', 'Reset', 'Score', 'Shatter', 'SlideOpen', 'Snap',
 ])
 const ONE_SHOT_PROP_CLIPS_BY_ASSET = new Set([
   'prop_catapult/Fire',
@@ -503,6 +641,19 @@ export type PolyPropProps = Placement &
     holdPhase?: number | null
   }
 
+const ONE_SHOT_AVATAR_CLIPS = new Set([
+  'Vehicle_Enter_L', 'Vehicle_Exit_L', 'Vehicle_Enter_R', 'Vehicle_Exit_R',
+  'Vehicle_Bike_Mount_L', 'Vehicle_Bike_Dismount_L', 'HandsUp_Enter',
+])
+const FOLLOW_UP_AVATAR_CLIP: Readonly<Record<string, string>> = {
+  Vehicle_Enter_L: 'Driving_Loop',
+  Vehicle_Enter_R: 'Vehicle_Passenger_Idle_Loop',
+  Vehicle_Bike_Mount_L: 'Bike_Ride_Loop',
+  HandsUp_Enter: 'HandsUp_Idle_Loop',
+}
+const VEHICLE_SEAT_MOUNTED_CLIPS = new Set(['Vehicle_Enter_L', 'Vehicle_Exit_L', 'Vehicle_Enter_R', 'Vehicle_Exit_R'])
+const VEHICLE_SEAT_HEIGHT = 0.11
+
 /** A pack model (world prop, static or animated, or held item) with the palette shader. */
 export function PolyProp(props: PolyPropProps) {
   const ref = useMemo(
@@ -516,7 +667,11 @@ export function PolyProp(props: PolyPropProps) {
 
 function LoadedProp(props: PolyPropProps & { url: string }) {
   const gltf = readGltf(props.url)
-  if (gltf.animations.length > 0) {
+  let hasSkinned = false
+  gltf.scene.traverse((obj) => {
+    if ((obj as SkinnedMesh).isSkinnedMesh) hasSkinned = true
+  })
+  if (gltf.animations.length > 0 || hasSkinned) {
     return <LoadedAnimatedProp {...props} gltf={gltf} />
   }
   return <LoadedStaticProp {...props} gltf={gltf} />

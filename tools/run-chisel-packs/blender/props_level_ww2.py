@@ -15,6 +15,7 @@ from props_environment_ww2_homefront import ENVIRONMENT_PROPS as HOMEFRONT_PROPS
 from props_environment_ww2_landscapes import ENVIRONMENT_PROPS as LANDSCAPE_PROPS
 from props_environment_ww2_ruins import ENVIRONMENT_PROPS as RUINS_PROPS
 from props_environment_ww2_townscape import ENVIRONMENT_PROPS as TOWNSCAPE_PROPS
+from props_environment_ww2_ordnance import ENVIRONMENT_PROPS as ORDNANCE_PROPS
 from props_kit_ww2 import WW2_KIT_STATIC
 
 import polykit as pk
@@ -492,6 +493,7 @@ WW2_LEVEL_STATIC = [
     *HOMEFRONT_PROPS,
     *AXIS_PROPS,
     *TOWNSCAPE_PROPS,
+    *ORDNANCE_PROPS,
     (prop_dirt_road_straight, 'Dirt Convoy Road'),
     (prop_dirt_road_corner, 'Dirt Road Corner'),
     (prop_dirt_road_crossroad, 'Dirt Road 4-Way Crossroad'),

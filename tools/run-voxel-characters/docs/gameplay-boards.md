@@ -121,12 +121,12 @@ The scenes use a right-handed system with +Y up and +Z forward. Positions and bo
 | Board | Vehicle assets |
 | --- | --- |
 | Emberdeep | Loaded and empty mine carts, exit lift cage |
-| Last Light | Salvage pickup, ambulance van, abandoned hatchback, evacuation truck, stadium forklift |
+| Last Light | Salvage pickup, ambulance van, abandoned hatchback, evacuation truck, stadium forklift, armored patrol truck, rusted sedan, military APC, fuel tanker, scrap scout buggy, wasteland dirt bike |
 | Estuary Front | Scout jeep, staff car, cargo truck, ambulance, amphibious transport, half-track, light tank, medium tank, heavy tank, tank destroyer, recovery tractor, locomotive, fighter, transport aircraft, bomber, landing craft, patrol launch, supply barge, dockside lifting crane |
 
 ## Motion
 
-Move a vehicle from its `vehicle_root`. Road and rail wheels have spin nodes. Road vehicles can have steering nodes. Tracked models have named track shells and powered road-wheel pivots. Turrets and barrels have independent yaw and pitch nodes. An aircraft exposes propeller, landing gear, and roll control pivots. Marine craft have rudder, ramp, gun mount, or cargo hatch pivots. The dock crane has a rotating upper assembly, cable, and hook. These clips demonstrate local motion. A game supplies movement, physics, and track belt motion.
+Move a vehicle from its `vehicle_root`. Road, rail, mine-cart, and tracked road-wheels use round chamfered hubs (`v.wheel()` at `WHEEL_CELL = 0.05 m`, never un-chamfered cubes) with centered spin pivots, grounded treads (`minY ≈ 0.0 m` on road/rail/cart/landing-gear tires; roadwheels tucked inside track shells), and carved wheel wells in both `chassis` and `trim` so wheels clear chassis, fenders, forks, and axles throughout full 360° spin and steering sweep. Road vehicles can have steering nodes (`*_steer` parenting `*_spin`). Tracked models have named track shells and powered road-wheel pivots. Turrets and barrels have independent `turret_yaw` and child `barrel_pitch` nodes (including armed APCs). Aircraft expose propeller, roll/aileron control, and landing-gear hinge pivots (`gear_*_hinge`) with separate spinning wheel children (`gear_*_wheel_spin`) and a `Taxi` wheel-spin clip. Marine craft have rudder, ramp, gun mount, or cargo hatch pivots. The dock crane has a rotating upper assembly, cable, and hook. Every animated sub-part that moves independently must be its own child node rather than merged into a static hull or strut; `npm test` (`src/vehicleAudit.test.ts`) enforces these wheel, clearance, and hierarchy invariants across all staged vehicle GLBs. These clips demonstrate local motion. A game supplies movement, physics, and track belt motion.
 
 Actor GLBs have an `actor_root`, two hand mounts, and `Idle`, `Walk`, and
 `Reach` clips. One mesh uses one joint per vertex. The body grid uses 5 cm

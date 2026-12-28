@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import { AdditiveBlending, CanvasTexture, DoubleSide, SRGBColorSpace } from 'three'
+import { AdditiveBlending, CanvasTexture, FrontSide, SRGBColorSpace } from 'three'
 import type { ContextPackKey } from '@chisel/contracts/packs'
 import { stageRouteDecalsFor, type RouteDecalSpec } from '@chisel/contracts/stageAtmosphere'
 
@@ -634,34 +634,42 @@ function SignDecal({ spec }: { spec: RouteDecalSpec }) {
   const texture = useMemo(() => makeSignTexture(spec), [spec])
   useEffect(() => () => texture.dispose(), [texture])
   const additiveHolo = spec.style === 'holo-map' || spec.style === 'neon-kanji' || spec.style === 'holo-koi'
+  const material = spec.emissive ? (
+    <meshBasicMaterial
+      map={texture}
+      color={additiveHolo ? '#ffffff' : '#f2f2f2'}
+      side={FrontSide}
+      transparent={additiveHolo}
+      blending={additiveHolo ? AdditiveBlending : undefined}
+      depthWrite={!additiveHolo}
+      polygonOffset
+      polygonOffsetFactor={-2}
+      polygonOffsetUnits={-2}
+      toneMapped={false}
+    />
+  ) : (
+    <meshStandardMaterial
+      map={texture}
+      roughness={0.78}
+      metalness={0.05}
+      side={FrontSide}
+      polygonOffset
+      polygonOffsetFactor={-2}
+      polygonOffsetUnits={-2}
+    />
+  )
+  // Two independently oriented FrontSide faces prevent mirror-reversed text from behind.
   return (
-    <mesh position={[...spec.position]} rotation={[0, spec.rotationY, 0]}>
-      <planeGeometry args={[spec.size[0], spec.size[1]]} />
-      {spec.emissive ? (
-        <meshBasicMaterial
-          map={texture}
-          color={additiveHolo ? '#ffffff' : '#f2f2f2'}
-          side={DoubleSide}
-          transparent={additiveHolo}
-          blending={additiveHolo ? AdditiveBlending : undefined}
-          depthWrite={!additiveHolo}
-          polygonOffset
-          polygonOffsetFactor={-2}
-          polygonOffsetUnits={-2}
-          toneMapped={false}
-        />
-      ) : (
-        <meshStandardMaterial
-          map={texture}
-          roughness={0.78}
-          metalness={0.05}
-          side={DoubleSide}
-          polygonOffset
-          polygonOffsetFactor={-2}
-          polygonOffsetUnits={-2}
-        />
-      )}
-    </mesh>
+    <group position={[...spec.position]} rotation={[0, spec.rotationY, 0]}>
+      <mesh position={[0, 0, 0.015]}>
+        <planeGeometry args={[spec.size[0], spec.size[1]]} />
+        {material}
+      </mesh>
+      <mesh position={[0, 0, -0.015]} rotation={[0, Math.PI, 0]}>
+        <planeGeometry args={[spec.size[0], spec.size[1]]} />
+        {material}
+      </mesh>
+    </group>
   )
 }
 

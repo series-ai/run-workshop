@@ -225,6 +225,7 @@ def trouser_legs(part, cloth, *, thigh_detail=None, thigh_detail_right=None, cal
 
     def thigh(grid, detail):
         grid.fill(tx0, THIGH_Y[0], THIGH_BACK, tx1, THIGH_Y[1], THIGH_FRONT, cloth)
+        grid.clear(tx0, THIGH_Y[1], THIGH_FRONT, tx1, THIGH_Y[1], THIGH_FRONT)   # Chamfer hidden hip overlap so thigh clears belt in Walk/Jog
         grid.clear(tx0, THIGH_Y[0], THIGH_FRONT, tx0, THIGH_Y[0] + 1, THIGH_FRONT)
         if detail is not None:
             detail(grid)
@@ -343,6 +344,7 @@ def legs_heist_cargo_shorts():
 
     def thigh(grid):
         grid.fill(tx0, hem, THIGH_BACK, tx1, THIGH_Y[1], THIGH_FRONT, cloth)      # Loose cargo leg
+        grid.clear(tx0, THIGH_Y[1], THIGH_FRONT, tx1, THIGH_Y[1], THIGH_FRONT)    # Clear hip belt on forward stride
         grid.fill(tx0, hem, THIGH_BACK, tx1, hem, THIGH_FRONT, flap)               # Hem
         grid.fill(tx1, hem + 2, THIGH_FRONT + 1, tx1, hem + 3, THIGH_FRONT + 1, flap)   # Cargo pocket
 

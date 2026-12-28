@@ -1,10 +1,10 @@
 import { z } from 'zod'
 import packsJson from './data/packs.json'
 
-export const POLY_PACK_KEYS = ['core', 'medieval', 'ww2', 'sim', 'cyberpunk', 'monsters'] as const
+export const POLY_PACK_KEYS = ['core', 'medieval', 'ww2', 'sim', 'cyberpunk', 'monsters', 'space', 'school'] as const
 export type PolyPackKey = (typeof POLY_PACK_KEYS)[number]
 
-export const CONTEXT_PACK_KEYS = ['medieval', 'ww2', 'sim', 'cyberpunk', 'monsters'] as const
+export const CONTEXT_PACK_KEYS = ['medieval', 'ww2', 'sim', 'cyberpunk', 'monsters', 'space', 'school'] as const
 export type ContextPackKey = (typeof CONTEXT_PACK_KEYS)[number]
 
 export const LICENSES = ['CC0-1.0', 'LicenseRef-RUN-Repository-Supplemental-1.0'] as const
@@ -28,6 +28,8 @@ const packsFileSchema = z.object({
     sim: packDefSchema,
     cyberpunk: packDefSchema,
     monsters: packDefSchema,
+    space: packDefSchema,
+    school: packDefSchema,
   }),
 })
 

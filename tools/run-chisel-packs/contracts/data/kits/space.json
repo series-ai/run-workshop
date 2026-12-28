@@ -1,0 +1,99 @@
+{
+  "pack": "space",
+  "layouts": [
+    {
+      "id": "starbase-pad",
+      "title": "Bubble-Dome Starport",
+      "width": 20,
+      "depth": 20,
+      "view": [0.7, 0.85, 0.9],
+      "route": [
+        [0, 0.18, 8],
+        [0, 0.2, 4],
+        [0, 0.2, 0],
+        [0, 0.18, -4]
+      ],
+      "routeEndTargets": {
+        "main": [0, 1.4, -7]
+      },
+      "props": [
+        { "id": "prop_space_lunar_tile", "position": [-6, 0, -6] },
+        { "id": "prop_space_lunar_tile", "position": [-2, 0, -6] },
+        { "id": "prop_space_lunar_tile", "position": [2, 0, -6] },
+        { "id": "prop_space_lunar_tile", "position": [6, 0, -6] },
+        { "id": "prop_space_lunar_tile", "position": [-6, 0, -2] },
+        { "id": "prop_space_pad_tile", "position": [-2, 0, -2] },
+        { "id": "prop_space_pad_tile", "position": [2, 0, -2] },
+        { "id": "prop_space_lunar_tile", "position": [6, 0, -2] },
+        { "id": "prop_space_lunar_tile", "position": [-6, 0, 2] },
+        { "id": "prop_space_pad_tile", "position": [-2, 0, 2] },
+        { "id": "prop_space_pad_tile", "position": [2, 0, 2] },
+        { "id": "prop_space_lunar_tile", "position": [6, 0, 2] },
+        { "id": "prop_space_lunar_tile", "position": [-6, 0, 6] },
+        { "id": "prop_space_lunar_tile", "position": [-2, 0, 6] },
+        { "id": "prop_space_lunar_tile", "position": [2, 0, 6] },
+        { "id": "prop_space_lunar_tile", "position": [6, 0, 6] },
+        { "id": "prop_space_dome_base", "position": [-5.2, 0.18, -4.5], "rotationY": 0.45 },
+        { "id": "prop_space_dome_greenhouse", "position": [5.4, 0.18, -4.8], "rotationY": -0.5 },
+        { "id": "prop_space_soft_rocket", "position": [0, 0.2, -7.2] },
+        { "id": "prop_space_rover", "position": [4.2, 0.2, 2.2], "rotationY": -0.7 },
+        { "id": "prop_space_satellite", "position": [-4.8, 0.18, 2.4], "rotationY": 0.6 },
+        { "id": "prop_space_ringed_planet", "position": [-5.6, 0.18, 6.2] },
+        { "id": "prop_space_mini_moon", "position": [5.8, 0.18, 6.0] },
+        { "id": "prop_space_beacon_lamp", "position": [-2.8, 0.2, 5.2] },
+        { "id": "prop_space_beacon_lamp", "position": [2.8, 0.2, 5.2] },
+        { "id": "prop_space_cargo_pod", "position": [-3.6, 0.2, -0.4], "rotationY": 0.3 },
+        { "id": "prop_space_comm_tower", "position": [6.8, 0.18, -0.6] },
+        { "id": "prop_space_energy_crystal", "position": [-7.0, 0.18, -0.8] },
+        { "id": "prop_space_station_bay", "position": [0, 0.18, -9.2] },
+        { "id": "prop_space_station_bay", "position": [-4, 0.18, -9.2] },
+        { "id": "prop_space_station_bay", "position": [4, 0.18, -9.2] }
+      ]
+    },
+    {
+      "id": "saucer-arena",
+      "title": "Alien Saucer Breach Bay",
+      "width": 20,
+      "depth": 20,
+      "view": [-0.7, 0.85, 0.9],
+      "route": [
+        [0, 0.18, 7],
+        [0, 0.2, 3],
+        [0, 0.2, -1]
+      ],
+      "routeEndTargets": {
+        "main": [0, 1.8, -6]
+      },
+      "props": [
+        { "id": "prop_space_lunar_tile", "position": [-6, 0, -6] },
+        { "id": "prop_space_lunar_tile", "position": [-2, 0, -6] },
+        { "id": "prop_space_lunar_tile", "position": [2, 0, -6] },
+        { "id": "prop_space_lunar_tile", "position": [6, 0, -6] },
+        { "id": "prop_space_lunar_tile", "position": [-6, 0, -2] },
+        { "id": "prop_space_pad_tile", "position": [-2, 0, -2] },
+        { "id": "prop_space_pad_tile", "position": [2, 0, -2] },
+        { "id": "prop_space_lunar_tile", "position": [6, 0, -2] },
+        { "id": "prop_space_lunar_tile", "position": [-6, 0, 2] },
+        { "id": "prop_space_pad_tile", "position": [-2, 0, 2] },
+        { "id": "prop_space_pad_tile", "position": [2, 0, 2] },
+        { "id": "prop_space_lunar_tile", "position": [6, 0, 2] },
+        { "id": "prop_space_lunar_tile", "position": [-6, 0, 6] },
+        { "id": "prop_space_lunar_tile", "position": [-2, 0, 6] },
+        { "id": "prop_space_lunar_tile", "position": [2, 0, 6] },
+        { "id": "prop_space_lunar_tile", "position": [6, 0, 6] },
+        { "id": "prop_space_ufo_saucer", "position": [0, 0.2, -5.2] },
+        { "id": "dest_space_ufo_saucer", "position": [-5.2, 0.18, 1.5], "rotationY": 0.4 },
+        { "id": "dest_space_dome_pod", "position": [5.4, 0.18, 1.4], "rotationY": -0.6 },
+        { "id": "dest_space_station_wall", "position": [-4, 0.18, -8.8] },
+        { "id": "dest_space_station_airlock", "position": [0, 0.18, -8.8] },
+        { "id": "dest_space_station_wall", "position": [4, 0.18, -8.8] },
+        { "id": "dest_space_turret_pylon", "position": [-4.8, 0.18, -4.4] },
+        { "id": "dest_space_turret_pylon", "position": [4.8, 0.18, -4.4] },
+        { "id": "prop_space_energy_crystal", "position": [-3.2, 0.2, 4.8] },
+        { "id": "prop_space_energy_crystal", "position": [3.2, 0.2, 4.8] },
+        { "id": "prop_space_asteroid_cluster", "position": [-6.8, 0.18, 5.4] },
+        { "id": "prop_space_asteroid_cluster", "position": [6.8, 0.18, 5.4] }
+      ]
+    }
+  ]
+}

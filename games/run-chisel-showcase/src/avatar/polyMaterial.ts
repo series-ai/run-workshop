@@ -655,7 +655,7 @@ export function createMergedPolyMaterial(): MeshStandardMaterial {
         float polyAccent = polyRegion == 4 ? 1.0 : 0.0;
         float polyMetal = polyRegion == 5 ? 1.0 : 0.0;
         float polyEye = polyRegion == 6 ? 1.0 : 0.0;
-        float polyAvatarMask = 1.0 - step(0.01, uPolyGrain);
+        float polyAvatarMask = 0.0;
         float polyGlass = vPolyOptics.x;
         float polyGlowStrength = vPolyOptics.y;
         float polyEmits = step(0.0001, polyGlowStrength);

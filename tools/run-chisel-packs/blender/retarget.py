@@ -549,12 +549,12 @@ def retarget_kaykit_ranged_clips(u1: Ual1SkeletonState, kaykit_path: Path) -> li
         @ Quaternion((0.0, 0.0, 1.0), rz)
     ).normalized()
     palm_r_local = Vector(sock_r['palmOffset'])
-    # In build_packs.py held_rifle: xform = Translation(-0.009, 0.018, 0.022) @ RotY(-13 deg)
+    # In build_packs.py held_rifle: xform = Translation(-0.017, 0.018, 0.022) @ RotY(-13 deg)
     q_rifle_yaw = Quaternion((0.0, 1.0, 0.0), math.radians(-13.0))
     rifle_barrel_in_sock = (q_rifle_yaw @ Vector((0.0, 0.0, 1.0))).normalized()
     rifle_up_in_sock = Vector((0.0, 1.0, 0.0))
-    # Foregrip point along wooden forend (z=0.33, slightly below barrel centerline)
-    rifle_foregrip_in_sock = Vector((-0.009, 0.018, 0.022)) + (q_rifle_yaw @ Vector((0.0, 0.022, 0.33)))
+    # Foregrip point along forend (z=0.275 aligns held_rifle, held_sniper_rifle, held_cyber_plasma_rifle & held_bazooka)
+    rifle_foregrip_in_sock = Vector((-0.017, 0.018, 0.022)) + (q_rifle_yaw @ Vector((0.0, 0.014, 0.275)))
 
     # Desired hand_r world rotation from target rifle aim_dir & up_dir:
     # We want (q_hand_r * q_sock_r) * rifle_barrel_in_sock == aim_dir
@@ -752,10 +752,8 @@ def retarget_kaykit_ranged_clips(u1: Ual1SkeletonState, kaykit_path: Path) -> li
             shoulder_r = fk_pos[u1.index['upperarm_r']]
             shoulder_l = fk_pos[u1.index['upperarm_l']]
 
-            # Blend weight for low-ready in Ranged_2H_Shoot end and magazine swap in Ranged_2H_Reload
-            if clip_name == 'Ranged_2H_Shoot':
-                w_aim_l = max(0.0, 1.0 - max(0.0, (t - 0.72) / 0.28))
-            elif clip_name == 'Ranged_2H_Reload':
+            # Blend weight for magazine swap in Ranged_2H_Reload (keep support hand on forend through Shoot recoil)
+            if clip_name == 'Ranged_2H_Reload':
                 if t < 0.16:
                     w_aim_l = 1.0 - t / 0.16
                 elif t > 1.32:
@@ -809,20 +807,20 @@ def retarget_kaykit_ranged_clips(u1: Ual1SkeletonState, kaykit_path: Path) -> li
             ))
             sock_origin = hand_r_actual + (q_hr @ palm_r_local)
             q_sock_world = (q_hr @ q_sock_r).normalized()
+            q_barrel_world = (q_sock_world @ q_rifle_yaw).normalized()
             foregrip_world = sock_origin + (q_sock_world @ rifle_foregrip_in_sock)
 
-            # Left-hand target: cradle cleanly below/left of the wooden forend (zero mesh intersection)
-            target_hand_l_aim = foregrip_world + Vector((0.056, -0.064, -0.025))
+            # Left-hand target in rifle frame: cupped palm cradling underside of forend (zero gap, zero barrel poke-through)
+            target_hand_l_aim = foregrip_world + (q_barrel_world @ Vector((0.046, -0.049, -0.044)))
             if w_aim_l < 0.999:
                 if clip_name == 'Ranged_2H_Reload':
                     # During reload, drop left hand cleanly underneath the receiver to chest pouch and back up to mag well
-                    mag_pos = sock_origin + (q_sock_world @ (Vector((-0.009, 0.018, 0.022)) + (q_rifle_yaw @ Vector((0.055, -0.105, 0.14)))))
+                    mag_pos = sock_origin + (q_sock_world @ (Vector((-0.017, 0.018, 0.022)) + (q_rifle_yaw @ Vector((0.055, -0.105, 0.14)))))
                     pouch_pos = chest_pos + (d_chest @ Vector((0.16, -0.22, 0.24)))
                     phase_drop = math.sin(min(1.0, max(0.0, (t - 0.14) / 1.18)) * math.pi)
                     fk_hand_l = mag_pos.lerp(pouch_pos, phase_drop)
                 else:
-                    # Low-ready drop at end of Ranged_2H_Shoot
-                    fk_hand_l = target_hand_l_aim + Vector((0.05, -0.16, -0.02))
+                    fk_hand_l = target_hand_l_aim
                 target_hand_l = fk_hand_l.lerp(target_hand_l_aim, w_aim_l)
             else:
                 target_hand_l = target_hand_l_aim
@@ -840,10 +838,10 @@ def retarget_kaykit_ranged_clips(u1: Ual1SkeletonState, kaykit_path: Path) -> li
                 u1.rest_q[u1.index['lowerarm_l']],
             )
 
-            # Orient hand_l so palm (-Y) faces upward-right cradling the forend, fingers (+X) wrap around
-            forearm_dir_l = (target_hand_l - elbow_l).normalized()
-            hand_l_fingers = (forearm_dir_l + Vector((-0.35, 0.35, 0.25))).normalized()
-            hand_l_back = Vector((-0.35, -0.88, -0.20)).normalized()
+            # Orient hand_l in rifle space so palm (-Y) cradles underside of forend without fingertips poking past the stock
+            hand_l_fingers = (q_barrel_world @ Vector((-0.68, -0.02, 0.73))).normalized()
+            hand_l_back_raw = (q_barrel_world @ Vector((0.18, -0.98, 0.10))).normalized()
+            hand_l_back = (hand_l_back_raw - hand_l_fingers * hand_l_back_raw.dot(hand_l_fingers)).normalized()
             q_hl = (_quat_from_axes(hand_l_fingers, hand_l_back, hand_l_fingers.cross(hand_l_back)) @ u1_hand_l_rest_q).normalized()
             q_ll_ik = _split_forearm_twist(
                 q_ll_ik,
@@ -965,25 +963,27 @@ def fix_ual1_pistol_clips(u1: Ual1SkeletonState, rig_path: Path) -> list[dict]:
             barrel_world = q_sock_r_world @ Vector((0.0, 0.0, 1.0))
             down_blend = max(0.0, -barrel_world.y) ** 1.5
 
-            # Cup the left/underside of hand_r and the pistol grip without crossing past hand_r.
+            # Cup tightly around the left/front of hand_r and the pistol grip (no floating gap, forearms uncrossed).
             target_hand_l_aim = palm_r_world + (
-                q_sock_r_world @ Vector((0.080 + 0.015 * down_blend, -0.048 + 0.025 * down_blend, -0.074))
+                q_sock_r_world @ Vector((0.069 + 0.004 * down_blend, -0.024 + 0.008 * down_blend, -0.070))
             )
             shoulder_l = src_pos[ul_si]
             pole_l_aim = (
                 shoulder_l
-                + (q_sock_r_world @ Vector((0.30 + 0.18 * down_blend, -0.32 * (1.0 - 0.70 * down_blend), -0.05)))
-                + Vector((0.0, 0.0, 0.24 * down_blend))
+                + (q_sock_r_world @ Vector((0.30 + 0.16 * down_blend, -0.30 * (1.0 - 0.65 * down_blend), -0.05)))
+                + Vector((0.0, 0.0, 0.22 * down_blend))
             )
 
-            f_dir_aim = (q_sock_r_world @ Vector((-0.28, -0.15, 0.95))).normalized()
-            b_dir_aim = (q_sock_r_world @ Vector((0.90, -0.32, 0.29))).normalized()
+            f_dir_aim = (q_sock_r_world @ Vector((-0.38, -0.04, 0.92))).normalized()
+            b_raw_aim = (q_sock_r_world @ Vector((0.91, -0.16, 0.38))).normalized()
+            b_dir_aim = (b_raw_aim - f_dir_aim * b_raw_aim.dot(f_dir_aim)).normalized()
             q_hl_aim = (_quat_from_axes(f_dir_aim, b_dir_aim, f_dir_aim.cross(b_dir_aim)) @ u1_hand_l_rest_q).normalized()
 
+            aim_grip_w = 1.0
             if clip_name == 'Pistol_Reload' and duration > 1e-6:
                 pouch_target = shoulder_l + Vector((0.160, -0.360, 0.020))
-                mag_target = palm_r_world + (q_sock_r_world @ Vector((0.055, -0.125, -0.068)))
-                seat_target = palm_r_world + (q_sock_r_world @ Vector((0.062, -0.088, -0.068)))
+                mag_target = palm_r_world + (q_sock_r_world @ Vector((0.060, -0.120, -0.070)))
+                seat_target = palm_r_world + (q_sock_r_world @ Vector((0.062, -0.084, -0.070)))
                 pole_l_pouch = shoulder_l + Vector((0.36, -0.18, -0.26))
                 q_hl_pouch = (
                     _quat_from_axes(
@@ -999,25 +999,35 @@ def fix_ual1_pistol_clips(u1: Ual1SkeletonState, rig_path: Path) -> list[dict]:
                     target_hand_l = target_hand_l_aim.lerp(pouch_target, u)
                     pole_l = pole_l_aim.lerp(pole_l_pouch, u)
                     q_hl = q_hl_aim.slerp(q_hl_pouch, u).normalized()
+                    aim_grip_w = 1.0 - u
                 elif f < 0.50:
                     u = smooth((f - 0.25) / 0.25)
                     target_hand_l = pouch_target.lerp(mag_target, u)
                     pole_l = pole_l_pouch.lerp(pole_l_aim, u)
                     q_hl = q_hl_pouch.slerp(q_hl_aim, u).normalized()
+                    aim_grip_w = 0.0
                 elif f < 0.68:
                     u = smooth((f - 0.50) / 0.18)
                     target_hand_l = mag_target.lerp(seat_target, u)
                     pole_l = pole_l_aim
                     q_hl = q_hl_aim
+                    aim_grip_w = 0.0
                 else:
                     u = smooth((f - 0.68) / 0.32)
                     target_hand_l = seat_target.lerp(target_hand_l_aim, u)
                     pole_l = pole_l_aim
                     q_hl = q_hl_aim
+                    aim_grip_w = u
             else:
                 target_hand_l = target_hand_l_aim
                 pole_l = pole_l_aim
                 q_hl = q_hl_aim
+
+            # Tuck the splayed raw UAL1 left thumb neatly forward along the support grip
+            if aim_grip_w > 1e-4:
+                for tj_name, blend in (('thumb_01_l', 0.68), ('thumb_02_l', 0.48), ('thumb_03_l', 0.48)):
+                    tj = u1.index[tj_name]
+                    local_rot[tj] = local_rot[tj].slerp(u1.rest_local[tj][1], blend * aim_grip_w).normalized()
 
             q_ul, q_ll, _ = _solve_2bone_arm_ik(
                 shoulder_l,
@@ -1163,6 +1173,39 @@ def _chain_world_delta(
         return d_swing
     q_twist.normalize()
     return (q_twist @ d_swing).normalized()
+
+
+def _smooth_upper_envelope(
+    ys: np.ndarray,
+    floor_min: np.ndarray,
+    *,
+    loop: bool = False,
+    passes: int = 6,
+) -> np.ndarray:
+    """Smooth vertical floor-clamp spikes into gentle ramps while staying strictly >= `floor_min`."""
+    n = len(ys)
+    if n < 3:
+        return np.maximum(ys, floor_min)
+    cur = np.maximum(ys.astype(np.float64, copy=True), floor_min.astype(np.float64))
+    # For closed loops whose final frame duplicates frame 0, smooth the unique ring [0..n-2] and re-copy [0].
+    dup_end = loop and n >= 4 and abs(float(ys[0]) - float(ys[-1])) < 0.004
+    m = n - 1 if dup_end else n
+    for _ in range(passes):
+        nxt = cur.copy()
+        for i in range(m):
+            if loop:
+                a = cur[(i - 1) % m]
+                b = cur[i]
+                c = cur[(i + 1) % m]
+            else:
+                a = cur[max(0, i - 1)]
+                b = cur[i]
+                c = cur[min(m - 1, i + 1)]
+            nxt[i] = max(float(floor_min[i]), 0.25 * a + 0.50 * b + 0.25 * c)
+        if dup_end:
+            nxt[n - 1] = nxt[0]
+        cur = nxt
+    return cur
 
 
 def _pack_creature_clip(
@@ -1325,6 +1368,8 @@ def retarget_m2m_clips(
 
         frame_rots: list[dict[int, Quaternion]] = []
         frame_pelvis: list[Vector] = []
+        raw_pelvis_y: list[float] = []
+        floor_min_y: list[float] = []
         q_id = Quaternion((1.0, 0.0, 0.0, 0.0))
 
         for t_raw in times:
@@ -1377,6 +1422,8 @@ def retarget_m2m_clips(
                 tgt_p_rest.y + dp.y * y_scale + pelvis_y_lift,
                 tgt_p_rest.z + dp.z * xz_scale,
             ))
+            base_y = p_world.y
+            req_y = base_y
 
             if ground_indices and tgt_name not in hover_set:
                 fk_pos = tgt.fk(local_rot, p_world)
@@ -1384,13 +1431,26 @@ def retarget_m2m_clips(
                     min_sole = min(fk_pos[si].y - tgt.rest_pos[si].y for si in sole_indices)
                     if min_sole > 0.002:
                         p_world.y -= min_sole - 0.002
+                        base_y = p_world.y
+                        req_y = base_y
                         fk_pos = tgt.fk(local_rot, p_world)
                 min_contact = min(fk_pos[gi].y - rest_y for gi, rest_y in ground_indices)
                 if min_contact < -0.002:
                     p_world.y += -0.002 - min_contact
+                    req_y = p_world.y
 
             frame_rots.append(local_rot)
             frame_pelvis.append(p_world)
+            raw_pelvis_y.append(base_y)
+            floor_min_y.append(req_y)
+
+        if ground_indices and tgt_name not in hover_set and tgt_name not in snap_set and len(frame_pelvis) >= 3:
+            ys_arr = np.asarray([p.y for p in frame_pelvis], dtype=np.float64)
+            req_arr = np.asarray(floor_min_y, dtype=np.float64)
+            if float(np.max(req_arr - np.asarray(raw_pelvis_y, dtype=np.float64))) > 1e-4:
+                smoothed_y = _smooth_upper_envelope(ys_arr, req_arr, loop=close_loop, passes=6)
+                for idx_f, sy in enumerate(smoothed_y):
+                    frame_pelvis[idx_f].y = float(sy)
 
         _smooth_joint_pops(frame_rots, len(tgt.names), max_step_deg=min(28.0, 26.0 * (24.0 / fps)))
 
@@ -1481,6 +1541,21 @@ def build_retargeted_quadruped_clips(contract: dict, creatures_dir: Path) -> lis
     q_id = Quaternion((1.0, 0.0, 0.0, 0.0))
 
     def adjust_quadruped(clip_name: str, tgt: CreatureSkeletonState, local_rot: dict[int, Quaternion]) -> None:
+        def level_paws(paw_names: tuple[str, ...], blend: float) -> None:
+            for jn in paw_names:
+                idx = tgt.index[jn]
+                chain = []
+                cur = tgt.parent[idx]
+                while cur is not None:
+                    chain.append(cur)
+                    cur = tgt.parent[cur]
+                q_p = q_id.copy()
+                for ci in reversed(chain):
+                    q_p = (q_p @ local_rot[ci]).normalized()
+                q_w = (q_p @ local_rot[idx]).normalized()
+                q_target = q_w.slerp(q_id, blend).normalized()
+                local_rot[idx] = (q_p.inverted() @ q_target).normalized()
+
         # Keep the tail lifted clear of hind hocks/ankles across deep crouches, kicks, and rears.
         t01 = tgt.index['tail_01']
         t02 = tgt.index['tail_02']
@@ -1493,19 +1568,24 @@ def build_retargeted_quadruped_clips(contract: dict, creatures_dir: Path) -> lis
             for jn, sign in (('leg_bl_upper', 1.0), ('leg_br_upper', -1.0)):
                 idx = tgt.index[jn]
                 local_rot[idx] = (_rot_xyz(0.0, 0.0, sign * 15.0) @ q_id.slerp(local_rot[idx], 0.68)).normalized()
+            level_paws(paws, 0.72)
         elif clip_name == 'Kick':
             local_rot[t01] = (_rot_xyz(50.0, 0.0, 0.0) @ q_id.slerp(local_rot[t01], 0.40)).normalized()
             local_rot[t02] = (_rot_xyz(18.0, 0.0, 0.0) @ q_id.slerp(local_rot[t02], 0.50)).normalized()
             for jn in ('leg_bl_lower', 'leg_br_lower'):
                 idx = tgt.index[jn]
                 local_rot[idx] = q_id.slerp(local_rot[idx], 0.72).normalized()
+            level_paws(('leg_fl_paw', 'leg_fr_paw'), 0.80)
         elif clip_name in ('Eating', 'Rear', 'Jump'):
             local_rot[t01] = (_rot_xyz(36.0, 0.0, 0.0) @ local_rot[t01]).normalized()
             local_rot[t02] = (_rot_xyz(14.0, 0.0, 0.0) @ local_rot[t02]).normalized()
         if clip_name == 'Trot':
+            # Keep hooves & wolf paws world-level enough that swing-phase claw tips never poke into the floor
+            # and trigger abrupt vertical floor-clamp bounces on Warhorse.
             for jn in ('leg_fl_lower', 'leg_fr_lower'):
                 idx = tgt.index[jn]
-                local_rot[idx] = q_id.slerp(local_rot[idx], 0.80).normalized()
+                local_rot[idx] = q_id.slerp(local_rot[idx], 0.85).normalized()
+            level_paws(paws, 0.85)
         elif clip_name == 'Swim':
             for jn in ('leg_fl_lower', 'leg_fr_lower'):
                 idx = tgt.index[jn]
@@ -1517,6 +1597,7 @@ def build_retargeted_quadruped_clips(contract: dict, creatures_dir: Path) -> lis
             for jn in ('leg_bl_lower', 'leg_br_lower'):
                 idx = tgt.index[jn]
                 local_rot[idx] = q_id.slerp(local_rot[idx], 0.72).normalized()
+            level_paws(('leg_bl_paw', 'leg_br_paw'), 0.75)
         if clip_name == 'Jump':
             for jn in ('leg_fl_upper', 'leg_fr_upper', 'leg_bl_upper', 'leg_br_upper'):
                 idx = tgt.index[jn]
@@ -1552,7 +1633,6 @@ def build_retargeted_quadruped_clips(contract: dict, creatures_dir: Path) -> lis
         contract,
         creatures_dir / 'm2m-fox.glb',
         [
-            ('Trot', 'Trot', True),
             ('Jump', 'Jump', False),
             ('Sit', 'Sit', False),
             ('Sleep', 'Sleep', True),
@@ -1571,6 +1651,7 @@ def build_retargeted_quadruped_clips(contract: dict, creatures_dir: Path) -> lis
         contract,
         creatures_dir / 'm2m-horse.glb',
         [
+            ('Trot', 'Trot', True),
             ('Eating', 'Eating', False),
             ('Rear', 'Rear', False),
             ('Kick', 'Kick', False),
@@ -2056,7 +2137,13 @@ def clamp_clips_to_floor(
                 arr = np.asarray(existing_tr, dtype=np.float32)
             else:
                 arr = np.tile(rest_local_p.astype(np.float32), (n_frames, 1))
-            arr[:, 1] += lifts.astype(np.float32)
+            if not is_settle and n_frames >= 3:
+                base_y = arr[:, 1].astype(np.float64)
+                clamped_y = base_y + lifts
+                is_loop = abs(float(base_y[0]) - float(base_y[-1])) < 0.005
+                arr[:, 1] = _smooth_upper_envelope(clamped_y, clamped_y, loop=is_loop, passes=6).astype(np.float32)
+            else:
+                arr[:, 1] += lifts.astype(np.float32)
             tracks.setdefault(pelvis_name, {})['translation'] = arr.tolist()
 
     return clips

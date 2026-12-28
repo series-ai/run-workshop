@@ -124,11 +124,12 @@ function itemDetails(
   defaultClip: string | null
 } {
   const cat = catalogByPack.get(row.pack)!
+  const ual1Clips = catalogByPack.get('core')?.clips ?? RIG_SPECS.ual1.clips
   const license = cat.license === 'CC0-1.0' ? 'CC0-1.0' : 'RUN Supp. v1.0'
   if (row.item.kind === 'part') {
     const e: AvatarPartEntry = row.item.entry
     const isBody = e.slot === 'body'
-    const clips = isBody ? (e.rigId === 'ual1' ? cat.clips : RIG_SPECS[e.rigId].clips) : []
+    const clips = isBody ? (e.rigId === 'ual1' ? ual1Clips : RIG_SPECS[e.rigId].clips) : []
     const rules = [e.rules.hidesHair ? 'hidesHair' : null, e.rules.hidesLegsUpper ? 'hidesLegsUpper' : null].filter(Boolean)
     return {
       leaf: leafFor(e.pack, e.leaf).id,
@@ -173,7 +174,7 @@ function itemDetails(
     }
   }
   const p: CharacterPreset = row.item.entry
-  const clips = p.rigId === 'ual1' ? cat.clips : RIG_SPECS[p.rigId].clips
+  const clips = p.rigId === 'ual1' ? ual1Clips : RIG_SPECS[p.rigId].clips
   const equipped = [p.head, p.hair, p.torso, p.legs, p.headwear, p.back, p.heldRight, p.heldLeft].filter(Boolean)
   return {
     leaf: leafFor(p.pack, 'characters').id,

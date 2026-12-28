@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 import type { ParsedGlb } from './glbInspect'
 import { assertPropColors } from './propColors'
 
-function grayProp(red: number): ParsedGlb {
+function grayProp(red: number, v = 0.15, rgb = [red, 31, 31]): ParsedGlb {
   const bin = Buffer.alloc(12)
   bin.writeFloatLE(0.3571, 0)
-  bin.writeFloatLE(0.15, 4)
-  bin.set([red, 31, 31, 255], 8)
+  bin.writeFloatLE(v, 4)
+  bin.set([rgb[0]!, rgb[1]!, rgb[2]!, 255], 8)
   return {
     bin,
     byteLength: bin.length,
@@ -32,5 +32,14 @@ describe('baked prop colors', () => {
   it('rejects stale bytes in an otherwise valid normalized color accessor', () => {
     expect(() => assertPropColors(grayProp(31), 'prop_sample', palette)).not.toThrow()
     expect(() => assertPropColors(grayProp(40), 'prop_sample', palette)).toThrow(/prop_sample.*palette/)
+  })
+
+  it('accepts nominal UV shade endpoints and rejects out-of-band v without silent clamping', () => {
+    // Low endpoint (v = 0.15, dark = 0.56 -> 31) and high endpoint (v = 0.85, bright = 1.16 -> 64)
+    expect(() => assertPropColors(grayProp(31, 0.15), 'prop_sample', palette)).not.toThrow()
+    expect(() => assertPropColors(grayProp(64, 0.85, [64, 64, 64]), 'prop_sample', palette)).not.toThrow()
+    // Out-of-band endpoints (including 0.854 and 0.146) must throw
+    expect(() => assertPropColors(grayProp(31, 0.146), 'prop_sample', palette)).toThrow(/out-of-range palette UV/)
+    expect(() => assertPropColors(grayProp(64, 0.854, [64, 64, 64]), 'prop_sample', palette)).toThrow(/out-of-range palette UV/)
   })
 })

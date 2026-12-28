@@ -1,10 +1,12 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { AnimationMixer, Euler, Matrix4, Mesh, Quaternion, SkinnedMesh, Vector3, type Object3D } from 'three'
+import { AnimationMixer, Euler, Matrix4, Mesh, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three'
 import { z } from 'zod'
 import { BUDGETS, propTierForBounds } from '../contracts/budgets'
-import { buildManifestSchema, type AvatarPartEntry, type AvatarProportions, type CharacterPreset, type HeldItemEntry, type PackCatalog } from '../contracts/catalog'
+import { buildManifestSchema, type AvatarPartEntry, type AvatarProportions, type CharacterPreset, type HeldItemEntry, type PackCatalog, type WorldPropEntry } from '../contracts/catalog'
 import { propPaletteFor } from '../contracts/colorDirection'
+import { fragmentedStructureDefSchema } from '../contracts/destructible'
+import { heldCarryClip } from '../contracts/heldCarry'
 import { leavesFor, POLY_PACK_KEYS } from '../contracts/packs'
 import { PALETTE_REGION_U } from '../contracts/palette'
 import { armThicknessFactorFor, heldSocketOffsetFor, isArmShieldHeldItem } from '../contracts/proportions'
@@ -1589,6 +1591,50 @@ async function assertAnimatedShoulderSleeveIntegrity(
   }
 }
 
+function heldComparisonPresets(packs: PackCatalog[], presets: CharacterPreset[]): CharacterPreset[] {
+  const equipped = new Set(presets.flatMap(({ heldLeft, heldRight }) => [heldLeft, heldRight]))
+  const packReferences: Readonly<Record<string, string>> = {
+    medieval: 'medieval_guard',
+    ww2: 'ww2_officer',
+    sim: 'sim_firefighter',
+    cyberpunk: 'cyber_heavy_trooper',
+    monsters: 'monster_orc_warlord',
+  }
+  const clips: Readonly<Record<string, string>> = {
+    held_repeating_crossbow: 'Ranged_2H_Aiming',
+    held_blunderbuss: 'Ranged_2H_Aiming',
+    held_siege_hand_mortar: 'Ranged_2H_Aiming',
+    held_cyber_shotgun: 'Ranged_2H_Aiming',
+    held_cyber_sniper: 'Ranged_2H_Aiming',
+    held_cyber_heavy_lmg: 'Ranged_2H_Aiming',
+    held_cyber_launcher: 'Ranged_2H_Aiming',
+    held_pistol_crossbow: 'Pistol_Idle_Loop',
+    held_cyber_tactical_pistol: 'Pistol_Idle_Loop',
+    held_cyber_revolver: 'Pistol_Idle_Loop',
+    held_medieval_crown_mace: 'Sword_Idle',
+    held_wrench_tool: 'Sword_Idle',
+  }
+  const core = presets.find((preset) => preset.id === 'core_athletic')!
+  const comparisons: CharacterPreset[] = []
+  for (const pack of packs) {
+    const reference = presets.find((preset) => preset.id === packReferences[pack.pack])
+    const bodies = reference ? [reference, core] : [core]
+    for (const held of pack.heldItems) {
+      if (equipped.has(held.id)) continue
+      for (const base of bodies) {
+        comparisons.push({
+          ...base,
+          id: `${base.id}_with_${held.id}`,
+          heldLeft: held.hand === 'hand_l' ? held.id : null,
+          heldRight: held.hand === 'hand_r' ? held.id : null,
+          clip: clips[held.id] ?? 'Idle_Loop',
+        })
+      }
+    }
+  }
+  return comparisons
+}
+
 async function assertHeldBodyCollisionFree(
   presets: CharacterPreset[],
   packs: PackCatalog[],
@@ -1624,6 +1670,7 @@ async function assertHeldBodyCollisionFree(
 
   for (const preset of ual1HeldPresets) {
     const loaded = await loadPresetForAudit(preset, packs, STAGE_DIR, auditCache)
+    const restRig = loaded.root.clone()
     const propCtrl = createAuditProportionController(loaded.root, loaded.meshes, loaded.rigId, preset.proportions)
     const handR = loaded.root.getObjectByName('hand_r')
     const handL = loaded.root.getObjectByName('hand_l')
@@ -1641,26 +1688,43 @@ async function assertHeldBodyCollisionFree(
         set.add('Sword_Attack')
       } else if (heldId === 'held_torch') {
         set.add('Idle_Torch_Loop')
-      } else if (heldId === 'held_rifle' || heldId === 'held_sniper_rifle' || heldId === 'held_bazooka' || heldId === 'held_cyber_plasma_rifle') {
+      } else if (
+        heldId === 'held_rifle'
+        || heldId === 'held_sniper_rifle'
+        || heldId === 'held_bazooka'
+        || heldId === 'held_cyber_plasma_rifle'
+        || heldId === 'held_cyber_shotgun'
+        || heldId === 'held_cyber_sniper'
+        || heldId === 'held_cyber_heavy_lmg'
+        || heldId === 'held_cyber_launcher'
+        || heldId === 'held_repeating_crossbow'
+        || heldId === 'held_heavy_arbalest'
+        || heldId === 'held_handgonne'
+        || heldId === 'held_blunderbuss'
+        || heldId === 'held_siege_hand_mortar'
+      ) {
         set.add('Idle_Loop')
         set.add('Walk_Loop')
         set.add('Ranged_2H_Aiming')
         set.add('Ranged_2H_Shoot')
         set.add('Ranged_2H_Shooting')
         set.add('Ranged_2H_Reload')
-        set.add('Pistol_Idle_Loop')
-        set.add('Pistol_Shoot')
       } else if (
         heldId === 'held_smg'
         || heldId === 'held_smart_smg'
         || heldId === 'held_pistol'
-        || heldId === 'held_sim_flashlight'
+        || heldId === 'held_pistol_crossbow'
         || heldId === 'held_cyber_energy_pistol'
+        || heldId === 'held_cyber_tactical_pistol'
+        || heldId === 'held_cyber_revolver'
         || heldId === 'held_cyber_med_injector'
       ) {
         set.add('Idle_Loop')
         set.add('Walk_Loop')
         set.add('Pistol_Idle_Loop')
+        set.add('Pistol_Aim_Neutral')
+        set.add('Pistol_Aim_Up')
+        set.add('Pistol_Aim_Down')
         set.add('Pistol_Shoot')
       } else {
         set.add('Idle_Loop')
@@ -1708,13 +1772,14 @@ async function assertHeldBodyCollisionFree(
       for (const clipName of clipNames) {
         const rawClip = loaded.clips.find((c) => c.name === clipName)
         if (!rawClip) continue
-        const clip = optimizeClipForAudit(rawClip, restBones)
+        const clip = heldCarryClip(optimizeClipForAudit(rawClip, restBones), restRig, preset.heldLeft, preset.heldRight)
         propCtrl.restoreRest()
-        for (let step = 0; step < 8; step++) {
+        const samples = 32
+        for (let step = 0; step < samples; step++) {
           propCtrl.unscalePelvis()
           mixer.stopAllAction()
           mixer.clipAction(clip).reset().play()
-          const t = (clip.duration * step) / 8
+          const t = (clip.duration * step) / samples
           mixer.setTime(t)
           propCtrl.scalePelvis()
           loaded.root.updateMatrixWorld(true)
@@ -1893,6 +1958,75 @@ function countTriangleIntersections(
   return hits
 }
 
+function splitSkirtAndLegTriangles(mesh: SkinnedMesh): {
+  skirtTris: [number, number, number][]
+  legShaftTris: [number, number, number][]
+} {
+  const pos = mesh.geometry.getAttribute('position')
+  const index = mesh.geometry.getIndex()
+  const triCount = index ? Math.floor(index.count / 3) : Math.floor(pos.count / 3)
+  const tris: [number, number, number][] = []
+  const weldMap = new Map<string, number>()
+  const vertWeld = new Int32Array(pos.count)
+  for (let i = 0; i < pos.count; i++) {
+    const key = `${Math.round(pos.getX(i) * 2000)},${Math.round(pos.getY(i) * 2000)},${Math.round(pos.getZ(i) * 2000)}`
+    let id = weldMap.get(key)
+    if (id === undefined) {
+      id = weldMap.size
+      weldMap.set(key, id)
+    }
+    vertWeld[i] = id
+  }
+  const parent = new Int32Array(weldMap.size)
+  for (let i = 0; i < parent.length; i++) parent[i] = i
+  const find = (x: number): number => {
+    while (parent[x] !== x) {
+      parent[x] = parent[parent[x]!]!
+      x = parent[x]!
+    }
+    return x
+  }
+  const union = (a: number, b: number) => {
+    const ra = find(a)
+    const rb = find(b)
+    if (ra !== rb) parent[ra] = rb
+  }
+  for (let t = 0; t < triCount; t++) {
+    const a = index ? index.getX(t * 3) : t * 3
+    const b = index ? index.getX(t * 3 + 1) : t * 3 + 1
+    const c = index ? index.getX(t * 3 + 2) : t * 3 + 2
+    tris.push([a, b, c])
+    union(vertWeld[a]!, vertWeld[b]!)
+    union(vertWeld[b]!, vertWeld[c]!)
+  }
+  const compBounds = new Map<number, { minY: number; maxY: number }>()
+  for (const [a, b, c] of tris) {
+    const root = find(vertWeld[a]!)
+    const lo = Math.min(pos.getY(a), pos.getY(b), pos.getY(c))
+    const hi = Math.max(pos.getY(a), pos.getY(b), pos.getY(c))
+    const cur = compBounds.get(root)
+    if (!cur) compBounds.set(root, { minY: lo, maxY: hi })
+    else {
+      cur.minY = Math.min(cur.minY, lo)
+      cur.maxY = Math.max(cur.maxY, hi)
+    }
+  }
+  const skirtTris: [number, number, number][] = []
+  const legShaftTris: [number, number, number][] = []
+  for (const tri of tris) {
+    const root = find(vertWeld[tri[0]]!)
+    const b = compBounds.get(root)!
+    const triMaxY = Math.max(pos.getY(tri[0]), pos.getY(tri[1]), pos.getY(tri[2]))
+    const triMinY = Math.min(pos.getY(tri[0]), pos.getY(tri[1]), pos.getY(tri[2]))
+    if (b.minY < 0.22 && b.maxY > 0.90) {
+      if (triMaxY > 0.22 && triMinY < 1.10) legShaftTris.push(tri)
+    } else if (b.minY >= 0.22 && b.minY < 0.98 && b.maxY > 0.85) {
+      if (triMinY < 1.12) skirtTris.push(tri)
+    }
+  }
+  return { skirtTris, legShaftTris }
+}
+
 async function assertGarmentLegClearance(
   presets: CharacterPreset[],
   packs: PackCatalog[],
@@ -1945,10 +2079,20 @@ async function assertGarmentLegClearance(
     const checkMonsterKilt = preset.id === 'monster_orc_warlord' || preset.id === 'monster_troll_brute'
     const kiltBodyTris = checkMonsterKilt ? collectRestYBandTriangles(body, 0.0, 1.14) : []
     const kiltLegTris = checkMonsterKilt ? collectRestYBandTriangles(legs, 0.55, 1.14) : []
+    const isSkirtedLegs = /(kilt|wraps|skirt)/.test(legs.name)
+    const { skirtTris: innerSkirtTris, legShaftTris: innerLegShaftTris } = isSkirtedLegs
+      ? splitSkirtAndLegTriangles(legs)
+      : { skirtTris: [], legShaftTris: [] }
     if (checkMonsterKilt) {
       const bindKiltHits = countTriangleIntersections(bindBody, kiltBodyTris, bindLegs, kiltLegTris)
       if (bindKiltHits > 0) {
         failOrLog(`Preset "${preset.id}" [bind] kilt/wraps clips body (${bindKiltHits} tris)`)
+      }
+    }
+    if (isSkirtedLegs && innerSkirtTris.length > 0 && innerLegShaftTris.length > 0) {
+      const bindSelfHits = countTriangleIntersections(bindLegs, innerSkirtTris, bindLegs, innerLegShaftTris)
+      if (bindSelfHits > 0) {
+        failOrLog(`Preset "${preset.id}" [bind] skirt/kilt clips inner legs (${bindSelfHits} tris)`)
       }
     }
 
@@ -1982,6 +2126,14 @@ async function assertGarmentLegClearance(
             const kh = countTriangleIntersections(pBody, kiltBodyTris, pLegs, kiltLegTris)
             if (kh > 0) {
               failOrLog(`Preset "${preset.id}" [${clipName}@${t.toFixed(2)}s] kilt/wraps clips body (${kh} tris)`)
+              break
+            }
+          }
+          if (isSkirtedLegs && innerSkirtTris.length > 0 && innerLegShaftTris.length > 0) {
+            const sh = countTriangleIntersections(pLegs, innerSkirtTris, pLegs, innerLegShaftTris)
+            const innerLimit = clipName === 'Jog_Fwd_Loop' || clipName === 'Sitting_Idle_Loop' ? 8 : 0
+            if (sh > innerLimit) {
+              failOrLog(`Preset "${preset.id}" [${clipName}@${t.toFixed(2)}s] skirt/kilt clips inner legs (${sh} tris)`)
               break
             }
           }
@@ -2215,6 +2367,770 @@ async function assertNeckHeadAlignment(
   }
 }
 
+function assertDestructibleProp(glb: ParsedGlb, prop: WorldPropEntry, leafDir: string): void {
+  if (!prop.fragmentsMetadataPath) {
+    throw new Error(`Destructible prop "${prop.id}" is missing fragmentsMetadataPath`)
+  }
+  const metaPath = join(leafDir, prop.fragmentsMetadataPath)
+  if (!existsSync(metaPath)) {
+    throw new Error(`Destructible prop "${prop.id}" missing sibling metadata file ${metaPath}`)
+  }
+  const def = fragmentedStructureDefSchema.parse(JSON.parse(readFileSync(metaPath, 'utf8')))
+  if (def.id !== prop.id || def.pack !== prop.pack || def.glbPath !== prop.relativePath) {
+    throw new Error(`Destructible "${prop.id}" metadata identity mismatch in ${metaPath}`)
+  }
+  if (prop.fragmentCount !== undefined && prop.fragmentCount !== def.fragmentCount) {
+    throw new Error(`Destructible "${prop.id}" catalog fragmentCount (${prop.fragmentCount}) != metadata (${def.fragmentCount})`)
+  }
+  if ((glb.doc.materials?.length ?? 0) !== 1) {
+    throw new Error(`Destructible "${prop.id}" must use exactly 1 material (got ${glb.doc.materials?.length ?? 0})`)
+  }
+  const skin = glb.doc.skins?.[0]
+  if (!skin) throw new Error(`Destructible "${prop.id}" is missing glTF skin`)
+  const expectedJointNames = ['root', ...def.fragments.map((f) => f.boneName)]
+  const actualJointNames = skin.joints.map((ni) => glb.doc.nodes?.[ni]?.name ?? '')
+  if (
+    actualJointNames.length !== expectedJointNames.length ||
+    actualJointNames.some((name, idx) => name !== expectedJointNames[idx])
+  ) {
+    throw new Error(
+      `Destructible "${prop.id}" skin joints mismatch: expected [${expectedJointNames.join(', ')}], got [${actualJointNames.join(', ')}]`,
+    )
+  }
+  // Verify every fragment joint is directly parented to `root` and matches its authored/centroid pivot
+  const rootNodeIdx = skin.joints[0]!
+  const rootNode = glb.doc.nodes?.[rootNodeIdx]
+  const rootChildren = new Set(rootNode?.children ?? [])
+  const rootT = rootNode?.translation ?? [0, 0, 0]
+  for (let i = 0; i < def.fragments.length; i++) {
+    const frag = def.fragments[i]!
+    const jNodeIdx = skin.joints[i + 1]!
+    if (!rootChildren.has(jNodeIdx)) {
+      throw new Error(`Destructible "${prop.id}" joint "${frag.boneName}" is not directly parented to "root"`)
+    }
+    if (frag.pivot) {
+      const jt = glb.doc.nodes?.[jNodeIdx]?.translation ?? [0, 0, 0]
+      for (const a of [0, 1, 2] as const) {
+        const worldPos = (rootT[a] ?? 0) + (jt[a] ?? 0)
+        if (Math.abs(worldPos - frag.pivot[a]!) > 0.002) {
+          throw new Error(
+            `Destructible "${prop.id}" joint "${frag.boneName}" rest pivot axis ${a} (${worldPos.toFixed(4)}) != metadata pivot (${frag.pivot[a]})`,
+          )
+        }
+      }
+    }
+  }
+  const node = glb.doc.nodes?.find((n) => n.name === prop.nodeName)
+  if (!node || node.mesh === undefined) throw new Error(`Destructible "${prop.id}" missing mesh node`)
+  const mesh = glb.doc.meshes?.[node.mesh]
+  if (!mesh || mesh.primitives.length !== 1) {
+    throw new Error(`Destructible "${prop.id}" must have exactly 1 primitive (1 draw call)`)
+  }
+  const prim = mesh.primitives[0]!
+  const positions = readAccessor(glb, prim.attributes.POSITION!)
+  const joints = readAccessor(glb, prim.attributes.JOINTS_0!)
+  const weights = readAccessor(glb, prim.attributes.WEIGHTS_0!)
+  const mins = new Map<number, [number, number, number]>()
+  const maxs = new Map<number, [number, number, number]>()
+  const counts = new Map<number, number>()
+  const ptsByBone = new Map<number, [number, number, number][]>()
+  const boneOfVert = new Int32Array(positions.length)
+
+  for (let i = 0; i < positions.length; i++) {
+    const pos = positions[i]!
+    const j = joints[i]!
+    const w = weights[i]!
+    let primaryBone = -1
+    for (let slot = 0; slot < 4; slot++) {
+      const ws = w[slot]!
+      if (ws > 1e-4) {
+        if (Math.abs(ws - 1.0) > 1e-4 || primaryBone !== -1) {
+          throw new Error(`Destructible "${prop.id}" vertex ${i} is not rigid-weighted (1.0) to a single fragment bone`)
+        }
+        primaryBone = j[slot]!
+      }
+    }
+    if (primaryBone < 1 || primaryBone > def.fragmentCount) {
+      throw new Error(`Destructible "${prop.id}" vertex ${i} weighted to invalid boneIndex ${primaryBone}`)
+    }
+    boneOfVert[i] = primaryBone
+    counts.set(primaryBone, (counts.get(primaryBone) ?? 0) + 1)
+    let bucket = ptsByBone.get(primaryBone)
+    if (!bucket) {
+      bucket = []
+      ptsByBone.set(primaryBone, bucket)
+    }
+    bucket.push([pos[0]!, pos[1]!, pos[2]!])
+    let lo = mins.get(primaryBone)
+    let hi = maxs.get(primaryBone)
+    if (!lo || !hi) {
+      lo = [pos[0]!, pos[1]!, pos[2]!]
+      hi = [pos[0]!, pos[1]!, pos[2]!]
+      mins.set(primaryBone, lo)
+      maxs.set(primaryBone, hi)
+    } else {
+      for (const a of [0, 1, 2] as const) {
+        if (pos[a]! < lo[a]!) lo[a] = pos[a]!
+        if (pos[a]! > hi[a]!) hi[a] = pos[a]!
+      }
+    }
+  }
+
+  for (const frag of def.fragments) {
+    const vCount = counts.get(frag.boneIndex) ?? 0
+    if (vCount < 3) {
+      throw new Error(`Destructible "${prop.id}" fragment ${frag.boneName} has fewer than 3 vertices (${vCount})`)
+    }
+    const lo = mins.get(frag.boneIndex)!
+    const hi = maxs.get(frag.boneIndex)!
+    for (const a of [0, 1, 2] as const) {
+      if (Math.abs(lo[a]! - frag.aabb.min[a]!) > 0.002 || Math.abs(hi[a]! - frag.aabb.max[a]!) > 0.002) {
+        throw new Error(`Destructible "${prop.id}" fragment ${frag.boneName} AABB axis ${a} differs from GLB geometry`)
+      }
+    }
+  }
+
+  // Build per-fragment triangle lists for exact vertex-to-triangle surface contact checks
+  type Tri3 = [[number, number, number], [number, number, number], [number, number, number]]
+  const trisByBone = new Map<number, Tri3[]>()
+  const rawIndices = prim.indices !== undefined ? readAccessor(glb, prim.indices).map((r) => r[0]!) : Array.from({ length: positions.length }, (_, k) => k)
+  for (let t = 0; t + 2 < rawIndices.length; t += 3) {
+    const i0 = rawIndices[t]!
+    const i1 = rawIndices[t + 1]!
+    const i2 = rawIndices[t + 2]!
+    const b = boneOfVert[i0]!
+    let list = trisByBone.get(b)
+    if (!list) {
+      list = []
+      trisByBone.set(b, list)
+    }
+    const p0 = positions[i0]!
+    const p1 = positions[i1]!
+    const p2 = positions[i2]!
+    list.push([[p0[0]!, p0[1]!, p0[2]!], [p1[0]!, p1[1]!, p1[2]!], [p2[0]!, p2[1]!, p2[2]!]])
+  }
+
+  // Exact Ericson §5.1.5 7-region closest-point-on-triangle (face, 3 edges, 3 vertices)
+  const pointToTriSq = (p: [number, number, number], [a, b, c]: Tri3): number => {
+    const abx = b[0] - a[0], aby = b[1] - a[1], abz = b[2] - a[2]
+    const acx = c[0] - a[0], acy = c[1] - a[1], acz = c[2] - a[2]
+    const apx = p[0] - a[0], apy = p[1] - a[1], apz = p[2] - a[2]
+    const d1 = abx * apx + aby * apy + abz * apz
+    const d2 = acx * apx + acy * apy + acz * apz
+    let cx: number, cy: number, cz: number
+    if (d1 <= 0 && d2 <= 0) {
+      cx = a[0]; cy = a[1]; cz = a[2]
+    } else {
+      const bpx = p[0] - b[0], bpy = p[1] - b[1], bpz = p[2] - b[2]
+      const d3 = abx * bpx + aby * bpy + abz * bpz
+      const d4 = acx * bpx + acy * bpy + acz * bpz
+      if (d3 >= 0 && d4 <= d3) {
+        cx = b[0]; cy = b[1]; cz = b[2]
+      } else {
+        const vc = d1 * d4 - d3 * d2
+        if (vc <= 0 && d1 >= 0 && d3 <= 0) {
+          const v = d1 / (d1 - d3)
+          cx = a[0] + v * abx; cy = a[1] + v * aby; cz = a[2] + v * abz
+        } else {
+          const cpx = p[0] - c[0], cpy = p[1] - c[1], cpz = p[2] - c[2]
+          const d5 = abx * cpx + aby * cpy + abz * cpz
+          const d6 = acx * cpx + acy * cpy + acz * cpz
+          if (d6 >= 0 && d5 <= d6) {
+            cx = c[0]; cy = c[1]; cz = c[2]
+          } else {
+            const vb = d5 * d2 - d1 * d6
+            if (vb <= 0 && d2 >= 0 && d6 <= 0) {
+              const w = d2 / (d2 - d6)
+              cx = a[0] + w * acx; cy = a[1] + w * acy; cz = a[2] + w * acz
+            } else {
+              const va = d3 * d6 - d5 * d4
+              if (va <= 0 && (d4 - d3) >= 0 && (d5 - d6) >= 0) {
+                const w = (d4 - d3) / ((d4 - d3) + (d5 - d6))
+                cx = b[0] + w * (c[0] - b[0]); cy = b[1] + w * (c[1] - b[1]); cz = b[2] + w * (c[2] - b[2])
+              } else {
+                const denom = 1 / (va + vb + vc)
+                const v = vb * denom
+                const w = vc * denom
+                cx = a[0] + abx * v + acx * w
+                cy = a[1] + aby * v + acy * w
+                cz = a[2] + abz * v + acz * w
+              }
+            }
+          }
+        }
+      }
+    }
+    const dx = p[0] - cx, dy = p[1] - cy, dz = p[2] - cz
+    return dx * dx + dy * dy + dz * dz
+  }
+
+  // Verify every declared structural support edge physically contacts its fragment:
+  // fast AABB rejection + exact vertex-to-triangle surface proximity check (<= 0.08 m)
+  const MAX_SUPPORT_GAP = 0.08
+  for (const frag of def.fragments) {
+    const aLo = mins.get(frag.boneIndex)!
+    const aHi = maxs.get(frag.boneIndex)!
+    const aPts = ptsByBone.get(frag.boneIndex)!
+    const aTris = trisByBone.get(frag.boneIndex)!
+    for (const supIdx of frag.supportedBy) {
+      const bLo = mins.get(supIdx)!
+      const bHi = maxs.get(supIdx)!
+      let sq = 0
+      for (const a of [0, 1, 2] as const) {
+        if (aHi[a]! < bLo[a]!) sq += (bLo[a]! - aHi[a]!) ** 2
+        else if (bHi[a]! < aLo[a]!) sq += (aLo[a]! - bHi[a]!) ** 2
+      }
+      const boxGap = Math.sqrt(sq)
+      if (boxGap > MAX_SUPPORT_GAP) {
+        throw new Error(
+          `Destructible "${prop.id}" fragment ${frag.boneName} declares support boneIndex ${supIdx} across ${boxGap.toFixed(3)} m AABB gap (max ${MAX_SUPPORT_GAP} m)`,
+        )
+      }
+      const bPts = ptsByBone.get(supIdx)!
+      const bTris = trisByBone.get(supIdx)!
+      let minSq = Infinity
+      for (let i = 0; i < aPts.length && minSq > 1e-8; i++) {
+        for (let k = 0; k < bTris.length; k++) {
+          const d2 = pointToTriSq(aPts[i]!, bTris[k]!)
+          if (d2 < minSq) minSq = d2
+        }
+      }
+      for (let i = 0; i < bPts.length && minSq > 1e-8; i++) {
+        for (let k = 0; k < aTris.length; k++) {
+          const d2 = pointToTriSq(bPts[i]!, aTris[k]!)
+          if (d2 < minSq) minSq = d2
+        }
+      }
+      const meshGap = Math.sqrt(minSq)
+      if (meshGap > MAX_SUPPORT_GAP) {
+        throw new Error(
+          `Destructible "${prop.id}" fragment ${frag.boneName} declares support boneIndex ${supIdx} across ${meshGap.toFixed(3)} m mesh surface gap (max ${MAX_SUPPORT_GAP} m)`,
+        )
+      }
+    }
+  }
+}
+
+interface RiggedSiegeChannelCheck {
+  readonly joint: string
+  readonly path: 'rotation' | 'translation' | 'scale'
+  readonly minFinalAngleRad?: number
+  /** Expected world direction of local +Y (upright panel) after final Open rotation. */
+  readonly expectedFinalUpDir?: readonly [number, number, number]
+  readonly requireScaleHide?: boolean
+}
+
+interface RiggedSiegeContract {
+  readonly parents: Readonly<Record<string, string | null>>
+  readonly clips: Readonly<Record<string, readonly RiggedSiegeChannelCheck[]>>
+  readonly groundedWheels?: readonly string[]
+}
+
+const RIGGED_SIEGE_CONTRACTS: Readonly<Record<string, RiggedSiegeContract>> = {
+  prop_siege_ballista_rigged: {
+    parents: {
+      root: null,
+      chassis: 'root',
+      wheel_fl: 'root',
+      wheel_fr: 'root',
+      wheel_rl: 'root',
+      wheel_rr: 'root',
+      turret_yaw: 'chassis',
+      turret_pitch: 'turret_yaw',
+      bow_arm_l: 'turret_pitch',
+      bow_arm_r: 'turret_pitch',
+      bolt_slide: 'turret_pitch',
+      projectile: 'turret_pitch',
+    },
+    groundedWheels: ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'],
+    clips: {
+      Idle: [
+        { joint: 'turret_yaw', path: 'rotation' },
+        { joint: 'turret_pitch', path: 'rotation' },
+      ],
+      Fire: [
+        { joint: 'bow_arm_l', path: 'rotation' },
+        { joint: 'bow_arm_r', path: 'rotation' },
+        { joint: 'bolt_slide', path: 'translation' },
+        { joint: 'projectile', path: 'translation' },
+        { joint: 'projectile', path: 'scale', requireScaleHide: true },
+      ],
+      Drive: [
+        { joint: 'wheel_fl', path: 'rotation' },
+        { joint: 'wheel_fr', path: 'rotation' },
+        { joint: 'wheel_rl', path: 'rotation' },
+        { joint: 'wheel_rr', path: 'rotation' },
+      ],
+    },
+  },
+  prop_siege_trebuchet_rigged: {
+    parents: {
+      root: null,
+      frame: 'root',
+      throw_arm: 'frame',
+      counterweight: 'throw_arm',
+      sling_pouch: 'throw_arm',
+      projectile: 'sling_pouch',
+      windlass_drum: 'frame',
+    },
+    clips: {
+      Idle: [
+        { joint: 'throw_arm', path: 'rotation' },
+        { joint: 'counterweight', path: 'rotation' },
+        { joint: 'sling_pouch', path: 'rotation' },
+      ],
+      Fire: [
+        { joint: 'throw_arm', path: 'rotation' },
+        { joint: 'counterweight', path: 'rotation' },
+        { joint: 'sling_pouch', path: 'rotation' },
+        { joint: 'projectile', path: 'scale', requireScaleHide: true },
+        { joint: 'windlass_drum', path: 'rotation' },
+      ],
+    },
+  },
+  prop_siege_ram_rigged: {
+    parents: {
+      root: null,
+      chassis: 'root',
+      wheel_fl: 'root',
+      wheel_fr: 'root',
+      wheel_rl: 'root',
+      wheel_rr: 'root',
+      ram_beam: 'chassis',
+      sling_front: 'chassis',
+      sling_mid: 'chassis',
+      sling_rear: 'chassis',
+    },
+    groundedWheels: ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'],
+    clips: {
+      Idle: [
+        { joint: 'ram_beam', path: 'translation' },
+        { joint: 'sling_front', path: 'rotation' },
+        { joint: 'sling_mid', path: 'rotation' },
+        { joint: 'sling_rear', path: 'rotation' },
+      ],
+      Fire: [
+        { joint: 'ram_beam', path: 'translation' },
+        { joint: 'sling_front', path: 'rotation' },
+        { joint: 'sling_mid', path: 'rotation' },
+        { joint: 'sling_rear', path: 'rotation' },
+      ],
+      Drive: [
+        { joint: 'wheel_fl', path: 'rotation' },
+        { joint: 'wheel_fr', path: 'rotation' },
+        { joint: 'wheel_rl', path: 'rotation' },
+        { joint: 'wheel_rr', path: 'rotation' },
+        { joint: 'ram_beam', path: 'translation' },
+      ],
+    },
+  },
+  prop_wagon_rigged: {
+    parents: {
+      root: null,
+      chassis: 'root',
+      wheel_fl: 'root',
+      wheel_fr: 'root',
+      wheel_rl: 'root',
+      wheel_rr: 'root',
+      tailgate: 'chassis',
+    },
+    groundedWheels: ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'],
+    clips: {
+      Idle: [{ joint: 'chassis', path: 'translation' }],
+      Drive: [
+        { joint: 'chassis', path: 'translation' },
+        { joint: 'wheel_fl', path: 'rotation' },
+        { joint: 'wheel_fr', path: 'rotation' },
+        { joint: 'wheel_rl', path: 'rotation' },
+        { joint: 'wheel_rr', path: 'rotation' },
+      ],
+      Open: [{ joint: 'tailgate', path: 'rotation', minFinalAngleRad: 1.40, expectedFinalUpDir: [0, 0, -1] }],
+    },
+  },
+  prop_siege_tower_rigged: {
+    parents: {
+      root: null,
+      chassis: 'root',
+      wheel_fl: 'root',
+      wheel_fr: 'root',
+      wheel_rl: 'root',
+      wheel_rr: 'root',
+      boarding_ramp: 'chassis',
+      banner_flag: 'chassis',
+    },
+    groundedWheels: ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'],
+    clips: {
+      Idle: [{ joint: 'banner_flag', path: 'rotation' }],
+      Open: [
+        { joint: 'boarding_ramp', path: 'rotation', minFinalAngleRad: 1.50, expectedFinalUpDir: [0, 0, 1] },
+        { joint: 'banner_flag', path: 'rotation' },
+      ],
+      Drive: [
+        { joint: 'wheel_fl', path: 'rotation' },
+        { joint: 'wheel_fr', path: 'rotation' },
+        { joint: 'wheel_rl', path: 'rotation' },
+        { joint: 'wheel_rr', path: 'rotation' },
+        { joint: 'banner_flag', path: 'rotation' },
+      ],
+    },
+  },
+}
+
+function assertRiggedSiegeProp(glb: ParsedGlb, prop: WorldPropEntry): void {
+  const spec = RIGGED_SIEGE_CONTRACTS[prop.id]
+  if (!spec) return
+  const skin = glb.doc.skins?.[0]
+  if (!skin) throw new Error(`Rigged siege prop "${prop.id}" missing skin`)
+  const nodes = glb.doc.nodes ?? []
+  const parentOf = new Map<number, number>()
+  for (let i = 0; i < nodes.length; i++) {
+    for (const c of nodes[i]?.children ?? []) parentOf.set(c, i)
+  }
+  const jointIdxByName = new Map<string, number>()
+  for (const ni of skin.joints) {
+    const name = nodes[ni]?.name ?? ''
+    jointIdxByName.set(name, ni)
+  }
+  for (const [bone, expectedParent] of Object.entries(spec.parents)) {
+    const ni = jointIdxByName.get(bone)
+    if (ni === undefined) {
+      throw new Error(`Rigged siege prop "${prop.id}" missing required joint "${bone}"`)
+    }
+    if (expectedParent !== null) {
+      const pIdx = parentOf.get(ni)
+      const actualParent = pIdx !== undefined ? nodes[pIdx]?.name : null
+      if (actualParent !== expectedParent) {
+        throw new Error(
+          `Rigged siege prop "${prop.id}" joint "${bone}" parent is "${actualParent}", expected "${expectedParent}"`,
+        )
+      }
+    }
+  }
+  const anims = glb.doc.animations ?? []
+  for (const [clipName, reqChecks] of Object.entries(spec.clips)) {
+    const anim = anims.find((a) => a.name === clipName)
+    if (!anim) {
+      throw new Error(`Rigged siege prop "${prop.id}" missing required clip "${clipName}"`)
+    }
+    const channelsByKey = new Map<string, { times: number[]; vals: number[][] }>()
+    const rawChannels: { node: number; path: string; times: number[]; vals: number[][] }[] = []
+    for (const ch of anim.channels ?? []) {
+      const targetNode = ch.target.node
+      if (targetNode === undefined) continue
+      const jName = nodes[targetNode]?.name
+      if (!jName) continue
+      const sampler = anim.samplers?.[ch.sampler]
+      if (!sampler) continue
+      const times = readAccessor(glb, sampler.input).map((r) => r[0]!)
+      const vals = readAccessor(glb, sampler.output)
+      channelsByKey.set(`${jName}:${ch.target.path}`, { times, vals })
+      rawChannels.push({ node: targetNode, path: ch.target.path, times, vals })
+    }
+
+    // Evaluate full world hierarchy across playback timestamps for grounded wheel hubs & ramp direction
+    const clipDuration = Math.max(0, ...rawChannels.map((c) => c.times[c.times.length - 1] ?? 0))
+    const evalWorldPose = (t: number): Object3D[] => {
+      const objs = nodes.map((n) => {
+        const o = new Object3D()
+        if (n.translation) o.position.fromArray(n.translation)
+        if (n.rotation) o.quaternion.fromArray(n.rotation)
+        if (n.scale) o.scale.fromArray(n.scale)
+        return o
+      })
+      for (let i = 0; i < nodes.length; i++) {
+        for (const c of nodes[i]?.children ?? []) objs[i]!.add(objs[c]!)
+      }
+      const rootObj = new Object3D()
+      for (let i = 0; i < nodes.length; i++) if (!parentOf.has(i)) rootObj.add(objs[i]!)
+      for (const ch of rawChannels) {
+        if (ch.times.length === 0) continue
+        let idx = 0
+        while (idx + 1 < ch.times.length && ch.times[idx + 1]! < t) idx++
+        const t0 = ch.times[idx]!
+        const t1 = ch.times[Math.min(idx + 1, ch.times.length - 1)]!
+        const alpha = t1 > t0 ? Math.max(0, Math.min(1, (t - t0) / (t1 - t0))) : 0
+        const v0 = ch.vals[idx]!
+        const v1 = ch.vals[Math.min(idx + 1, ch.vals.length - 1)]!
+        const obj = objs[ch.node]!
+        if (ch.path === 'translation') {
+          obj.position.set(
+            v0[0]! + alpha * (v1[0]! - v0[0]!),
+            v0[1]! + alpha * (v1[1]! - v0[1]!),
+            v0[2]! + alpha * (v1[2]! - v0[2]!),
+          )
+        } else if (ch.path === 'rotation') {
+          const q0 = new Quaternion(v0[0]!, v0[1]!, v0[2]!, v0[3]!).normalize()
+          const q1 = new Quaternion(v1[0]!, v1[1]!, v1[2]!, v1[3]!).normalize()
+          obj.quaternion.copy(q0).slerp(q1, alpha)
+        } else if (ch.path === 'scale') {
+          obj.scale.set(
+            v0[0]! + alpha * (v1[0]! - v0[0]!),
+            v0[1]! + alpha * (v1[1]! - v0[1]!),
+            v0[2]! + alpha * (v1[2]! - v0[2]!),
+          )
+        }
+      }
+      rootObj.updateMatrixWorld(true)
+      return objs
+    }
+
+    // Verify evaluated WORLD-space wheel hub height never bounces vertically in Drive (catches parent lifts too!)
+    if (clipName === 'Drive' && spec.groundedWheels && clipDuration > 0) {
+      const wheelSamples = 25
+      const minY = new Map<string, number>()
+      const maxY = new Map<string, number>()
+      for (const wh of spec.groundedWheels) {
+        minY.set(wh, Infinity)
+        maxY.set(wh, -Infinity)
+      }
+      const wPos = new Vector3()
+      for (let s = 0; s <= wheelSamples; s++) {
+        const objs = evalWorldPose((s / wheelSamples) * clipDuration)
+        for (const wh of spec.groundedWheels) {
+          const ni = jointIdxByName.get(wh)!
+          wPos.setFromMatrixPosition(objs[ni]!.matrixWorld)
+          minY.set(wh, Math.min(minY.get(wh)!, wPos.y))
+          maxY.set(wh, Math.max(maxY.get(wh)!, wPos.y))
+        }
+      }
+      for (const wh of spec.groundedWheels) {
+        const dy = maxY.get(wh)! - minY.get(wh)!
+        if (dy > 0.001) {
+          throw new Error(`Rigged siege prop "${prop.id}" Drive wheel "${wh}" world hub bounces vertically by ${dy.toFixed(4)} m`)
+        }
+      }
+    }
+
+    for (const check of reqChecks) {
+      const entry = channelsByKey.get(`${check.joint}:${check.path}`)
+      const vals = entry?.vals
+      if (!vals || vals.length < 2) {
+        throw new Error(
+          `Rigged siege prop "${prop.id}" clip "${clipName}" missing ${check.path} channel on "${check.joint}"`,
+        )
+      }
+      const first = vals[0]!
+      let maxDelta = 0
+      for (let k = 1; k < vals.length; k++) {
+        const cur = vals[k]!
+        for (let c = 0; c < first.length; c++) {
+          const d = Math.abs((cur[c] ?? 0) - (first[c] ?? 0))
+          if (d > maxDelta) maxDelta = d
+        }
+      }
+      if (maxDelta <= 1e-4) {
+        throw new Error(
+          `Rigged siege prop "${prop.id}" clip "${clipName}" has no ${check.path} motion on "${check.joint}"`,
+        )
+      }
+      if (check.minFinalAngleRad !== undefined && check.path === 'rotation') {
+        const q0 = new Quaternion(first[0]!, first[1]!, first[2]!, first[3]!).normalize()
+        const last = vals[vals.length - 1]!
+        const q1 = new Quaternion(last[0]!, last[1]!, last[2]!, last[3]!).normalize()
+        const dot = Math.min(1, Math.abs(q0.dot(q1)))
+        const angle = 2 * Math.acos(dot)
+        if (angle < check.minFinalAngleRad) {
+          throw new Error(
+            `Rigged siege prop "${prop.id}" clip "${clipName}" "${check.joint}" final rotation ${angle.toFixed(3)} rad < ${check.minFinalAngleRad} rad`,
+          )
+        }
+        if (check.expectedFinalUpDir) {
+          // Verify the evaluated world-space opening direction of the panel's upright +Y axis!
+          const startObjs = evalWorldPose(0)
+          const endObjs = evalWorldPose(clipDuration)
+          const ni = jointIdxByName.get(check.joint)!
+          const wq0 = new Quaternion().setFromRotationMatrix(startObjs[ni]!.matrixWorld)
+          const wq1 = new Quaternion().setFromRotationMatrix(endObjs[ni]!.matrixWorld)
+          const relWorld = wq1.clone().multiply(wq0.clone().invert())
+          const finalUp = new Vector3(0, 1, 0).applyQuaternion(relWorld).normalize()
+          const expDir = new Vector3(...check.expectedFinalUpDir).normalize()
+          const align = finalUp.dot(expDir)
+          if (align < 0.95) {
+            throw new Error(
+              `Rigged siege prop "${prop.id}" clip "${clipName}" "${check.joint}" opens toward (${finalUp.x.toFixed(2)}, ${finalUp.y.toFixed(2)}, ${finalUp.z.toFixed(2)}), expected (${expDir.x}, ${expDir.y}, ${expDir.z}) (dot=${align.toFixed(3)})`,
+            )
+          }
+        }
+      }
+      if (check.requireScaleHide && check.path === 'scale') {
+        // Ordered 3-axis projectile release handoff using absolute scale magnitude:
+        // visible at start (>=0.95) -> all 3 axes hidden mid-clip (<=0.01) -> visible at reload (>=0.95)
+        const startMin = Math.min(Math.abs(first[0]!), Math.abs(first[1]!), Math.abs(first[2]!))
+        const last = vals[vals.length - 1]!
+        const endMin = Math.min(Math.abs(last[0]!), Math.abs(last[1]!), Math.abs(last[2]!))
+        let hasFullMidHide = false
+        for (let k = 1; k < vals.length - 1; k++) {
+          const cur = vals[k]!
+          if (Math.max(Math.abs(cur[0]!), Math.abs(cur[1]!), Math.abs(cur[2]!)) <= 0.01) {
+            hasFullMidHide = true
+            break
+          }
+        }
+        if (startMin < 0.95 || !hasFullMidHide || endMin < 0.95) {
+          throw new Error(
+            `Rigged siege prop "${prop.id}" clip "${clipName}" "${check.joint}" fails ordered 3-axis release handoff (startMin=${startMin.toFixed(3)}, midAllHidden=${hasFullMidHide}, endMin=${endMin.toFixed(3)})`,
+          )
+        }
+      }
+    }
+  }
+}
+
+function assertEquippedBowStringContact(coreGlb: ParsedGlb, bowGlb: ParsedGlb): void {
+  const bowNode = bowGlb.doc.nodes?.find((n) => n.name === 'held_recurve_bow')
+  const bowMeshDef = bowNode?.mesh !== undefined ? bowGlb.doc.meshes?.[bowNode.mesh] : undefined
+  const bowPrim = bowMeshDef?.primitives[0]
+  if (!bowPrim) throw new Error('held_recurve_bow missing mesh primitive')
+  const targetNames = (bowMeshDef?.extras as { targetNames?: string[] } | undefined)?.targetNames ?? []
+  for (const req of ['Draw', 'NockX', 'NockY', 'NockZ']) {
+    if (!targetNames.includes(req)) {
+      throw new Error(`held_recurve_bow missing required morph target "${req}" (found: ${targetNames.join(', ')})`)
+    }
+  }
+  const drawIdx = targetNames.indexOf('Draw')
+  const bowBasePos = readAccessor(bowGlb, bowPrim.attributes.POSITION!)
+  const drawDeltas = readAccessor(bowGlb, bowPrim.targets![drawIdx]!.POSITION!)
+  const nockXIdx = targetNames.indexOf('NockX')
+  const nockXDeltas = readAccessor(bowGlb, bowPrim.targets![nockXIdx]!.POSITION!)
+  const nockVertIndices: number[] = []
+  for (let i = 0; i < nockXDeltas.length; i++) {
+    if (Math.abs(nockXDeltas[i]![0] ?? 0) > 0.5) nockVertIndices.push(i)
+  }
+  if (nockVertIndices.length < 4) {
+    throw new Error(`held_recurve_bow has only ${nockVertIndices.length} movable center nock vertices (expected >= 4)`)
+  }
+
+  // Verify embedded glTF morph-weight animations match core-rig durations
+  const bowAnims = bowGlb.doc.animations ?? []
+  const coreNodes = coreGlb.doc.nodes ?? []
+  const coreJoints = coreGlb.doc.skins?.[0]?.joints ?? []
+  const invBinds = readAccessor(coreGlb, coreGlb.doc.skins![0]!.inverseBindMatrices!).map((m) => new Matrix4().fromArray(m))
+  const bodyNode = coreNodes.find((n) => n.name === 'body_athletic')!
+  const bodyPrim = coreGlb.doc.meshes![bodyNode.mesh!]!.primitives[0]!
+  const bodyPos = readAccessor(coreGlb, bodyPrim.attributes.POSITION!)
+  const bodyJnts = readAccessor(coreGlb, bodyPrim.attributes.JOINTS_0!)
+  const bodyWgts = readAccessor(coreGlb, bodyPrim.attributes.WEIGHTS_0!)
+  const jNameToIdx = new Map<string, number>()
+  coreJoints.forEach((ni, ji) => jNameToIdx.set(coreNodes[ni]?.name ?? '', ji))
+  const rHandJoints = new Set(
+    ['hand_r', 'index_01_r', 'index_02_r', 'index_03_r', 'middle_01_r', 'middle_02_r', 'middle_03_r',
+      'ring_01_r', 'ring_02_r', 'ring_03_r', 'thumb_01_r', 'thumb_02_r', 'thumb_03_r']
+      .map((s) => jNameToIdx.get(s)!),
+  )
+
+  const evalBowWeight = (clipName: string, t: number): number => {
+    const anim = bowAnims.find((a) => a.name === clipName)
+    if (!anim) throw new Error(`held_recurve_bow missing embedded glTF animation "${clipName}"`)
+    const ch = anim.channels?.find((c) => c.target.path === 'weights')
+    if (!ch) throw new Error(`held_recurve_bow clip "${clipName}" missing weights channel`)
+    const sampler = anim.samplers?.[ch.sampler]!
+    const times = readAccessor(bowGlb, sampler.input).map((r) => r[0]!)
+    const flatW = readAccessor(bowGlb, sampler.output).map((r) => r[0]!)
+    const nT = targetNames.length
+    let idx = 0
+    while (idx + 1 < times.length && times[idx + 1]! < t) idx++
+    const t0 = times[idx]!, t1 = times[Math.min(idx + 1, times.length - 1)]!
+    const a = t1 > t0 ? Math.max(0, Math.min(1, (t - t0) / (t1 - t0))) : 0
+    const w0 = flatW[idx * nT + drawIdx]!
+    const w1 = flatW[Math.min(idx + 1, times.length - 1) * nT + drawIdx]!
+    return w0 + a * (w1 - w0)
+  }
+
+  for (const clipName of ['Bow_Draw_Hold', 'Bow_Shoot'] as const) {
+    const cAnim = (coreGlb.doc.animations ?? []).find((a) => a.name === clipName)
+    if (!cAnim) throw new Error(`core-rig.glb missing clip "${clipName}"`)
+    const bAnim = bowAnims.find((a) => a.name === clipName)
+    if (!bAnim) throw new Error(`held_recurve_bow missing clip "${clipName}"`)
+    const cChannels = (cAnim.channels ?? []).map((ch) => {
+      const s = cAnim.samplers![ch.sampler]!
+      return { node: ch.target.node!, path: ch.target.path, times: readAccessor(coreGlb, s.input).map((r) => r[0]!), vals: readAccessor(coreGlb, s.output) }
+    })
+    const cDur = Math.max(...cChannels.map((c) => c.times[c.times.length - 1]!))
+    const bTimes = readAccessor(bowGlb, bAnim.samplers![0]!.input).map((r) => r[0]!)
+    const bDur = bTimes[bTimes.length - 1]!
+    if (Math.abs(cDur - bDur) > 0.002) {
+      throw new Error(`held_recurve_bow "${clipName}" duration ${bDur.toFixed(3)}s != core-rig ${cDur.toFixed(3)}s`)
+    }
+
+    const holdPhases = clipName === 'Bow_Draw_Hold' ? [0.0, 0.25, 0.5, 0.75] : [0.0, 0.09, 0.18]
+    for (const ph of holdPhases) {
+      const t = ph * cDur
+      const objs = coreNodes.map((n) => {
+        const o = new Object3D()
+        o.name = n.name ?? ''
+        if (n.translation) o.position.fromArray(n.translation)
+        if (n.rotation) o.quaternion.fromArray(n.rotation)
+        if (n.scale) o.scale.fromArray(n.scale)
+        return o
+      })
+      const coreParentOf = new Set<number>()
+      for (let i = 0; i < coreNodes.length; i++) {
+        for (const c of coreNodes[i]?.children ?? []) {
+          objs[i]!.add(objs[c]!)
+          coreParentOf.add(c)
+        }
+      }
+      const rootObj = new Object3D()
+      for (let i = 0; i < coreNodes.length; i++) if (!coreParentOf.has(i)) rootObj.add(objs[i]!)
+      for (const ch of cChannels) {
+        let idx = 0
+        while (idx + 1 < ch.times.length && ch.times[idx + 1]! < t) idx++
+        const t0 = ch.times[idx]!, t1 = ch.times[Math.min(idx + 1, ch.times.length - 1)]!
+        const a = t1 > t0 ? Math.max(0, Math.min(1, (t - t0) / (t1 - t0))) : 0
+        const v0 = ch.vals[idx]!, v1 = ch.vals[Math.min(idx + 1, ch.vals.length - 1)]!
+        if (ch.path === 'translation') objs[ch.node]!.position.set(v0[0]! + a * (v1[0]! - v0[0]!), v0[1]! + a * (v1[1]! - v0[1]!), v0[2]! + a * (v1[2]! - v0[2]!))
+        else if (ch.path === 'rotation') objs[ch.node]!.quaternion.set(v0[0]!, v0[1]!, v0[2]!, v0[3]!).normalize().slerp(new Quaternion(v1[0]!, v1[1]!, v1[2]!, v1[3]!).normalize(), a)
+      }
+      const handL = objs.find((o) => o.name === 'hand_l')!
+      const sock = UAL1_RIG.heldSockets.hand_l
+      const bowFrame = new Object3D()
+      bowFrame.position.fromArray(sock.palmOffset)
+      bowFrame.rotation.set(sock.rotationEuler[0], sock.rotationEuler[1], sock.rotationEuler[2], 'XYZ')
+      handL.add(bowFrame)
+      rootObj.updateMatrixWorld(true)
+
+      const skinMats = coreJoints.map((ni, ji) => objs[ni]!.matrixWorld.clone().multiply(invBinds[ji]!))
+      const rHandVerts: Vector3[] = []
+      const tmp = new Vector3()
+      for (let vi = 0; vi < bodyPos.length; vi++) {
+        if (!rHandJoints.has(bodyJnts[vi]![0]!)) continue
+        const p = bodyPos[vi]!
+        const out = new Vector3()
+        for (let k = 0; k < 4; k++) {
+          const w = bodyWgts[vi]![k]!
+          if (w > 1e-6) out.add(tmp.set(p[0]!, p[1]!, p[2]!).applyMatrix4(skinMats[bodyJnts[vi]![k]!]!).multiplyScalar(w))
+        }
+        rHandVerts.push(out)
+      }
+
+      const wDraw = evalBowWeight(clipName, t)
+      let minDist = Infinity
+      for (const vi of nockVertIndices) {
+        const bp = bowBasePos[vi]!
+        const dp = drawDeltas[vi]!
+        const wNock = new Vector3(bp[0]! + wDraw * dp[0]!, bp[1]! + wDraw * dp[1]!, bp[2]! + wDraw * dp[2]!).applyMatrix4(bowFrame.matrixWorld)
+        for (const hv of rHandVerts) {
+          const d = wNock.distanceTo(hv)
+          if (d < minDist) minDist = d
+        }
+      }
+      if (minDist > 0.015) {
+        throw new Error(
+          `held_recurve_bow drawn string nock in "${clipName}" @ph=${ph.toFixed(2)} is ${(minDist * 1000).toFixed(1)} mm from draw hand (max 15.0 mm)`,
+        )
+      }
+    }
+
+    if (clipName === 'Bow_Shoot') {
+      // Verify string snaps cleanly back to straight rest after release (ph = 0.50)
+      const wRest = evalBowWeight('Bow_Shoot', 0.50 * cDur)
+      if (Math.abs(wRest) > 0.01) {
+        throw new Error(`held_recurve_bow "Bow_Shoot" post-release Draw weight is ${wRest.toFixed(3)} (expected ~0.0)`)
+      }
+    }
+  }
+}
+
 function assertRigSkeleton(glb: ParsedGlb, fileLabel: string, rigId: RigId): void {
   const expected = RIG_SPECS[rigId].joints
   const skins = glb.doc.skins ?? []
@@ -2389,6 +3305,20 @@ async function main(): Promise<void> {
       const glb = loadCached(held.leaf, held.relativePath)
       assertFiniteWeightsAndPositions(glb, held.nodeName, false, 0)
       assertHeldPalmClearance(glb, held)
+      if (held.id === 'held_bandage_roll') {
+        const hNode = glb.doc.nodes!.find((n) => n.name === held.nodeName)!
+        const prim = glb.doc.meshes![hNode.mesh!]!.primitives[0]!
+        const uvs = readAccessor(glb, prim.attributes.TEXCOORD_0!)
+        for (const uv of uvs) {
+          if (uv[0]! < 0.143) {
+            throw new Error(`Held "${held.id}" assigns linen vertices to "skin" region (u=${uv[0]!.toFixed(3)}) — use cloth/accent region`)
+          }
+        }
+      }
+      if (held.id === 'held_recurve_bow') {
+        const coreRigGlb = parseGlb(join(STAGE_DIR, 'run-chisel-core/3D/characters/core-rig.glb'))
+        assertEquippedBowStringContact(coreRigGlb, glb)
+      }
       const node = glb.doc.nodes!.find((n) => n.name === held.nodeName)!
       const tris = nodeTriangleCount(glb, node)
       if (tris > BUDGETS.classes.held.maxTriangles) {
@@ -2404,20 +3334,27 @@ async function main(): Promise<void> {
       totalModels++
       const glb = loadCached(prop.leaf, prop.relativePath)
       const isAnimated = Boolean(prop.clips && prop.clips.length > 0)
-      const jointCount = isAnimated ? (glb.doc.skins?.[0]?.joints.length ?? 0) : 0
-      if (isAnimated && jointCount === 0) {
-        throw new Error(`Animated prop "${prop.id}" has no glTF skin`)
+      const isDestructible = Boolean(prop.isDestructible)
+      const isSkinned = isAnimated || isDestructible
+      const jointCount = isSkinned ? (glb.doc.skins?.[0]?.joints.length ?? 0) : 0
+      if (isSkinned && jointCount === 0) {
+        throw new Error(`Skinned prop "${prop.id}" has no glTF skin`)
       }
-      assertFiniteWeightsAndPositions(glb, prop.nodeName, isAnimated, jointCount)
+      assertFiniteWeightsAndPositions(glb, prop.nodeName, isSkinned, jointCount)
       const node = glb.doc.nodes!.find((n) => n.name === prop.nodeName)!
       assertPropColors(glb, prop.nodeName, propPaletteFor(prop.pack, prop.id))
       assertPropScale(glb, prop)
+      const leafDir = join(STAGE_DIR, leavesFor(cat.pack).find((l) => l.kind === prop.leaf)!.id)
+      if (isDestructible) {
+        assertDestructibleProp(glb, prop, leafDir)
+      }
+      assertRiggedSiegeProp(glb, prop)
       const tris = nodeTriangleCount(glb, node)
       const propBudget = propTierForBounds(prop.bounds.size)
       if (tris > propBudget.maxTriangles) {
         throw new Error(`Prop "${prop.id}" (${propBudget.tier} tier) has ${tris} tris > budget ${propBudget.maxTriangles}`)
       }
-      const bytes = statSync(join(STAGE_DIR, leavesFor(cat.pack).find((l) => l.kind === prop.leaf)!.id, prop.relativePath)).size
+      const bytes = statSync(join(leafDir, prop.relativePath)).size
       if (bytes > propBudget.maxBytes) {
         throw new Error(`Prop "${prop.id}" (${propBudget.tier} tier) is ${bytes} bytes > budget ${propBudget.maxBytes}`)
       }
@@ -2493,7 +3430,11 @@ async function main(): Promise<void> {
   if (!coreAthletic) throw new Error(`Missing adult reference preset ${HUMAN_SCALE.referencePreset}`)
   await assertAdultReferenceScale(coreAthletic, manifest.packs, auditCache)
   await assertHeldPresetClips(allPresets, auditCache)
-  await assertHeldBodyCollisionFree(allPresets, manifest.packs, auditCache)
+  await assertHeldBodyCollisionFree(
+    [...allPresets, ...heldComparisonPresets(manifest.packs, allPresets)],
+    manifest.packs,
+    auditCache,
+  )
   await assertAnimatedShoulderSleeveIntegrity(allPresets, manifest.packs, auditCache)
   await assertGarmentLegClearance(allPresets, manifest.packs, auditCache)
   await assertNeckHeadAlignment(allPresets, manifest.packs, auditCache)
@@ -2561,6 +3502,12 @@ async function main(): Promise<void> {
         'Ranged_2H_Reload',
         'Ranged_2H_Shoot',
         'Ranged_2H_Shooting',
+        'Prone_Idle_Loop',
+        'Prone_Crawl_Fwd',
+        'Downed_Idle_Loop',
+        'Drag_Ally_Loop',
+        'Bow_Draw_Hold',
+        'Bow_Shoot',
       ],
     },
     { presetId: 'medieval_knight', clips: ['A_TPose', 'Sword_Idle', 'Sword_Attack', 'Sword_Regular_A_Rec', 'Idle_Shield_Loop', 'Idle_Loop', 'Walk_Loop'] },

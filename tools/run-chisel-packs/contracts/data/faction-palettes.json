@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "description": "Single source of truth for RUN Chisel Medieval 2-faction team palettes (used by TS contracts, showcase, and Python Blender preset builders). Skin and hair stay player-configurable.",
+  "factions": [
+    {
+      "id": "azure_silver",
+      "label": "Azure Vanguard (Azure / Silver)",
+      "emblem": "chevron_star",
+      "bannerPropId": "prop_war_banner_azure",
+      "avatarTeam": {
+        "primary": "#24549c",
+        "secondary": "#384152",
+        "accent": "#edf3fa",
+        "metal": "#7c8999",
+        "eye": "#2e5d8c"
+      },
+      "defaultAvatarIdentity": {
+        "skin": "#d8a67e",
+        "hair": "#3e2d24"
+      },
+      "banner": {
+        "skin": "#a39c8c",
+        "hair": "#5c6b3b",
+        "primary": "#6e4d2e",
+        "secondary": "#453224",
+        "accent": "#24549c",
+        "metal": "#edf3fa",
+        "eye": "#1f2634"
+      }
+    },
+    {
+      "id": "crimson_gold",
+      "label": "Crimson Order (Crimson / Gold)",
+      "emblem": "diamond_cross",
+      "bannerPropId": "prop_war_banner_crimson",
+      "avatarTeam": {
+        "primary": "#9c2429",
+        "secondary": "#4a3324",
+        "accent": "#ebb63b",
+        "metal": "#828c96",
+        "eye": "#63462c"
+      },
+      "defaultAvatarIdentity": {
+        "skin": "#bc8358",
+        "hair": "#25262b"
+      },
+      "banner": {
+        "skin": "#a39c8c",
+        "hair": "#5c6b3b",
+        "primary": "#6e4d2e",
+        "secondary": "#453224",
+        "accent": "#9c2429",
+        "metal": "#ebb63b",
+        "eye": "#1f2634"
+      }
+    }
+  ]
+}

@@ -24,7 +24,8 @@ export function OverviewTab({
           <strong>{UAL1_CLIPS.length} animation clips</strong> plus <strong>7 CC0 creature archetypes</strong>{' '}
           (Quadruped, Arachnid, Avian, Dragon, Kaiju, Serpent, Aquatic) driving faceted characters, non-uniform monsters,
           parametric outfits, held weapons/tools, and world props across <strong>Medieval</strong>, <strong>WW2</strong>,{' '}
-          <strong>Sim</strong>, <strong>Cyberpunk</strong>, and <strong>Monsters</strong> contexts — engineered for{' '}
+          <strong>Sim</strong>, <strong>Cyberpunk</strong>, <strong>Monsters</strong>, <strong>Space</strong>, and{' '}
+          <strong>School</strong> contexts — engineered for{' '}
           <strong>120 Hz on Samsung Galaxy S23 Ultra</strong> and staged for <code>jam-ready-assets</code> +{' '}
           <code>@series-inc/rundot-game-sdk</code>.
         </p>
@@ -36,7 +37,7 @@ export function OverviewTab({
             Browse Asset Gallery
           </button>
           <button className="btn-secondary" onClick={() => onNavigate('stage')}>
-            View 5-Context Stage
+            View 7-Context Stage
           </button>
           <button className="btn-secondary" onClick={() => onNavigate('perf')}>
             Run S23 Ultra Perf Bench

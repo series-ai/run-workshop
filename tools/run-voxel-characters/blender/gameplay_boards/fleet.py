@@ -62,7 +62,8 @@ def tracked(width, length, height, role):
         box(width - 12, 1, 1, v.METAL, y=height + 1, z=z, sculpt=body)
     rig = v.Vehicle(body)
     drive = []
-    for side, x in (('left', -width // 2 + 1), ('right', width // 2 - 1)):
+    for side, x in (('left', width // 2 - 1), ('right', -width // 2 + 1)):
+        body.cut((x - 3, x + 2), (0, 7), (-length // 2, length // 2))
         tread = Sculpt()
         for z in range(-length // 2 + 1, length // 2, 2):
             inset = 2 if abs(z) >= length // 2 - 3 else 0
@@ -75,13 +76,14 @@ def tracked(width, length, height, role):
         for index, z in enumerate(range(-length // 2 + 4, length // 2 - 1, 7)):
             pivot = (x, 4, z)
             name = f'{side}_roadwheel_{index + 1:02}_spin'
-            rig.parts.append(v.Part(name, pivot, v.parked_wheel(pivot, 3, wagon=False, bevel=True, hub=True)))
+            parked = v.parked_wheel(pivot, 3, wagon=False, bevel=True, hub=True)
+            rig.parts.append(v.Part(name, pivot, v.wheel(pivot, 3, wagon=False), 'vehicle_root', parked, v.WHEEL_CELL))
             drive.append(v.angle_track(name, 0, ROLL_TIMES, ROLL))
     rig.clips['Drive'] = drive
     if role == 'engineering':
         blade = box(width + 8, 11, 3, v.METAL, y=2, z=length // 2 + 5)
         box(width + 8, 2, 4, v.FRAME, y=2, z=length // 2 + 5, sculpt=blade)
-        for x in (-width // 2, width // 2):
+        for x in (-width // 2 - 3, width // 2 + 3):
             box(2, 2, 12, v.METAL, x=x, y=5, z=length // 2, sculpt=blade)
         rig.parts.append(v.Part('blade_lift', (0, 6, length // 2 - 5), blade))
         rig.clips['Raise blade'] = [v.angle_track('blade_lift', 0, MOVE_TIMES, (0, -18, -25, -18, 0))]
@@ -107,6 +109,9 @@ def half_track():
     rig.parts = [part for part in rig.parts if not part.name.startswith('rear_')]
     rig.clips['Drive'] = [track for track in rig.clips['Drive'] if not track.part.startswith('rear_')]
     for side, x in (('left', 11), ('right', -11)):
+        rig.chassis.cut((x - 3, x + 2), (0, 7), (-28, -2))
+        if rig.trim is not None:
+            rig.trim.cut((x - 3, x + 2), (0, 7), (-28, -2))
         tread = Sculpt()
         for y in (0, 7):
             box(5, 1, 24, v.TIRE, x=x, y=y, z=-15, sculpt=tread)
@@ -116,7 +121,8 @@ def half_track():
         for index, z in enumerate((-23, -16, -9)):
             pivot = (x, 4, z)
             name = f'{side}_roadwheel_{index + 1:02}_spin'
-            rig.parts.append(v.Part(name, pivot, v.parked_wheel(pivot, 3, wagon=False, bevel=True, hub=True)))
+            parked = v.parked_wheel(pivot, 3, wagon=False, bevel=True, hub=True)
+            rig.parts.append(v.Part(name, pivot, v.wheel(pivot, 3, wagon=False), 'vehicle_root', parked, v.WHEEL_CELL))
             rig.clips['Drive'].append(v.angle_track(name, 0, ROLL_TIMES, ROLL))
     return rig
 
@@ -183,19 +189,24 @@ def aircraft(span_width, length, role):
         name = f'propeller_{index + 1}_spin'
         rig.parts.append(v.Part(name, (x, 15, z), rotor))
         props.append(v.angle_track(name, 2, ROLL_TIMES, ROLL))
+    taxi = []
     for index, (x, z) in enumerate(((-11, 4), (11, 4), (0, -length // 2 + 7))):
-        leg = box(2, 12, 2, v.METAL, x=x, y=2, z=z)
-        leg.ops.extend(v.parked_wheel((x, 3, z), 3, wagon=False, bevel=True, hub=True).ops)
-        name = f'gear_{index + 1}_hinge'
-        rig.parts.append(v.Part(name, (x, 13, z), leg))
-        gear.append(v.angle_track(name, 0, MOVE_TIMES, (0, -55, -80, -55, 0)))
+        leg = box(1, 12, 2, v.METAL, x=x + (2 if x >= 0 else -3), y=3, z=z)
+        hinge = f'gear_{index + 1}_hinge'
+        rig.parts.append(v.Part(hinge, (x, 13, z), leg))
+        gear.append(v.angle_track(hinge, 0, MOVE_TIMES, (0, -55, -80, -55, 0)))
+        wheel_pivot = (x, 3, z)
+        wheel_name = f'gear_{index + 1}_wheel_spin'
+        parked = v.parked_wheel(wheel_pivot, 3, wagon=False, bevel=True, hub=True)
+        rig.parts.append(v.Part(wheel_name, wheel_pivot, v.wheel(wheel_pivot, 3, wagon=False), hinge, parked, v.WHEEL_CELL))
+        taxi.append(v.angle_track(wheel_name, 0, ROLL_TIMES, ROLL))
     ailerons = []
     for side, name in ((-1, 'left_aileron'), (1, 'right_aileron')):
         x, z = side * (span_width // 2 - 16), -length // 6
         part = box(20, 2, 5, v.PAINT_DARK, x=x, y=13, z=z)
         rig.parts.append(v.Part(name, (x, 14, z + 2), part))
         ailerons.append(v.angle_track(name, 0, MOVE_TIMES, tuple(n * side for n in STEER)))
-    rig.clips.update({'Propellers': props, 'Cycle landing gear': gear, 'Roll control': ailerons})
+    rig.clips.update({'Propellers': props, 'Cycle landing gear': gear, 'Taxi': taxi, 'Roll control': ailerons})
     return rig
 
 
@@ -283,13 +294,17 @@ def rail_engine():
     box(10, 2, 10, v.METAL, y=33, z=18, sculpt=body)
     box(6, 6, 4, v.FRAME, y=23, z=25, sculpt=body)
     box(3, 3, 1, v.LAMP, y=25, z=27, sculpt=body)
+    for x in (-10, 10):
+        for z in (-22, -10, 3, 17):
+            body.cut((x - 3, x + 2), (0, 10), (z - 6, z + 5))
     rig = v.Vehicle(body, radius=0.5)
     drive = []
-    for side, x in (('left', -10), ('right', 10)):
+    for side, x in (('left', 10), ('right', -10)):
         for index, z in enumerate((-22, -10, 3, 17)):
             pivot = (x, 5, z)
             name = f'{side}_railwheel_{index + 1:02}_spin'
-            rig.parts.append(v.Part(name, pivot, v.parked_wheel(pivot, 5, wagon=False, bevel=True, hub=True)))
+            parked = v.parked_wheel(pivot, 5, wagon=False, bevel=True, hub=True)
+            rig.parts.append(v.Part(name, pivot, v.wheel(pivot, 5, wagon=False), 'vehicle_root', parked, v.WHEEL_CELL))
             drive.append(v.angle_track(name, 0, ROLL_TIMES, ROLL))
     rig.clips['Drive'] = drive
     return rig

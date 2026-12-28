@@ -93,7 +93,32 @@
     "Ranged_2H_Aiming",
     "Ranged_2H_Reload",
     "Ranged_2H_Shoot",
-    "Ranged_2H_Shooting"
+    "Ranged_2H_Shooting",
+    "Prone_Idle_Loop",
+    "Prone_Crawl_Fwd",
+    "Downed_Idle_Loop",
+    "Drag_Ally_Loop",
+    "Bow_Draw_Hold",
+    "Bow_Shoot",
+    "Vehicle_Enter_L",
+    "Vehicle_Exit_L",
+    "Vehicle_Enter_R",
+    "Vehicle_Exit_R",
+    "Vehicle_Passenger_Idle_Loop",
+    "Vehicle_Passenger_Brace_Loop",
+    "Vehicle_Driver_Reverse_Loop",
+    "Bike_Ride_Loop",
+    "Vehicle_Bike_Mount_L",
+    "Vehicle_Bike_Dismount_L",
+    "Drive_Shoot_L",
+    "Drive_Shoot_R",
+    "Vault_Low",
+    "Climb_Vault_High",
+    "HandsUp_Enter",
+    "HandsUp_Idle_Loop",
+    "Shopkeeper_Idle_Loop",
+    "Shopkeeper_Beckon",
+    "Shopkeeper_Serve"
   ],
   "parts": [
     {
@@ -226,28 +251,28 @@
         "hand_l": {
           "type": "capsule",
           "a": [
-            0.0152,
+            0.0139,
             0.0032,
-            0.0347
+            0.0337
           ],
           "b": [
-            0.0152,
+            0.0139,
             0.1794,
-            0.0347
+            0.0337
           ],
           "radius": 0.034
         },
         "hand_r": {
           "type": "capsule",
           "a": [
-            -0.0152,
+            -0.0139,
             0.0032,
-            0.0347
+            0.0337
           ],
           "b": [
-            -0.0152,
+            -0.0139,
             0.1794,
-            0.0347
+            0.0337
           ],
           "radius": 0.034
         },
@@ -467,28 +492,28 @@
         "hand_l": {
           "type": "capsule",
           "a": [
-            0.0151,
+            0.0138,
             0.0032,
-            0.0345
+            0.034
           ],
           "b": [
-            0.0151,
+            0.0138,
             0.1794,
-            0.0345
+            0.034
           ],
           "radius": 0.034
         },
         "hand_r": {
           "type": "capsule",
           "a": [
-            -0.0151,
+            -0.0138,
             0.0032,
-            0.0345
+            0.034
           ],
           "b": [
-            -0.0151,
+            -0.0138,
             0.1794,
-            0.0345
+            0.034
           ],
           "radius": 0.034
         },
@@ -708,28 +733,28 @@
         "hand_l": {
           "type": "capsule",
           "a": [
-            0.0157,
+            0.0143,
             0.0032,
-            0.0361
+            0.0319
           ],
           "b": [
-            0.0157,
+            0.0143,
             0.1794,
-            0.0361
+            0.0319
           ],
           "radius": 0.034
         },
         "hand_r": {
           "type": "capsule",
           "a": [
-            -0.0157,
+            -0.0143,
             0.0032,
-            0.0361
+            0.0319
           ],
           "b": [
-            -0.0157,
+            -0.0143,
             0.1794,
-            0.0361
+            0.0319
           ],
           "radius": 0.034
         },
@@ -1666,14 +1691,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                0.0155,
+                0.0142,
                 0.0033,
-                0.0354
+                0.0344
               ],
               "b": [
-                0.0155,
+                0.0142,
                 0.1832,
-                0.0354
+                0.0344
               ],
               "radius": 0.0347
             },
@@ -1810,14 +1835,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0155,
+                -0.0142,
                 0.0033,
-                0.0354
+                0.0344
               ],
               "b": [
-                -0.0155,
+                -0.0142,
                 0.1832,
-                0.0354
+                0.0344
               ],
               "radius": 0.0347
             },
@@ -2520,14 +2545,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                0.0158,
+                0.0145,
                 0.0034,
-                0.0362
+                0.0357
               ],
               "b": [
-                0.0158,
+                0.0145,
                 0.1882,
-                0.0362
+                0.0357
               ],
               "radius": 0.0357
             },
@@ -2664,14 +2689,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0158,
+                -0.0145,
                 0.0034,
-                0.0362
+                0.0357
               ],
               "b": [
-                -0.0158,
+                -0.0145,
                 0.1882,
-                0.0362
+                0.0357
               ],
               "radius": 0.0357
             },
@@ -3374,14 +3399,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                0.0158,
+                0.0144,
                 0.0032,
-                0.0364
+                0.0321
               ],
               "b": [
-                0.0158,
+                0.0144,
                 0.1807,
-                0.0364
+                0.0321
               ],
               "radius": 0.0342
             },
@@ -3518,14 +3543,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0158,
+                -0.0144,
                 0.0032,
-                0.0364
+                0.0321
               ],
               "b": [
-                -0.0158,
+                -0.0144,
                 0.1807,
-                0.0364
+                0.0321
               ],
               "radius": 0.0342
             },

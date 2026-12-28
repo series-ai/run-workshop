@@ -251,8 +251,7 @@ def sky_lane(p):
     box(p, (0, 3.48, 0), (.22, .14, .70), 'skin', ao=.2)
 
 
-@asset('canyon_portal_gate', 'Megastructure Portal Gate')
-def portal_gate(p):
+def _build_portal_gate(p, open_throat=False, marquee='FLOODLINE'):
     # Synty Cyber City megastructure checkpoint gantry: stepped chamfered armored pylons,
     # diagonal steel buttresses, hooded signal stacks, ribbed overhead truss crest, and nested neon throat.
     H = 5.40
@@ -279,13 +278,14 @@ def portal_gate(p):
             box(p, (x - side * .10, sy, .78), (.34, .30, .16), 'secondary', corner=.03)
             box(p, (x - side * .10, sy + .14, .88), (.36, .04, .14), 'metal')
             front(p, x - side * .10, sy, .862, .20, .16, role, ao=.25)
-    # Chamfered armored header gantry with recessed backlit FLOODLINE marquee and upper rib crest.
+    # Chamfered armored header gantry with recessed marquee and upper rib crest.
     box(p, (0, H - .46, .04), (9.24, .92, 1.32), 'primary', corner=.06)
     box(p, (0, H - .94, .04), (8.90, .08, 1.24), 'metal')
     for x in (-3.6, -2.4, -1.2, 0.0, 1.2, 2.4, 3.6):
         box(p, (x, H - .46, .66), (.10, .86, .12), 'secondary')
     box(p, (0, H - .46, .71), (7.28, .58, .05), 'hair')
-    text(p, 'FLOODLINE', 0, H - .46, .740, .30, 'eye', weight=.22)
+    if marquee:
+        text(p, marquee, 0, H - .46, .740, .30, 'eye', weight=.22)
     for x in (-3.18, 3.18):
         box(p, (x, H - .46, .725), (.46, .30, .05), 'secondary')
         front(p, x, H - .46, .752, .38, .22, 'accent', ao=.25)
@@ -314,10 +314,11 @@ def portal_gate(p):
             box(p, (side * (hw - .25), top / 2, z + .075), (.035, top - .3, .025), 'eye', ao=.2)
         box(p, (0, top - .12, z), (2 * hw, .24, .14), 'primary', corner=.03)
         box(p, (0, top - .25, z + .075), (2 * hw - .5, .035, .025), 'eye', ao=.2)
-    front(p, 0, 1.70, -.68, 4.40, 3.40, 'secondary', ao=-.15)
-    front(p, 0, 2.70, -.675, 2.6, .22, 'eye', ao=.25)
-    for x in (-.9, .9):
-        front(p, x, .55, -.675, .30, .14, 'skin', ao=.25)
+    if not open_throat:
+        front(p, 0, 1.70, -.68, 4.40, 3.40, 'secondary', ao=-.15)
+        front(p, 0, 2.70, -.675, 2.6, .22, 'eye', ao=.25)
+        for x in (-.9, .9):
+            front(p, x, .55, -.675, .30, .14, 'skin', ao=.25)
     # Raised boom barriers on armored control pedestals.
     for side in (-1, 1):
         start = V(side * 3.35, 1.10, .55)
@@ -325,6 +326,51 @@ def portal_gate(p):
         rod(p, start, end, .05, 'skin', 5)
         box(p, (side * 3.35, .55, .55), (.34, 1.10, .34), 'secondary', corner=.04)
         front(p, side * 3.35, .86, .722, .18, .12, 'accent', ao=.2)
+
+
+@asset('canyon_portal_gate', 'Megastructure Portal Gate')
+def portal_gate(p):
+    _build_portal_gate(p, open_throat=False, marquee='FLOODLINE')
+
+
+@asset('canyon_portal_gate_open', 'Open Expressway Tunnel Portal')
+def portal_gate_open(p):
+    _build_portal_gate(p, open_throat=True, marquee=None)
+
+
+@asset('harbor_water_strip', 'Neon Harbor Water Strip')
+def harbor_water_strip(p):
+    # Low-poly dark cyberpunk harbor water tile (12 x 18 m, 0.105 m high) with organic staggered
+    # wave facets and broken non-repeating neon city-reflection glints across the bay.
+    box(p, (0, .042, 0), (12.0, .084, 18.0), 'secondary')
+    # Staggered, overlapping low-poly water swell patches in varying dark marine tones (no rigid bars).
+    for cx, cz, w, d, dy, role in (
+        (-2.8, -6.4, 5.8, 3.4, .088, 'primary'),
+        (3.1, -5.2, 5.2, 4.1, .090, 'hair'),
+        (-3.6, -1.6, 4.6, 4.2, .091, 'hair'),
+        (1.6, -0.4, 6.4, 3.8, .089, 'primary'),
+        (-1.4, 3.6, 7.0, 3.5, .090, 'primary'),
+        (3.4, 5.4, 4.8, 4.2, .091, 'hair'),
+        (-3.5, 7.2, 4.6, 2.8, .088, 'metal'),
+    ):
+        box(p, (cx, dy, cz), (w, .014, d), role)
+    # Broken, varied water-shimmer glints (short scattered ripples catching harbor signage & skyline).
+    for cx, cz, w, d, role in (
+        (-4.1, -7.1, 1.35, .14, 'eye'),
+        (-1.8, -6.2, 0.90, .12, 'eye'),
+        (2.6, -5.6, 1.65, .13, 'accent'),
+        (4.3, -4.4, 0.75, .11, 'eye'),
+        (-2.9, -2.5, 1.80, .15, 'eye'),
+        (0.6, -1.7, 1.10, .12, 'accent'),
+        (3.5, -0.3, 1.45, .14, 'skin'),
+        (-4.2, 1.4, 1.25, .13, 'eye'),
+        (-0.8, 2.8, 2.10, .14, 'eye'),
+        (2.8, 3.7, 0.95, .12, 'accent'),
+        (-2.4, 5.6, 1.55, .14, 'skin'),
+        (1.4, 6.9, 1.85, .13, 'eye'),
+        (4.2, 7.6, 0.85, .11, 'accent'),
+    ):
+        box(p, (cx, .101, cz), (w, .008, d), role, ao=.16)
 
 
 @asset('canyon_cable_bundle', 'Sagging Cable Bundle')

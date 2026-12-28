@@ -204,13 +204,23 @@ def build_kaiju_rex_mesh(solver):
                 spike(part, V(x, 1.456, z), V(x, 1.498, z + .006), .014, 'accent', up=Z)
         shoulder, elbow, hand = [joints[n] for n in ('arm_upper_l', 'arm_lower_l', 'hand_l')]
         part.tube(
-            [shoulder - X * .05, shoulder, shoulder.lerp(elbow, .5), elbow, elbow.lerp(hand, .55), hand],
-            [.072, .076, .058, .042, .034, .028],
+            [
+                V(0.075, shoulder.y + 0.020, shoulder.z - 0.065),
+                V(0.165, shoulder.y + 0.008, shoulder.z - 0.024),
+                shoulder.lerp(elbow, 0.18),
+                shoulder.lerp(elbow, 0.56),
+                elbow,
+                elbow.lerp(hand, 0.55),
+                hand,
+            ],
+            [.068, .064, .058, .052, .042, .034, .028],
             6,
             'primary',
+            cap_start=True,
             ring_skins=[
-                bone({'chest': .55, 'arm_upper_l': .45}),
-                bone({'chest': .20, 'arm_upper_l': .80}),
+                bone('chest'),
+                bone({'chest': .72, 'arm_upper_l': .28}),
+                bone({'chest': .14, 'arm_upper_l': .86}),
                 bone('arm_upper_l'),
                 bone({'arm_upper_l': .50, 'arm_lower_l': .50}),
                 bone('arm_lower_l'),
@@ -299,13 +309,18 @@ def build_serpent_basilisk_mesh(solver):
     with part.skinned(bone('tail_tip')):
         part.tube([joints['tail_tip'], V(0, .049, -1.936), V(0, .058, -1.972)],
                   [.019, .03, .017], 6, 'metal', tip_end=V(0, .072, -2.023))
-    # Wide ribs support both sides of the hood.
+    # Wide ribs support both sides of the hood (built as a clean convex 4-station loft so both sides stay solid & symmetric!).
     with part.mirrored():
-        hood = [V(.047, .093, -.06), V(.116, .133, -.008), V(.141, .208, .075),
-                V(.139, .241, .132), V(.073, .214, .186), V(.048, .115, .155)]
+        hood_n = V(.45, .85, -.30).normalized()
+        hood_inner = [V(.047, .093, -.060), V(.052, .106, .012), V(.054, .114, .090), V(.048, .115, .155)]
+        hood_outer = [V(.092, .118, -.032), V(.132, .178, .042), V(.140, .236, .122), V(.074, .212, .184)]
+        hood_rings = [
+            [p_in, p_out, p_out + hood_n * .014, p_in + hood_n * .014]
+            for p_in, p_out in zip(hood_inner, hood_outer)
+        ]
         with part.skinned(pk.rigid(neck=.50, pelvis=.50)):
-            part.slab(hood, .014, 'secondary', normal=V(.45, .85, -.30), shrink=.82, back=True)
-            for edge in hood[1:4]:
+            part.loft(hood_rings, 'secondary', cap_start=True, cap_end=True, ao=-0.02)
+            for edge in (hood_outer[1], hood_outer[2], hood_outer[3]):
                 part.tube([V(.058, .163, .130), edge + Y * .013], [.017, .006], 5, 'primary',
                           up=Z, cap_end=True)
     hull(part, [

@@ -1,0 +1,20 @@
+{
+  "creator": "panysaurusrex",
+  "username": "panysaurusrex",
+  "intro": "One weekly RUN Player Subscription unlocks creator perks across participating games. Browse approved titles below or read the latest notes from the studio.",
+  "games": [],
+  "posts": [
+    {
+      "slug": "how-creator-subscriptions-work",
+      "date": "2026-12-21",
+      "title": "Where to find your Player Subscription benefits",
+      "summary": "How one weekly RUN Player Subscription works across participating games and exact steps to see your active benefits in-game.",
+      "paragraphs": [
+        "RUN Player Subscriptions belong to a creator rather than a single title. When you subscribe once inside RUN, the same active membership is recognized automatically across every participating game published by that creator.",
+        "To find and use your benefits: first sign in with the same RUN account you used to subscribe, open any participating game listed on this hub, and finish the short opening tutorial if it is your first visit. Open the in-game Shop to confirm your active membership status or open the game's reward screen (such as a completion panel or reward chest reveal) to see that title's subscriber frame or cosmetic perk.",
+        "Each game verifies your membership live with RUN when you open its shop or reward panel—you never need to link external accounts, copy codes, or transfer save files between games. If a panel ever reports uncertain status after a network hiccup, use the Refresh button in the shop to recheck immediately.",
+        "Checkout, renewals, and cancellation all live in RUN's native subscription sheet and Manage view, while this hub stays read-only with no payment or account state. If you cancel or let a subscription expire, you keep your full progress in every game and return to the standard look once your current billing period ends."
+      ]
+    }
+  ]
+}

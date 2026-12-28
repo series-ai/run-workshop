@@ -12,7 +12,7 @@
       "dir": "run-chisel-medieval",
       "worldTheme": "medieval",
       "label": "Medieval Kingdom",
-      "description": "Plate armor, tunics, great & kettle helms, cloaks, broadswords, shields, and tavern/camp props.",
+      "description": "Plate armor, tunics, royal court regalia, great & kettle helms, cloaks, broadswords, throne room, royal carriage, treasure hall, and tavern/camp props.",
       "hasWorldLeaf": true,
       "license": "LicenseRef-RUN-Repository-Supplemental-1.0"
     },
@@ -45,6 +45,22 @@
       "worldTheme": "monsters",
       "label": "Monsters & Beasts",
       "description": "Orc warlords, trolls, quadrupeds, arachnids, avians, dragons, kaiju, serpents, and aquatic creatures with CC0 Mesh2Motion animations.",
+      "hasWorldLeaf": true,
+      "license": "LicenseRef-RUN-Repository-Supplemental-1.0"
+    },
+    "space": {
+      "dir": "run-chisel-space",
+      "worldTheme": "space",
+      "label": "Cosmic Frontier",
+      "description": "Chunky retro rockets, bubble-dome bases, ringed planets, rovers, satellites, astronauts, aliens, rigged alien bosses (Blob King, Tentacle Pilot), animated tractor-beam UFOs, and destructible saucers & station chunks.",
+      "hasWorldLeaf": true,
+      "license": "LicenseRef-RUN-Repository-Supplemental-1.0"
+    },
+    "school": {
+      "dir": "run-chisel-school",
+      "worldTheme": "school",
+      "label": "Anime School Day",
+      "description": "Mix-and-match school uniforms (sailor, blazer, gakuran, cardigan, gym jersey), classroom desks, chalkboard, lockers, vending machines, hallway, rooftop, and gymnasium sets.",
       "hasWorldLeaf": true,
       "license": "LicenseRef-RUN-Repository-Supplemental-1.0"
     }

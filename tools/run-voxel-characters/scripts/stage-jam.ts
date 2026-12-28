@@ -52,6 +52,18 @@ function main(): void {
       }
       console.log(`Staged ${leaf.id} -> ${dest}`)
     }
+    const iconsLeafId = `run-cubix-${pack}/icons`
+    const iconsSrc = join(STAGE_DIR, iconsLeafId)
+    if (existsSync(iconsSrc)) {
+      const iconsDest = join(target, iconsLeafId)
+      rmSync(iconsDest, { recursive: true, force: true })
+      mkdirSync(iconsDest, { recursive: true })
+      cpSync(iconsSrc, iconsDest, { recursive: true })
+      if (!existsSync(join(iconsDest, 'License.txt'))) {
+        writeFileSync(join(iconsDest, 'License.txt'), licenseTextFor(pack, 'characters'))
+      }
+      console.log(`Staged ${iconsLeafId} -> ${iconsDest}`)
+    }
   }
 
   console.log('Done. In target checkout, run `node scripts/build-manifest.mjs` and `npm test` to register & verify packs.')

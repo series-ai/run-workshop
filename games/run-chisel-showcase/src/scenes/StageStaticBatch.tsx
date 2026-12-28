@@ -20,6 +20,7 @@ export interface StaticChunkLook {
 export interface StageStaticChunksProps {
   chunks: readonly StaticChunk[]
   material: MeshStandardMaterial
+  smoothMaterial?: MeshStandardMaterial
   translucentMaterial?: Material
   showRoofs: boolean
   showBackdrop?: boolean
@@ -78,6 +79,7 @@ export function StageStaticChunks(props: StageStaticChunksProps) {
 function LoadedStaticChunks({
   chunks,
   material,
+  smoothMaterial,
   translucentMaterial,
   showRoofs,
   showBackdrop = false,
@@ -149,7 +151,11 @@ function LoadedStaticChunks({
         const isTranslucent = layer === 'translucent'
         const isBackdrop = layer === 'backdrop'
         const visible = layer === 'roof' ? showRoofs : isBackdrop ? showBackdrop : true
-        const mat = isTranslucent && translucentMaterial ? translucentMaterial : material
+        const mat = isTranslucent && translucentMaterial
+          ? translucentMaterial
+          : layer === 'smooth' && smoothMaterial
+            ? smoothMaterial
+            : material
         return (
           <mesh
             key={key}

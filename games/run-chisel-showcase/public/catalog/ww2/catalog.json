@@ -1033,28 +1033,28 @@
         "hand_l": {
           "type": "capsule",
           "a": [
-            0.0154,
+            0.0148,
             0.0032,
-            0.0401
+            0.0394
           ],
           "b": [
-            0.0154,
+            0.0148,
             0.1794,
-            0.0401
+            0.0394
           ],
           "radius": 0.034
         },
         "hand_r": {
           "type": "capsule",
           "a": [
-            -0.0154,
+            -0.0148,
             0.0032,
-            0.0401
+            0.0394
           ],
           "b": [
-            -0.0154,
+            -0.0148,
             0.1794,
-            0.0401
+            0.0394
           ],
           "radius": 0.034
         }
@@ -1476,28 +1476,28 @@
         "hand_l": {
           "type": "capsule",
           "a": [
-            0.0154,
+            0.0148,
             0.0032,
-            0.0401
+            0.0394
           ],
           "b": [
-            0.0154,
+            0.0148,
             0.1794,
-            0.0401
+            0.0394
           ],
           "radius": 0.034
         },
         "hand_r": {
           "type": "capsule",
           "a": [
-            -0.0154,
+            -0.0148,
             0.0032,
-            0.0401
+            0.0394
           ],
           "b": [
-            -0.0154,
+            -0.0148,
             0.1794,
-            0.0401
+            0.0394
           ],
           "radius": 0.034
         }
@@ -1981,44 +1981,44 @@
         "pelvis": {
           "type": "capsule",
           "a": [
-            -0.0327,
-            0.0115,
-            0.0007
+            -0.0303,
+            0.0104,
+            -0.0037
           ],
           "b": [
-            0.0327,
-            0.0115,
-            0.0007
+            0.0303,
+            0.0104,
+            -0.0037
           ],
-          "radius": 0.1666
+          "radius": 0.1705
         },
         "thigh_l": {
           "type": "capsule",
           "a": [
-            0.0265,
-            0.1648,
-            -0.0258
+            0.0072,
+            0.1522,
+            -0.0254
           ],
           "b": [
-            0.0265,
-            0.5873,
-            -0.0288
+            0.0072,
+            0.2785,
+            -0.0263
           ],
-          "radius": 0.1608
+          "radius": 0.1464
         },
         "calf_l": {
           "type": "capsule",
           "a": [
-            -0.0022,
-            0.0848,
-            0.0068
+            0.0154,
+            0.1559,
+            -0.0076
           ],
           "b": [
-            -0.002,
-            0.4196,
-            -0.0201
+            0.0155,
+            0.3367,
+            -0.0222
           ],
-          "radius": 0.0535
+          "radius": 0.1471
         },
         "foot_l": {
           "type": "capsule",
@@ -2037,30 +2037,30 @@
         "thigh_r": {
           "type": "capsule",
           "a": [
-            -0.0265,
-            0.1648,
-            -0.0258
+            -0.0072,
+            0.1522,
+            -0.0254
           ],
           "b": [
-            -0.0265,
-            0.5873,
-            -0.0288
+            -0.0072,
+            0.2785,
+            -0.0263
           ],
-          "radius": 0.1608
+          "radius": 0.1464
         },
         "calf_r": {
           "type": "capsule",
           "a": [
-            0.0022,
-            0.0848,
-            0.0068
+            -0.0154,
+            0.1559,
+            -0.0076
           ],
           "b": [
-            0.002,
-            0.4196,
-            -0.0201
+            -0.0155,
+            0.3367,
+            -0.0222
           ],
-          "radius": 0.0535
+          "radius": 0.1471
         },
         "foot_r": {
           "type": "capsule",
@@ -2437,7 +2437,7 @@
       "nodeName": "held_binoculars",
       "label": "Field Binoculars",
       "hand": "hand_l",
-      "triangles": 128
+      "triangles": 144
     },
     {
       "id": "held_medkit_case",
@@ -11774,6 +11774,448 @@
       }
     },
     {
+      "id": "prop_ww2_env_missile_t1_rocket",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_missile_t1_rocket.glb",
+      "nodeName": "prop_ww2_env_missile_t1_rocket",
+      "label": "T1 Basic Field Rocket",
+      "triangles": 352,
+      "bounds": {
+        "min": [
+          -0.25,
+          0,
+          -1.5
+        ],
+        "max": [
+          0.25,
+          0.5,
+          1.5
+        ],
+        "size": [
+          0.5,
+          0.5,
+          3
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_missile_t1_finned",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_missile_t1_finned.glb",
+      "nodeName": "prop_ww2_env_missile_t1_finned",
+      "label": "T1 Finned Tactical Rocket",
+      "triangles": 400,
+      "bounds": {
+        "min": [
+          -0.38639,
+          0,
+          -1.64
+        ],
+        "max": [
+          0.38639,
+          0.77278,
+          1.64
+        ],
+        "size": [
+          0.77278,
+          0.77278,
+          3.28
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_missile_t2_ballistic",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_missile_t2_ballistic.glb",
+      "nodeName": "prop_ww2_env_missile_t2_ballistic",
+      "label": "T2 Olive Ballistic Missile",
+      "triangles": 460,
+      "bounds": {
+        "min": [
+          -0.48369,
+          0,
+          -2.01
+        ],
+        "max": [
+          0.48369,
+          0.96738,
+          2.01
+        ],
+        "size": [
+          0.96738,
+          0.96738,
+          4.02
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_missile_t3_cruise",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_missile_t3_cruise.glb",
+      "nodeName": "prop_ww2_env_missile_t3_cruise",
+      "label": "T3 Winged Cruise Missile",
+      "triangles": 400,
+      "bounds": {
+        "min": [
+          -1.46,
+          0,
+          -2.24
+        ],
+        "max": [
+          1.46,
+          0.79886,
+          2.24
+        ],
+        "size": [
+          2.92,
+          0.79886,
+          4.48
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_missile_t4_hypersonic",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_missile_t4_hypersonic.glb",
+      "nodeName": "prop_ww2_env_missile_t4_hypersonic",
+      "label": "T4 Delta Hypersonic Missile",
+      "triangles": 332,
+      "bounds": {
+        "min": [
+          -1.885,
+          0,
+          -2.58
+        ],
+        "max": [
+          1.885,
+          1.215,
+          2.58
+        ],
+        "size": [
+          3.77,
+          1.215,
+          5.16
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_missile_t5_stealth",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_missile_t5_stealth.glb",
+      "nodeName": "prop_ww2_env_missile_t5_stealth",
+      "label": "T5 Stealth Cruise Missile",
+      "triangles": 242,
+      "bounds": {
+        "min": [
+          -1.55736,
+          0,
+          -2.305
+        ],
+        "max": [
+          1.55736,
+          0.87,
+          2.305
+        ],
+        "size": [
+          3.11472,
+          0.87,
+          4.61
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_booster_turbo",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_booster_turbo.glb",
+      "nodeName": "prop_ww2_env_booster_turbo",
+      "label": "Auxiliary Turbojet Booster",
+      "triangles": 508,
+      "bounds": {
+        "min": [
+          -0.488,
+          0,
+          -0.715
+        ],
+        "max": [
+          0.488,
+          0.93749,
+          0.715
+        ],
+        "size": [
+          0.976,
+          0.93749,
+          1.43
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_humvee_launcher",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_humvee_launcher.glb",
+      "nodeName": "prop_ww2_env_humvee_launcher",
+      "label": "Desert Humvee Missile Launcher",
+      "triangles": 1260,
+      "bounds": {
+        "min": [
+          -1.25,
+          0,
+          -2.46936
+        ],
+        "max": [
+          1.25,
+          2.83796,
+          2.46936
+        ],
+        "size": [
+          2.5,
+          2.83796,
+          4.93872
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_mlrs_truck",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_mlrs_truck.glb",
+      "nodeName": "prop_ww2_env_mlrs_truck",
+      "label": "6x6 Heavy MLRS Rocket Truck",
+      "triangles": 1424,
+      "bounds": {
+        "min": [
+          -1.41,
+          0,
+          -3.28
+        ],
+        "max": [
+          1.41,
+          4.12213,
+          3.28
+        ],
+        "size": [
+          2.82,
+          4.12213,
+          6.56
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_sub_vls_deck",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_sub_vls_deck.glb",
+      "nodeName": "prop_ww2_env_sub_vls_deck",
+      "label": "Submarine VLS Launch Deck",
+      "triangles": 1060,
+      "bounds": {
+        "min": [
+          -2.15,
+          0,
+          -9.2
+        ],
+        "max": [
+          2.15,
+          6.67,
+          9.2
+        ],
+        "size": [
+          4.3,
+          6.67,
+          18.4
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_jet_fighter",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_jet_fighter.glb",
+      "nodeName": "prop_ww2_env_jet_fighter",
+      "label": "Swept-Wing Strike Fighter",
+      "triangles": 792,
+      "bounds": {
+        "min": [
+          -4.365,
+          0,
+          -5.875
+        ],
+        "max": [
+          4.365,
+          4.26869,
+          5.875
+        ],
+        "size": [
+          8.73,
+          4.26869,
+          11.75
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_destroyer_vls",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_destroyer_vls.glb",
+      "nodeName": "prop_ww2_env_destroyer_vls",
+      "label": "Guided-Missile VLS Destroyer",
+      "triangles": 904,
+      "bounds": {
+        "min": [
+          -1.98,
+          0,
+          -8.875
+        ],
+        "max": [
+          1.98,
+          8.3,
+          8.875
+        ],
+        "size": [
+          3.96,
+          8.3,
+          17.75
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_sam_battery",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_sam_battery.glb",
+      "nodeName": "prop_ww2_env_sam_battery",
+      "label": "Mobile Tracked SAM Battery",
+      "triangles": 2104,
+      "bounds": {
+        "min": [
+          -1.665,
+          0,
+          -2.81
+        ],
+        "max": [
+          1.665,
+          4.02596,
+          2.81
+        ],
+        "size": [
+          3.33,
+          4.02596,
+          5.62
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_palm_desert",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_palm_desert.glb",
+      "nodeName": "prop_ww2_env_palm_desert",
+      "label": "Desert Coastal Palm",
+      "triangles": 536,
+      "bounds": {
+        "min": [
+          -2.46004,
+          0,
+          -2.31065
+        ],
+        "max": [
+          2.46004,
+          6.08228,
+          2.31065
+        ],
+        "size": [
+          4.92008,
+          6.08228,
+          4.62131
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_pine_snow",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_pine_snow.glb",
+      "nodeName": "prop_ww2_env_pine_snow",
+      "label": "Arctic Snow Conifer",
+      "triangles": 412,
+      "bounds": {
+        "min": [
+          -1.64092,
+          0,
+          -1.62647
+        ],
+        "max": [
+          1.64092,
+          5.68,
+          1.62647
+        ],
+        "size": [
+          3.28183,
+          5.68,
+          3.25294
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_iceberg_floe",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_iceberg_floe.glb",
+      "nodeName": "prop_ww2_env_iceberg_floe",
+      "label": "Arctic Iceberg & Sea Floe",
+      "triangles": 250,
+      "bounds": {
+        "min": [
+          -3.85875,
+          0,
+          -3.5385
+        ],
+        "max": [
+          3.85875,
+          4.32,
+          3.5385
+        ],
+        "size": [
+          7.7175,
+          4.32,
+          7.077
+        ]
+      }
+    },
+    {
+      "id": "prop_ww2_env_record_flag",
+      "pack": "ww2",
+      "leaf": "world",
+      "relativePath": "props/prop_ww2_env_record_flag.glb",
+      "nodeName": "prop_ww2_env_record_flag",
+      "label": "Tactical Distance Record Flag",
+      "triangles": 196,
+      "bounds": {
+        "min": [
+          -0.28,
+          0,
+          -0.76
+        ],
+        "max": [
+          0.28,
+          2.46,
+          0.76
+        ],
+        "size": [
+          0.56,
+          2.46,
+          1.52
+        ]
+      }
+    },
+    {
       "id": "prop_dirt_road_straight",
       "pack": "ww2",
       "leaf": "world",
@@ -13188,14 +13630,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                0.0152,
+                0.0139,
                 0.0032,
-                0.0347
+                0.0337
               ],
               "b": [
-                0.0152,
+                0.0139,
                 0.1794,
-                0.0347
+                0.0337
               ],
               "radius": 0.034
             },
@@ -13332,14 +13774,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0152,
+                -0.0139,
                 0.0032,
-                0.0347
+                0.0337
               ],
               "b": [
-                -0.0152,
+                -0.0139,
                 0.1794,
-                0.0347
+                0.0337
               ],
               "radius": 0.034
             },
@@ -14047,14 +14489,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                0.0154,
+                0.0141,
                 0.0032,
-                0.0352
+                0.0342
               ],
               "b": [
-                0.0154,
+                0.0141,
                 0.1819,
-                0.0352
+                0.0342
               ],
               "radius": 0.0345
             },
@@ -14191,14 +14633,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0154,
+                -0.0141,
                 0.0032,
-                0.0352
+                0.0342
               ],
               "b": [
-                -0.0154,
+                -0.0141,
                 0.1819,
-                0.0352
+                0.0342
               ],
               "radius": 0.0345
             },
@@ -14905,14 +15347,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                0.0154,
+                0.0141,
                 0.0032,
-                0.0352
+                0.0342
               ],
               "b": [
-                0.0154,
+                0.0141,
                 0.1819,
-                0.0352
+                0.0342
               ],
               "radius": 0.0345
             },
@@ -15049,14 +15491,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0154,
+                -0.0141,
                 0.0032,
-                0.0352
+                0.0342
               ],
               "b": [
-                -0.0154,
+                -0.0141,
                 0.1819,
-                0.0352
+                0.0342
               ],
               "radius": 0.0345
             },
@@ -15764,14 +16206,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                0.0153,
+                0.014,
                 0.0032,
-                0.0349
+                0.034
               ],
               "b": [
-                0.0153,
+                0.014,
                 0.1807,
-                0.0349
+                0.034
               ],
               "radius": 0.0342
             },
@@ -15908,14 +16350,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0153,
+                -0.014,
                 0.0032,
-                0.0349
+                0.034
               ],
               "b": [
-                -0.0153,
+                -0.014,
                 0.1807,
-                0.0349
+                0.034
               ],
               "radius": 0.0342
             },
@@ -16621,14 +17063,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                0.0158,
+                0.0144,
                 0.0032,
-                0.0364
+                0.0321
               ],
               "b": [
-                0.0158,
+                0.0144,
                 0.1807,
-                0.0364
+                0.0321
               ],
               "radius": 0.0342
             },
@@ -16765,14 +17207,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0158,
+                -0.0144,
                 0.0032,
-                0.0364
+                0.0321
               ],
               "b": [
-                -0.0158,
+                -0.0144,
                 0.1807,
-                0.0364
+                0.0321
               ],
               "radius": 0.0342
             },
@@ -17479,14 +17921,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                0.0159,
+                0.0146,
                 0.0034,
-                0.0364
+                0.0354
               ],
               "b": [
-                0.0159,
+                0.0146,
                 0.1882,
-                0.0364
+                0.0354
               ],
               "radius": 0.0357
             },
@@ -17623,14 +18065,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0159,
+                -0.0146,
                 0.0034,
-                0.0364
+                0.0354
               ],
               "b": [
-                -0.0159,
+                -0.0146,
                 0.1882,
-                0.0364
+                0.0354
               ],
               "radius": 0.0357
             },
@@ -18337,14 +18779,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                0.0155,
+                0.0142,
                 0.0033,
-                0.0354
+                0.0344
               ],
               "b": [
-                0.0155,
+                0.0142,
                 0.1832,
-                0.0354
+                0.0344
               ],
               "radius": 0.0347
             },
@@ -18481,14 +18923,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0155,
+                -0.0142,
                 0.0033,
-                0.0354
+                0.0344
               ],
               "b": [
-                -0.0155,
+                -0.0142,
                 0.1832,
-                0.0354
+                0.0344
               ],
               "radius": 0.0347
             },
@@ -19196,14 +19638,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                0.0158,
+                0.0145,
                 0.0034,
-                0.0362
+                0.0357
               ],
               "b": [
-                0.0158,
+                0.0145,
                 0.1882,
-                0.0362
+                0.0357
               ],
               "radius": 0.0357
             },
@@ -19340,14 +19782,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0158,
+                -0.0145,
                 0.0034,
-                0.0362
+                0.0357
               ],
               "b": [
-                -0.0158,
+                -0.0145,
                 0.1882,
-                0.0362
+                0.0357
               ],
               "radius": 0.0357
             },
@@ -20055,14 +20497,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                0.0152,
+                0.0139,
                 0.0032,
-                0.0347
+                0.0337
               ],
               "b": [
-                0.0152,
+                0.0139,
                 0.1794,
-                0.0347
+                0.0337
               ],
               "radius": 0.034
             },
@@ -20199,14 +20641,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0152,
+                -0.0139,
                 0.0032,
-                0.0347
+                0.0337
               ],
               "b": [
-                -0.0152,
+                -0.0139,
                 0.1794,
-                0.0347
+                0.0337
               ],
               "radius": 0.034
             },
@@ -20914,14 +21356,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                0.0157,
+                0.0144,
                 0.0033,
-                0.0359
+                0.0349
               ],
               "b": [
-                0.0157,
+                0.0144,
                 0.1857,
-                0.0359
+                0.0349
               ],
               "radius": 0.0352
             },
@@ -21058,14 +21500,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0157,
+                -0.0144,
                 0.0033,
-                0.0359
+                0.0349
               ],
               "b": [
-                -0.0157,
+                -0.0144,
                 0.1857,
-                0.0359
+                0.0349
               ],
               "radius": 0.0352
             },
@@ -21773,14 +22215,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                0.0157,
+                0.0143,
                 0.0032,
-                0.0361
+                0.0319
               ],
               "b": [
-                0.0157,
+                0.0143,
                 0.1794,
-                0.0361
+                0.0319
               ],
               "radius": 0.034
             },
@@ -21917,14 +22359,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0157,
+                -0.0143,
                 0.0032,
-                0.0361
+                0.0319
               ],
               "b": [
-                -0.0157,
+                -0.0143,
                 0.1794,
-                0.0361
+                0.0319
               ],
               "radius": 0.034
             },
@@ -22632,14 +23074,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                0.0155,
+                0.0142,
                 0.0033,
-                0.0354
+                0.0344
               ],
               "b": [
-                0.0155,
+                0.0142,
                 0.1832,
-                0.0354
+                0.0344
               ],
               "radius": 0.0347
             },
@@ -22776,14 +23218,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0155,
+                -0.0142,
                 0.0033,
-                0.0354
+                0.0344
               ],
               "b": [
-                -0.0155,
+                -0.0142,
                 0.1832,
-                0.0354
+                0.0344
               ],
               "radius": 0.0347
             },
@@ -23490,14 +23932,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                0.0152,
+                0.0139,
                 0.0032,
-                0.0347
+                0.0337
               ],
               "b": [
-                0.0152,
+                0.0139,
                 0.1794,
-                0.0347
+                0.0337
               ],
               "radius": 0.034
             },
@@ -23634,14 +24076,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0152,
+                -0.0139,
                 0.0032,
-                0.0347
+                0.0337
               ],
               "b": [
-                -0.0152,
+                -0.0139,
                 0.1794,
-                0.0347
+                0.0337
               ],
               "radius": 0.034
             },
@@ -24348,14 +24790,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                0.0152,
+                0.0139,
                 0.0032,
-                0.0347
+                0.0337
               ],
               "b": [
-                0.0152,
+                0.0139,
                 0.1794,
-                0.0347
+                0.0337
               ],
               "radius": 0.034
             },
@@ -24492,14 +24934,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0152,
+                -0.0139,
                 0.0032,
-                0.0347
+                0.0337
               ],
               "b": [
-                -0.0152,
+                -0.0139,
                 0.1794,
-                0.0347
+                0.0337
               ],
               "radius": 0.034
             },
@@ -25207,14 +25649,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                0.0157,
+                0.0144,
                 0.0033,
-                0.0359
+                0.0349
               ],
               "b": [
-                0.0157,
+                0.0144,
                 0.1857,
-                0.0359
+                0.0349
               ],
               "radius": 0.0352
             },
@@ -25351,14 +25793,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0157,
+                -0.0144,
                 0.0033,
-                0.0359
+                0.0349
               ],
               "b": [
-                -0.0157,
+                -0.0144,
                 0.1857,
-                0.0359
+                0.0349
               ],
               "radius": 0.0352
             },
@@ -25809,7 +26251,7 @@
                 0.0849,
                 0.0176
               ],
-              "radius": 0.1649
+              "radius": 0.1688
             },
             "joint": null,
             "collisionGroup": 1
@@ -26066,14 +26508,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                0.0158,
+                0.0144,
                 0.0032,
-                0.0364
+                0.0321
               ],
               "b": [
-                0.0158,
+                0.0144,
                 0.1807,
-                0.0364
+                0.0321
               ],
               "radius": 0.0342
             },
@@ -26210,14 +26652,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0158,
+                -0.0144,
                 0.0032,
-                0.0364
+                0.0321
               ],
               "b": [
-                -0.0158,
+                -0.0144,
                 0.1807,
-                0.0364
+                0.0321
               ],
               "radius": 0.0342
             },
@@ -26264,10 +26706,10 @@
               ],
               "b": [
                 -0.0116,
-                0.4538,
-                -0.0061
+                0.2839,
+                -0.0049
               ],
-              "radius": 0.1636
+              "radius": 0.1489
             },
             "joint": {
               "type": "cone_twist",
@@ -26315,7 +26757,7 @@
                 0.3311,
                 -0.0125
               ],
-              "radius": 0.0544
+              "radius": 0.1495
             },
             "joint": {
               "type": "hinge",
@@ -26408,10 +26850,10 @@
               ],
               "b": [
                 0.0116,
-                0.4538,
-                -0.0061
+                0.2839,
+                -0.0049
               ],
-              "radius": 0.1636
+              "radius": 0.1489
             },
             "joint": {
               "type": "cone_twist",
@@ -26459,7 +26901,7 @@
                 0.3311,
                 -0.0125
               ],
-              "radius": 0.0544
+              "radius": 0.1495
             },
             "joint": {
               "type": "hinge",
@@ -26925,14 +27367,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                0.0159,
+                0.0145,
                 0.0032,
-                0.0366
+                0.0323
               ],
               "b": [
-                0.0159,
+                0.0145,
                 0.1819,
-                0.0366
+                0.0323
               ],
               "radius": 0.0345
             },
@@ -27069,14 +27511,14 @@
             "collider": {
               "type": "capsule",
               "a": [
-                -0.0159,
+                -0.0145,
                 0.0032,
-                0.0366
+                0.0323
               ],
               "b": [
-                -0.0159,
+                -0.0145,
                 0.1819,
-                0.0366
+                0.0323
               ],
               "radius": 0.0345
             },
@@ -38815,6 +39257,1081 @@
         "view": [
           0.55,
           0.83,
+          1
+        ]
+      },
+      {
+        "id": "ordnance-proving-ground",
+        "title": "Ordnance Proving Ground & Coastal Range",
+        "width": 60,
+        "depth": 54,
+        "props": [
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              -27,
+              0,
+              -24
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              -21,
+              0,
+              -24
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              -15,
+              0,
+              -24
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              -9,
+              0,
+              -24
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              -3,
+              0,
+              -24
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              3,
+              0,
+              -24
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              9,
+              0,
+              -24
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              15,
+              0,
+              -24
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              21,
+              0,
+              -24
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              27,
+              0,
+              -24
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              -27,
+              0,
+              -18
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              -21,
+              0,
+              -18
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              -15,
+              0,
+              -18
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              -9,
+              0,
+              -18
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              -3,
+              0,
+              -18
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              3,
+              0,
+              -18
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              9,
+              0,
+              -18
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              15,
+              0,
+              -18
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              21,
+              0,
+              -18
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              27,
+              0,
+              -18
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              -27,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              -21,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              -15,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              -9,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              -3,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              3,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              9,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              15,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              21,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              27,
+              0,
+              -12
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              -27,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              -21,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              -15,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              -9,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              -3,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              3,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              9,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              15,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              21,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              27,
+              0,
+              -6
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              -27,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              -21,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              -15,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              -9,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              -3,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              3,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              9,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_ww2_env_airstrip_apron",
+            "position": [
+              15,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              21,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_ww2_env_field_margin_plain",
+            "position": [
+              27,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "prop_ww2_env_wet_sand",
+            "position": [
+              -27,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_ww2_env_wet_sand",
+            "position": [
+              -21,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_ww2_env_wet_sand",
+            "position": [
+              -15,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_ww2_env_wet_sand",
+            "position": [
+              -9,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_ww2_env_wet_sand",
+            "position": [
+              -3,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_ww2_env_wet_sand",
+            "position": [
+              3,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_ww2_env_wet_sand",
+            "position": [
+              9,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_ww2_env_wet_sand",
+            "position": [
+              15,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_ww2_env_wet_sand",
+            "position": [
+              21,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_ww2_env_wet_sand",
+            "position": [
+              27,
+              0,
+              6
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              -27,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              -21,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              -15,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              -9,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              -3,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              3,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              9,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              15,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              21,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              27,
+              0,
+              12
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              -27,
+              0,
+              18
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              -21,
+              0,
+              18
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              -15,
+              0,
+              18
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              -9,
+              0,
+              18
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              -3,
+              0,
+              18
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              3,
+              0,
+              18
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              9,
+              0,
+              18
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              15,
+              0,
+              18
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              21,
+              0,
+              18
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              27,
+              0,
+              18
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              -27,
+              0,
+              24
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              -21,
+              0,
+              24
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              -15,
+              0,
+              24
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              -9,
+              0,
+              24
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              -3,
+              0,
+              24
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              3,
+              0,
+              24
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              9,
+              0,
+              24
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              15,
+              0,
+              24
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              21,
+              0,
+              24
+            ]
+          },
+          {
+            "id": "prop_ww2_env_inlet_water",
+            "position": [
+              27,
+              0,
+              24
+            ]
+          },
+          {
+            "id": "prop_ww2_env_sea_offshore",
+            "position": [
+              -24,
+              0,
+              39
+            ]
+          },
+          {
+            "id": "prop_ww2_env_sea_offshore",
+            "position": [
+              0,
+              0,
+              39
+            ]
+          },
+          {
+            "id": "prop_ww2_env_sea_offshore",
+            "position": [
+              24,
+              0,
+              39
+            ]
+          },
+          {
+            "id": "prop_ww2_env_booster_turbo",
+            "position": [
+              -12.5,
+              0.26,
+              -17.3
+            ],
+            "rotationY": 0.85
+          },
+          {
+            "id": "prop_ww2_env_missile_t1_rocket",
+            "position": [
+              -11.3,
+              0.26,
+              -17.8
+            ],
+            "rotationY": 0.45
+          },
+          {
+            "id": "prop_ww2_env_missile_t1_finned",
+            "position": [
+              -9.9,
+              0.26,
+              -17.8
+            ],
+            "rotationY": 0.45
+          },
+          {
+            "id": "prop_ww2_env_missile_t2_ballistic",
+            "position": [
+              -8.2,
+              0.26,
+              -17.8
+            ],
+            "rotationY": 0.45
+          },
+          {
+            "id": "prop_ww2_env_missile_t3_cruise",
+            "position": [
+              0.8,
+              0.26,
+              -17.8
+            ],
+            "rotationY": 0.42
+          },
+          {
+            "id": "prop_ww2_env_missile_t4_hypersonic",
+            "position": [
+              3.3,
+              0.26,
+              -17.8
+            ],
+            "rotationY": 0.35
+          },
+          {
+            "id": "prop_ww2_env_missile_t5_stealth",
+            "position": [
+              6.1,
+              0.26,
+              -17.8
+            ],
+            "rotationY": -0.35
+          },
+          {
+            "id": "prop_ww2_env_humvee_launcher",
+            "position": [
+              -14.2,
+              0.26,
+              -0.4
+            ],
+            "rotationY": 0.45
+          },
+          {
+            "id": "prop_ww2_env_mlrs_truck",
+            "position": [
+              -6.15,
+              0.26,
+              -0.6
+            ],
+            "rotationY": 0.35
+          },
+          {
+            "id": "prop_ww2_env_sam_battery",
+            "position": [
+              3,
+              0.26,
+              0
+            ],
+            "rotationY": -0.35
+          },
+          {
+            "id": "prop_ww2_env_jet_fighter",
+            "position": [
+              13.4,
+              0.26,
+              -5.2
+            ],
+            "rotationY": -0.58
+          },
+          {
+            "id": "prop_ww2_env_record_flag",
+            "position": [
+              -10.8,
+              0.26,
+              -0.6
+            ],
+            "rotationY": 0.35
+          },
+          {
+            "id": "prop_ww2_env_palm_desert",
+            "position": [
+              -22.2,
+              0.24,
+              2.2
+            ],
+            "rotationY": 0.4
+          },
+          {
+            "id": "prop_ww2_env_palm_desert",
+            "position": [
+              -21.5,
+              0.24,
+              -4.5
+            ],
+            "rotationY": 1.85
+          },
+          {
+            "id": "prop_ww2_env_pine_snow",
+            "position": [
+              21.1,
+              0.24,
+              -6.5
+            ],
+            "rotationY": 0.2
+          },
+          {
+            "id": "prop_ww2_env_pine_snow",
+            "position": [
+              22.5,
+              0.24,
+              1.6
+            ],
+            "rotationY": 1.35
+          },
+          {
+            "id": "prop_ww2_env_iceberg_floe",
+            "position": [
+              21.6,
+              -0.08,
+              22.5
+            ],
+            "rotationY": -0.45
+          },
+          {
+            "id": "prop_ww2_env_sub_vls_deck",
+            "position": [
+              -12,
+              -0.98,
+              19.5
+            ],
+            "rotationY": 0.55
+          },
+          {
+            "id": "prop_ww2_env_destroyer_vls",
+            "position": [
+              9.2,
+              -0.88,
+              22
+            ],
+            "rotationY": 2.55
+          }
+        ],
+        "route": [
+          [
+            -19.5,
+            0.26,
+            6.5
+          ],
+          [
+            -14.5,
+            3,
+            6.8
+          ],
+          [
+            -11,
+            6.8,
+            4.2
+          ]
+        ],
+        "alternateRoutes": {
+          "humvee": [
+            [
+              -20,
+              0.26,
+              8.5
+            ],
+            [
+              -15.5,
+              0.26,
+              9.2
+            ]
+          ],
+          "mlrs": [
+            [
+              1.5,
+              0.26,
+              10.5
+            ],
+            [
+              -1.2,
+              0.26,
+              7.2
+            ]
+          ],
+          "sam": [
+            [
+              0,
+              0.26,
+              10
+            ],
+            [
+              4.8,
+              0.26,
+              10.2
+            ]
+          ],
+          "jet": [
+            [
+              11,
+              0.26,
+              9.5
+            ],
+            [
+              16,
+              0.26,
+              11.4
+            ]
+          ],
+          "destroyer": [
+            [
+              9.5,
+              0.26,
+              2
+            ],
+            [
+              15,
+              4.2,
+              2.5
+            ]
+          ],
+          "missiles_light": [
+            [
+              -17.5,
+              0.26,
+              -10.5
+            ],
+            [
+              -10.1,
+              0.26,
+              -10.8
+            ]
+          ],
+          "missiles_heavy": [
+            [
+              -2.5,
+              0.26,
+              -9.5
+            ],
+            [
+              3.6,
+              0.26,
+              -10.4
+            ]
+          ]
+        },
+        "routeEndTargets": {
+          "main": [
+            -13.2,
+            1,
+            19.5
+          ],
+          "alternates": {
+            "humvee": [
+              -15.2,
+              1.4,
+              -0.4
+            ],
+            "mlrs": [
+              -9.2,
+              1.9,
+              -0.5
+            ],
+            "sam": [
+              4.4,
+              1.6,
+              0.2
+            ],
+            "jet": [
+              15.3,
+              1.8,
+              -5.8
+            ],
+            "destroyer": [
+              15.6,
+              1.4,
+              22.2
+            ],
+            "missiles_light": [
+              -10.1,
+              0.7,
+              -17.8
+            ],
+            "missiles_heavy": [
+              3.4,
+              0.72,
+              -17.8
+            ]
+          }
+        },
+        "view": [
+          0.55,
+          0.78,
           1
         ]
       }

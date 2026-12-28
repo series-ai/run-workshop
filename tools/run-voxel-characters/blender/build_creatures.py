@@ -22,7 +22,7 @@ import numpy as np  # noqa: E402
 from mathutils import Euler  # noqa: E402
 
 import voxchar as vk  # noqa: E402
-from build_animals import build_all_animals  # noqa: E402
+from build_animals import build_all_animals, gait_translation, ground_gait  # noqa: E402
 from build_exotics import build_all_exotics  # noqa: E402
 from creature_kit import QuadrupedAudit, Sculpt, lattice_anchor  # noqa: E402
 from voxchar import vox  # noqa: E402
@@ -907,7 +907,24 @@ def add_body(builder, mesh, rig, rig_id):
     builder.add_mesh(mesh)
 
 
-def build_creature_rig(path, contract, rig_name, rig_id, clips, build_mesh):
+def ground_hound_gaits(builder, mesh):
+    """Keep the walk planted and lower the gallop during landing."""
+    skin = {'positions': mesh.positions, 'joints': mesh.joints[:, 0]}
+
+    def walk(floor):
+        return -floor
+
+    def run(floor):
+        phase = np.clip((floor - floor.min()) / 0.072, 0, 1)
+        contact = 1 - phase * phase * (3 - 2 * phase)
+        return -floor * contact
+
+    for name, contact in (('Walk', walk), ('Run', run)):
+        clip, times = gait_translation(builder, name, 'pelvis')
+        ground_gait(builder, skin, clip, times, 'pelvis', contact=contact)
+
+
+def build_creature_rig(path, contract, rig_name, rig_id, clips, build_mesh, *, adjust_clips=None):
     """Write one creature GLB: the custom rig, its clips and the body mesh. Return the mesh."""
     shell = vk.GlbBuilder()
     shell.add_custom_rig(contract, animations=clips, rig_name=rig_name)
@@ -918,6 +935,8 @@ def build_creature_rig(path, contract, rig_name, rig_id, clips, build_mesh):
     builder.add_custom_rig(contract, animations=clips, rig_name=rig_name)
     mesh = build_mesh(rig)
     add_body(builder, mesh, rig, rig_id)
+    if adjust_clips:
+        adjust_clips(builder, mesh)
     builder.write(path)
     return mesh
 
@@ -945,7 +964,7 @@ def main():
     # 1. Quadruped rig + guard hound
     quadruped_file = 'quadruped-rig.glb'
     hound = build_creature_rig(characters / quadruped_file, QUADRUPED_CONTRACT, 'Quadruped_Rig', 'quadruped',
-                               hound_clips(), build_guard_hound)
+                               hound_clips(), build_guard_hound, adjust_clips=ground_hound_gaits)
     parts.append(vk.part_entry(hound, PACK, 'body', 'Guard Hound', quadruped_file, rig_id='quadruped'))
 
     # 2. Arachnid rig + scrap spider

@@ -187,6 +187,32 @@ class RigData:
                 raise ValueError(f'Missing clips: {missing}')
 
 
+def edit_clip_channels(builder, clip_name, edit):
+    """Replace selected LINEAR samples in an exported clip."""
+    clip = next(clip for clip in builder.doc['animations'] if clip['name'] == clip_name)
+    for channel in clip['channels']:
+        target = channel['target']
+        name = builder.doc['nodes'][target['node']]['name']
+        sampler = clip['samplers'][channel['sampler']]
+        source = builder.doc['accessors'][sampler['output']]
+        times = accessor_array(builder.doc, builder.bin, sampler['input'])
+        values = accessor_array(builder.doc, builder.bin, sampler['output'])
+        replacement = edit(name, target['path'], times, values)
+        if replacement is None:
+            continue
+        new_times, new_values = replacement
+        if new_values is not values and sampler.get('interpolation', 'LINEAR') != 'LINEAR':
+            raise ValueError(f'{clip_name} / {name}: expected LINEAR samples')
+        output = sampler['output']
+        if new_values is not values:
+            output = builder._accessor(np.asarray(new_values, dtype=np.float32), source['type'])
+        input_index = sampler['input']
+        if new_times is not times:
+            input_index = builder._accessor(np.asarray(new_times, dtype=np.float32), 'SCALAR', bounds=True)
+        channel['sampler'] = len(clip['samplers'])
+        clip['samplers'].append({**sampler, 'input': input_index, 'output': output})
+
+
 class SculptPose:
     """Pose of a rig at the default proportions of its characters, and the map back to the bind pose.
 
@@ -786,7 +812,7 @@ class VoxelGrid:
         self.tag = tag
         self.layer_pad = float(layer_pad)
         self.morph_center = morph_center or self.origin_world
-        self.morph_scale = morph_scale  # (slim_xz_delta, heavy_xz_delta) relative to morph_center
+        self.morph_scale = morph_scale  # (slim_delta, heavy_delta) relative to morph_center
         self.bake_ao = bake_ao
         self.plane_seed = float(plane_seed)
         self.center_x = center_x
@@ -795,6 +821,7 @@ class VoxelGrid:
         # Optional: row index -> bone that owns that row for the ragdoll collider fit. A rigid garment
         # that covers more than one body segment uses it (see build_core.collider_probe).
         self.collider_bone_for_row = None
+        self.include_in_collider = True
 
     def _idx(self, x: int, y: int, z: int):
         return x - self.min_c[0], y - self.min_c[1], z - self.min_c[2]
@@ -887,6 +914,7 @@ class VoxelGrid:
             center_z=self.center_z,
         )
         out.data = self.data[::-1, :, :].copy()
+        out.include_in_collider = self.include_in_collider
         return out
 
     def build_geometry(self):
@@ -933,7 +961,7 @@ DEFAULT_MORPH_SCALES = {
     'Head': (-0.04, 0.06),
     'upperarm_l': (-0.12, 0.16),
     'lowerarm_l': (-0.10, 0.14),
-    'hand_l': (-0.05, 0.08),
+    'hand_l': (-0.08, 0.08),
     'thigh_l': (-0.12, 0.16),
     'calf_l': (-0.10, 0.14),
     'foot_l': (-0.04, 0.06),
@@ -1086,15 +1114,22 @@ class VoxelPart:
                 all_weights.append(w_arr)
 
             if morph and not static:
-                cx, _, cz = seg.morph_center
+                cx, cy, cz = seg.morph_center
                 d_slim, d_heavy = seg.morph_scale
                 slim_delta = np.zeros_like(sculpted)
                 heavy_delta = np.zeros_like(sculpted)
-                # Orthogonal X/Z expansion/contraction around bone centerline keeps normals 100% orthogonal
-                slim_delta[:, 0] = (sculpted[:, 0] - cx) * d_slim
-                slim_delta[:, 2] = (sculpted[:, 2] - cz) * d_slim
-                heavy_delta[:, 0] = (sculpted[:, 0] - cx) * d_heavy
-                heavy_delta[:, 2] = (sculpted[:, 2] - cz) * d_heavy
+                # Orthogonal cross-section scaling around bone centerline keeps normals 100% orthogonal.
+                # T-pose arms run along X (so cross-section is Y/Z, never shortening length along X);
+                # hands scale uniformly in X/Y/Z around the wrist joint; vertical bones scale X/Z.
+                if seg.bone in ('upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r'):
+                    axes = ((1, cy), (2, cz))
+                elif seg.bone in ('hand_l', 'hand_r'):
+                    axes = ((0, cx), (1, cy), (2, cz))
+                else:
+                    axes = ((0, cx), (2, cz))
+                for axis, center in axes:
+                    slim_delta[:, axis] = (sculpted[:, axis] - center) * d_slim
+                    heavy_delta[:, axis] = (sculpted[:, axis] - center) * d_heavy
                 if pose is not None:
                     slim_delta = pose.delta_to_bind(seg.bone, slim_delta).astype(np.float32)
                     heavy_delta = pose.delta_to_bind(seg.bone, heavy_delta).astype(np.float32)
