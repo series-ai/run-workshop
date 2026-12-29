@@ -1,0 +1,222 @@
+{
+  "recipes": {
+    "init_recruit_kit": {
+      "duration": 0,
+      "scope": "player",
+      "clientViewable": false,
+      "inputs": {},
+      "outputs": {},
+      "beginEffects": [
+        { "type": "disable_recipe", "selector": "init_recruit_kit" },
+        { "type": "set", "entity": "skycall_cluster_airburst", "value": 1 },
+        { "type": "set", "entity": "skycall_marine_pod", "value": 1 },
+        { "type": "set", "entity": "skycall_autocannon_pod", "value": 1 },
+        { "type": "set", "entity": "skycall_nano_repair", "value": 1 },
+        { "type": "assign_to_slot", "container": "active_deck", "slot": "slot_q", "item": "skycall_cluster_airburst" },
+        { "type": "assign_to_slot", "container": "active_deck", "slot": "slot_e", "item": "skycall_marine_pod" },
+        { "type": "assign_to_slot", "container": "active_deck", "slot": "slot_r", "item": "skycall_autocannon_pod" },
+        { "type": "assign_to_slot", "container": "active_deck", "slot": "slot_f", "item": "skycall_nano_repair" }
+      ],
+      "metadata": { "displayName": "Initialize Recruit Kit" }
+    },
+    "claim_bootcamp_bonus": {
+      "duration": 0,
+      "scope": "player",
+      "clientViewable": true,
+      "guards": {
+        "notClaimed": { "formula": "entities.bootcamp_grant_claimed == 0" }
+      },
+      "inputs": {},
+      "outputs": {
+        "currency_marks": 100,
+        "bootcamp_grant_claimed": 1
+      },
+      "beginEffects": [
+        { "type": "disable_recipe", "selector": "claim_bootcamp_bonus" }
+      ],
+      "metadata": { "displayName": "Claim Boot Camp Commissioning Grant" }
+    },
+    "claim_campaign_m1": {
+      "duration": 0,
+      "scope": "player",
+      "clientViewable": true,
+      "guards": { "stage": { "formula": "entities.campaign_progress == 0" } },
+      "inputs": {},
+      "outputs": { "currency_marks": 40, "campaign_progress": 1 },
+      "beginEffects": [{ "type": "disable_recipe", "selector": "claim_campaign_m1" }],
+      "metadata": { "displayName": "Clear Campaign OP-01: Landfall" }
+    },
+    "claim_campaign_m2": {
+      "duration": 0,
+      "scope": "player",
+      "clientViewable": true,
+      "guards": { "stage": { "formula": "entities.campaign_progress == 1" } },
+      "inputs": {},
+      "outputs": { "currency_marks": 60, "campaign_progress": 1 },
+      "beginEffects": [{ "type": "disable_recipe", "selector": "claim_campaign_m2" }],
+      "metadata": { "displayName": "Clear Campaign OP-02: Harvest Line" }
+    },
+    "claim_campaign_m3": {
+      "duration": 0,
+      "scope": "player",
+      "clientViewable": true,
+      "guards": { "stage": { "formula": "entities.campaign_progress == 2" } },
+      "inputs": {},
+      "outputs": { "currency_marks": 80, "currency_shards": 1, "campaign_progress": 1 },
+      "beginEffects": [{ "type": "disable_recipe", "selector": "claim_campaign_m3" }],
+      "metadata": { "displayName": "Clear Campaign OP-03: Silent Choir" }
+    },
+    "claim_campaign_m4": {
+      "duration": 0,
+      "scope": "player",
+      "clientViewable": true,
+      "guards": { "stage": { "formula": "entities.campaign_progress == 3" } },
+      "inputs": {},
+      "outputs": { "currency_marks": 100, "currency_shards": 2, "campaign_progress": 1 },
+      "beginEffects": [{ "type": "disable_recipe", "selector": "claim_campaign_m4" }],
+      "metadata": { "displayName": "Clear Campaign OP-04: Dishes in the Ash" }
+    },
+    "claim_campaign_m5": {
+      "duration": 0,
+      "scope": "player",
+      "clientViewable": true,
+      "guards": { "stage": { "formula": "entities.campaign_progress == 4" } },
+      "inputs": {},
+      "outputs": { "currency_marks": 150, "currency_shards": 3, "campaign_progress": 1 },
+      "beginEffects": [{ "type": "disable_recipe", "selector": "claim_campaign_m5" }],
+      "metadata": { "displayName": "Clear Campaign OP-05: Titanfall" }
+    },
+    "unlock_skycall_recon_flare": {
+      "duration": 0,
+      "scope": "player",
+      "clientViewable": true,
+      "guards": {
+        "notOwned": { "formula": "entities.skycall_recon_flare == 0" }
+      },
+      "inputs": { "currency_marks": 100 },
+      "outputs": { "skycall_recon_flare": 1 },
+      "metadata": { "displayName": "Unlock Recon Flare Sat" }
+    },
+    "unlock_skycall_emp_dome": {
+      "duration": 0,
+      "scope": "player",
+      "clientViewable": true,
+      "guards": {
+        "notOwned": { "formula": "entities.skycall_emp_dome == 0" }
+      },
+      "inputs": { "currency_marks": 140 },
+      "outputs": { "skycall_emp_dome": 1 },
+      "metadata": { "displayName": "Unlock EMP Static Dome" }
+    },
+    "unlock_skycall_micro_nova": {
+      "duration": 0,
+      "scope": "player",
+      "clientViewable": true,
+      "guards": {
+        "notOwned": { "formula": "entities.skycall_micro_nova == 0" }
+      },
+      "inputs": { "currency_marks": 180 },
+      "outputs": { "skycall_micro_nova": 1 },
+      "metadata": { "displayName": "Unlock Sunburst Warhead" }
+    },
+    "unlock_skycall_tesla_spire": {
+      "duration": 0,
+      "scope": "player",
+      "clientViewable": true,
+      "guards": {
+        "notOwned": { "formula": "entities.skycall_tesla_spire == 0" }
+      },
+      "inputs": { "currency_marks": 220 },
+      "outputs": { "skycall_tesla_spire": 1 },
+      "metadata": { "displayName": "Unlock Tesla Arc Spire" }
+    },
+    "unlock_skycall_railcannon": {
+      "duration": 0,
+      "scope": "player",
+      "clientViewable": true,
+      "guards": {
+        "notOwned": { "formula": "entities.skycall_railcannon == 0" }
+      },
+      "inputs": { "currency_marks": 260 },
+      "outputs": { "skycall_railcannon": 1 },
+      "metadata": { "displayName": "Unlock Orbital Railcannon" }
+    },
+    "unlock_skycall_tank_airlift": {
+      "duration": 0,
+      "scope": "player",
+      "clientViewable": true,
+      "guards": {
+        "notOwned": { "formula": "entities.skycall_tank_airlift == 0" }
+      },
+      "inputs": { "currency_marks": 320 },
+      "outputs": { "skycall_tank_airlift": 1 },
+      "metadata": { "displayName": "Unlock Siege Tank Airlift" }
+    },
+    "upgrade_cruiser_rearm_catapult": {
+      "duration": 0,
+      "scope": "player",
+      "clientViewable": true,
+      "guards": {
+        "belowMax": { "formula": "entities.cruiser_rearm_catapult < 2" }
+      },
+      "inputs": {
+        "currency_shards": { "formula": "3 * (entities.cruiser_rearm_catapult + 1)" }
+      },
+      "outputs": { "cruiser_rearm_catapult": 1 },
+      "metadata": { "displayName": "Upgrade Valkyrie Launch Rails" }
+    },
+    "upgrade_cruiser_beacon_relay": {
+      "duration": 0,
+      "scope": "player",
+      "clientViewable": true,
+      "guards": {
+        "belowMax": { "formula": "entities.cruiser_beacon_relay < 2" }
+      },
+      "inputs": {
+        "currency_shards": { "formula": "3 * (entities.cruiser_beacon_relay + 1)" }
+      },
+      "outputs": { "cruiser_beacon_relay": 1 },
+      "metadata": { "displayName": "Upgrade Orbital Beacon Relay" }
+    },
+    "upgrade_cruiser_hull_plating": {
+      "duration": 0,
+      "scope": "player",
+      "clientViewable": true,
+      "guards": {
+        "belowMax": { "formula": "entities.cruiser_hull_plating < 2" }
+      },
+      "inputs": {
+        "currency_shards": { "formula": "3 * (entities.cruiser_hull_plating + 1)" }
+      },
+      "outputs": { "cruiser_hull_plating": 1 },
+      "metadata": { "displayName": "Upgrade Drop-Pod Bulkheads" }
+    },
+    "upgrade_cruiser_ordnance_bay": {
+      "duration": 0,
+      "scope": "player",
+      "clientViewable": true,
+      "guards": {
+        "belowMax": { "formula": "entities.cruiser_ordnance_bay < 2" }
+      },
+      "inputs": {
+        "currency_shards": { "formula": "4 * (entities.cruiser_ordnance_bay + 1)" }
+      },
+      "outputs": { "cruiser_ordnance_bay": 1 },
+      "metadata": { "displayName": "Upgrade Expanded Ordnance Bay" }
+    },
+    "settle_mission_contract": {
+      "duration": 0,
+      "scope": "player",
+      "serverOnly": true,
+      "clientViewable": false,
+      "inputs": {},
+      "outputs": {
+        "currency_marks": { "formula": "min(600, max(0, floor(inputs.marks)))" },
+        "currency_shards": { "formula": "min(20, max(0, floor(inputs.shards)))" },
+        "career_missions_cleared": { "formula": "min(1, max(0, floor(inputs.victory)))" },
+        "career_total_kills": { "formula": "min(2000, max(0, floor(inputs.kills)))" }
+      },
+      "metadata": { "displayName": "Settle Mission Contract Payout" }
+    }
+  }
+}
